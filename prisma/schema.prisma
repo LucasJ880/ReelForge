@@ -1558,6 +1558,39 @@ model MachineVideoTask {
   @@index([userId, createdAt(sort: Desc)])
 }
 
+/// 机器开拍（2026-11-30）：autoStart 任务的自动推进状态与完成回调。独立新表、不加外键：
+/// 表还没建时只有机器开拍不可用，普通机器任务与创作台照常。taskId 指 MachineVideoTask.id。
+/// state：QUEUED | STORYBOARD | DISPATCHING | DISPATCHED | FAILED | CANCELLED（字符串，不做 enum）。
+model MachineVideoAutomation {
+  id                  String    @id @default(cuid())
+  taskId              String    @unique
+  userId              String
+  state               String    @default("QUEUED")
+  styleTemplateId     String?
+  attempts            Int       @default(0)
+  nextAttemptAt       DateTime?
+  leaseUntil          DateTime?
+  failureCode         String?
+  failureMessage      String?
+  failureRetryable    Boolean?
+  failureAction       String?
+  /// 占用的每周名额所在的 ISO 周（UTC），释放名额时按它找桶
+  weeklyWindowKey     String?
+  /// 名额已经还回去了（防止重复释放）
+  weeklySlotReleased  Boolean   @default(false)
+  /// 回调：null = 还没到终态；PENDING | DELIVERED | GAVE_UP
+  callbackState       String?
+  callbackAttempts    Int       @default(0)
+  callbackNextAt      DateTime?
+  callbackDeliveredAt DateTime?
+  callbackLastStatus  String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([state, nextAttemptAt])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
 /// Each regeneration creates a new immutable attempt row while `isCurrent`
 /// identifies the one frame shown and passed to video generation.
 model StoryboardFrame {
@@ -2554,4 +2587,21 @@ model PilotApplication {
   updatedAt        DateTime  @updatedAt
 
   @@index([createdAt])
+}
+
+/// 机器上传素材的幂等记录（POST /api/machine/assets，2026-11-30）。
+/// 独立表、不加外键：表没建时只有这个接口不可用。先按 (userId, idempotencyKey) 占一行再下载 / 存储 /
+/// 登记；assetId 为空 = 还在进行（claimedAt 两分钟内）或失败后放掉的占位（claimedAt 拨回 1970）。
+/// requestHash = sha256(规范化后的链接，或文件字节)。只增不删。
+model MachineAssetUpload {
+  id             String   @id @default(cuid())
+  userId         String
+  idempotencyKey String
+  requestHash    String
+  assetId        String?
+  claimedAt      DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, idempotencyKey])
 }

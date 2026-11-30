@@ -79,6 +79,12 @@ function memoryStore(options: {
     async findOwnedImageIds(_userId, assetIds) {
       return assetIds.filter((id) => owned.has(id));
     },
+    async takeWeeklySlot() {
+      throw new Error("plain tasks never take an auto-start slot");
+    },
+    async releaseWeeklySlot() {
+      throw new Error("plain tasks never release an auto-start slot");
+    },
   };
   return { store, tasks };
 }

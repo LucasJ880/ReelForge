@@ -70,7 +70,7 @@ Phase 3 replacement evidence (2026-07-14): all 33 routes were rescanned against 
 | Unknown page | App not-found UI | `src/app/not-found.tsx` | STATIC VERIFIED |
 | Root/runtime error | App error boundary plus route-owned recovery surfaces | `src/app/error.tsx`, route-group and customer `error.tsx` files | DYNAMIC VERIFIED; RF-012 |
 
-## API endpoint inventory (59/59 route files; 2026-10-28 删除旧中台 / 数字人 / persona 等 32 个；10-29 加线路目录；10-30 加直传 ticket / complete；11-08 加机器视频任务 2 个；11-09 加抖音发布包；11-10 加成片评价、商品档案 2 个；11-16 瘦身删 26 个：Stripe webhook、创始人日报、b-roll / 链接抓取 / 商品主体 / publish / 旧 brief 接口 12 个，以及本周内容 3 个、投放赛马 4 个、产品图工作台 4 个、旧 demo 候补登记 1 个；11-17 锁定导演线路删 9 个：批量生产 6 个、批次定时任务、出方案预览、AI 起口播稿，以及客户线路卡的目录接口 1 个——下表已同步删行)
+## API endpoint inventory (62/62 route files; 2026-10-28 删除旧中台 / 数字人 / persona 等 32 个；10-29 加线路目录；10-30 加直传 ticket / complete；11-08 加机器视频任务 2 个；11-09 加抖音发布包；11-10 加成片评价、商品档案 2 个；11-16 瘦身删 26 个：Stripe webhook、创始人日报、b-roll / 链接抓取 / 商品主体 / publish / 旧 brief 接口 12 个，以及本周内容 3 个、投放赛马 4 个、产品图工作台 4 个、旧 demo 候补登记 1 个；11-17 锁定导演线路删 9 个：批量生产 6 个、批次定时任务、出方案预览、AI 起口播稿，以及客户线路卡的目录接口 1 个——下表已同步删行；11-30 机器开拍加取消接口与定时任务 2 个、机器上传素材 1 个)
 
 Middleware provides public/session boundaries. Phase 0 statically reviewed the endpoint guard calls, ownership lookup patterns, validators, and machine authentication. Full request/response schema snapshots and hostile-input execution belong to Phase 2.
 
@@ -100,6 +100,8 @@ Contract evidence has two deliberate depths: **strict** first-tier runtime schem
 | POST | `/api/performance` | Machine auth (Bearer CRON_SECRET) | PRD M2/R2: 青砚回灌渠道指标；配方只从我方 subject 读，回流方不得指定 |
 | POST | `/api/machine/video-tasks` | Machine auth (dedicated bearer token, constant-time compare; missing config → 503, wrong token → 401) | ADDED 1108 (PR #31), inventoried 1109: creates a machine video task; requires an `Idempotency-Key` header and validates the body against `contracts/machine-video-api` before touching the service. Creating a task does not dispatch generation |
 | GET | `/api/machine/video-tasks/[id]` | Machine auth (same guard) + task ownership (reads by the token's user id) | ADDED 1108 (PR #31), inventoried 1109: reads one machine video task as `machineVideoTaskViewSchema`; unknown or foreign id → 404 |
+| POST | `/api/machine/video-tasks/[id]/cancel` | Machine auth (same guard) + task ownership | ADDED 1130: cancels a machine task (queued / storyboard via `cancelStoryboardRun`, started video via `cancelUnifiedOrderForUser`); idempotent 200, dispatch in flight → 409 `INVALID_STATE`; frees the idempotency key, keeps assets |
+| POST | `/api/machine/assets` | Machine auth (same `MACHINE_VIDEO_API_TOKEN` guard, bound account; demo / disabled → 403) | ADDED 1130: puts one image (png / jpg / webp by magic bytes) into the bound account's asset library, from `{ sourceUrl }` (SSRF-safe download: https only, DNS checked and pinned, manual redirects ≤ 3, streaming size cap, 20s timeout) or multipart `file`; requires `Idempotency-Key` (table `MachineAssetUpload`), charges `BLOB_UPLOAD_BYTES` once per new asset, hourly cap `MACHINE_ASSET_UPLOAD_RATE_LIMIT_PER_HOUR`; stored object deleted if registration fails |
 | GET | `/api/cron/capability-probe` | Machine auth (Bearer CRON_SECRET) | PRD M7/C1: 能力探测（非存活探测）；逐字段漂移诊断落库；漂移返回 503 供拨测告警。C4：同一轮探测全部能力（OpenAI 文本 1 token / 看图 / TTS 每 24h 一次 / 审核、Pexels、Firecrawl 额度、remove.bg 账户、Shuyu 余额、邮件配置）写入 CapabilityStatus；`?force=1` 强制 TTS |
 | GET | `/api/capabilities` | Session (any signed-in user) | C4: 能力注册表客户视图（状态 / 最近检测 / 异常起点 / 中英人话 / 受影响功能）；route 只做鉴权 + getCapabilities()；service 永不抛出（状态表读不到时按配置显示） |
 | GET | `/api/exchange/pulse` | Session, owner-scoped | Round 1025 B1: shell pulse (generating / queued / active + paused batches / awaiting images / needs-attention / new leads / UTC-month quota / production tape); DB count + groupBy only; 500 instead of zeros on failure |
@@ -173,6 +175,7 @@ Contract evidence has two deliberate depths: **strict** first-tier runtime schem
 |---|---|---|---|
 | GET, POST | `/api/cron/poll-videos` | `CRON_SECRET` | VERIFIED auth fail-closed |
 | GET, POST | `/api/cron/stitch-videos` | `CRON_SECRET` | VERIFIED auth fail-closed |
+| GET, POST | `/api/cron/machine-video-auto` | `CRON_SECRET` (`machineAuthFailure` before any service) | ADDED 1130: advances `autoStart` machine tasks (storyboard → dispatch via `executeVideoDispatch`, conditional-update leases) and sends the signed completion callback |
 | GET, POST | `/api/cron/stitch-dispatch` | `CRON_SECRET` | VERIFIED H1 strict: auth plus 200/502/503/500 schemas aligned with heartbeat outcomes |
 | GET, POST | `/api/cron/sweep-stuck-tasks` | `CRON_SECRET` | VERIFIED auth fail-closed |
 | POST (GET → 405) | `/api/internal/stitch/claim` | `CRON_SECRET` | VERIFIED auth fail-closed; C3: claim only on POST, `task: null` while `STITCH_RUNTIME=inprocess` |

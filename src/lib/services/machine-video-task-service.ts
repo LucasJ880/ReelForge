@@ -8,6 +8,21 @@ import {
 import { isDemoAccountEmail } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import {
+  isoWeekWindowKey,
+  machineAutoStartBucketKey,
+  machineAutoStartWeeklyLimit,
+} from "@/lib/machine-video-auto-start";
+import {
+  RateLimitExceededError,
+  bumpRateLimit,
+  releaseRateLimit,
+} from "@/lib/services/rate-limit-service";
+import {
+  DIRECTOR_LINE_BLOCKER_MESSAGE,
+  DIRECTOR_LINE_DURATIONS,
+  directorLineBlocker,
+} from "@/lib/video-generation/director-line-policy";
+import {
   MediaAssetNotFoundError,
   MediaAssetTypeError,
   resolveOwnedImageAssets,
@@ -40,11 +55,21 @@ export interface MachineVideoTaskRecord {
   storyboardRunId: string | null;
 }
 
+/** 机器开拍任务跟着任务一起建的那一行自动化记录（同一个事务）。 */
+export interface MachineVideoAutomationSeed {
+  styleTemplateId: string | null;
+  weeklyWindowKey: string;
+}
+
 export interface MachineVideoTaskStore {
   findUser(userId: string): Promise<{ id: string; email: string; disabledAt: Date | null } | null>;
   findByIdempotency(userId: string, idempotencyKey: string): Promise<MachineVideoTaskRecord | null>;
-  insert(record: MachineVideoTaskRecord): Promise<MachineVideoTaskRecord>;
+  /// 带 automation 时任务行与自动化行必须在同一个事务里建：机器开拍任务不能没有自动化记录
+  insert(record: MachineVideoTaskRecord, automation?: MachineVideoAutomationSeed): Promise<MachineVideoTaskRecord>;
   findOwnedImageIds(userId: string, assetIds: readonly string[]): Promise<string[]>;
+  /// 占一个每周名额；超了返回 false（并且不留下多占的计数）
+  takeWeeklySlot(bucketKey: string, windowKey: string, limit: number): Promise<boolean>;
+  releaseWeeklySlot(bucketKey: string, windowKey: string): Promise<void>;
 }
 
 export interface MachineVideoTaskCreateResult {
@@ -74,6 +99,7 @@ function isUniqueConflict(error: unknown): boolean {
 function replayOrConflict(
   existing: MachineVideoTaskRecord,
   requestHash: string,
+  autoStart = false,
 ): MachineVideoTaskCreateResult {
   if (existing.requestHash !== requestHash) {
     throw taskError(
@@ -95,8 +121,33 @@ function replayOrConflict(
       brief: null,
       finalVideo: null,
       jobs: [],
+      /// 哈希里带着 autoStart：同键同哈希的回放，原任务一定也是机器开拍
+      ...(autoStart ? { automation: { state: existing.storyboardRunId ? "STORYBOARD" : "QUEUED" } } : {}),
     }),
   };
+}
+
+/** 机器开拍能不能做，建任务之前就说清楚（导演线路的同一条判断）。 */
+function autoStartValidationError(request: MachineVideoCreateRequest, assetCount: number): MachineVideoTaskError | null {
+  if (!DIRECTOR_LINE_DURATIONS.includes(request.durationSec)) {
+    return taskError(400, "VALIDATION_FAILED", "机器开拍只做 15 秒和 30 秒的片，请把 durationSec 改成 15 或 30。", "fix_request");
+  }
+  const blocked = directorLineBlocker({
+    durationSec: request.durationSec,
+    productImageCount: assetCount,
+    personImageCount: 0,
+    styleTemplateId: request.styleTemplateId ?? null,
+  });
+  if (blocked === "no_product_photo") {
+    return taskError(400, "VALIDATION_FAILED", "机器开拍至少要一张这个账号自己的商品实拍图（assetIds）。", "fix_request");
+  }
+  if (blocked === "template") {
+    return taskError(400, "VALIDATION_FAILED", "styleTemplateId 不是现有的风格，请换一个，或不带它（自动匹配）。", "fix_request");
+  }
+  if (blocked) {
+    return taskError(400, "VALIDATION_FAILED", DIRECTOR_LINE_BLOCKER_MESSAGE[blocked], "fix_request");
+  }
+  return null;
 }
 
 /**
@@ -110,6 +161,7 @@ export async function createMachineVideoTaskWithStore(
     userId: string;
     idempotencyKey: string;
     request: MachineVideoCreateRequest;
+    now?: Date;
   },
 ): Promise<MachineVideoTaskCreateResult> {
   const user = await store.findUser(input.userId);
@@ -123,9 +175,35 @@ export async function createMachineVideoTaskWithStore(
       throw taskError(404, "RESOURCE_NOT_FOUND", "素材不存在或无权使用。", "contact_support");
     }
   }
+  const autoStart = input.request.autoStart === true;
+  if (autoStart) {
+    const invalid = autoStartValidationError(input.request, assetIds.length);
+    if (invalid) throw invalid;
+  }
   const requestHash = hashMachineVideoRequest({ ...input.request, assetIds });
   const existing = await store.findByIdempotency(input.userId, input.idempotencyKey);
-  if (existing) return replayOrConflict(existing, requestHash);
+  if (existing) return replayOrConflict(existing, requestHash, autoStart);
+
+  /// 机器开拍：只给真正新建的任务占名额（同键回放在上面已经返回，不占）
+  let slot: { bucketKey: string; windowKey: string } | null = null;
+  if (autoStart) {
+    const limit = machineAutoStartWeeklyLimit();
+    if (limit == null) {
+      throw taskError(403, "FORBIDDEN", "这个账号还没有开通机器开拍。可以不带 autoStart 创建任务，再到创作台确认开拍。", "contact_support");
+    }
+    const bucketKey = machineAutoStartBucketKey(input.userId);
+    const windowKey = isoWeekWindowKey(input.now ?? new Date());
+    if (!(await store.takeWeeklySlot(bucketKey, windowKey, limit))) {
+      throw taskError(
+        429,
+        "RATE_LIMITED",
+        `机器开拍每周最多 ${limit} 条，本周已经用完，下周一（UTC）自动恢复。这次没有创建任务。`,
+        "retry",
+        true,
+      );
+    }
+    slot = { bucketKey, windowKey };
+  }
 
   const record: MachineVideoTaskRecord = {
     id: "",
@@ -140,7 +218,12 @@ export async function createMachineVideoTaskWithStore(
     storyboardRunId: null,
   };
   try {
-    const created = await store.insert(record);
+    const created = slot
+      ? await store.insert(record, {
+          styleTemplateId: input.request.styleTemplateId?.trim() || null,
+          weeklyWindowKey: slot.windowKey,
+        })
+      : await store.insert(record);
     return {
       httpStatus: 201,
       replayed: false,
@@ -151,15 +234,22 @@ export async function createMachineVideoTaskWithStore(
         brief: null,
         finalVideo: null,
         jobs: [],
+        ...(slot ? { automation: { state: "QUEUED" } } : {}),
       }),
     };
   } catch (error) {
+    /// 没建成（输给了并发的同键请求，或写库失败）：名额还回去
+    if (slot) {
+      await store.releaseWeeklySlot(slot.bucketKey, slot.windowKey).catch(() => {
+        console.error("[machine-auto] weekly slot release failed after insert error");
+      });
+    }
     if (!isUniqueConflict(error)) throw error;
     const winner = await store.findByIdempotency(input.userId, input.idempotencyKey);
     if (!winner) {
       throw taskError(409, "IDEMPOTENCY_CONFLICT", "提交冲突，请换一个提交标识后重试。", "fix_request");
     }
-    return replayOrConflict(winner, requestHash);
+    return replayOrConflict(winner, requestHash, autoStart);
   }
 }
 
@@ -175,32 +265,83 @@ const prismaStore: MachineVideoTaskStore = {
       where: { userId_idempotencyKey: { userId, idempotencyKey } },
     });
   },
-  async insert(record) {
-    try {
-      return await db.machineVideoTask.create({
+  async insert(record, automation) {
+    const data = {
+      userId: record.userId,
+      idempotencyKey: record.idempotencyKey,
+      requestHash: record.requestHash,
+      prompt: record.prompt,
+      voiceoverScript: record.voiceoverScript,
+      durationSec: record.durationSec,
+      aspectRatio: record.aspectRatio,
+      assetIds: record.assetIds,
+    };
+    if (!automation) return db.machineVideoTask.create({ data });
+    /// 任务行和自动化行一起建：驱动器只看自动化表，机器开拍任务不能缺这一行
+    return db.$transaction(async (tx) => {
+      const task = await tx.machineVideoTask.create({ data });
+      await tx.machineVideoAutomation.create({
         data: {
-          userId: record.userId,
-          idempotencyKey: record.idempotencyKey,
-          requestHash: record.requestHash,
-          prompt: record.prompt,
-          voiceoverScript: record.voiceoverScript,
-          durationSec: record.durationSec,
-          aspectRatio: record.aspectRatio,
-          assetIds: record.assetIds,
+          taskId: task.id,
+          userId: task.userId,
+          state: "QUEUED",
+          styleTemplateId: automation.styleTemplateId,
+          weeklyWindowKey: automation.weeklyWindowKey,
         },
       });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw error;
-      }
-      throw error;
-    }
+      return task;
+    });
   },
   async findOwnedImageIds(userId, assetIds) {
     const assets = await resolveOwnedImageAssets({ userId, assetIds: [...assetIds] });
     return assets.map((asset) => asset.id);
   },
+  async takeWeeklySlot(bucketKey, windowKey, limit) {
+    try {
+      await bumpRateLimit(bucketKey, windowKey, limit);
+      return true;
+    } catch (error) {
+      if (!(error instanceof RateLimitExceededError)) throw error;
+      /// bumpRateLimit 超了也会 +1：还回去，名额计数只记真正建成的任务
+      await releaseRateLimit(bucketKey, windowKey);
+      return false;
+    }
+  },
+  async releaseWeeklySlot(bucketKey, windowKey) {
+    await releaseRateLimit(bucketKey, windowKey);
+  },
 };
+
+/** 表还没建（迁移没跑）时 Prisma 报 P2021：只让机器开拍不可用，普通任务照常。 */
+export function isMissingTableError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021";
+}
+
+export interface MachineVideoAutomationView {
+  state: string;
+  failureCode: string | null;
+  failureMessage: string | null;
+  failureRetryable: boolean | null;
+  failureAction: string | null;
+}
+
+export async function readMachineVideoAutomationForTask(taskId: string): Promise<MachineVideoAutomationView | null> {
+  try {
+    return await db.machineVideoAutomation.findUnique({
+      where: { taskId },
+      select: {
+        state: true,
+        failureCode: true,
+        failureMessage: true,
+        failureRetryable: true,
+        failureAction: true,
+      },
+    });
+  } catch (error) {
+    if (isMissingTableError(error)) return null;
+    throw error;
+  }
+}
 
 export async function createMachineVideoTask(input: {
   userId: string;
@@ -235,7 +376,7 @@ export async function readMachineVideoTask(
               brandedAt: true,
               takedownAt: true,
               finalVideoUrl: true,
-              finalVideo: { select: { status: true } },
+              finalVideo: { select: { status: true, stitchedVideoUrl: true } },
               videoJobs: {
                 select: {
                   status: true,
@@ -261,6 +402,7 @@ export async function readMachineVideoTask(
     },
   });
   if (!task) return null;
+  const automation = await readMachineVideoAutomationForTask(task.id);
   const brief = task.storyboardRun?.videoBrief ?? null;
   const ownerUserId = brief?.contentAngle.round.deliveryOrder.createdById ?? task.userId;
   return projectMachineVideoTask({
@@ -278,8 +420,11 @@ export async function readMachineVideoTask(
           finalVideoUrl: brief.finalVideoUrl,
         }
       : null,
-    finalVideo: brief?.finalVideo ? { status: brief.finalVideo.status } : null,
+    finalVideo: brief?.finalVideo
+      ? { status: brief.finalVideo.status, stitchedVideoUrl: brief.finalVideo.stitchedVideoUrl }
+      : null,
     jobs: (brief?.videoJobs ?? []).filter((job) => isCurrentSegmentJob(job)),
+    automation,
   });
 }
 
@@ -327,6 +472,10 @@ export async function findLinkedMachineVideoStoryboard(
   });
   if (!task) {
     throw taskError(404, "RESOURCE_NOT_FOUND", "视频任务不存在。", "contact_support");
+  }
+  /// 机器开拍的任务由系统自己建故事板：创作台不再另建一轮，免得两边各出一套开场画面
+  if (!task.storyboardRunId && (await readMachineVideoAutomationForTask(taskId))) {
+    throw taskError(409, "INVALID_STATE", "这个视频任务会由系统自动开拍，不需要在这里生成故事板。", "refresh_status");
   }
   return task.storyboardRunId;
 }

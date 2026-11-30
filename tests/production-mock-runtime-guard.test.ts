@@ -94,7 +94,7 @@ test("local optimized rehearsal: explicit dry-run 可在 next start 下创建零
 
 test("customer dispatch performs production readiness before plan, quota, or job creation", () => {
   const source = readFileSync(
-    "src/app/api/video-generation/dispatch/route.ts",
+    "src/lib/services/video-dispatch-runner.ts",
     "utf8",
   );
   const readiness = source.indexOf("videoGenerationRuntimeReadiness()");

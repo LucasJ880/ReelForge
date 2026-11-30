@@ -637,7 +637,7 @@ test("1.4 zero-job compensation fails closed when any job exists or the reservat
 });
 
 test("1.4 dispatch route: the catch branch tries zero-job compensation before the contact-support answer", async () => {
-  const route = await readFile("src/app/api/video-generation/dispatch/route.ts", "utf8");
+  const route = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   const catchIndex = route.lastIndexOf('console.error("[/api/video-generation/dispatch]", err);');
   const zeroJob = route.indexOf('evidence: "zero_jobs"');
   const fallback = route.indexOf('"生成服务的接收状态尚未确认。为避免重复计费，请联系支持核对。"');

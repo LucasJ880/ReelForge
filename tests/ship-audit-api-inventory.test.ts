@@ -25,7 +25,8 @@ test("API inventory accounts for every route file", () => {
   /// /api/demo/real-footage-ads/waitlist，81 → 69）。qa/SHIP_AUDIT.md 这一批一起改到了实数：标题 69/69，
   /// 前两批留在表里的 14 行与这一批的 12 行都删了，所以下面多了一条反向核对（表里列的接口都得真有路由文件）。
   /// 2026-11-17 锁定导演线路：批量生产 6 个、批次定时任务、出方案预览、AI 起口播稿随删（69 → 60）；同日客户线路卡的目录接口随卡片删除（60 → 59）
-  assert.equal(routeFiles.length, 59);
+  /// 2026-11-30 机器开拍：加任务取消接口与定时任务 /api/cron/machine-video-auto与机器上传素材 /api/machine/assets（59 → 62）
+  assert.equal(routeFiles.length, 62);
   assert.equal(new Set(endpoints).size, routeFiles.length);
   for (const endpoint of endpoints) {
     assert.ok(
@@ -33,7 +34,7 @@ test("API inventory accounts for every route file", () => {
       `${endpoint} is implemented but missing from qa/SHIP_AUDIT.md`,
     );
   }
-  assert.match(audit, /API endpoint inventory \(59\/59 route files/);
+  assert.match(audit, /API endpoint inventory \(62\/62 route files/);
   const inventory = audit.slice(
     audit.indexOf("## API endpoint inventory"),
     audit.indexOf("## Background task and queue inventory"),

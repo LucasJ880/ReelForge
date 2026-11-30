@@ -32,7 +32,7 @@ test("ordinary authenticated customer can persist the audited Shuyu snapshot", (
 
 test("customer-facing dispatch routes never grant staff a legacy provider override", async () => {
   const [singleRoute] = await Promise.all([
-    readFile("src/app/api/video-generation/dispatch/route.ts", "utf8"),
+    readFile("src/lib/services/video-dispatch-runner.ts", "utf8"),
   ]);
   assert.match(singleRoute, /selectVideoRouteSnapshot\(\{[\s\S]{0,320}isInternalStaff:\s*false/);
   assert.doesNotMatch(singleRoute, /mayOverrideVideoRoute/);
@@ -312,7 +312,7 @@ test("routes API 路由层只做鉴权:员工判定与 requireOperator 同口径
 
 test("direct dispatch replays before provider checks and checks the whole batch before quota", async () => {
   const source = await readFile(
-    "src/app/api/video-generation/dispatch/route.ts",
+    "src/lib/services/video-dispatch-runner.ts",
     "utf8",
   );
   const availabilityIndex = source.indexOf("await getVideoRouteSnapshotRuntimeAvailability");

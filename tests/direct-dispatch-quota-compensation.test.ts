@@ -400,7 +400,7 @@ test("历史数据：当初 Runway 拒单改交 Shuyu 又被拒的 brief——�
 
 test("dispatch route compensates only after strict evidence and before provider error", async () => {
   const route = await readFile(
-    "src/app/api/video-generation/dispatch/route.ts",
+    "src/lib/services/video-dispatch-runner.ts",
     "utf8",
   );
   const evidenceIndex = route.indexOf(

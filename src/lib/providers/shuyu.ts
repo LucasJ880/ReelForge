@@ -75,10 +75,15 @@ const DEFAULT_TIMEOUT_MS = 8_000;
  * longer to acknowledge than a status poll: the provider validates up to 9
  * image URLs and enqueues the task before responding. 0721 real-run取证:
  * 8s 默认值下约 1/4 的 image2video 提交在确认前被 abort，落入
- * acknowledgement_unknown 后 fail-closed，无法安全重试。给提交路径 45s 专用
- * 上限；状态轮询仍走 8s 默认。
+ * acknowledgement_unknown 后 fail-closed，无法安全重试。给提交路径专用上限；状态轮询仍走 8s 默认。
+ * 2026-11-30 真机：第一条机器开拍（30 秒、9:16、1 张参考图的 image2video）恰好在 45 秒被 abort，
+ * 落成 SUBMISSION_ACK_UNKNOWN——45 秒不够，提到 90 秒。调用方的函数时限要比它长：
+ * 机器开拍驱动器按 SHUYU_VIDEO_SUBMIT_TIMEOUT_MS + 余量判断还够不够开始派发，
+ * 创作台派发路由（/api/video-generation/dispatch）显式 maxDuration = 300。
  */
-const VIDEO_SUBMIT_TIMEOUT_MS = 45_000;
+const VIDEO_SUBMIT_TIMEOUT_MS = 90_000;
+/** 视频提交的确认上限（驱动器 / 对账按它留时间余量） */
+export const SHUYU_VIDEO_SUBMIT_TIMEOUT_MS = VIDEO_SUBMIT_TIMEOUT_MS;
 const MAX_RESPONSE_BYTES = 512_000;
 const boundedIdentifier = z
   .string()
@@ -722,8 +727,8 @@ export const __testVideoPlans__ = {
 };
 
 function timeoutMs(value: number | undefined): number {
-  // Cap raised to 45s so the video-submit path can request a longer ack window
-  // than a status poll; the 8s default is unchanged for callers that pass none.
+  // Cap = the video-submit ack window (VIDEO_SUBMIT_TIMEOUT_MS, 90s) so that path can
+  // wait longer than a status poll; the 8s default is unchanged for callers that pass none.
   return Math.min(
     VIDEO_SUBMIT_TIMEOUT_MS,
     Math.max(250, Math.floor(value ?? DEFAULT_TIMEOUT_MS)),

@@ -25,6 +25,10 @@ function handlerWith(overrides: Record<string, unknown>, calls: string[]): Handl
       calls.push("storyboard");
       return 2;
     },
+    reconcileAckUnknownSubmissions: async () => {
+      calls.push("ack-reconcile");
+      return { mode: "off", considered: 0 };
+    },
     sweepStuckTasks: async () => {
       calls.push("sweep");
       return { swept: 2 };
@@ -37,7 +41,7 @@ test("cron 只跑出片、故事板、清扫三件事；响应与心跳里没有
   const calls: string[] = [];
   const response = await handlerWith({}, calls)(new Request("http://localhost/api/cron/poll-videos"));
   assert.equal(response.status, 200);
-  assert.deepEqual(calls.sort(), ["storyboard", "sweep", "video"]);
+  assert.deepEqual(calls.sort(), ["ack-reconcile", "storyboard", "sweep", "video"]);
   const body = await response.json();
   assert.equal(body.polled, 3);
   assert.equal(body.degraded, false);
@@ -64,7 +68,7 @@ test("故事板轮询出错不拖垮整轮：出片与清扫照常完成，整�
     calls,
   )(new Request("http://localhost/api/cron/poll-videos"));
   assert.equal(response.status, 200);
-  assert.deepEqual(calls.sort(), ["storyboard", "sweep", "video"]);
+  assert.deepEqual(calls.sort(), ["ack-reconcile", "storyboard", "sweep", "video"]);
   const body = await response.json();
   assert.equal(body.polled, 3);
   assert.equal(body.degraded, true);
@@ -88,6 +92,29 @@ test("出片轮询本身出错是 500，清扫照跑", async () => {
   const body = await response.json();
   assert.match(body.error, /video down/);
   assert.equal(body.heartbeat.status, "error");
+});
+
+test("提交确认未知的对账出错不拖垮整轮：出片、故事板、清扫照常，整轮记 degraded；对账拿到本轮截止时间", async () => {
+  const calls: string[] = [];
+  let deadlineSeen: number | undefined;
+  const response = await handlerWith(
+    {
+      nowMs: () => 1_000_000,
+      reconcileAckUnknownSubmissions: async (input: { deadlineMs?: number }) => {
+        calls.push("ack-reconcile");
+        deadlineSeen = input.deadlineMs;
+        throw new Error("ack reconcile down");
+      },
+    },
+    calls,
+  )(new Request("http://localhost/api/cron/poll-videos"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls.sort(), ["ack-reconcile", "storyboard", "sweep", "video"]);
+  assert.equal(deadlineSeen, 1_000_000 + 200_000);
+  const body = await response.json();
+  assert.equal(body.degraded, true);
+  assert.equal(body.ackReconcile, null);
+  assert.match(body.ackReconcileError, /ack reconcile down/);
 });
 
 test("守门：cron 不再引用已删的产品图 / 图文出图服务", () => {

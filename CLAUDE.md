@@ -70,6 +70,7 @@ npm run context:find -- "..."
 | `MACHINE_VIDEO_AUTO_START_WEEKLY_LIMIT` | 未配 = 关 | 机器视频任务的「机器开拍」（`autoStart`）每个绑定账号每周（UTC ISO 周）上限；未配 / 0 / 非法 = 不开放（403） |
 | `MACHINE_VIDEO_CALLBACK_URL` / `MACHINE_VIDEO_CALLBACK_SECRET` | 未配 = 不发 | 机器开拍任务到终态时的签名回调（https；密钥 ≥16 位且不同于 `CRON_SECRET` / `MACHINE_VIDEO_API_TOKEN`）；任一项不合格就不发 |
 | `MACHINE_ASSET_UPLOAD_RATE_LIMIT_PER_HOUR` | 60 | 机器上传素材（`POST /api/machine/assets`）每个绑定账号每小时新上传的上限 |
+| `SUBMIT_ACK_RECONCILE` | 未配 = off | 视频提交确认未知（`SUBMISSION_ACK_UNKNOWN`，只认传输层超时这一类、Shuyu 现役线路、首派的当前段、失败后 3–30 分钟）的对账，cron `poll-videos` 每分钟跑。三档：**off**（缺省 / 其他值）只按余额差判定、记日志与采样，任务一概不动；**`balance`** 只把判定「没扣点」的改成确认未建单（FAILED + REJECTED，商家照常重试），不调供应商；**`on`** 另外对「扣了点 / 判不出」的用**同一个 Idempotency-Key、逐字节相同的请求体**重投一次（一条任务一辈子一次）。供应商对超时请求认不认幂等键**还没有真机证据**，`on` 做错的代价 = 多扣一条视频的点数：先用一条真实任务验证（看 `resubmit charged_again=`）再长期打开。判定要表 `ProviderBalanceSample`（迁移 `20261130190000_provider_balance_sample`，**先迁移再合并**；表没建时采样是空操作、判定一律 inconclusive） |
 
 | 功能 | 从哪看起 |
 |---|---|
@@ -95,6 +96,7 @@ npm run context:find -- "..."
 | 右上角 Logo（创作页可选；透明的白色图形角标，全程挂着；图取自己默认品牌包的 Logo） | 快照里的 `cornerLogo` 开关；`stitch-composer.ts` 的 `resolveCornerLogoUrl`、`stitch-service.ts` 的 `overlayCornerLogo`；版式 `cornerLogoGeometry` / `cornerLogoFilter`（`director-plan.ts`，透明底 PNG 按透明度取形状，白底线稿按深浅） |
 | 机器开拍（机器视频任务带 `autoStart: true`：系统自己建故事板（AUTO 批准、一张开场画面）并派发，按周限量，可签名回调，可取消；独立新表 `MachineVideoAutomation`，迁移 `20261130120000_machine_video_automation`） | 文档 `docs/machine-video-api.md`；驱动器与取消 `machine-video-automation-service.ts`，定时任务 `/api/cron/machine-video-auto`；派发核心从路由搬到 `video-dispatch-runner.ts` 的 `executeVideoDispatch`（创作台与机器开拍共用）；请求体 `machine-dispatch-request.ts`；回调签名 `src/lib/machine-video-callback.ts`；日志搜 `[machine-auto]` |
 | 机器上传素材（机器凭证把一张图片传进绑定账号的素材库：给链接由服务端下载，或 multipart 直接传（≤4.5MB）；只收图片，沿用大小 / 文件签名 / 上传额度检查；幂等登记在独立新表 `MachineAssetUpload`） | 契约 `src/lib/contracts/machine-asset-api.ts`，服务 `machine-asset-upload-service.ts`，防内网地址的下载器 `src/lib/upload/public-url-fetch.ts`，接口 `/api/machine/assets`，文档 `docs/machine-asset-api.md` |
+| 提交确认未知的对账（余额差判定 + 同键重投，开关见上表；提交前采样余额、超时的行记下当时发出去的套餐与点数；视频提交的确认上限 11-30 起是 90 秒，机器开拍驱动器至少留 150 秒才开始派发；机器任务开着对账时 `failed`+`SUBMISSION_ACK_UNKNOWN` 的回调先压到窗口过了才发） | 编排 `reconcileAckUnknownSubmissions`（`ack-reconcile-service.ts`）、纯规则 `ack-reconcile-policy.ts`、改任务行的几步 `claimAckUnknownForSameKeyResubmit` / `resubmitClaimedAckUnknownJob` / `rejectAckUnknownByBalanceVerdict`（`video-service.ts`，重建请求 `rebuildFirstDispatchSegmentOptions` 与首派共用 `firstDispatchSegmentOptions`）、采样 `provider-balance-sample-service.ts`；排查 `scripts/ops/inspect-machine-task.ts`；日志搜 `[ack-reconcile]`。坑：拿 `providerPlanId` 为空的旧行（11-30 之前失败的）不重投——拼不出同一份请求体 |
 | 只重新合成（换字幕 / BGM / 落款，不扣额度） | `src/lib/video-generation/restitch-patch.ts`、`stitch-service` 的 `prepareRestitch` / `commitRestitch` |
 
 供应商现状（2026-11-17）：生产只留 Shuyu（出图、出片）、OpenAI（写镜头脚本、出方案这类文字与看图的调用；开关打开时另做字幕的语音识别）两把付费密钥。

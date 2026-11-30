@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { machineAuthFailure } from "@/lib/machine-auth";
 import { startSchedulerHeartbeat } from "@/lib/scheduler-heartbeat";
 import { pollRunningJobs } from "@/lib/services/video-service";
+import { reconcileAckUnknownSubmissions } from "@/lib/services/ack-reconcile-service";
 import { sweepStuckTasks } from "@/lib/services/sweep-service";
 import { pollPendingStoryboardRuns } from "@/lib/video-generation/storyboard-service";
 import { sendOpsAlert } from "@/lib/services/ops-alert-service";
@@ -18,16 +19,21 @@ import { sendOpsAlert } from "@/lib/services/ops-alert-service";
  *
  * 2026-11-16：成片画面质检整套删除，这里不再跑交付后补检与成片级复检（两者在开关关着时本来就是空转）。
  * 同日收尾：产品图任务与图文帖配图的轮询也删了（两个页面已删，生产库里没有在途任务），这里只剩出片、故事板、清扫。
+ * 2026-11-30：与出片、故事板并排再跑一件「提交确认未知的对账」（ack-reconcile-service.ts，开关 SUBMIT_ACK_RECONCILE）；
+ * 它出错只记 degraded，不拖垮整轮。同键重投最长等 90 秒，所以只在本轮前 ACK_RECONCILE_DEADLINE_MS 内开始。
  */
 export const maxDuration = 300;
 /** 单轮耗时告警线：离 maxDuration 还有 60 秒余量 */
 export const CRON_OVERRUN_ALERT_MS = 240_000;
+/** 对账的同键重投只在本轮开始后这么久之内开始（重投最长约 2 分钟，之后还要跑清扫） */
+export const ACK_RECONCILE_DEADLINE_MS = 200_000;
 
 interface PollVideosDependencies {
   machineAuthFailure: typeof machineAuthFailure;
   startSchedulerHeartbeat: typeof startSchedulerHeartbeat;
   pollRunningJobs: typeof pollRunningJobs;
   pollPendingStoryboardRuns: typeof pollPendingStoryboardRuns;
+  reconcileAckUnknownSubmissions: typeof reconcileAckUnknownSubmissions;
   sweepStuckTasks: typeof sweepStuckTasks;
   sendOpsAlert: typeof sendOpsAlert;
   nowMs: () => number;
@@ -38,6 +44,7 @@ const defaultDependencies: PollVideosDependencies = {
   startSchedulerHeartbeat,
   pollRunningJobs,
   pollPendingStoryboardRuns,
+  reconcileAckUnknownSubmissions,
   sweepStuckTasks,
   sendOpsAlert,
   nowMs: () => Date.now(),
@@ -56,13 +63,15 @@ export function createPollVideosHandler(
     if (authFailure) return authFailure;
     const heartbeat = dependencies.startSchedulerHeartbeat("poll-videos");
     const startedAtMs = dependencies.nowMs();
-    const [videoResult, storyboardResult] = await Promise.allSettled([
+    const [videoResult, storyboardResult, ackResult] = await Promise.allSettled([
       dependencies.pollRunningJobs(30),
       dependencies.pollPendingStoryboardRuns(20),
+      dependencies.reconcileAckUnknownSubmissions({ deadlineMs: startedAtMs + ACK_RECONCILE_DEADLINE_MS }),
     ] as const);
     const [sweepResult] = await Promise.allSettled([dependencies.sweepStuckTasks()]);
 
     const storyboardFailed = storyboardResult.status === "rejected";
+    const ackReconcileFailed = ackResult.status === "rejected";
     const sweepFailed = sweepResult.status === "rejected";
     const elapsedMs = dependencies.nowMs() - startedAtMs;
     if (elapsedMs >= CRON_OVERRUN_ALERT_MS) {
@@ -81,6 +90,9 @@ export function createPollVideosHandler(
     }
     if (sweepFailed) {
       console.warn("[cron/poll-videos] sweep failed:", errorMessage(sweepResult));
+    }
+    if (ackReconcileFailed) {
+      console.warn("[cron/poll-videos] ack reconcile failed:", errorMessage(ackResult));
     }
 
     if (videoResult.status === "rejected") {
@@ -101,7 +113,7 @@ export function createPollVideosHandler(
       );
     }
 
-    const degraded = storyboardFailed || sweepFailed;
+    const degraded = storyboardFailed || sweepFailed || ackReconcileFailed;
     const heartbeatEvent = heartbeat.finish(degraded ? "degraded" : "ok", {
       polled: videoResult.value.polled,
       storyboardPolled: storyboardResult.status === "fulfilled" ? storyboardResult.value : 0,
@@ -111,6 +123,8 @@ export function createPollVideosHandler(
       ...videoResult.value,
       storyboardError: storyboardFailed ? errorMessage(storyboardResult) : null,
       sweep: sweepResult.status === "fulfilled" ? sweepResult.value : null,
+      ackReconcile: ackResult.status === "fulfilled" ? ackResult.value : null,
+      ackReconcileError: ackReconcileFailed ? errorMessage(ackResult) : null,
       elapsedMs,
       degraded,
       heartbeat: heartbeatEvent,

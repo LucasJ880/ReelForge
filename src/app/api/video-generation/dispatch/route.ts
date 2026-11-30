@@ -6,6 +6,10 @@ import {
 } from "@/lib/api/customer-video-dispatch";
 import { executeVideoDispatch } from "@/lib/services/video-dispatch-runner";
 
+/// 派发要在请求里等供应商确认受理（上限 90 秒，见 SHUYU_VIDEO_SUBMIT_TIMEOUT_MS）。项目没开 Fluid Compute 时
+/// 平台缺省时限只有 10–15 秒、提交会被半路掐断（落成「确认未知」）；显式给满 300 秒，与 cron 路由一致
+export const maxDuration = 300;
+
 function dispatchErrorResponse(
   status: number,
   error: CustomerVideoDispatchErrorInput,

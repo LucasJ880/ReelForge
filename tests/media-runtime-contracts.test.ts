@@ -207,6 +207,10 @@ test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上
       seen.push("storyboards");
       return 0 as never;
     },
+    reconcileAckUnknownSubmissions: async () => {
+      seen.push("ack-reconcile");
+      return {} as never;
+    },
     sweepStuckTasks: async () => {
       seen.push("sweep");
       return {} as never;
@@ -218,7 +222,7 @@ test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上
     }),
   );
   assert.equal(response.status, 200);
-  assert.deepEqual(seen, ["poll", "storyboards", "sweep"]);
+  assert.deepEqual(seen, ["poll", "storyboards", "ack-reconcile", "sweep"]);
   const body = (await response.json()) as Record<string, unknown>;
   for (const gone of ["frameQa", "finalFrameQa", "finalFrameQaError", "frameQaRecheck", "frameQaRecheckError"]) {
     assert.equal(gone in body, false, gone);

@@ -201,7 +201,7 @@ test("创作页：落款默认不带、预填只取自己工作区的品牌包�
   assert.match(studio, /if \(signoffEnabled && !signoffBrand\.trim\(\)\) return copy\.signoffRequired;/);
   assert.match(studio, /data-testid="streamlined-signoff"/);
   /// 派发时落库的是服务端按请求重建的方案（不是客户端传来的那份）
-  const dispatch = await readFile("src/app/api/video-generation/dispatch/route.ts", "utf8");
+  const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.match(dispatch, /videoGenerationPlan: plan as unknown as object,/);
 });
 

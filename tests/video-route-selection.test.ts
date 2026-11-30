@@ -66,7 +66,7 @@ test("customer routing is Shuyu-only outside mock mode, whatever VIDEO_PROVIDER 
 
 test("dispatch refuses on any runtime readiness failure: there is no other route to stand in", async () => {
   const [dispatch, selection] = await Promise.all([
-    readFile("src/app/api/video-generation/dispatch/route.ts", "utf8"),
+    readFile("src/lib/services/video-dispatch-runner.ts", "utf8"),
     readFile("src/lib/video-generation/video-route-selection.ts", "utf8"),
   ]);
   for (const source of [dispatch, selection]) {

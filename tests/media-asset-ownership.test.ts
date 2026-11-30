@@ -151,7 +151,7 @@ test("batch image resolution rejects owned non-image media", async () => {
 
 test("creation routes resolve ownership before quota, persistence, or provider work", async () => {
   const [ dispatchRoute] = await Promise.all([
-    readFile("src/app/api/video-generation/dispatch/route.ts", "utf8"),
+    readFile("src/lib/services/video-dispatch-runner.ts", "utf8"),
   ]);
 
   const dispatchResolve = dispatchRoute.indexOf("await resolveOwnedCreationRequest");

@@ -53,10 +53,17 @@ export function isQuotaEnforced(): boolean {
 }
 
 export function isQuotaExemptSession(session: Session): boolean {
-  const userType = session.user.userType;
+  return isQuotaExemptPrincipal(session.user);
+}
+
+/** 会话与机器入口共用的豁免口径：内部运营 / 超管不计额度。 */
+export function isQuotaExemptPrincipal(principal: {
+  userType?: string | null;
+  role?: string | null;
+}): boolean {
+  const userType = principal.userType;
   if (userType === "OPERATOR" || userType === "SUPER_ADMIN") return true;
-  const role = session.user.role;
-  if (role === "SUPER_ADMIN") return true;
+  if (principal.role === "SUPER_ADMIN") return true;
   return false;
 }
 
@@ -220,6 +227,20 @@ export async function assertQuotaForSession(
     amount,
     metadata,
   });
+}
+
+/**
+ * 没有会话的入口（机器令牌绑定的账号）按库里的身份扣额度：豁免与强制规则与
+ * assertQuotaForSession 完全一样，只是 userType / role 由调用方从库里读出来传入。
+ */
+export async function assertQuotaForUser(
+  principal: { id: string; userType?: string | null; role?: string | null },
+  resource: UsageResource,
+  amount = 1,
+  metadata?: Record<string, unknown>,
+): Promise<void> {
+  if (isQuotaExemptPrincipal(principal)) return;
+  await consumeUsage({ userId: principal.id, resource, amount, metadata });
 }
 
 /** 一次请求扣多种资源（如 dispatch = 1 次视频 + N 个 Seedance 段） */

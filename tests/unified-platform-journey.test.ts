@@ -37,7 +37,7 @@ test("Phase1 unified journey：各一级区页面与批次/成品详情均存在
 test("Phase1 unified journey：创作使用 account-neutral platform 请求并回统一成品库", async () => {
   const page = await readFile("src/app/(platform)/app/create/page.tsx", "utf8");
   const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  const dispatch = await readFile("src/app/api/video-generation/dispatch/route.ts", "utf8");
+  const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.match(page, /StreamlinedVideoStudio/);
   assert.match(studio, /userType:\s*"platform"/);
   assert.match(studio, /router\.push\(payload\.nextUrl \?\? "\/app\/library"\)/);

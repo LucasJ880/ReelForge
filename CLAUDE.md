@@ -6,8 +6,8 @@
 
 ## 1. 找代码：先查索引，别扫 repo
 
-约 420 个 src 文件、59 个 API route、29 个 npm scripts（2026-11-17 锁定导演线路之后的实数：src 下 418 个文件 / 415 个 .ts·tsx，
-`src/app/api` 下 59 个 `route.ts`，package.json 29 个 scripts；11-16 瘦身前是 608 / 109 / 71）。全 repo grep 是本项目最大的 token 漏斗。
+约 430 个 src 文件、62 个 API route、29 个 npm scripts（2026-11-17 锁定导演线路之后的实数：src 下 418 个文件 / 415 个 .ts·tsx，
+`src/app/api` 下 59 个 `route.ts`，package.json 29 个 scripts；11-30 机器开拍 / 上传素材加 3 个，现为 62 个；11-16 瘦身前是 608 / 109 / 71）。全 repo grep 是本项目最大的 token 漏斗。
 
 ```bash
 npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + 阅读顺序
@@ -67,6 +67,9 @@ npm run context:find -- "..."
 | `CAPTION_SPEECH_ALIGN=on` | 关 | 合成时把 AI 段人声交给 OpenAI `whisper-1` 识别，字幕跟着人声走。要求这把 `OPENAI_API_KEY` 有 whisper-1 权限（11-10 实查没有，需在 OpenAI 项目里开通）；识别不到就照旧按字数摊，不影响出片 |
 | `OPS_ALERT_WEBHOOK_URL` | 未配 | 运维告警的群机器人地址；没配只进日志（`[ops-alert]`） |
 | `PROGRESS_SEGMENT_EXPECTED_MIN` | 10 | 进度条估算用的出片典型分钟数（实测中位数） |
+| `MACHINE_VIDEO_AUTO_START_WEEKLY_LIMIT` | 未配 = 关 | 机器视频任务的「机器开拍」（`autoStart`）每个绑定账号每周（UTC ISO 周）上限；未配 / 0 / 非法 = 不开放（403） |
+| `MACHINE_VIDEO_CALLBACK_URL` / `MACHINE_VIDEO_CALLBACK_SECRET` | 未配 = 不发 | 机器开拍任务到终态时的签名回调（https；密钥 ≥16 位且不同于 `CRON_SECRET` / `MACHINE_VIDEO_API_TOKEN`）；任一项不合格就不发 |
+| `MACHINE_ASSET_UPLOAD_RATE_LIMIT_PER_HOUR` | 60 | 机器上传素材（`POST /api/machine/assets`）每个绑定账号每小时新上传的上限 |
 
 | 功能 | 从哪看起 |
 |---|---|
@@ -90,6 +93,8 @@ npm run context:find -- "..."
 | 开场画面两张里挑一张（11-17 起：新建的故事板同一份提示词出两张候选，商家选一张开拍；任一张画好就能选、不用等另一张，另一张失败也不算这一轮失败。确认时没选的那张退出当前帧、张数改回 1，之后和只出一张的轮次完全一样。接口建的自动批准轮次只出一张。一张约 48 点） | `DIRECTOR_OPENING_CANDIDATES`、`directorOpeningCandidateCount`（`director-line.ts`，张数存在脚本记录的 `openingCandidates` 里，没加列）；`storyboard-service.ts` 的 `expectedStoryboardFrameCount`、`advanceRun`、`approveOpeningCandidate`；面板 `storyboard-workflow-panel.tsx`（`opening-candidate`）；选中的可能是第 2 张（序号 1），别按序号 0 去找开场画面 |
 | 风格卡（创作页「创意模板」：21 种分五组——带货 / 种草 / 质感 / 剧情 / 场景，分类参照 Shuyu 创作台公开的预设清单；「自动匹配」= 由导演写手按商品定。每种 = 片种 + 一段交给写手的拍法要求，可以自己定开场；线上、新人向导（只摆 6 种）、命令行 `draft --style` 用同一张表。真机出过片的有电商快销、探厂、情绪种草，以及 11-18 用口水巾线上线下各出一条的痛点解决、开箱上手、真实测评、一天陪伴、质感特写；其余只试写过脚本） | `DIRECTOR_STYLES`（`director-line-policy.ts`）；加一种风格在这里加一行，再回 skill `aivora-director` 的「风格卡」表补一行 |
 | 右上角 Logo（创作页可选；透明的白色图形角标，全程挂着；图取自己默认品牌包的 Logo） | 快照里的 `cornerLogo` 开关；`stitch-composer.ts` 的 `resolveCornerLogoUrl`、`stitch-service.ts` 的 `overlayCornerLogo`；版式 `cornerLogoGeometry` / `cornerLogoFilter`（`director-plan.ts`，透明底 PNG 按透明度取形状，白底线稿按深浅） |
+| 机器开拍（机器视频任务带 `autoStart: true`：系统自己建故事板（AUTO 批准、一张开场画面）并派发，按周限量，可签名回调，可取消；独立新表 `MachineVideoAutomation`，迁移 `20261130120000_machine_video_automation`） | 文档 `docs/machine-video-api.md`；驱动器与取消 `machine-video-automation-service.ts`，定时任务 `/api/cron/machine-video-auto`；派发核心从路由搬到 `video-dispatch-runner.ts` 的 `executeVideoDispatch`（创作台与机器开拍共用）；请求体 `machine-dispatch-request.ts`；回调签名 `src/lib/machine-video-callback.ts`；日志搜 `[machine-auto]` |
+| 机器上传素材（机器凭证把一张图片传进绑定账号的素材库：给链接由服务端下载，或 multipart 直接传（≤4.5MB）；只收图片，沿用大小 / 文件签名 / 上传额度检查；幂等登记在独立新表 `MachineAssetUpload`） | 契约 `src/lib/contracts/machine-asset-api.ts`，服务 `machine-asset-upload-service.ts`，防内网地址的下载器 `src/lib/upload/public-url-fetch.ts`，接口 `/api/machine/assets`，文档 `docs/machine-asset-api.md` |
 | 只重新合成（换字幕 / BGM / 落款，不扣额度） | `src/lib/video-generation/restitch-patch.ts`、`stitch-service` 的 `prepareRestitch` / `commitRestitch` |
 
 供应商现状（2026-11-17）：生产只留 Shuyu（出图、出片）、OpenAI（写镜头脚本、出方案这类文字与看图的调用；开关打开时另做字幕的语音识别）两把付费密钥。

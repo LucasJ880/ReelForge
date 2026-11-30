@@ -743,6 +743,6 @@ test("所有故事板 run 状态写入都是带源状态的 updateMany（静态�
   assert.doesNotMatch(service, /storyboardRun\.update\(/, "no unconditional run update may overwrite CANCELLED");
   assert.doesNotMatch(service, /status: \{ not: StoryboardRunStatus\.FAILED \}/);
   // 视频派发入口对故事板的预留 / 挂载同样只认 APPROVED 源状态。
-  const dispatch = await readFile("src/app/api/video-generation/dispatch/route.ts", "utf8");
+  const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.doesNotMatch(dispatch, /storyboardRun\.update\(/);
 });

@@ -38,7 +38,7 @@ test("the storyboard collection route exposes an owner-scoped resume entry point
 
 test("video dispatch requires an approved storyboard before provider submission", async () => {
   const route = await readFile(
-    new URL("../src/app/api/video-generation/dispatch/route.ts", import.meta.url),
+    new URL("../src/lib/services/video-dispatch-runner.ts", import.meta.url),
     "utf8",
   );
   const service = await readFile(
@@ -162,7 +162,7 @@ test("voiceoverScript（2026-10-29）：trim 后传给 service，只作镜头卡
 
 test("统一创作路由（/plan、/dispatch）的 userAssignedRole=person 受同一个开关控制（静态接线）", async () => {
   const [ dispatch] = await Promise.all([
-    readFile(new URL("../src/app/api/video-generation/dispatch/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/services/video-dispatch-runner.ts", import.meta.url), "utf8"),
   ]);
   for (const source of [ dispatch]) {
     assert.match(source, /hasPersonTaggedAttachment\(/);

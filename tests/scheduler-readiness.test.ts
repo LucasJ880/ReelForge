@@ -14,6 +14,8 @@ test("RF-005 config：Vercel Pro 每分钟覆盖 batch、poll+sweep、stitch dis
   assert.deepEqual(config.crons, [
     { path: "/api/cron/poll-videos", schedule: "* * * * *" },
     { path: "/api/cron/stitch-dispatch", schedule: "* * * * *" },
+    /// 2026-11-30 机器开拍：推进 autoStart 任务（建故事板 → 派发）并发完成回调
+    { path: "/api/cron/machine-video-auto", schedule: "* * * * *" },
     /// round 1025 · 2.6：能力探测此前从未被调度（生产 9 行、最近一次在 30–90 天前），
     /// Shuyu 接口漂移只能在事故后发现。每小时一次。C4 起同一轮探全部能力：
     /// 绝大多数是免费端点；只有 OpenAI 文本 1 token（每小时）与 TTS 1 个字符（每 24 小时）计费，可忽略。
@@ -25,6 +27,12 @@ test("RF-005 config：Vercel Pro 每分钟覆盖 batch、poll+sweep、stitch dis
   );
   assert.match(probeRoute, /export async function GET/, "Vercel Cron 只发 GET");
   assert.match(probeRoute, /machineAuthFailure\(req\)/);
+  const machineAutoRoute = await readFile(
+    path.join(ROOT, "src/app/api/cron/machine-video-auto/route.ts"),
+    "utf8",
+  );
+  assert.match(machineAutoRoute, /export async function GET/, "Vercel Cron 只发 GET");
+  assert.match(machineAutoRoute, /machineAuthFailure\(req\)/);
 
   const pollRoute = await readFile(
     path.join(ROOT, "src/app/api/cron/poll-videos/route.ts"),

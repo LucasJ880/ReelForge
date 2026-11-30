@@ -61,7 +61,7 @@ test("能力闸（服务）：native 放行，非 native 在线路这一关就�
 });
 
 test("dispatch：能力闸在幂等登记、扣额与供应商提交之前，返回契约内 422 VALIDATION_FAILED", () => {
-  const source = readFileSync("src/app/api/video-generation/dispatch/route.ts", "utf8");
+  const source = readFileSync("src/lib/services/video-dispatch-runner.ts", "utf8");
   const gate = source.indexOf("evaluateVoiceoverDrive({ voiceover, routeSnapshot: videoRouteSnapshot })");
   assert.ok(gate > 0);
   for (const later of ["claimVideoDispatchRequest({", "assertQuotaBatchForSession(", "dispatchVideoForBrief("]) {

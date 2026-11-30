@@ -374,7 +374,7 @@ test("接线：故事板、派发、合成三处都读脚本", () => {
   assert.doesNotMatch(storyboard, /designStoryboardShotCards|renderStoryInEnglish/);
   assert.match(storyboard, /export function expectedStoryboardFrameCount/);
   assert.doesNotMatch(storyboard, /refs\.length !== storyboardFrameCountForDuration/, "判出齐要用 expectedStoryboardFrameCount");
-  const dispatch = readFileSync("src/app/api/video-generation/dispatch/route.ts", "utf8");
+  const dispatch = readFileSync("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.match(dispatch, /director: \{ job: directorScript\.job \}/);
   /// 没有镜头脚本的故事板（下线前的老版本）不再出片
   assert.match(dispatch, /if \(!directorScript\) \{\s*return dispatchErrorResponse\(422/);

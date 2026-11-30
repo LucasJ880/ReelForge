@@ -35,6 +35,8 @@ import {
   readMachineVideoTask,
 } from "@/lib/services/machine-video-task-service";
 import { MACHINE_AUTO_STORYBOARD_FAILED } from "@/lib/services/machine-video-task-status";
+import { SHUYU_VIDEO_SUBMIT_TIMEOUT_MS } from "@/lib/providers/shuyu";
+import { ackReconcileMayChangeBrief } from "@/lib/services/ack-reconcile-service";
 import { releaseRateLimit } from "@/lib/services/rate-limit-service";
 import { cancelUnifiedOrderForUser } from "@/lib/services/single-video-cancel-service";
 import { executeVideoDispatch } from "@/lib/services/video-dispatch-runner";
@@ -71,7 +73,9 @@ const DISPATCH_BACKOFF_MINUTES = [1, 3, 10, 30, 60];
 const STORYBOARD_WAIT_MS = 30_000;
 /// 写镜头脚本最长约 200 秒：剩余时间不够就这一轮不开始新的故事板
 const STORYBOARD_MIN_REMAINING_MS = 230_000;
-const DISPATCH_MIN_REMAINING_MS = 60_000;
+/// 派发里最慢的一步是向供应商提交（确认上限 SHUYU_VIDEO_SUBMIT_TIMEOUT_MS = 90 秒）：剩余时间至少要够它再加一分钟
+/// （查价目 / 余额、写库、同键重投的退避）。11-30 第一条真机任务就是在提交那一步被 45 秒的上限掐断的
+export const DISPATCH_MIN_REMAINING_MS = SHUYU_VIDEO_SUBMIT_TIMEOUT_MS + 60_000;
 const CALLBACK_MIN_REMAINING_MS = 15_000;
 /// 租约：比单步最长耗时长一些；进程中途死掉，过期后下一轮接手（幂等键保证不重复提交）
 const STORYBOARD_LEASE_MS = 6 * 60_000;
@@ -157,6 +161,8 @@ export interface MachineAutomationDeps {
   readView(userId: string, taskId: string): Promise<MachineVideoTaskView | null>;
   callbackConfig(): MachineCallbackConfig | null;
   deliverCallback(input: { config: MachineCallbackConfig; payload: MachineCallbackPayload; now: Date }): Promise<MachineCallbackDeliveryResult>;
+  /// 提交确认未知的对账（开关 balance / on）在窗口内还可能改这条视频的结果；不带 = 永不等
+  ackReconcileMayChange?(briefId: string, now: Date): Promise<boolean>;
 }
 
 export interface MachineAutomationTickResult {
@@ -616,6 +622,22 @@ async function advanceCallback(
     return;
   }
   const payload = buildMachineCallbackPayload(view, now);
+  /// 提交确认未知：开关打开时对账可能在 30 分钟内把它变回「生成中」或「可重试的失败」——先别把 failed 发出去。
+  /// 已经发出去的回调不追发（首个终态规则不变）：之后变成可交付，接收方要靠轮询查询接口拿到。
+  if (
+    payload?.status === "failed" &&
+    payload.failure?.code === "SUBMISSION_ACK_UNKNOWN" &&
+    view.briefId &&
+    deps.ackReconcileMayChange &&
+    (await deps.ackReconcileMayChange(view.briefId, now).catch(() => false))
+  ) {
+    await deps.update(row.id, row.state, {
+      callbackNextAt: new Date(now.getTime() + MACHINE_CALLBACK_WATCH_INTERVAL_MS),
+      leaseUntil: null,
+    });
+    console.log(`${LOG} task ${row.taskId}: callback deferred (submission acknowledgement still reconciling)`);
+    return;
+  }
   if (!payload) {
     /// 还没到终态（视频在生成 / 合成）：过一会儿再看；太久了就不再盯
     const tooOld = now.getTime() - row.createdAt.getTime() > MACHINE_CALLBACK_WATCH_MAX_AGE_MS;
@@ -910,6 +932,7 @@ const prismaDeps: MachineAutomationDeps = {
   readView: readMachineVideoTask,
   callbackConfig: () => readMachineCallbackConfig(),
   deliverCallback: (input) => deliverMachineCallback(input),
+  ackReconcileMayChange: (briefId, now) => ackReconcileMayChangeBrief(briefId, now),
 };
 
 const prismaCancelDeps: MachineCancelDeps = {

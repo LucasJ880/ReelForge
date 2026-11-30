@@ -68,6 +68,12 @@ export class ProviderSubmissionError extends Error {
   readonly httpStatus?: number;
   readonly code?: string;
   readonly retryable: boolean;
+  /**
+   * 失败的那次提交实际发出去的套餐与点数（适配器填；只在确认未知时有意义）。
+   * 失败行把它记下来，之后同键对账才能重建出逐字节相同的请求体、按它算预期扣点。
+   */
+  attemptedPlanId?: string;
+  attemptedUnitPoints?: number;
 
   constructor(message: string, options: ProviderSubmissionErrorOptions) {
     super(message, { cause: options.cause });

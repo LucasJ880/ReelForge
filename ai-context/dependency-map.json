@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T16:13:25.114Z",
+  "generatedAt": "2026-11-30T18:48:05.025Z",
   "entries": [
     {
       "file": ".claude/skills/impeccable/reference/optimize.md",
@@ -1726,6 +1726,16 @@
       "externalImports": []
     },
     {
+      "file": "scripts/ops/inspect-machine-task.ts",
+      "imports": [
+        "@prisma/client"
+      ],
+      "localImports": [],
+      "externalImports": [
+        "@prisma/client"
+      ]
+    },
+    {
       "file": "scripts/ops/reburn-final-video-captions.ts",
       "imports": [
         "node:fs",
@@ -2983,6 +2993,7 @@
         "@/lib/machine-auth",
         "@/lib/scheduler-heartbeat",
         "@/lib/services/video-service",
+        "@/lib/services/ack-reconcile-service",
         "@/lib/services/sweep-service",
         "@/lib/video-generation/storyboard-service",
         "@/lib/services/ops-alert-service"
@@ -2991,6 +3002,7 @@
         "@/lib/machine-auth",
         "@/lib/scheduler-heartbeat",
         "@/lib/services/video-service",
+        "@/lib/services/ack-reconcile-service",
         "@/lib/services/sweep-service",
         "@/lib/video-generation/storyboard-service",
         "@/lib/services/ops-alert-service"
@@ -6657,6 +6669,33 @@
       ]
     },
     {
+      "file": "src/lib/services/ack-reconcile-service.ts",
+      "imports": [
+        "@prisma/client",
+        "@/lib/db",
+        "@/lib/providers/shuyu",
+        "@/lib/video-generation/ack-reconcile-policy",
+        "@/lib/video-generation/video-route-cost",
+        "./provider-balance-sample-service",
+        "./single-video-cancel-service",
+        "./video-service",
+        "./ops-alert-service"
+      ],
+      "localImports": [
+        "@/lib/db",
+        "@/lib/providers/shuyu",
+        "@/lib/video-generation/ack-reconcile-policy",
+        "@/lib/video-generation/video-route-cost",
+        "./provider-balance-sample-service",
+        "./single-video-cancel-service",
+        "./video-service",
+        "./ops-alert-service"
+      ],
+      "externalImports": [
+        "@prisma/client"
+      ]
+    },
+    {
       "file": "src/lib/services/ai-usage-log-service.ts",
       "imports": [
         "@prisma/client",
@@ -6943,6 +6982,8 @@
         "@/lib/machine-video-callback",
         "@/lib/services/machine-video-task-service",
         "@/lib/services/machine-video-task-status",
+        "@/lib/providers/shuyu",
+        "@/lib/services/ack-reconcile-service",
         "@/lib/services/rate-limit-service",
         "@/lib/services/single-video-cancel-service",
         "@/lib/services/video-dispatch-runner",
@@ -6959,6 +7000,8 @@
         "@/lib/machine-video-callback",
         "@/lib/services/machine-video-task-service",
         "@/lib/services/machine-video-task-status",
+        "@/lib/providers/shuyu",
+        "@/lib/services/ack-reconcile-service",
         "@/lib/services/rate-limit-service",
         "@/lib/services/single-video-cancel-service",
         "@/lib/services/video-dispatch-runner",
@@ -7166,6 +7209,23 @@
         "@/lib/db",
         "@/lib/contracts/product-profile",
         "@/lib/services/create-retry-prefill-service"
+      ],
+      "externalImports": [
+        "@prisma/client"
+      ]
+    },
+    {
+      "file": "src/lib/services/provider-balance-sample-service.ts",
+      "imports": [
+        "@prisma/client",
+        "@/lib/db",
+        "@/lib/providers/shuyu",
+        "@/lib/video-generation/ack-reconcile-policy"
+      ],
+      "localImports": [
+        "@/lib/db",
+        "@/lib/providers/shuyu",
+        "@/lib/video-generation/ack-reconcile-policy"
       ],
       "externalImports": [
         "@prisma/client"
@@ -7595,6 +7655,8 @@
         "./quota-service",
         "./quota-refund-service",
         "@/lib/video-generation/director-line",
+        "@/lib/video-generation/ack-reconcile-policy",
+        "./provider-balance-sample-service",
         "@/lib/video-generation/storyboard-service",
         "@/lib/video-generation/storyboard-beats",
         "./ops-alert-service",
@@ -7621,6 +7683,8 @@
         "./quota-service",
         "./quota-refund-service",
         "@/lib/video-generation/director-line",
+        "@/lib/video-generation/ack-reconcile-policy",
+        "./provider-balance-sample-service",
         "@/lib/video-generation/storyboard-service",
         "@/lib/video-generation/storyboard-beats",
         "./ops-alert-service",
@@ -7775,6 +7839,16 @@
       "externalImports": [
         "zod"
       ]
+    },
+    {
+      "file": "src/lib/video-generation/ack-reconcile-policy.ts",
+      "imports": [
+        "./providers/submission-error"
+      ],
+      "localImports": [
+        "./providers/submission-error"
+      ],
+      "externalImports": []
     },
     {
       "file": "src/lib/video-generation/assembly-executor.ts",
@@ -13509,6 +13583,72 @@
         "node:assert/strict",
         "node:fs/promises",
         "node:test"
+      ]
+    },
+    {
+      "file": "tests/submit-ack-reconcile-video-service.test.ts",
+      "imports": [
+        "node:assert/strict",
+        "node:test",
+        "../src/lib/db",
+        "../src/lib/services/video-service",
+        "../src/lib/video-generation/video-route-registry",
+        "../src/lib/video-generation/shuyu-runtime",
+        "../src/lib/providers/shuyu",
+        "../src/lib/video-generation/providers/submission-error",
+        "../src/lib/api/customer-generation-error",
+        "../src/lib/video-generation/ack-reconcile-policy"
+      ],
+      "localImports": [
+        "../src/lib/db",
+        "../src/lib/services/video-service",
+        "../src/lib/video-generation/video-route-registry",
+        "../src/lib/video-generation/shuyu-runtime",
+        "../src/lib/providers/shuyu",
+        "../src/lib/video-generation/providers/submission-error",
+        "../src/lib/api/customer-generation-error",
+        "../src/lib/video-generation/ack-reconcile-policy"
+      ],
+      "externalImports": [
+        "node:assert/strict",
+        "node:test"
+      ]
+    },
+    {
+      "file": "tests/submit-ack-reconcile.test.ts",
+      "imports": [
+        "node:assert/strict",
+        "node:fs",
+        "node:test",
+        "next-auth",
+        "../src/lib/video-generation/ack-reconcile-policy",
+        "../src/lib/video-generation/providers/submission-error",
+        "../src/lib/services/ack-reconcile-service",
+        "../src/lib/services/provider-balance-sample-service",
+        "../src/lib/services/video-service",
+        "../src/lib/providers/shuyu",
+        "../src/lib/services/machine-video-automation-service",
+        "../src/lib/services/machine-video-task-status",
+        "../src/lib/contracts/machine-video-api",
+        "@prisma/client"
+      ],
+      "localImports": [
+        "../src/lib/video-generation/ack-reconcile-policy",
+        "../src/lib/video-generation/providers/submission-error",
+        "../src/lib/services/ack-reconcile-service",
+        "../src/lib/services/provider-balance-sample-service",
+        "../src/lib/services/video-service",
+        "../src/lib/providers/shuyu",
+        "../src/lib/services/machine-video-automation-service",
+        "../src/lib/services/machine-video-task-status",
+        "../src/lib/contracts/machine-video-api"
+      ],
+      "externalImports": [
+        "node:assert/strict",
+        "node:fs",
+        "node:test",
+        "next-auth",
+        "@prisma/client"
       ]
     },
     {

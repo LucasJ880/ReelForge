@@ -2605,3 +2605,25 @@ model MachineAssetUpload {
 
   @@unique([userId, idempotencyKey])
 }
+
+/// 供应商账户余额采样（2026-11-30）。Shuyu 只开放账户余额，没有逐任务扣费明细、也不能按幂等键查单：
+/// 提交前记一次（pre_submit），提交确认未知的任务对账时再记一次（reconcile，带判定），同键重投受理后再记一次
+/// （post_resubmit），用余额差判断那次超时的提交扣没扣点。独立新表、没有外键（表没建时采样只是空操作）。
+/// 同一任务同一种采样只有一行：(videoJobId, reason) 唯一，对账判定靠它做到只判一次。
+model ProviderBalanceSample {
+  id             String   @id @default(cuid())
+  provider       String
+  points         Int
+  takenAt        DateTime
+  /// pre_submit | reconcile | post_resubmit
+  reason         String
+  videoJobId     String?
+  /// reconcile 行：not_charged | charged | inconclusive；post_resubmit 行：charged_again 的 true / false / unknown
+  verdict        String?
+  deltaPoints    Int?
+  expectedPoints Int?
+  createdAt      DateTime @default(now())
+
+  @@unique([videoJobId, reason])
+  @@index([provider, takenAt])
+}

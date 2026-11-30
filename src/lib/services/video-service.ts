@@ -81,6 +81,8 @@ import {
   refundFailedSegmentRedo,
 } from "./quota-refund-service";
 import { directorVideoReferenceUrls, readStoredDirectorScript } from "@/lib/video-generation/director-line";
+import { classifyResubmitFailure } from "@/lib/video-generation/ack-reconcile-policy";
+import { samplePreSubmitBalance } from "./provider-balance-sample-service";
 import {
   requireApprovedStoryboardForBrief,
   requireApprovedStoryboardVideoInputsForBrief,
@@ -133,6 +135,26 @@ let statusFetcherOverride:
   | ((providerJobId: string) => Promise<DirectProviderStatus>)
   | null = null;
 let submitterOverride: DirectSubmitterOverride | null = null;
+/// 提交前余额采样的测试替身；null 时走真实采样（注入了 submitter 的测试里不采样，免得打真接口）
+let balanceSamplerOverride: ((videoJobId: string) => Promise<unknown>) | null = null;
+
+/**
+ * 提交前记一次供应商余额（只对现役的 Shuyu 线路 buddy；mock 不采）。供提交确认未知时按余额差判断扣没扣点。
+ * 永不抛、永不挡提交：采样服务自己吞掉一切错误（含表还没建），这里再兜一层。
+ */
+async function samplePreSubmitBalanceSafely(videoJobId: string, routeSnapshot: VideoRouteSnapshot): Promise<void> {
+  if (routeSnapshot.videoRouteSnapshot !== "buddy") return;
+  try {
+    if (balanceSamplerOverride) {
+      await balanceSamplerOverride(videoJobId);
+      return;
+    }
+    if (submitterOverride) return;
+    await samplePreSubmitBalance(videoJobId);
+  } catch {
+    /// 采样只是证据，丢了不影响出片
+  }
+}
 
 /// reconcileVideoJob 记「供应商自己回报失败」的 errorMessage 前缀；dispatch-breaker 与 batch-service 按同一个字面量读
 const PROVIDER_FAILED_ERROR_PREFIX = "[provider:failed]";
@@ -310,9 +332,14 @@ async function failDirectSubmission(args: {
   error: unknown;
   providerAcknowledged: boolean;
   providerId?: string;
+  /// 同键对账专用：这次的失败说明不了原来那次提交建没建单，一律按确认未知落（见 classifyResubmitFailure）
+  forceAcknowledgementUnknown?: boolean;
+  /// 同键对账专用：只在行仍是 RUNNING 时落（对账途中被取消的行不被改回 FAILED）
+  requireRunning?: boolean;
 }) {
   const failure = classifyDirectSubmissionError(args);
   const acknowledgementUnknown =
+    args.forceAcknowledgementUnknown === true ||
     failure.disposition === "acknowledgement_unknown";
   const userSafeError = acknowledgementUnknown
     ? "生成服务可能已接收任务，系统已暂停重试以避免重复计费。请联系管理员核对。"
@@ -322,13 +349,23 @@ async function failDirectSubmission(args: {
       id: args.jobId,
       submissionState: ProviderSubmissionState.SUBMITTING,
       providerRequestKey: args.providerRequestKey,
+      ...(args.requireRunning ? { status: VideoJobStatus.RUNNING } : {}),
     },
     data: {
       status: VideoJobStatus.FAILED,
       submissionState: acknowledgementUnknown
         ? ProviderSubmissionState.ACK_UNKNOWN
         : ProviderSubmissionState.REJECTED,
-      submissionErrorClass: `${failure.disposition}:${failure.stage}`,
+      submissionErrorClass: acknowledgementUnknown
+        ? `acknowledgement_unknown:${failure.stage}`
+        : `${failure.disposition}:${failure.stage}`,
+      /// 确认未知时记下这次实际发出去的套餐与点数（适配器填）：同键对账按它重建同一份请求体、按它算预期扣点
+      ...(acknowledgementUnknown && failure.attemptedPlanId
+        ? { providerPlanId: failure.attemptedPlanId }
+        : {}),
+      ...(acknowledgementUnknown && failure.attemptedUnitPoints !== undefined
+        ? { providerUnitPoints: failure.attemptedUnitPoints }
+        : {}),
       errorMessage: acknowledgementUnknown
         ? `[provider:ack_unknown] ${failure.message}`
         : `[provider:rejected] ${failure.message}`,
@@ -371,12 +408,15 @@ async function persistAcceptedSubmission(args: {
   /// CAS 条件不因此改变。
   providerPlanId?: string;
   providerUnitPoints?: number;
+  /// 同键对账专用：只在行仍是 RUNNING 时写（对账途中被取消的行不被救活）
+  requireRunning?: boolean;
 }) {
   const updated = await db.videoJob.updateMany({
     where: {
       id: args.jobId,
       submissionState: ProviderSubmissionState.SUBMITTING,
       providerRequestKey: args.providerRequestKey,
+      ...(args.requireRunning ? { status: VideoJobStatus.RUNNING } : {}),
     },
     data: {
       externalJobId: args.externalJobId,
@@ -640,9 +680,7 @@ export async function dispatchMultiSegmentGeneration(
   } catch (err) {
     throw new Error(`DirectorPlan 解析失败: ${(err as Error).message}`);
   }
-  /// 导演线路的口播、配乐、音效都由出片模型原生给（脚本里写了），所以一定要声音
-  const generateAudio =
-    postProductionSnapshot?.audio.voiceover.enabled === true || plan.directorLine != null;
+  const generateAudio = firstDispatchGenerateAudio(brief.videoGenerationPlan, plan);
 
   /// 幂等：已有同 brief 的多段 inflight job → reconcile 后返回
   const inflightExisting = await db.videoJob.findMany({
@@ -838,34 +876,21 @@ async function submitSegmentJob(params: {
     return existing;
   }
 
+  await samplePreSubmitBalanceSafely(job.id, routeSnapshot);
+
   let providerAcknowledged = false;
   try {
-    const hasRefs = (referenceImageUrls?.length ?? 0) > 0;
     const accepted = await submitVideoJob(
-      {
-        providerRequestKey,
-        prompt: segment.seedancePrompt,
-        durationSec: segment.durationSec,
+      firstDispatchSegmentOptions({
+        briefId,
         aspectRatio,
-        model: routeSnapshot.videoModelSnapshot,
+        segment,
+        segmentCount,
+        referenceImageUrls,
         generateAudio: generateAudio ?? false,
-        negativePrompt: segment.negativePrompt || undefined,
-        /// 有产品图 → Omni-Reference 模式（产品外观锚定）；无图 → 纯 T2V
-        referenceImages: hasRefs
-          ? referenceImageUrls?.map((url) => ({ url, role: "content" as const }))
-          : undefined,
-        referenceMode: hasRefs ? "reference" : undefined,
-        /// 质量对齐：显式要求 1080p（Seedance 2.0 默认更低档位）
-        resolution: "1080p",
-        mockHints: {
-          briefId,
-          segmentIndex: segment.segmentIndex,
-          segmentCount,
-          durationSec: segment.durationSec,
-          aspectRatio,
-          purpose: segment.role,
-        },
-      },
+        providerRequestKey,
+        model: routeSnapshot.videoModelSnapshot,
+      }),
       routeSnapshot,
     );
     providerAcknowledged = true;
@@ -900,6 +925,95 @@ async function submitSegmentJob(params: {
       providerId: routeSnapshot.videoRouteSnapshot,
     });
   }
+}
+
+/**
+ * 首派一段的供应商参数。submitSegmentJob 与「提交确认未知的同键对账」共用这一份：
+ * 对账必须重建出与首派逐字节相同的请求体（同一个 Idempotency-Key 配不同的请求体，供应商可能回 409）。
+ */
+export function firstDispatchSegmentOptions(args: {
+  briefId: string;
+  aspectRatio: string;
+  segment: SegmentPlan;
+  segmentCount: number;
+  /// 产品参考图（Omni-Reference 模式传给 Seedance，产品外观跨镜头一致），已按上限截好
+  referenceImageUrls?: string[];
+  generateAudio: boolean;
+  providerRequestKey: string;
+  model: string;
+}): CreateVideoJobOptions {
+  const { segment } = args;
+  const hasRefs = (args.referenceImageUrls?.length ?? 0) > 0;
+  return {
+    providerRequestKey: args.providerRequestKey,
+    prompt: segment.seedancePrompt,
+    durationSec: segment.durationSec,
+    aspectRatio: args.aspectRatio,
+    model: args.model,
+    generateAudio: args.generateAudio,
+    negativePrompt: segment.negativePrompt || undefined,
+    /// 有产品图 → Omni-Reference 模式（产品外观锚定）；无图 → 纯 T2V
+    referenceImages: hasRefs
+      ? args.referenceImageUrls?.map((url) => ({ url, role: "content" as const }))
+      : undefined,
+    referenceMode: hasRefs ? "reference" : undefined,
+    /// 质量对齐：显式要求 1080p（Seedance 2.0 默认更低档位）
+    resolution: "1080p",
+    mockHints: {
+      briefId: args.briefId,
+      segmentIndex: segment.segmentIndex,
+      segmentCount: args.segmentCount,
+      durationSec: segment.durationSec,
+      aspectRatio: args.aspectRatio,
+      purpose: segment.role,
+    },
+  };
+}
+
+/** 首派要不要声音：后期计划开了口播，或导演线路（口播、配乐、音效都由出片模型原生给，脚本里写了） */
+export function firstDispatchGenerateAudio(videoGenerationPlan: unknown, plan: DirectorPlan): boolean {
+  const rawPostProduction =
+    videoGenerationPlan && typeof videoGenerationPlan === "object" && !Array.isArray(videoGenerationPlan)
+      ? (videoGenerationPlan as Record<string, unknown>).postProduction
+      : null;
+  const parsed = postProductionPlanSchema.safeParse(rawPostProduction);
+  return (parsed.success && parsed.data.audio.voiceover.enabled === true) || plan.directorLine != null;
+}
+
+/**
+ * 按库里的 brief 重建某一段首派时的供应商参数（同键对账用）。与 dispatchMultiSegmentGeneration + submitSegmentJob
+ * 同一套推导：段计划按 segmentIndex 取、参考图按首派写回 directorPlan.referenceLayout 的上限截、声音开关同上；
+ * 另外钉住失败行记下的套餐（providerPlanId），供应商那边不会因为套餐冷却 / 换档拼出另一份请求体。
+ */
+export function rebuildFirstDispatchSegmentOptions(args: {
+  briefId: string;
+  brief: SegmentSubmitBrief;
+  segmentIndex: number;
+  providerRequestKey: string;
+  model: string;
+  providerPlanId: string;
+}): CreateVideoJobOptions {
+  if (!args.brief.directorPlan) throw new Error("Brief 缺少 DirectorPlan，无法重建首派参数");
+  const plan = parseDirectorPlan(args.brief.directorPlan);
+  const segment = plan.segmentPlan.find((s) => s.segmentIndex === args.segmentIndex);
+  if (!segment) throw new Error(`找不到 segmentIndex=${args.segmentIndex} 的段计划`);
+  const referenceImageUrls = (args.brief.referenceImageUrls ?? []).slice(
+    0,
+    segmentReferenceImageLimit(args.brief.directorPlan),
+  );
+  return {
+    ...firstDispatchSegmentOptions({
+      briefId: args.briefId,
+      aspectRatio: args.brief.aspectRatio,
+      segment,
+      segmentCount: plan.segmentPlan.length,
+      referenceImageUrls,
+      generateAudio: firstDispatchGenerateAudio(args.brief.videoGenerationPlan, plan),
+      providerRequestKey: args.providerRequestKey,
+      model: args.model,
+    }),
+    providerPlanId: args.providerPlanId,
+  };
 }
 
 type SegmentSubmitBrief = {
@@ -2698,6 +2812,224 @@ async function ensureQAPendingStub(briefId: string) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// 提交确认未知的对账（2026-11-30）：认领、同键重投、按余额判定改判。编排与开关在 ack-reconcile-service.ts。
+// ---------------------------------------------------------------------------
+
+/** 对账候选需要的行字段（选取、判定、重投都用这一份） */
+export const ACK_RECONCILE_JOB_SELECT = {
+  id: true,
+  status: true,
+  submissionState: true,
+  submissionErrorClass: true,
+  submitAttempts: true,
+  externalJobId: true,
+  providerRequestKey: true,
+  providerPlanId: true,
+  providerUnitPoints: true,
+  segmentDurationSec: true,
+  videoRouteSnapshot: true,
+  videoModelSnapshot: true,
+  videoProviderAdapterSnapshot: true,
+  videoBriefId: true,
+  batchJobId: true,
+  finalVideoId: true,
+  segmentIndex: true,
+  replacesJobId: true,
+  supersededAt: true,
+  finishedAt: true,
+} as const satisfies Prisma.VideoJobSelect;
+
+export type AckReconcileJobRow = Prisma.VideoJobGetPayload<{ select: typeof ACK_RECONCILE_JOB_SELECT }>;
+
+/** 同键重投的条件认领：FAILED + ACK_UNKNOWN + 第 1 次提交 → SUBMITTING、第 2 次。count=1 才算认领到——一辈子只有一次。 */
+export async function claimAckUnknownForSameKeyResubmit(
+  job: Pick<AckReconcileJobRow, "id" | "providerRequestKey">,
+  now: Date,
+): Promise<boolean> {
+  if (!job.providerRequestKey) return false;
+  const claimed = await db.videoJob.updateMany({
+    where: {
+      id: job.id,
+      status: VideoJobStatus.FAILED,
+      submissionState: ProviderSubmissionState.ACK_UNKNOWN,
+      submitAttempts: 1,
+      externalJobId: null,
+      providerRequestKey: job.providerRequestKey,
+    },
+    data: {
+      status: VideoJobStatus.RUNNING,
+      submissionState: ProviderSubmissionState.SUBMITTING,
+      submitAttempts: 2,
+      submissionErrorClass: null,
+      finishedAt: null,
+      /// 这一轮从现在起算：清扫器的超时 / 绝对寿命不按首轮的钟把在途的重投判死
+      availableAt: now,
+      timeoutAt: new Date(now.getTime() + deadlineMs()),
+      errorMessage: null,
+      userSafeError: null,
+    },
+  });
+  return claimed.count === 1;
+}
+
+export type SameKeyResubmitResult =
+  | { outcome: "adopted" }
+  | { outcome: "rejected" | "still_unknown"; stage: string };
+
+/**
+ * 已认领（SUBMITTING、第 2 次）的行：按库里的 brief 重建首派的请求、用**同一个** providerRequestKey 再提交一次。
+ * - 受理 → 与正常提交一样落 RUNNING + 任务号，brief 回到在途（之后照常轮询、合成）；
+ * - 供应商对这份请求体明确拒绝（见 classifyResubmitFailure）→ FAILED + REJECTED，商家照常重试；
+ * - 其余（超时、409、5xx、预检没发出去、落库失败……）→ FAILED + ACK_UNKNOWN（第 2 次，永远不再对账）。
+ * 永不抛：认领之后的任何异常都落到 FAILED + ACK_UNKNOWN，不让行卡在 SUBMITTING。
+ */
+export async function resubmitClaimedAckUnknownJob(
+  job: AckReconcileJobRow,
+  now: Date,
+): Promise<SameKeyResubmitResult> {
+  const providerRequestKey = job.providerRequestKey ?? "";
+  const land = async (
+    outcome: "rejected" | "still_unknown",
+    error: unknown,
+    providerAcknowledged: boolean,
+  ): Promise<SameKeyResubmitResult> => {
+    const failure = classifyDirectSubmissionError({
+      error,
+      providerAcknowledged,
+      providerId: job.videoRouteSnapshot ?? undefined,
+    });
+    try {
+      await failDirectSubmission({
+        jobId: job.id,
+        providerRequestKey,
+        error,
+        providerAcknowledged,
+        providerId: job.videoRouteSnapshot ?? undefined,
+        forceAcknowledgementUnknown: outcome === "still_unknown",
+        requireRunning: true,
+      });
+    } catch (landError) {
+      console.error(`[ack-reconcile] job ${job.id}: landing after resubmit failed (${landError instanceof Error ? landError.name : "error"})`);
+    }
+    if (job.videoBriefId) {
+      await syncBriefStatus(job.videoBriefId).catch(() => undefined);
+    }
+    return { outcome, stage: failure.stage };
+  };
+
+  let options: CreateVideoJobOptions;
+  let route: VideoRouteSnapshot;
+  try {
+    if (!job.videoBriefId || job.segmentIndex == null || !job.providerPlanId || !providerRequestKey) {
+      throw new Error("对账行缺少重建请求所需的字段");
+    }
+    route = requiredVideoRouteSnapshot(job);
+    const brief = await db.videoBrief.findUnique({
+      where: { id: job.videoBriefId },
+      select: SEGMENT_SUBMIT_BRIEF_SELECT,
+    });
+    if (!brief) throw new Error("Brief 不存在");
+    options = rebuildFirstDispatchSegmentOptions({
+      briefId: job.videoBriefId,
+      brief,
+      segmentIndex: job.segmentIndex,
+      providerRequestKey,
+      model: route.videoModelSnapshot,
+      providerPlanId: job.providerPlanId,
+    });
+  } catch (error) {
+    /// 还没发出去：说明不了原来那次提交建没建单
+    return land("still_unknown", error, false);
+  }
+
+  let accepted: AcceptedSubmission;
+  try {
+    accepted = await submitVideoJob(options, route);
+  } catch (error) {
+    return land(classifyResubmitFailure(error), error, false);
+  }
+  logStatusTransition({
+    taskId: job.id,
+    from: VideoJobStatus.RUNNING,
+    to: VideoJobStatus.RUNNING,
+    reason: `ack_reconcile_same_key_submitted (external=${accepted.jobId})`,
+  });
+  try {
+    await persistAcceptedSubmission({
+      jobId: job.id,
+      providerRequestKey,
+      externalJobId: accepted.jobId,
+      submittedAt: now,
+      providerPlanId: accepted.providerPlanId,
+      providerUnitPoints: accepted.providerUnitPoints,
+      requireRunning: true,
+    });
+  } catch (error) {
+    return land("still_unknown", error, true);
+  }
+  if (job.videoBriefId) {
+    try {
+      await restoreBriefAfterAdoption(job.videoBriefId, job.finalVideoId);
+    } catch (error) {
+      /// 任务已经在跑：brief 状态下一轮轮询 / 刷新会再聚合一次
+      console.warn(`[ack-reconcile] job ${job.id}: brief status not restored yet (${error instanceof Error ? error.name : "error"})`);
+    }
+  }
+  return { outcome: "adopted" };
+}
+
+/** 与正常首派成功后一样：brief 回到在途、清掉失败说明；成片记录若被判过失败，回到等合成 */
+async function restoreBriefAfterAdoption(briefId: string, finalVideoId: string | null): Promise<void> {
+  if (finalVideoId) {
+    await db.finalVideo.updateMany({
+      where: { id: finalVideoId, status: FinalVideoStatus.FAILED },
+      data: { status: FinalVideoStatus.PENDING, ffmpegError: null, stitchAttemptToken: null, finishedAt: null },
+    });
+  }
+  await db.videoBrief.updateMany({
+    where: { id: briefId, status: VideoBriefStatus.RENDER_FAILED, takedownAt: null },
+    data: { status: VideoBriefStatus.RENDER_QUEUED, errorMessage: null },
+  });
+  await syncBriefStatus(briefId);
+}
+
+/// 余额判定为「没扣点」时写在行上的说明（运营看 errorMessage，商家看 userSafeError）
+export const BALANCE_VERDICT_REJECTED_ERROR =
+  "[provider:rejected] 余额核对：这次超时的提交没有扣点，供应商没有建单";
+export const BALANCE_VERDICT_REJECTED_CLASS = "definitely_not_created:balance_verdict";
+
+/**
+ * 余额证明那次超时的提交没扣点：确认未建单，改成 FAILED + REJECTED（商家可以照常「重试」/「用同样的素材再做一条」）。
+ * 不向供应商提交任何东西。条件更新：仍是 FAILED + ACK_UNKNOWN + 第 1 次提交才改。
+ */
+export async function rejectAckUnknownByBalanceVerdict(
+  job: Pick<AckReconcileJobRow, "id" | "providerRequestKey" | "videoBriefId">,
+  now: Date,
+): Promise<boolean> {
+  if (!job.providerRequestKey) return false;
+  const updated = await db.videoJob.updateMany({
+    where: {
+      id: job.id,
+      status: VideoJobStatus.FAILED,
+      submissionState: ProviderSubmissionState.ACK_UNKNOWN,
+      submitAttempts: 1,
+      externalJobId: null,
+      providerRequestKey: job.providerRequestKey,
+    },
+    data: {
+      submissionState: ProviderSubmissionState.REJECTED,
+      submissionErrorClass: BALANCE_VERDICT_REJECTED_CLASS,
+      errorMessage: BALANCE_VERDICT_REJECTED_ERROR,
+      userSafeError: friendlySubmitError("timeout"),
+      finishedAt: now,
+    },
+  });
+  if (updated.count !== 1) return false;
+  if (job.videoBriefId) await syncBriefStatus(job.videoBriefId).catch(() => undefined);
+  return true;
+}
+
 /// 仅供测试导入
 export const __test__ = {
   classifyUserStatus,
@@ -2715,6 +3047,9 @@ export const __test__ = {
   },
   __setSubmitterForTests(fn: DirectSubmitterOverride | null): void {
     submitterOverride = fn;
+  },
+  __setBalanceSamplerForTests(fn: ((videoJobId: string) => Promise<unknown>) | null): void {
+    balanceSamplerOverride = fn;
   },
 };
 

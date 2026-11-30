@@ -5,7 +5,7 @@
  *
  * 输出里没有密钥、没有提示词正文；供应商任务号只显示有没有。
  */
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 function seconds(from: Date | null | undefined, to: Date | null | undefined): string {
   if (!from || !to) return "—";
@@ -55,6 +55,8 @@ async function main() {
                     submitAttempts: true,
                     externalJobId: true,
                     providerRequestKey: true,
+                    providerPlanId: true,
+                    providerUnitPoints: true,
                     errorMessage: true,
                     lastProviderStatus: true,
                     createdAt: true,
@@ -86,6 +88,19 @@ async function main() {
     });
     const run = task.storyboardRun;
     const brief = run?.videoBrief ?? null;
+    /// 余额采样（表 ProviderBalanceSample，迁移 20261130190000）：提交前 / 对账时 / 同键重投后各一行。表没建就写 null
+    const jobIds = (brief?.videoJobs ?? []).map((job) => job.id);
+    let balanceSamples: unknown = null;
+    try {
+      balanceSamples = jobIds.length === 0 ? [] : (await db.providerBalanceSample.findMany({
+        where: { videoJobId: { in: jobIds } },
+        orderBy: { takenAt: "asc" },
+        select: { videoJobId: true, reason: true, points: true, takenAt: true, verdict: true, deltaPoints: true, expectedPoints: true },
+      }));
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021")) throw error;
+      balanceSamples = "表 ProviderBalanceSample 还没建（迁移 20261130190000_provider_balance_sample 未执行）";
+    }
     console.log(JSON.stringify({
       task: {
         id: task.id,
@@ -118,15 +133,19 @@ async function main() {
         submitAttempts: job.submitAttempts,
         hasProviderTaskId: job.externalJobId != null,
         hasRequestKey: job.providerRequestKey != null,
+        /// 确认未知的行记着当时发出去的套餐与点数（同键对账按它重建请求、算预期扣点）
+        providerPlanId: job.providerPlanId,
+        providerUnitPoints: job.providerUnitPoints,
         /// 供应商原话只留前 200 字，够看出是超时、5xx 还是别的
         errorMessage: job.errorMessage?.slice(0, 200) ?? null,
         lastProviderStatus: job.lastProviderStatus,
         createdAt: job.createdAt,
         submittedAt: job.submittedAt,
         finishedAt: job.finishedAt,
-        /// 约 45 秒 = 提交在等回执时超时
+        /// 约 90 秒（11-30 之前是 45 秒）= 提交在等回执时超时
         createdToFinished: seconds(job.createdAt, job.finishedAt),
       })),
+      balanceSamples,
     }, null, 2));
   } finally {
     await db.$disconnect();

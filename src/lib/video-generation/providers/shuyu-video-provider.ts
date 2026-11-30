@@ -51,7 +51,7 @@ function requestedShuyuVideoPlanTier(
 /**
  * 同键重投（Shuyu 明说没建任务、没扣点、要求用同一个 Idempotency-Key 重试的拒单，见
  * isShuyuSameKeyRetryable）：退避 2s、5s，最多重投两次，且必须在首次提交后 15s 内开始——
- * 批量任务的提交租约只有 60s（单次提交的确认上限 45s），单条派发是客户在等的同步请求。
+ * 单条派发是客户在等的同步请求（单次提交的确认上限见 SHUYU_VIDEO_SUBMIT_TIMEOUT_MS）。
  * 用完仍被拒就原样抛出（确认未建任务、可重试）：单条视频这一条明确失败（没有备用线路，可重试、可免费取消），
  * 批量由队列按自己的上限换新键退避。
  */
@@ -279,6 +279,11 @@ export class ShuyuVideoProvider implements VideoProvider {
           providerUnitPoints: shuyuVideoPlanPointsForDuration(plan, duration),
         };
       } catch (error) {
+        /// 确认未知：记下这次实际发出去的套餐与点数（失败行存下来，同键对账按它重建同一份请求体）
+        if (error instanceof ProviderSubmissionError && error.disposition === "acknowledgement_unknown") {
+          error.attemptedPlanId = plan.planId;
+          error.attemptedUnitPoints = shuyuVideoPlanPointsForDuration(plan, duration);
+        }
         /// 同一个套餐、同一份请求体、同一个键重投（规则见 SAME_KEY_RETRY_DELAYS_MS）；次数与时间窗按整次提交算。
         const delayMs = SAME_KEY_RETRY_DELAYS_MS[sameKeyRetries];
         if (

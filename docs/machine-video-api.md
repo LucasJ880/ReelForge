@@ -158,7 +158,14 @@ Content-Type: application/json
 
 故事板图片生成成功不是成品。响应里没有供应商任务号、原始报错或密钥。
 
-`failure.retryable: false` 且 `failure.code` 为 `SUBMISSION_ACK_UNKNOWN` 时，表示供应商可能已经接单。不要用同一个或新的请求盲重试，否则可能重复扣费。这种状态要人工核对。
+`failure.retryable: false` 且 `failure.code` 为 `SUBMISSION_ACK_UNKNOWN` 时，表示供应商可能已经接单。不要用同一个或新的请求盲重试，否则可能重复扣费。
+
+这个状态在服务端开了提交对账（环境变量 `SUBMIT_ACK_RECONCILE`）时**可能在约 30 分钟内自己变**：系统按供应商账户余额判断那次超时的提交扣没扣点，必要时用同一个提交标识再提交一次（一条任务最多一次）。之后查询会变成：
+
+- `running`（供应商那边确认在做）→ 照常等成片，最后变 `deliverable`；
+- 普通的、可重试的 `failed`（确认没建单）→ 按下表「可重试」那一行处理。
+
+所以 Bot 看到 `SUBMISSION_ACK_UNKNOWN` 后应该**继续轮询查询接口 30 分钟**，30 分钟后还是它再转人工。任何时候都不要自己重试。
 
 ### 机器开拍失败了怎么办（给 Bot）
 
@@ -169,7 +176,7 @@ Content-Type: application/json
 | `action: "fix_request"` | `VALIDATION_FAILED`、`QUALITY_BLOCKED` | 改描述或换商品图，用**新的** `Idempotency-Key` 重新创建 |
 | `retryable: true`、`action: "retry"` / `"wait"` | `SERVICE_UNAVAILABLE`、`RATE_LIMITED` | 过一会儿用**新的** `Idempotency-Key` 重新创建（系统已经自己重试过几次了） |
 | `action: "view_usage"` | `QUOTA_EXCEEDED` | 本月视频额度用完了，告诉人，不要重试 |
-| `SUBMISSION_ACK_UNKNOWN` | — | **不要重试**，可能已经扣费，转人工核对 |
+| `SUBMISSION_ACK_UNKNOWN` | — | **不要重试**，可能已经扣费。继续轮询 30 分钟（服务端对账可能把它变回 `running` 或可重试的失败），还是它再转人工核对 |
 | 其余 `contact_support` | `FORBIDDEN`、`INTERNAL_ERROR` | 转人工 |
 
 同一个任务失败后不会被系统再推进；重新来一次就是新任务（会再占一个名额）。
@@ -230,6 +237,8 @@ X-Aivora-Delivery: vtf_<24 位十六进制>
 - 没送到按 1、5、15、60、180 分钟后重试，5 次重试都失败就放弃（查询接口照常可用）。
 - 同一任务、同一状态的 `X-Aivora-Delivery` 不变，按它去重。
 - 派发后 7 天还没到终态就不再盯着发回调。
+- 服务端开了提交对账时，`failed` + `SUBMISSION_ACK_UNKNOWN` 的回调会**先压着**，等对账窗口（失败后约 30 分钟）过了、结果不会再变才发；期间变回 `running` 就不发 failed，等真正的终态。
+- 每个任务只发第一个终态。没开对账时先发出去的 `failed` + `SUBMISSION_ACK_UNKNOWN` 之后即使变成 `deliverable`，也**不会再补发**——Bot 收到这个 failed 也要按上面的说法继续轮询 30 分钟。
 
 验签：
 
@@ -243,6 +252,16 @@ const ok = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
 ```
 
 回调只是通知；以查询接口的结果为准。
+
+## 排查（给运维）
+
+一条任务停在哪、提交那一步是怎么失败的（超时、409、5xx……）、提交前后的余额采样与对账判定，用只读脚本看：
+
+```bash
+npx tsx --env-file=.env.local scripts/ops/inspect-machine-task.ts <taskId>
+```
+
+不改库、不调供应商；输出里没有密钥、提示词正文，供应商任务号只显示有没有。服务端日志搜 `[machine-auto]`（驱动器）与 `[ack-reconcile]`（提交确认未知的对账）。
 
 ## 错误码
 

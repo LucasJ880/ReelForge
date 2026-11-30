@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T16:13:25.117Z",
+  "generatedAt": "2026-11-30T18:48:05.028Z",
   "areas": {
     "unknown": [
       ".claude/launch.json",
@@ -622,6 +622,7 @@
       "src/lib/quota-next-steps.ts",
       "src/lib/scheduler-heartbeat.ts",
       "src/lib/schemas/director-plan.ts",
+      "src/lib/services/ack-reconcile-service.ts",
       "src/lib/services/ai-usage-log-service.ts",
       "src/lib/services/brief-access.ts",
       "src/lib/services/capability-probe-service.ts",
@@ -644,6 +645,7 @@
       "src/lib/services/password-reset-service.ts",
       "src/lib/services/performance-ingest-service.ts",
       "src/lib/services/product-profile-service.ts",
+      "src/lib/services/provider-balance-sample-service.ts",
       "src/lib/services/quota-refund-service.ts",
       "src/lib/services/quota-service.ts",
       "src/lib/services/rate-limit-service.ts",
@@ -723,6 +725,7 @@
       "prisma/migrations/20261110190000_product_profile/migration.sql",
       "prisma/migrations/20261130120000_machine_video_automation/migration.sql",
       "prisma/migrations/20261130130000_machine_asset_upload/migration.sql",
+      "prisma/migrations/20261130190000_provider_balance_sample/migration.sql",
       "prisma/migrations/migration_lock.toml",
       "prisma/schema.prisma",
       "prisma/seed.ts"
@@ -777,6 +780,7 @@
       "scripts/generate-design-tokens.ts",
       "scripts/lib/director-plan.ts",
       "scripts/lib/experiment-budget.ts",
+      "scripts/ops/inspect-machine-task.ts",
       "scripts/ops/reconcile-provider-spend.ts",
       "scripts/ops/video-feedback-report.ts",
       "scripts/roadmap.ts",
@@ -835,6 +839,7 @@
       "src/components/video-generation/first-run-onboarding-dialog.tsx",
       "src/components/video-generation/storyboard-workflow-panel.tsx",
       "src/components/video-generation/streamlined-video-studio.tsx",
+      "src/lib/video-generation/ack-reconcile-policy.ts",
       "src/lib/video-generation/asset-classifier.ts",
       "src/lib/video-generation/bgm-attribution.ts",
       "src/lib/video-generation/bgm-catalog.ts",
@@ -1183,6 +1188,8 @@
       "tests/storyboard-regenerate-body.test.ts",
       "tests/storyboard-service.test.ts",
       "tests/storyboard-shot-cards.test.ts",
+      "tests/submit-ack-reconcile-video-service.test.ts",
+      "tests/submit-ack-reconcile.test.ts",
       "tests/sunny-shutter-regression.test.ts",
       "tests/sunnyshutter-brand-pack.test.ts",
       "tests/surface-route-boundaries.test.ts",

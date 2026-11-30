@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T16:13:25.105Z",
+  "generatedAt": "2026-11-30T18:48:05.018Z",
   "files": [
     {
       "path": ".claude/launch.json",
@@ -3523,8 +3523,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 144,
-      "sizeBytes": 19050,
+      "lineCount": 146,
+      "sizeBytes": 21043,
       "notes": "Documentation"
     },
     {
@@ -3853,8 +3853,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 272,
-      "sizeBytes": 14425,
+      "lineCount": 291,
+      "sizeBytes": 16395,
       "notes": "Documentation"
     },
     {
@@ -5501,6 +5501,17 @@
       "notes": "Schema / validation; area=prisma"
     },
     {
+      "path": "prisma/migrations/20261130190000_provider_balance_sample/migration.sql",
+      "type": "schema",
+      "area": "prisma",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 23,
+      "sizeBytes": 983,
+      "notes": "Schema / validation; area=prisma"
+    },
+    {
       "path": "prisma/migrations/migration_lock.toml",
       "type": "schema",
       "area": "prisma",
@@ -5518,8 +5529,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 2608,
-      "sizeBytes": 95658,
+      "lineCount": 2630,
+      "sizeBytes": 96761,
       "notes": "Prisma schema (database source of truth); area=prisma"
     },
     {
@@ -7028,6 +7039,19 @@
       "notes": "Maintenance / one-off script (run via tsx); area=scripts"
     },
     {
+      "path": "scripts/ops/inspect-machine-task.ts",
+      "type": "script",
+      "area": "scripts",
+      "exports": [],
+      "imports": [
+        "@prisma/client"
+      ],
+      "importantSymbols": [],
+      "lineCount": 159,
+      "sizeBytes": 5636,
+      "notes": "Maintenance / one-off script (run via tsx); hits Prisma DB; area=scripts"
+    },
+    {
       "path": "scripts/ops/reburn-final-video-captions.ts",
       "type": "script",
       "area": "media-processing",
@@ -8528,6 +8552,7 @@
       "exports": [
         "maxDuration",
         "CRON_OVERRUN_ALERT_MS",
+        "ACK_RECONCILE_DEADLINE_MS",
         "createPollVideosHandler",
         "GET",
         "POST"
@@ -8537,19 +8562,21 @@
         "@/lib/machine-auth",
         "@/lib/scheduler-heartbeat",
         "@/lib/services/video-service",
+        "@/lib/services/ack-reconcile-service",
         "@/lib/services/sweep-service",
         "@/lib/video-generation/storyboard-service",
         "@/lib/services/ops-alert-service"
       ],
       "importantSymbols": [
         "CRON_OVERRUN_ALERT_MS",
+        "ACK_RECONCILE_DEADLINE_MS",
         "GET",
         "POST",
         "maxDuration",
         "createPollVideosHandler"
       ],
-      "lineCount": 128,
-      "sizeBytes": 5126,
+      "lineCount": 142,
+      "sizeBytes": 6274,
       "notes": "Next.js API route handler"
     },
     {
@@ -9573,6 +9600,7 @@
       "type": "api",
       "area": "video-generation",
       "exports": [
+        "maxDuration",
         "POST"
       ],
       "imports": [
@@ -9582,10 +9610,11 @@
         "@/lib/services/video-dispatch-runner"
       ],
       "importantSymbols": [
-        "POST"
+        "POST",
+        "maxDuration"
       ],
-      "lineCount": 62,
-      "sizeBytes": 2123,
+      "lineCount": 66,
+      "sizeBytes": 2439,
       "notes": "Next.js API route handler; area=video-generation"
     },
     {
@@ -14619,6 +14648,7 @@
         "SHUYU_IMAGE_FALLBACK_PLAN_ID",
         "SHUYU_VIDEO_FAST_PLAN_ID",
         "SHUYU_VIDEO_FAST_POINTS_PER_SECOND",
+        "SHUYU_VIDEO_SUBMIT_TIMEOUT_MS",
         "shuyuPriceSchema",
         "shuyuPricesResponseSchema",
         "shuyuBalanceResponseSchema",
@@ -14634,8 +14664,7 @@
         "AuditedShuyuVideoPlan",
         "SHUYU_MIN_REFERENCE_IMAGES",
         "SHUYU_MAX_VIDEO_DURATION_SEC",
-        "SHUYU_MAX_REFERENCE_IMAGES",
-        "SHUYU_IMAGE_MAX_REFERENCE_IMAGES"
+        "SHUYU_MAX_REFERENCE_IMAGES"
       ],
       "imports": [
         "zod",
@@ -14654,8 +14683,8 @@
         "SHUYU_IMAGE_PLAN_ID",
         "SHUYU_IMAGE_MODEL"
       ],
-      "lineCount": 1377,
-      "sizeBytes": 51121,
+      "lineCount": 1382,
+      "sizeBytes": 51702,
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
@@ -14796,6 +14825,46 @@
       "lineCount": 459,
       "sizeBytes": 14998,
       "notes": "Schema / validation; area=media-processing"
+    },
+    {
+      "path": "src/lib/services/ack-reconcile-service.ts",
+      "type": "service",
+      "area": "shared",
+      "exports": [
+        "ACK_RESUBMIT_BUDGET_MS",
+        "AckReconcileCandidate",
+        "SampleInsertResult",
+        "AckReconcileDeps",
+        "AckReconcileTickResult",
+        "reconcileAckUnknownSubmissions",
+        "AckReconcilePendingDeps",
+        "ackReconcileMayChangeBrief",
+        "prismaAckReconcileDeps"
+      ],
+      "imports": [
+        "@prisma/client",
+        "@/lib/db",
+        "@/lib/providers/shuyu",
+        "@/lib/video-generation/ack-reconcile-policy",
+        "@/lib/video-generation/video-route-cost",
+        "./provider-balance-sample-service",
+        "./single-video-cancel-service",
+        "./video-service",
+        "./ops-alert-service"
+      ],
+      "importantSymbols": [
+        "ACK_RESUBMIT_BUDGET_MS",
+        "AckReconcileCandidate",
+        "SampleInsertResult",
+        "AckReconcileDeps",
+        "AckReconcileTickResult",
+        "AckReconcilePendingDeps",
+        "reconcileAckUnknownSubmissions",
+        "ackReconcileMayChangeBrief"
+      ],
+      "lineCount": 451,
+      "sizeBytes": 18610,
+      "notes": "Business logic service; hits Prisma DB"
     },
     {
       "path": "src/lib/services/ai-usage-log-service.ts",
@@ -15308,6 +15377,7 @@
       "exports": [
         "MACHINE_AUTO_STORYBOARD_MAX_ATTEMPTS",
         "MACHINE_AUTO_DISPATCH_MAX_ATTEMPTS",
+        "DISPATCH_MIN_REMAINING_MS",
         "MACHINE_AUTO_STORYBOARD_PURPOSE",
         "MachineAutomationRecord",
         "MachineAutomationTask",
@@ -15335,6 +15405,8 @@
         "@/lib/machine-video-callback",
         "@/lib/services/machine-video-task-service",
         "@/lib/services/machine-video-task-status",
+        "@/lib/providers/shuyu",
+        "@/lib/services/ack-reconcile-service",
         "@/lib/services/rate-limit-service",
         "@/lib/services/single-video-cancel-service",
         "@/lib/services/video-dispatch-runner",
@@ -15344,15 +15416,15 @@
       "importantSymbols": [
         "MACHINE_AUTO_STORYBOARD_MAX_ATTEMPTS",
         "MACHINE_AUTO_DISPATCH_MAX_ATTEMPTS",
+        "DISPATCH_MIN_REMAINING_MS",
         "MACHINE_AUTO_STORYBOARD_PURPOSE",
         "MachineAutomationRecord",
         "MachineAutomationTask",
         "MachineAutomationUpdate",
-        "MachineUserCheck",
-        "MachineAutomationDeps"
+        "MachineUserCheck"
       ],
-      "lineCount": 970,
-      "sizeBytes": 38543,
+      "lineCount": 993,
+      "sizeBytes": 40138,
       "notes": "Business logic service; NextAuth session check"
     },
     {
@@ -15745,6 +15817,41 @@
       ],
       "lineCount": 291,
       "sizeBytes": 11334,
+      "notes": "Business logic service; hits Prisma DB"
+    },
+    {
+      "path": "src/lib/services/provider-balance-sample-service.ts",
+      "type": "service",
+      "area": "shared",
+      "exports": [
+        "BALANCE_SAMPLE_PROVIDER",
+        "PRE_SUBMIT_BALANCE_TIMEOUT_MS",
+        "BalanceSampleRow",
+        "isMissingTableError",
+        "isUniqueViolation",
+        "readShuyuBalancePoints",
+        "PreSubmitSamplerDeps",
+        "samplePreSubmitBalance",
+        "readBalanceSamplesForJobs"
+      ],
+      "imports": [
+        "@prisma/client",
+        "@/lib/db",
+        "@/lib/providers/shuyu",
+        "@/lib/video-generation/ack-reconcile-policy"
+      ],
+      "importantSymbols": [
+        "BALANCE_SAMPLE_PROVIDER",
+        "PRE_SUBMIT_BALANCE_TIMEOUT_MS",
+        "BalanceSampleRow",
+        "PreSubmitSamplerDeps",
+        "isMissingTableError",
+        "isUniqueViolation",
+        "readShuyuBalancePoints",
+        "samplePreSubmitBalance"
+      ],
+      "lineCount": 101,
+      "sizeBytes": 3384,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -16418,6 +16525,9 @@
         "assertVideoRouteNotRetiredForRegeneration",
         "dispatchVideoForBrief",
         "dispatchMultiSegmentGeneration",
+        "firstDispatchSegmentOptions",
+        "firstDispatchGenerateAudio",
+        "rebuildFirstDispatchSegmentOptions",
         "segmentReferenceImageLimit",
         "buildSegmentSubmitInput",
         "dispatchVideoGeneration",
@@ -16439,9 +16549,7 @@
         "BriefRenderSummary",
         "BriefRenderUserStatus",
         "summarizeBriefRender",
-        "CustomerBriefRenderSummary",
-        "toCustomerBriefRenderSummary",
-        "__test__"
+        "CustomerBriefRenderSummary"
       ],
       "imports": [
         "node:crypto",
@@ -16467,6 +16575,8 @@
         "./quota-service",
         "./quota-refund-service",
         "@/lib/video-generation/director-line",
+        "@/lib/video-generation/ack-reconcile-policy",
+        "./provider-balance-sample-service",
         "@/lib/video-generation/storyboard-service",
         "@/lib/video-generation/storyboard-beats",
         "./ops-alert-service",
@@ -16480,10 +16590,10 @@
         "BriefRenderSummary",
         "BriefRenderUserStatus",
         "CustomerBriefRenderSummary",
-        "assertVideoRouteNotRetiredForRegeneration"
+        "ACK_RECONCILE_JOB_SELECT"
       ],
-      "lineCount": 2724,
-      "sizeBytes": 98643,
+      "lineCount": 3059,
+      "sizeBytes": 112539,
       "notes": "Business logic service; hits Prisma DB; NextAuth session check; area=media-processing"
     },
     {
@@ -16926,6 +17036,52 @@
       "lineCount": 19,
       "sizeBytes": 451,
       "notes": "Schema / validation"
+    },
+    {
+      "path": "src/lib/video-generation/ack-reconcile-policy.ts",
+      "type": "util",
+      "area": "video-generation",
+      "exports": [
+        "SubmitAckReconcileMode",
+        "SUBMIT_ACK_RECONCILE_ENV",
+        "submitAckReconcileMode",
+        "ackReconcileCanChangeOutcome",
+        "ACK_RECONCILE_WINDOW_MS",
+        "ACK_RECONCILE_MIN_AGE_MS",
+        "ACK_RECONCILE_PER_TICK",
+        "ACK_RECONCILE_ERROR_CLASS",
+        "ACK_RECONCILE_ROUTE",
+        "ACK_RECONCILE_ADAPTER",
+        "BALANCE_VERDICT_TOLERANCE",
+        "OTHER_ACTIVITY_SLACK_MS",
+        "BALANCE_SAMPLE_REASON",
+        "AckReconcileJobShape",
+        "AckReconcileContext",
+        "ackReconcileIneligibility",
+        "BalanceVerdict",
+        "balanceVerdict",
+        "isBalanceVerdict",
+        "chargedAgainLabel",
+        "AckReconcileAction",
+        "ackReconcileAction",
+        "classifyResubmitFailure"
+      ],
+      "imports": [
+        "./providers/submission-error"
+      ],
+      "importantSymbols": [
+        "SubmitAckReconcileMode",
+        "SUBMIT_ACK_RECONCILE_ENV",
+        "ACK_RECONCILE_WINDOW_MS",
+        "ACK_RECONCILE_MIN_AGE_MS",
+        "ACK_RECONCILE_PER_TICK",
+        "ACK_RECONCILE_ERROR_CLASS",
+        "ACK_RECONCILE_ROUTE",
+        "ACK_RECONCILE_ADAPTER"
+      ],
+      "lineCount": 197,
+      "sizeBytes": 9867,
+      "notes": "Utility / helper module; area=video-generation"
     },
     {
       "path": "src/lib/video-generation/assembly-executor.ts",
@@ -18239,8 +18395,8 @@
         "ShuyuSubmitRetryClock",
         "ShuyuVideoProvider"
       ],
-      "lineCount": 393,
-      "sizeBytes": 15727,
+      "lineCount": 398,
+      "sizeBytes": 16109,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -18272,8 +18428,8 @@
         "ProviderSubmissionError",
         "classifyProviderSubmissionDisposition"
       ],
-      "lineCount": 161,
-      "sizeBytes": 4943,
+      "lineCount": 167,
+      "sizeBytes": 5249,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20207,8 +20363,8 @@
         "../src/app/api/cron/poll-videos/route"
       ],
       "importantSymbols": [],
-      "lineCount": 98,
-      "sizeBytes": 3714,
+      "lineCount": 125,
+      "sizeBytes": 4840,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -21497,8 +21653,8 @@
         "../src/lib/media/ffmpeg-bin"
       ],
       "importantSymbols": [],
-      "lineCount": 288,
-      "sizeBytes": 13466,
+      "lineCount": 292,
+      "sizeBytes": 13600,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23544,6 +23700,58 @@
       "lineCount": 304,
       "sizeBytes": 19122,
       "notes": "Unit / integration test; area=tests"
+    },
+    {
+      "path": "tests/submit-ack-reconcile-video-service.test.ts",
+      "type": "test",
+      "area": "tests",
+      "exports": [],
+      "imports": [
+        "node:assert/strict",
+        "node:test",
+        "../src/lib/db",
+        "../src/lib/services/video-service",
+        "../src/lib/video-generation/video-route-registry",
+        "../src/lib/video-generation/shuyu-runtime",
+        "../src/lib/providers/shuyu",
+        "../src/lib/video-generation/providers/submission-error",
+        "../src/lib/api/customer-generation-error",
+        "../src/lib/video-generation/ack-reconcile-policy"
+      ],
+      "importantSymbols": [],
+      "lineCount": 463,
+      "sizeBytes": 20654,
+      "notes": "Unit / integration test; area=tests"
+    },
+    {
+      "path": "tests/submit-ack-reconcile.test.ts",
+      "type": "test",
+      "area": "tests",
+      "exports": [
+        "maxDuration"
+      ],
+      "imports": [
+        "node:assert/strict",
+        "node:fs",
+        "node:test",
+        "next-auth",
+        "../src/lib/video-generation/ack-reconcile-policy",
+        "../src/lib/video-generation/providers/submission-error",
+        "../src/lib/services/ack-reconcile-service",
+        "../src/lib/services/provider-balance-sample-service",
+        "../src/lib/services/video-service",
+        "../src/lib/providers/shuyu",
+        "../src/lib/services/machine-video-automation-service",
+        "../src/lib/services/machine-video-task-status",
+        "../src/lib/contracts/machine-video-api",
+        "@prisma/client"
+      ],
+      "importantSymbols": [
+        "maxDuration"
+      ],
+      "lineCount": 782,
+      "sizeBytes": 37848,
+      "notes": "Unit / integration test; hits Prisma DB; NextAuth session check; area=tests"
     },
     {
       "path": "tests/sunny-shutter-regression.test.ts",

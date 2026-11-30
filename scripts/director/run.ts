@@ -551,7 +551,7 @@ async function commandVideo(workspace: Workspace, flags: Flags): Promise<void> {
         inputImages: await referenceUrls(),
         planId: attempt.planId,
         model: "studio-video",
-        timeoutMs: 45_000,
+        timeoutMs: 90_000,
       });
       Object.assign(attempt, { status: "submitted", taskId, submittedAt: now() });
       console.log(`[director] 已提交 ${taskId}（${attempt.displayName}，${attempt.points} 点）`);

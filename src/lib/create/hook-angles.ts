@@ -31,6 +31,7 @@ export const HOOK_ANGLES = [
 ] as const;
 
 export type HookAngleId = (typeof HOOK_ANGLES)[number]["id"];
+export const HOOK_ANGLE_IDS = ["pain", "result", "detail", "contrast"] as const satisfies readonly HookAngleId[];
 type HookLocale = "zh" | "en";
 
 /** 只剩引子、后面没有内容的那一行（引子后面还跟着商家自己写的字就不动）。 */

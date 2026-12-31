@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DIRECTOR_LINE_DURATIONS } from "@/lib/video-generation/director-line-policy";
+import { HOOK_ANGLE_IDS } from "@/lib/create/hook-angles";
+import {
+  DIRECTOR_DESCRIPTION_MAX,
+  DIRECTOR_DESCRIPTION_MIN,
+  DIRECTOR_LINE_DURATIONS,
+} from "@/lib/video-generation/director-line-policy";
+import { SPOKEN_LANGUAGES } from "@/lib/video-generation/spoken-language";
 import { requireAuth } from "@/lib/api-auth";
 import { isInternalRole } from "@/lib/auth-role-policy";
 import {
@@ -48,7 +54,7 @@ export async function GET() {
 }
 
 const createSchema = z.object({
-  prompt: z.string().trim().min(8).max(4000),
+  prompt: z.string().trim().min(DIRECTOR_DESCRIPTION_MIN).max(DIRECTOR_DESCRIPTION_MAX),
   /// 导演线路只做 15 / 30 秒（都是整条一次生成）
   /// 导演线路做得了的时长，和创作页、服务层用同一张表
   durationSec: z.number().int().refine((value) => DIRECTOR_LINE_DURATIONS.includes(value)),
@@ -62,6 +68,13 @@ const createSchema = z.object({
   voiceoverScript: z.string().trim().max(2_000).optional(),
   /// 创作页选的风格模板（不传 / null = 自动匹配）：决定走不走导演线路（见 director-line-policy）
   styleTemplateId: z.string().trim().max(60).nullable().optional(),
+  /// 台词用哪种语言念（2026-12-31）。不传 = 按描述猜（旧页面、机器入口）
+  spokenLanguage: z.enum(SPOKEN_LANGUAGES).optional(),
+  /// 商家点名要的开场（痛点 / 结果前置 / 细节 / 对比）：单独一项，不再混在描述里让写手自己找
+  openingAngle: z.enum(HOOK_ANGLE_IDS).optional(),
+  /// 品牌名与行动指引：写手用来写最后一句，并保证品牌名不进画面
+  brandName: z.string().trim().min(1).max(80).optional(),
+  callToAction: z.string().trim().min(1).max(120).optional(),
   /// 机器视频任务的人工确认入口。有值时复用这一轮故事板，不另开任务。
   machineTaskId: z.string().trim().min(8).max(32).optional(),
 }).strict();

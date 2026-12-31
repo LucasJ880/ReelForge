@@ -1,4 +1,4 @@
--- 三张独立的新表：供应商提交历史（失败退点后自动再提交一次要用）、成片邮件、账号偏好。
+-- 三张独立的新表：供应商提交历史（失败退点后自动再提交一次要用）、成片邮件、账号设置。
 -- 只加表和索引，不改不删既有数据，不加外键：表还没建时这三件事各自是空操作，出片照常。
 -- 拿不到锁就快速失败，不在高峰排队阻塞线上查询。
 SET lock_timeout = '5s';
@@ -45,12 +45,13 @@ CREATE UNIQUE INDEX "VideoNotification_videoBriefId_kind_round_key" ON "VideoNot
 CREATE INDEX "VideoNotification_state_nextAttemptAt_idx" ON "VideoNotification"("state", "nextAttemptAt");
 CREATE INDEX "VideoNotification_userId_createdAt_idx" ON "VideoNotification"("userId", "createdAt" DESC);
 
-CREATE TABLE "UserPreference" (
+CREATE TABLE "AccountSetting" (
   "userId" TEXT NOT NULL,
   "locale" TEXT,
   "filmEmailsOff" BOOLEAN NOT NULL DEFAULT false,
+  "sessionsValidAfter" TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
 
-  CONSTRAINT "UserPreference_pkey" PRIMARY KEY ("userId")
+  CONSTRAINT "AccountSetting_pkey" PRIMARY KEY ("userId")
 );

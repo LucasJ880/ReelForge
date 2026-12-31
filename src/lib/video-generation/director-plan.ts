@@ -376,9 +376,12 @@ export function directorSpokenLines(job: DirectorJob): DirectorSpokenLine[] {
   });
 }
 
-/** 一句话拆成念的单位：中日韩一个字一个，其余按词。标点不算。 */
-function speechUnits(text: string): string[] {
-  return text.match(new RegExp(`${CJK.source}|[A-Za-z0-9']+`, "gu")) ?? [];
+/**
+ * 一句话拆成念的单位：中日韩一个字一个，其余按词。标点不算。
+ * 带重音的字母和弯撇号都算词里的字（déjà、l’hiver 是一个词）：以前只认 A–Z，法语字幕会因此早出来约两秒。
+ */
+export function speechUnits(text: string): string[] {
+  return text.normalize("NFC").match(new RegExp(`${CJK.source}|(?:(?!${CJK.source})[\\p{L}\\p{M}\\p{N}'’])+`, "gu")) ?? [];
 }
 
 /// 切镜之后人声大约这么久才出来；一个汉字 / 一个英文词大约念这么久（偏快的口播）

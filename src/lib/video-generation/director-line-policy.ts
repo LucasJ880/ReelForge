@@ -9,6 +9,10 @@
  */
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
+/** 商家的描述最短 / 最长多少字：创作页提前提示，接口用同一条规则拒绝。 */
+export const DIRECTOR_DESCRIPTION_MIN = 8;
+export const DIRECTOR_DESCRIPTION_MAX = 4_000;
+
 /** 「电商快销」的模板 id（最早的一种风格；其余见 DIRECTOR_STYLES）。 */
 export const DIRECTOR_LINE_TEMPLATE_ID = "tpl_ecommerce_fmcg";
 

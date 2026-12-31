@@ -83,6 +83,7 @@ import {
   type DirectorScriptView,
 } from "@/lib/video-generation/director-line-policy";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
+import type { HookAngleId } from "@/lib/create/hook-angles";
 import { createOpenAiDirectorCompleter } from "@/lib/video-generation/director-writer-openai";
 import {
   logPlanningDegradations,
@@ -162,6 +163,13 @@ export interface CreateStoryboardRunInput {
   voiceoverScript?: string | null;
   /// 创作页选的风格模板（null = 自动匹配）。只用来决定走不走导演线路、片种定不定成快销；不入库、不进幂等哈希。
   styleTemplateId?: string | null;
+  /// 台词用哪种语言念；不传 = 按描述猜
+  spokenLanguage?: SpokenLanguage;
+  /// 商家点名要的开场
+  openingAngle?: HookAngleId;
+  /// 品牌名与行动指引（创作页片尾落款里填的那两项）
+  brandName?: string;
+  callToAction?: string;
 }
 
 export interface StoryboardRunView {

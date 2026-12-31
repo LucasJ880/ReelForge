@@ -37,6 +37,16 @@ export const signoffSettingsSchema = z
 
 export type SignoffSettings = z.infer<typeof signoffSettingsSchema>;
 
+/** 这两行字能不能落款：创作页边填边提示，提交时用同一条规则。null = 可以。 */
+export function signoffTextProblem(
+  brandName: string,
+  cta?: string | null,
+): "brand_missing" | "brand_too_long" | "cta_too_long" | null {
+  if (!brandName.trim()) return "brand_missing";
+  if (brandName.trim().length > SIGNOFF_BRAND_MAX) return "brand_too_long";
+  return (cta?.trim().length ?? 0) > SIGNOFF_CTA_MAX ? "cta_too_long" : null;
+}
+
 /** 要不要烧：开着、且品牌名不为空。 */
 export function signoffActive(signoff: SignoffSettings | null | undefined): signoff is SignoffSettings {
   return Boolean(signoff?.enabled && signoff.brandName.trim());

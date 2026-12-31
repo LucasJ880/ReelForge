@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { HOOK_ANGLES, HOOK_ANGLE_IDS } from "../src/lib/create/hook-angles";
+import { speechUnits } from "../src/lib/video-generation/director-plan";
 import {
   SPOKEN_LANGUAGES,
   SPOKEN_LANGUAGE_PROFILES,
@@ -68,4 +70,15 @@ test("一句台词放不放得进这个镜头", () => {
   assert.equal(spokenLineFit("", "en-CA", 0), "ok");
   assert.equal(spokenLineFit("Now.", "en-CA", 0), "too_long");
   assert.equal(spokenUnitLimit("en-CA", 3), 9);
+});
+
+test("字幕按词排时间：法语一个词就是一个单位，弯撇号不把词劈开", () => {
+  assert.deepEqual(speechUnits("Déjà prêt pour l’hiver."), ["Déjà", "prêt", "pour", "l’hiver"]);
+  assert.deepEqual(speechUnits("Ce cafe\u0301 dure"), ["Ce", "café", "dure"]);
+  assert.deepEqual(speechUnits("这款 Hydro 杯 24 小时"), ["这", "款", "Hydro", "杯", "24", "小", "时"]);
+  assert.deepEqual(speechUnits("It's $24.99!"), ["It's", "24", "99"]);
+});
+
+test("接口认的开场，就是创作页摆出来的那几个", () => {
+  assert.deepEqual([...HOOK_ANGLE_IDS], HOOK_ANGLES.map((angle) => angle.id));
 });

@@ -2678,12 +2678,15 @@ model VideoNotification {
   @@index([userId, createdAt(sort: Desc)])
 }
 
-/// 账号偏好（2026-12-31）：界面语言（发邮件时用，cookie 只在浏览器里）与要不要收成片邮件。
+/// 账号设置（2026-12-31）：界面语言（发邮件时用，cookie 只在浏览器里）、要不要收成片邮件、
+/// 登录凭证从什么时候起才算数（重置密码后把其他设备上的登录作废）。
 /// 独立的表、没有外键：读不到就按缺省走。
-model UserPreference {
-  userId        String   @id
-  locale        String?
-  filmEmailsOff Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+model AccountSetting {
+  userId             String    @id
+  locale             String?
+  filmEmailsOff      Boolean   @default(false)
+  /// 早于这个时刻签发的登录凭证一律无效；null = 不限
+  sessionsValidAfter DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 }

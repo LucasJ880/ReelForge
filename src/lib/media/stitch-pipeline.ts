@@ -1023,6 +1023,10 @@ export async function composeTimeline(
     STITCH_VIDEO_CRF,
     "-pix_fmt",
     "yuv420p",
+    /// 输出帧率必须写明：线上随包的 ffmpeg 7.0 过了 setpts 就丢掉帧率信息，编码器回落到默认 25fps，
+    /// 24fps 的片子每秒被补一帧重复画面（30/60fps 的素材则被丢帧）。Mac 上的 ffmpeg 6 没有这个问题，本机测不出来。
+    "-r",
+    fps,
     "-c:a",
     "aac",
     "-b:a",

@@ -101,6 +101,7 @@ export function normalizePostProductionSettings(
       : {}),
     /// 右上角 Logo：勾了才进快照（没勾的成片快照里不多这个键）
     ...(request.cornerLogo === true ? { cornerLogo: true } : {}),
+    ...(request.aiLabel === true ? { aiLabel: true } : {}),
   };
 }
 

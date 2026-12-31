@@ -79,6 +79,7 @@ export function mergeRestitchPatch(
     ...(patch.signoff ?? base.signoff ? { signoff: normalizeSignoff(patch.signoff ?? base.signoff!) } : {}),
     /// 右上角 Logo 不在补丁里：只重新合成时原样沿用
     ...(base.cornerLogo ? { cornerLogo: true } : {}),
+    ...(base.aiLabel ? { aiLabel: true } : {}),
   };
 }
 

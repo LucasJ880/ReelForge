@@ -31,6 +31,7 @@ import {
 } from "@/lib/video-generation/director-writer";
 import { directorStyle, type DirectorScriptView } from "@/lib/video-generation/director-line-policy";
 import { directorStyleBrief } from "@/lib/video-generation/director-style-briefs";
+import { guessSpokenLanguage, normalizeSpokenLanguage, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 export const DIRECTOR_SCRIPT_KIND = "director_script";
 
@@ -46,6 +47,8 @@ export interface StoredDirectorScript {
   warnings: string[];
   /// 每个镜头给商家看的一句话（商家的语言），与 job.video.shots 一一对应；旧脚本 / 模型没写 = null
   shotNotes: Array<string | null>;
+  /// 台词用哪种语言念。2026-12-31 之前的脚本没存这一项：读的时候按台词的字猜
+  spokenLanguage: SpokenLanguage;
 }
 
 /** 故事板出图一次最多带几张参考图（Shuyu 图像档的硬顶是 6）。实拍图超过这个数只用前几张。 */
@@ -64,6 +67,7 @@ export function packDirectorScript(result: {
   attempts: number;
   warnings: string[];
   shotNotes?: ReadonlyArray<string | null>;
+  spokenLanguage?: SpokenLanguage;
 }): Record<string, unknown> {
   return {
     kind: DIRECTOR_SCRIPT_KIND,
@@ -74,6 +78,7 @@ export function packDirectorScript(result: {
     attempts: result.attempts,
     warnings: result.warnings.slice(0, 20),
     shotNotes: result.job.video.shots.map((_, index) => result.shotNotes?.[index] ?? null),
+    ...(result.spokenLanguage ? { spokenLanguage: result.spokenLanguage } : {}),
   };
 }
 
@@ -133,6 +138,8 @@ export function readStoredDirectorScript(value: unknown): StoredDirectorScript |
         const note = Array.isArray(record.shotNotes) ? record.shotNotes[index] : null;
         return typeof note === "string" && note.trim() ? note.trim() : null;
       }),
+      spokenLanguage:
+        normalizeSpokenLanguage(record.spokenLanguage) ?? guessSpokenLanguage(directorCaptionScript(job), "zh-CN"),
     };
   } catch {
     return null;
@@ -166,9 +173,24 @@ export function directorScriptView(script: StoredDirectorScript): DirectorScript
         action: shot.action.replace(/^Hard cut\.\s*/u, ""),
         note: script.shotNotes[index] ?? null,
         line: spoken.length > 0 ? spoken.join(" ") : null,
+        lines: lines
+          .filter((line) => line.shot === index + 1)
+          .map((line, position) => ({ line: position, text: line.text, seconds: spokenLineSeconds(script.job, line) })),
       };
     }),
+    spokenLanguage: script.spokenLanguage,
   };
+}
+
+/** 切镜之后人声大约这么久才出来 / 片尾要留给最后一句落定的时间：这两段说不了话。 */
+const SPOKEN_LINE_LEAD_SEC = 0.25;
+const SPOKEN_LINE_ENDING_SEC = 0.5;
+
+/** 这一句真正能用来说话的秒数：改台词时界面的提示与服务端的检查都按它算。 */
+export function spokenLineSeconds(job: DirectorJob, line: { shot: number; fromSec: number; toSec: number }): number {
+  const last = line.shot === job.video.shots.length;
+  const seconds = line.toSec - line.fromSec - SPOKEN_LINE_LEAD_SEC - (last ? SPOKEN_LINE_ENDING_SEC : 0);
+  return Math.max(0, Math.round(seconds * 100) / 100);
 }
 
 function referenceUrl(job: DirectorJob, id: string): string | null {

@@ -7,6 +7,7 @@
  * 导演线路 = 一份镜头脚本 → 一张开场帧 → 一次生成整条片（15 / 30 秒都是一次），和 Claude 这边的
  * `npm run director` 用的是同一套规则与同一个提示词拼法（director-plan.ts）。
  */
+import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /** 「电商快销」的模板 id（最早的一种风格；其余见 DIRECTOR_STYLES）。 */
 export const DIRECTOR_LINE_TEMPLATE_ID = "tpl_ecommerce_fmcg";
@@ -314,7 +315,19 @@ export interface DirectorScriptView {
     action: string;
     /// 给商家看的一句话：这一镜拍什么（商家的语言）。旧脚本没有 = null，界面退回显示英文原文
     note: string | null;
-    /// 这个镜头里念的台词；没有台词是 null
+    /// 这个镜头里念的台词连成一句；没有台词是 null
     line: string | null;
+    /// 台词逐句列出来，选定开场画面之前可以改字（PATCH /api/video-generation/storyboards/[id]，body 见 directorLineEditsSchema）。
+    /// `seconds` 是这一句能用的时间：界面拿它和 spokenLineFit 提示「有点长 / 说不完」，服务端用同一条规则拒绝
+    lines: Array<{ line: number; text: string; seconds: number }>;
   }>;
+  /// 台词用哪种语言念（2026-12-31 起存在脚本记录里；更早的脚本按台词的字猜）
+  spokenLanguage: SpokenLanguage;
+}
+
+/** 改台词的请求体：第几个镜头（从 1 数）的第几句（从 0 数）改成什么。只改字，不增不减。 */
+export interface DirectorLineEdit {
+  shot: number;
+  line: number;
+  text: string;
 }

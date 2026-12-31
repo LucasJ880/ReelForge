@@ -82,6 +82,7 @@ import {
   directorLineBlocker,
   type DirectorScriptView,
 } from "@/lib/video-generation/director-line-policy";
+import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 import { createOpenAiDirectorCompleter } from "@/lib/video-generation/director-writer-openai";
 import {
   logPlanningDegradations,
@@ -175,6 +176,8 @@ export interface StoryboardRunView {
   canApprove: boolean;
   /// 服务端是否接受取消（还在出帧 / 等确认，且没有交给视频派发）。
   canCancel: boolean;
+  /// 台词现在能不能改（选定开场画面之前）；改完只换脚本里的字，画面不重画
+  canEditLines: boolean;
   /// 建故事板时哪几步 AI 没用上、退回了兜底（目前只有镜头卡）；面板据此提醒商家。原因原文不下发。
   degradedStages: PlanningStage[];
   /// 导演线路的故事板（开场画面 + 一份镜头脚本）才有：给面板看的脚本摘要。老的四 / 五帧故事板是 null。
@@ -216,6 +219,8 @@ export interface ResumableStoryboardContext {
   personAssets: ResumableStoryboardAsset[];
   /// 这一轮的脚本是按哪种风格写的（自动匹配或旧轮次 = null）：恢复时风格下拉要显示它，不能退回「自动匹配」
   styleTemplateId: string | null;
+  /// 这一轮的台词用哪种语言念：恢复时语言选择框要跟着它；没有脚本的旧轮次 = null
+  spokenLanguage: SpokenLanguage | null;
 }
 
 interface StoryboardRuntimeDependencies {
@@ -467,6 +472,7 @@ export function storyboardRunView(run: StoryboardRunRecord): StoryboardRunView {
       ((run.status === StoryboardRunStatus.AWAITING_APPROVAL && allReady) || candidateReady),
     openingCandidates: directorScript ? expected : 0,
     canCancel: isStoryboardRunCancellable(run),
+    canEditLines: Boolean(directorScript) && !run.approvedAt && isStoryboardRunCancellable(run),
     degradedStages: [...new Set(readPlanningDegradations(run.planningDegradations).map((entry) => entry.stage))],
     director: directorScript ? directorScriptView(directorScript) : null,
     frames,
@@ -1573,6 +1579,7 @@ export async function findResumableStoryboardRunForUser(userId: string): Promise
       sourceAssets: pick(run.inputAssetIds),
       personAssets: pick(personAssetIds),
       styleTemplateId: directorScriptStyleId(run.visualReference),
+      spokenLanguage: readStoredDirectorScript(run.visualReference)?.spokenLanguage ?? null,
     },
   };
 }

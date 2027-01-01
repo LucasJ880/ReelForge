@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   ShuyuPlanUnavailableError,
   parseShuyuCatalog,
-  selectAuditedImage2Plan,
+  selectAuditedImagePlan,
 } from "../src/lib/providers/shuyu-catalog";
 
 /**
@@ -37,7 +37,7 @@ test("套餐按画幅筛：只在声明支持 2:3 的档位里选（1K 下线自
   });
   assert.deepEqual(catalog.imagePlans.find((plan) => plan.planId === "image-plan-05")?.aspectRatios, ["2:3", "9:16"]);
   assert.deepEqual(catalog.imagePlans.find((plan) => plan.planId === "image-plan-10")?.aspectRatios, [], "没声明画幅 = 空（按画幅筛选时不选它）");
-  assert.equal(selectAuditedImage2Plan(catalog, "1K", { aspectRatio: "2:3" }).planId, "image-plan-05", "便宜的 08 不支持 2:3，不能选");
-  assert.equal(selectAuditedImage2Plan(catalog, "1K").planId, "image-plan-10", "不按画幅筛时与既有行为一致");
-  assert.throws(() => selectAuditedImage2Plan(catalog, "1K", { aspectRatio: "3:2" }), ShuyuPlanUnavailableError);
+  assert.equal(selectAuditedImagePlan(catalog, "1K", { aspectRatio: "2:3" }).planId, "image-plan-05", "便宜的 08 不支持 2:3，不能选");
+  assert.equal(selectAuditedImagePlan(catalog, "1K").planId, "image-plan-10", "不按画幅筛时与既有行为一致");
+  assert.throws(() => selectAuditedImagePlan(catalog, "1K", { aspectRatio: "3:2" }), ShuyuPlanUnavailableError);
 });

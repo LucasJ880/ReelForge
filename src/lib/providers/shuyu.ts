@@ -6,7 +6,7 @@ import {
 } from "@/lib/video-generation/providers/submission-error";
 import {
   parseShuyuCatalog,
-  selectAuditedImage2Plan,
+  selectAuditedImagePlan,
   ShuyuPlanUnavailableError,
   type AuditedShuyuImagePlan,
   type ShuyuAspectRatio,
@@ -978,8 +978,8 @@ export async function resolveShuyuImagePlan(
   if (!imagePlanCache || now - imagePlanCache.at > IMAGE_PLAN_CACHE_TTL_MS) {
     imagePlanCache = { at: now, plans: await getAvailableShuyuImagePlans(requested) };
   }
-  /// 档位回落策略集中在 selectAuditedImage2Plan，避免两处各写一份而漂移。
-  return selectAuditedImage2Plan(
+  /// 档位回落策略集中在 selectAuditedImagePlan，避免两处各写一份而漂移。
+  return selectAuditedImagePlan(
     { imagePlans: imagePlanCache.plans },
     requested.resolution ?? "2K",
     { aspectRatio: requested.aspectRatio },

@@ -19,7 +19,8 @@ export interface AuditedShuyuImagePlan {
   model: string;
   resolution: ShuyuResolution;
   points: number;
-  family: "gpt-image-2";
+  /** 出图型号，照供应商价目表里的写法（「SY GPT Image 2 · High · 2K · 方案 17」→ `GPT Image 2`）。 */
+  family: string;
   /**
    * 价目表声明这档支持的画幅（capabilities.aspect_ratios）。可选：从任务行
    * 重建的计价快照不带它；目录里没声明时解析为空数组——按画幅筛选时视为不支持（fail closed）。
@@ -66,20 +67,43 @@ function parseResolution(value: unknown): ShuyuResolution | null {
   return value === "1K" || value === "2K" || value === "4K" ? value : null;
 }
 
-function isGptImage2Plan(plan: UnknownRecord): boolean {
-  const model = typeof plan.model === "string" ? plan.model : "";
-  const displayName =
-    typeof plan.display_name === "string" ? plan.display_name : "";
-  /// 1027：目录出现「GPT Image 2.5 Flare / Sunburst」，前缀同样匹配 gpt image 2——未审计的新型号不得混进 Image 2 档。
-  const image2 = /gpt[ -]?image[ -]?2(?![.\d])/i;
-  return image2.test(model) || image2.test(displayName);
+/** 现在出开场画面用的型号，效果真机看过。 */
+export const OPENING_FRAME_MODEL = "GPT Image 2";
+
+/**
+ * 开场画面认哪些出图型号，按先后用：前一个在价目表里一档都没有了，才用下一个。
+ *
+ * 为什么要能配：OpenAI 的停用公告写着 `gpt-image-2` 2027-02-10 停用（2027-01-01 查阅），那天起供应商的
+ * 「GPT Image 2」各档随时会下架，而开场画面出不来，整条片就做不了。换型号要先真机出一张比过效果，
+ * 所以后继不写死在代码里，由 `OPENING_FRAME_IMAGE_MODELS` 点名（逗号分隔，照价目表的写法，例
+ * `GPT Image 2, GPT Image 2.5 Sunburst`）；没配就只认现在这一个，没看过效果的型号不会自己混进来。
+ */
+export function openingFrameModels(
+  configured: string | undefined = process.env.OPENING_FRAME_IMAGE_MODELS,
+): string[] {
+  const names = (configured ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+  return names.length > 0 ? names : [OPENING_FRAME_MODEL];
+}
+
+/** 名字后面不能再跟数字或小数点：「GPT Image 2.5 Flare」不算「GPT Image 2」。大小写、空格和短横线不计较。 */
+function namesImageModel(text: unknown, model: string): boolean {
+  if (typeof text !== "string") return false;
+  const words = model.split(/[\s_-]+/u).map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  return new RegExp(`${words.join("[ _-]?")}(?![.\\d])`, "iu").test(text);
+}
+
+function acceptedImageModel(plan: UnknownRecord, accepted: readonly string[]): string | undefined {
+  return accepted.find((name) => namesImageModel(plan.display_name, name) || namesImageModel(plan.model, name));
 }
 
 /**
- * Maps the live Shuyu price response to only the plans that meet the Image 2
- * contract. Other image models remain intentionally absent from this catalog.
+ * Maps the live Shuyu price response to only the plans of the image models we
+ * accept for opening frames. Every other image model stays out of this catalog.
  */
-export function parseShuyuCatalog(input: unknown): ShuyuCatalog {
+export function parseShuyuCatalog(
+  input: unknown,
+  accepted: readonly string[] = openingFrameModels(),
+): ShuyuCatalog {
   if (!isRecord(input) || !Array.isArray(input.data)) {
     throw new Error("Shuyu catalog response must contain a plan list");
   }
@@ -91,6 +115,7 @@ export function parseShuyuCatalog(input: unknown): ShuyuCatalog {
     const resolution = parseResolution(value.resolution);
     const planId = typeof value.plan_id === "string" ? value.plan_id.trim() : "";
     const model = typeof value.model === "string" ? value.model.trim() : "";
+    const family = acceptedImageModel(value, accepted);
     const points = value.sale_points;
     if (
       !resolution ||
@@ -99,7 +124,7 @@ export function parseShuyuCatalog(input: unknown): ShuyuCatalog {
       !Number.isInteger(points) ||
       typeof points !== "number" ||
       points < 0 ||
-      !isGptImage2Plan(value)
+      !family
     ) {
       return [];
     }
@@ -111,7 +136,7 @@ export function parseShuyuCatalog(input: unknown): ShuyuCatalog {
         model,
         resolution,
         points,
-        family: "gpt-image-2",
+        family,
         aspectRatios: parseAspectRatios(value.capabilities),
         ...(inputImagesMax !== undefined ? { inputImagesMax } : {}),
         ...(quality ? { quality } : {}),
@@ -144,7 +169,7 @@ function parseInputImagesMax(capabilities: unknown): number | undefined {
 const RESOLUTION_RANK: Record<ShuyuResolution, number> = { "1K": 1, "2K": 2, "4K": 3 };
 
 /**
- * 选取可用的 Image 2 套餐。
+ * 选取开场画面用的套餐：先按 `openingFrameModels` 的先后定型号，再在这个型号里选档位。
  *
  * 合作方会轮换套餐档位：0728 真机实测目录里 1K 整档消失（只剩 2K/4K），
  * 而调用方仍按 "1K" 请求。此前这里做的是分辨率**完全相等**匹配，匹配不到直接抛错，
@@ -156,7 +181,7 @@ const RESOLUTION_RANK: Record<ShuyuResolution, number> = { "1K": 1, "2K": 2, "4K
  * C2：传 aspectRatio 时只在价目表声明支持该画幅的档位里选（图文帖要 2:3 竖版）；
  * 不传则不按画幅筛选（故事板 / 产品图的既有行为不变）。
  */
-export function selectAuditedImage2Plan(
+export function selectAuditedImagePlan(
   catalog: ShuyuCatalog,
   resolution: ShuyuResolution,
   options: {
@@ -166,19 +191,22 @@ export function selectAuditedImage2Plan(
     quality?: ShuyuImageQuality;
   } = {},
 ): AuditedShuyuImagePlan {
-  const image2 = catalog.imagePlans.filter(
-    (candidate) => candidate.family === "gpt-image-2",
-  );
-  if (image2.length === 0) {
-    throw new ShuyuPlanUnavailableError("Image 2 is unavailable");
+  const models = openingFrameModels();
+  const family = models.find((name) => catalog.imagePlans.some((candidate) => candidate.family === name));
+  if (!family) {
+    throw new ShuyuPlanUnavailableError(`${models.join(" / ")} is unavailable`);
   }
+  if (family !== models[0]) {
+    console.warn(`[opening-frame] ${models[0]} is no longer offered by the supplier; using ${family}`);
+  }
+  const ofFamily = catalog.imagePlans.filter((candidate) => candidate.family === family);
   const aspectRatio = options.aspectRatio;
   const framed = aspectRatio
-    ? image2.filter((candidate) => candidate.aspectRatios?.includes(aspectRatio) ?? false)
-    : image2;
+    ? ofFamily.filter((candidate) => candidate.aspectRatios?.includes(aspectRatio) ?? false)
+    : ofFamily;
   if (framed.length === 0) {
     throw new ShuyuPlanUnavailableError(
-      `Image 2 with aspect ratio ${aspectRatio} is unavailable`,
+      `${family} with aspect ratio ${aspectRatio} is unavailable`,
     );
   }
   const wanted = RESOLUTION_RANK[resolution];
@@ -187,7 +215,7 @@ export function selectAuditedImage2Plan(
   );
   if (atOrAbove.length === 0) {
     throw new ShuyuPlanUnavailableError(
-      `Image 2 ${resolution} or higher is unavailable`,
+      `${family} ${resolution} or higher is unavailable`,
     );
   }
   const preferred = options.quality

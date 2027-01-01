@@ -9,7 +9,7 @@ import {
   ShuyuApiError,
   __testVideoPlans__,
 } from "../src/lib/providers/shuyu";
-import { parseShuyuCatalog, selectAuditedImage2Plan, ShuyuPlanUnavailableError } from "../src/lib/providers/shuyu-catalog";
+import { parseShuyuCatalog, selectAuditedImagePlan, ShuyuPlanUnavailableError } from "../src/lib/providers/shuyu-catalog";
 import { diagnoseDrift, summarizeShuyuCatalog } from "../src/lib/services/capability-probe-service";
 import { buildPublicVideoRouteOptions } from "../src/lib/services/video-route-options-service";
 import {
@@ -203,8 +203,36 @@ test("图像档只认 GPT Image 2，不把 GPT Image 2.5 Flare / Sunburst 当成
   for (const plan of catalog.imagePlans) {
     assert.match(names.get(plan.planId)!, /GPT Image 2 ·/);
   }
-  const picked = selectAuditedImage2Plan(catalog, "2K");
+  const picked = selectAuditedImagePlan(catalog, "2K");
   assert.match(names.get(picked.planId)!, /GPT Image 2 ·/);
+});
+
+test("GPT Image 2 下架那天：配了后继就用后继的同一质量档，没配就明说没有，不会自己挑一个没看过的型号", (t) => {
+  const withoutImage2 = {
+    data: LIVE_1027.data.filter((entry) => !/GPT Image 2 ·/.test(String(entry.display_name))),
+  };
+  const before = process.env.OPENING_FRAME_IMAGE_MODELS;
+  t.after(() => {
+    if (before === undefined) delete process.env.OPENING_FRAME_IMAGE_MODELS;
+    else process.env.OPENING_FRAME_IMAGE_MODELS = before;
+  });
+  const warned = t.mock.method(console, "warn", () => undefined);
+
+  delete process.env.OPENING_FRAME_IMAGE_MODELS;
+  assert.throws(
+    () => selectAuditedImagePlan(parseShuyuCatalog(withoutImage2), "2K", { quality: "high" }),
+    ShuyuPlanUnavailableError,
+  );
+
+  process.env.OPENING_FRAME_IMAGE_MODELS = "GPT Image 2, gpt-image-2.5-sunburst";
+  const today = selectAuditedImagePlan(parseShuyuCatalog(LIVE_1027), "2K", { quality: "high" });
+  assert.equal(today.family, "GPT Image 2", "还在架上就不换");
+  assert.equal(warned.mock.callCount(), 0);
+
+  const successor = selectAuditedImagePlan(parseShuyuCatalog(withoutImage2), "2K", { quality: "high" });
+  assert.equal(successor.planId, "image-plan-29", "Sunburst · High · 2K");
+  assert.equal(successor.inputImagesMax, 6, "后继型号只收 6 张参考图，挑图按它的上限来");
+  assert.match(String(warned.mock.calls[0]?.arguments[0]), /GPT Image 2 is no longer offered/u);
 });
 
 test("家族识别：Seedance 2.0 / 2.5 各种写法认，其他模型不认", () => {

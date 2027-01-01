@@ -59,7 +59,7 @@ test("submits only the audited Shuyu Image 2 plan and returns its durable snapsh
     model: "gpt-image-2",
     resolution: "1K",
     points: 24,
-    family: "gpt-image-2",
+    family: "GPT Image 2",
     /// C2：价目表声明的画幅一并保留（图文帖按画幅筛套餐）。
     aspectRatios: ["1:1", "4:5", "9:16", "16:9"],
     /// P02-B：价目表声明的参考图上限一并保留。
@@ -90,7 +90,7 @@ test("confirmed retry reuses the persisted audited plan without changing provide
       model: "gpt-image-2",
       resolution: "1K",
       points: 24,
-      family: "gpt-image-2",
+      family: "GPT Image 2",
     },
     env: { SHUYU_API_KEY: "test-secret" },
     fetchImpl: async (input, init) => {

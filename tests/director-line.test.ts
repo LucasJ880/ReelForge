@@ -44,7 +44,7 @@ import { parseDirectorPlan } from "../src/lib/schemas/director-plan";
 import { readStoredVisualReference } from "../src/lib/video-generation/visual-reference-analysis";
 import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { PLANNING_FALLBACK_BY_STAGE } from "../src/lib/video-generation/planning-degradation";
-import { selectAuditedImage2Plan, parseShuyuCatalog } from "../src/lib/providers/shuyu-catalog";
+import { selectAuditedImagePlan, parseShuyuCatalog } from "../src/lib/providers/shuyu-catalog";
 import type { UnifiedVideoGenerationRequest } from "../src/types/video-generation";
 import type { TestContext } from "node:test";
 import { db } from "../src/lib/db";
@@ -472,10 +472,10 @@ test("Shuyu 的 GPT Image 2：缺省取同分辨率最便宜的一档，点名 h
     ],
   });
   assert.deepEqual(catalog.imagePlans.map((entry) => entry.quality), ["medium", "low", "high", "high"], "2.5 系不混进 Image 2");
-  assert.equal(selectAuditedImage2Plan(catalog, "2K").planId, "image-plan-08");
-  assert.equal(selectAuditedImage2Plan(catalog, "2K", { quality: "high" }).planId, "image-plan-17");
+  assert.equal(selectAuditedImagePlan(catalog, "2K").planId, "image-plan-08");
+  assert.equal(selectAuditedImagePlan(catalog, "2K", { quality: "high" }).planId, "image-plan-17");
   const noHigh = { imagePlans: catalog.imagePlans.filter((entry) => entry.quality !== "high") };
-  assert.equal(selectAuditedImage2Plan(noHigh, "2K", { quality: "high" }).planId, "image-plan-08");
+  assert.equal(selectAuditedImagePlan(noHigh, "2K", { quality: "high" }).planId, "image-plan-08");
 });
 
 test("右上角 Logo 的滤镜：白底线稿按深浅取形状，透明底 PNG 按它自己的透明度取形状", () => {

@@ -70,11 +70,16 @@ const FRENCH_MARK = /[àâçèéêëîïôœùûÿ]|(?<!\p{L})(?:(?:de|du|des|la
 
 /** 英语：属于哪一类看最后两个词（soy candle、fleece blanket）。 */
 function englishKind(name: string): readonly string[] {
-  const parts = words(name);
+  const parts = words(name.replace(/^(?:the|a|an)\s+/iu, ""));
   if (parts.some((part) => /^(?:and|or)$/iu.test(part))) return [];
-  /// 「Bar of soap」「Ready to eat granola」「3 in 1 charger」：最后两个词连不成一个类别，只留最后一个
-  const loose = /^(?:of|to|in|on|at|a|an|the|\d+)$/iu.test(parts.at(-2) ?? "") || /^to$/iu.test(parts.at(-3) ?? "");
-  return parts.slice(loose ? -1 : -2);
+  const [third = "", second = ""] = [parts.at(-3), parts.at(-2)];
+  /// 「Out of the Blue」：整句才是名字，最后一个词不是类别
+  if (/^(?:the|a|an)$/iu.test(second)) return [];
+  /// 「Bar of soap」「Ready to eat granola」「3 in 1 charger」「Salt of the Earth soap」：最后两个词连不成一个类别，只留最后一个
+  const loose = /^(?:of|to|in|on|at|\d+)$/iu.test(second) || /^(?:to|the|a|an)$/iu.test(third);
+  const kind = parts.slice(loose ? -1 : -2);
+  /// 「Mapleleaf No. 7」的「No7」是型号，拿来当标签就成了别人家的牌子
+  return kind.some((part) => /\p{N}/u.test(part)) ? [] : kind;
 }
 
 /// 放在名词前面的形容词：« petite chandelle » 要的是 chandelle；« grand-mère » 是一个词，不拆

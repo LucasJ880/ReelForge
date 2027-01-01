@@ -161,14 +161,6 @@ export const zhCN: Dictionary = {
       activeBatches: "进行中批次",
       failedJobs: "待处理失败",
     },
-    videoActions: {
-      refresh: "刷新进度",
-      retryFailed: "再生成一次",
-      refreshFailed: "刷新失败，请稍后再试",
-      retryFailedMsg: "重试失败，请稍后再试或重新生成",
-      retryStarted: "已开始重试，刷新一下进度看看",
-      networkError: "网络异常，请稍后再试",
-    },
   },
   language: {
     switch: "切换语言",

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { access, readFile } from "node:fs/promises";
+import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
+import { filmRequest } from "../src/lib/create/creation-request";
 import { PLATFORM_PRIMARY_NAV, platformPathAfterGeneration } from "../src/lib/platform-routes";
+import { PHOTO } from "./helpers/create-page";
 
 /// PRD v3.3 O1 起「本周内容」是新定位的主入口，排在最前：
 /// 小商家的痛点是发不出去、发得不连续，不是单条不够好。
@@ -39,8 +42,16 @@ test("Phase1 unified journey：创作使用 account-neutral platform 请求并�
   const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
   const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.match(page, /StreamlinedVideoStudio/);
-  assert.match(studio, /userType:\s*"platform"/);
+  const film = filmRequest(
+    { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" },
+    { hasLogo: false, endCardPackage: null },
+  );
+  assert.equal(film.userType, "platform");
   assert.match(studio, /router\.push\(payload\.nextUrl \?\? "\/app\/library"\)/);
+  /// 紧跟着 push 就 refresh，「打开成片页」会变成「换掉创作页」，按后退就离开了（2027-01-01 真浏览器里撞到，登录页也守着同一条）
+  const submit = studio.slice(studio.indexOf("async function submitFilm("), studio.indexOf("async function discardRound()"));
+  assert.doesNotMatch(submit, /router\.refresh\(\)/);
+  assert.match(studio, /\(\) => \(\) => \{\s+if \(filmSubmitted\.current\) router\.refresh\(\);/, "等成片页真打开了，再让旧的条数和列表作废");
   assert.match(dispatch, /request\.userType === "platform"[\s\S]*?\/app\/library/);
 });
 

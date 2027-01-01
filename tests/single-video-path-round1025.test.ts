@@ -4,6 +4,8 @@ import test, { type TestContext } from "node:test";
 
 import { db } from "../src/lib/db";
 import { loadCreateRetryPrefill } from "../src/lib/services/create-retry-prefill-service";
+import { writeDirectorScriptForStoryboard } from "../src/lib/video-generation/director-line";
+import { WRAPS_FR_INPUT, wrapsFrenchDraft } from "./fixtures/director-drafts-canada";
 import {
   dispatchVideoForBrief,
   pollRunningJobs,
@@ -155,7 +157,18 @@ test("?retry= 预填只按属主读原订单：产品照片（按原顺序、仅
   assert.equal(prefill.prompt, "Show the blackout shade at golden hour");
   assert.equal(prefill.durationSec, 30);
   assert.equal(prefill.aspectRatio, "16:9");
+  assert.equal(prefill.spokenLanguage, null, "没存过脚本的旧片：语言由创作页去猜");
   assert.deepEqual(prefill.productAssets.map((asset) => asset.id), ["asset-b", "asset-a"]);
+
+  const written = await writeDirectorScriptForStoryboard(
+    { ...WRAPS_FR_INPUT, durationSec: 15, spokenLanguage: "fr-CA", jobId: "retry-language" },
+    { complete: async () => wrapsFrenchDraft() },
+  );
+  assert.ok(written.ok);
+  const french = retryOrder();
+  Object.assign(french.rounds[0]!.angles[0]!.videoBrief.storyboardRun, { visualReference: written.stored });
+  order = french;
+  assert.equal((await loadCreateRetryPrefill("order-1", "owner-1"))?.spokenLanguage, "fr-CA", "法语片再做一条，还是法语");
 
   order = null;
   assert.equal(await loadCreateRetryPrefill("order-1", "intruder"), null);
@@ -203,33 +216,45 @@ test("?retry= 预填：故事板不属于本人时不带素材；历史订单只
   assert.equal(prefill.aspectRatio, null);
 });
 
-test("创作台「取消这一轮」走服务端真取消，再清浏览器里的幂等键", async () => {
+/// 2027-01-01：「取消这一轮」和「修改创作方向」合成一枚「放弃这份脚本」，先问一句；请求本身在 round-request.ts，用真的调用来守
+test("创作台「放弃这份脚本」走服务端真取消，再清浏览器里的幂等键", async () => {
   const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /storyboards\/\$\{encodeURIComponent\(run\.id\)\}\/cancel/);
-  assert.match(studio, /async function cancelCurrentRound\(\)/);
-  const cancelBody = studio.slice(
-    studio.indexOf("async function cancelCurrentRound()"),
-    studio.indexOf("const updateAudioCaptionSettings"),
+  const discard = studio.slice(studio.indexOf("async function discardRound()"), studio.indexOf("/** 接着做那一轮"));
+  /// 顺序：服务端停成了 → 清键 → 才退回表单；停不成就停在原地说明原因，不假装取消了
+  const order = ["await cancelRound(run.id);", "forgetRound(run.id);", "round.clear();", "} catch (error) {"].map((step) => discard.indexOf(step));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), discard);
+  assert.match(discard.slice(order[3]), /setNotice\(noticeFromError\(error, locale, copy\.discardFailed\)\);/);
+  assert.match(
+    studio,
+    /function forgetRound\(runId: string\) \{\s+markStoryboardRunDismissed\(deviceStorage\(\), runId\);\s+keepAttempt\(SCRIPT_ATTEMPT, null\);\s+keepAttempt\(FILM_ATTEMPT, null\);/,
+    "写脚本和出片两把键都清",
   );
-  assert.match(cancelBody, /await cancelStoryboardOnServer\(run\)/);
-  assert.match(cancelBody, /if \(!cancelled\) return;/, "a refused cancel keeps the round instead of pretending");
-  assert.match(cancelBody, /invalidatePlan\(\)/, "invalidatePlan clears the stored storyboard / dispatch attempt keys");
-  assert.match(studio, /persistStoredAttempt\(STORYBOARD_ATTEMPT_STORAGE_KEY, null\)/);
-  // 修改创作方向同样是放弃这一轮。
-  const editBody = studio.slice(
-    studio.indexOf("async function editStoryboardDirection()"),
-    studio.indexOf("async function handleGenerate()"),
-  );
-  assert.match(editBody, /await cancelStoryboardOnServer\(storyboard\)/);
+  const { cancelRound } = await import("../src/lib/create/round-request");
+  const calls: string[] = [];
+  const answer = (status: number, body: unknown) => ({
+    fetch: (async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method} ${url}`);
+      return Response.json(body, { status });
+    }) as unknown as typeof fetch,
+    sleep: async () => undefined,
+    now: () => 0,
+    online: async () => undefined,
+  });
+  await cancelRound("run/1", answer(200, { ok: true, run: { id: "run/1", status: "CANCELLED" } }));
+  assert.deepEqual(calls, ["POST /api/video-generation/storyboards/run%2F1/cancel"]);
+  await assert.rejects(cancelRound("run-1", answer(409, { ok: false, code: "STORYBOARD_IN_DISPATCH" })), "停不成要抛出来");
   // 别处取消的 run 不再出现在面板里，也不会被静默恢复。
-  assert.match(studio, /next\?\.status === "CANCELLED"/);
+  const round = await readFile("src/components/video-generation/use-storyboard-round.ts", "utf8");
+  assert.match(round, /if \(next\.status === "CANCELLED"\) \{\s+clear\(\);\s+onGone\(next\.id\);\s+return;/);
   /// 2026-11-17：「带不带回来」的判断挪进了纯函数 decideStoryboardResume（创作页把 run.status 交给它），已取消的一轮一律不恢复
-  assert.match(studio, /decideStoryboardResume\(\{\s+runStatus: run\.status,/);
+  assert.match(studio, /decideStoryboardResume\(\{\s+runStatus: found\.run\.status,/);
   const { decideStoryboardResume } = await import("../src/lib/create/storyboard-resume");
   for (const formTouched of [false, true]) {
     for (const resumeRequested of [false, true]) {
       assert.equal(
-        decideStoryboardResume({ runStatus: "CANCELLED", formTouched, resumeRequested, dismissed: false, storyboardOnPage: false }),
+        decideStoryboardResume({
+          runStatus: "CANCELLED", formTouched, formStored: false, sameContent: true, prefilled: false, resumeRequested, dismissed: false, storyboardOnPage: false,
+        }),
         "ignore",
       );
     }
@@ -256,7 +281,10 @@ test("/app/create 读 ?retry= 并按属主预填；有预填时不做故事板�
     readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8"),
   ]);
   assert.match(page, /retry\?: string/);
-  assert.match(page, /loadCreateRetryPrefill\(retry, session\.user\.id\)/);
-  assert.match(page, /retryOfOrderId=\{retryPrefill\?\.orderId \?\? null\}/);
-  assert.match(studio, /initialProductAssets\.length > 0 \|\| retryOfOrderId/);
+  assert.match(page, /const userId = session\.user\.id;/);
+  assert.match(page, /loadCreateRetryPrefill\(retry, userId\)/);
+  assert.match(page, /spokenLanguage: retryPrefill\?\.spokenLanguage \?\? machinePrefill\?\.spokenLanguage \?\? null,/);
+  /// 2027-01-01：从哪个入口来的写进 origin；不是空白页就是带着素材来的，别的旧故事板不带回来（decideStoryboardResume 的 prefilled）
+  assert.match(page, /const origin = retryPrefill\s+\? `retry:\$\{retryPrefill\.orderId\}/);
+  assert.match(studio, /prefilled: origin !== "blank",/);
 });

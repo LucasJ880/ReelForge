@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Locale } from "@/i18n/config";
+import { libraryHeadline } from "@/lib/library/display-title";
+
+interface ResumeCopy {
+  offer: Record<"GENERATING" | "AWAITING_APPROVAL" | "APPROVED" | "FAILED", string>;
+  offerHint: string;
+  apply: string;
+  dismiss: string;
+  restored: string;
+  startOver: string;
+  library: Record<LibraryNoteKind, string>;
+  openLibrary: string;
+}
+
+/** 上次那条片已经在做了 / 想接着做的那份脚本已经不在了 */
+export type LibraryNoteKind = "filmed" | "closed";
+
+const COPY: Record<Locale, ResumeCopy> = {
+  "zh-CN": {
+    offer: {
+      GENERATING: "你有一轮故事板还在出画面。",
+      AWAITING_APPROVAL: "你有一轮故事板画好了，等你确认。",
+      APPROVED: "你有一轮故事板已经确认，还没开始生成视频。",
+      FAILED: "你有一轮故事板没做完：有画面没画成，已画好的都保留着。",
+    },
+    offerHint: "接着处理会把那一轮的商品图和描述带回来，替换现在填的内容。",
+    apply: "接着处理那一轮",
+    dismiss: "不用了",
+    restored: "上次没做完的内容已经带回来了。",
+    startOver: "重新开始",
+    library: {
+      filmed: "你上一条视频已经提交好了，在成品库里。",
+      closed: "那份脚本已经不在了：可能拍成了片、放弃了，或者放得太久。拍过的在成品库，也可以在这里重新写一份。",
+    },
+    openLibrary: "去成品库看",
+  },
+  "en-US": {
+    offer: {
+      GENERATING: "You have a script ready. Its opening frames are still being drawn.",
+      AWAITING_APPROVAL: "You have a script ready, waiting for you to check the opening frames.",
+      APPROVED: "You have a script with its opening frame picked. The video hasn't been started yet.",
+      FAILED: "You have an unfinished script: an opening frame didn't come out. The rest is kept.",
+    },
+    offerHint: "Picking it up brings back its photos and description, and replaces what you've entered here.",
+    apply: "Pick it up",
+    dismiss: "No thanks",
+    restored: "We brought back what you were working on.",
+    startOver: "Start over",
+    library: {
+      filmed: "Your last video was submitted. You'll find it in your library.",
+      closed: "That script is no longer open. It was filmed, discarded, or left too long. Filmed videos are in your library. You can also start a new one here.",
+    },
+    openLibrary: "Open your library",
+  },
+};
+
+function Note({ children, actions, testId }: { children: ReactNode; actions: ReactNode; testId: string }) {
+  return (
+    <div role="status" data-testid={testId} className="x-well flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-(--radius-md) py-1 pl-3 pr-1 text-meta">
+      <p className="min-w-0 flex-1 basis-56 py-1 text-pretty text-muted-foreground">{children}</p>
+      <div className="flex shrink-0 flex-wrap items-center gap-1">{actions}</div>
+    </div>
+  );
+}
+
+/** 上一轮没走完的故事板：表单里已经有别的内容、或那一轮早就失败了，就不自动带回来，只在这里问一句（2026-11-17）。 */
+export function ResumeOffer({
+  status,
+  description,
+  locale,
+  disabled,
+  onApply,
+  onDismiss,
+}: {
+  status: string;
+  /** 那一轮写的描述：说得出是哪一件商品，才好决定要不要换掉现在填的 */
+  description: string;
+  locale: Locale;
+  disabled: boolean;
+  onApply: () => void;
+  onDismiss: () => void;
+}) {
+  const copy = COPY[locale];
+  return (
+    <Note
+      testId="storyboard-resume-offer"
+      actions={
+        <>
+          <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onApply}>{copy.apply}</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>{copy.dismiss}</Button>
+        </>
+      }
+    >
+      <span className="text-foreground">{copy.offer[status as keyof ResumeCopy["offer"]] ?? copy.offer.FAILED}</span>
+      <span className="block py-0.5 font-medium text-foreground">{libraryHeadline(description)}</span>
+      {copy.offerHint}
+    </Note>
+  );
+}
+
+/** 打开页面时说的一句话，摆在表单最上面：手机上大按钮在一屏以外，写在它旁边没人看见。 */
+export function LibraryNote({ kind, locale }: { kind: LibraryNoteKind; locale: Locale }) {
+  const copy = COPY[locale];
+  return (
+    <Note
+      testId="library-note"
+      actions={<Button variant="outline" size="sm" render={<Link href="/app/library" />}>{copy.openLibrary}</Button>}
+    >
+      {copy.library[kind]}
+    </Note>
+  );
+}
+
+/** 草稿接回来了：说一声，旁边就是「重新开始」。 */
+export function DraftRestoredNote({ locale, disabled, onStartOver }: { locale: Locale; disabled: boolean; onStartOver: () => void }) {
+  const copy = COPY[locale];
+  return (
+    <Note
+      testId="draft-restored"
+      actions={
+        <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onStartOver}>
+          <RotateCcw aria-hidden />
+          {copy.startOver}
+        </Button>
+      }
+    >
+      {copy.restored}
+    </Note>
+  );
+}

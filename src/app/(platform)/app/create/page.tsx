@@ -1,23 +1,24 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import {
-  StreamlinedVideoStudio,
-  type StudioReadings,
-} from "@/components/video-generation/streamlined-video-studio";
+import type { StudioReadings } from "@/components/video-generation/create-extras";
+import { StreamlinedVideoStudio } from "@/components/video-generation/streamlined-video-studio";
 import { getCapabilities } from "@/lib/services/capability-status-service";
 import { authOptions } from "@/lib/auth";
 import { contactEmail } from "@/lib/config/contact";
 import { loadCreateRetryPrefill } from "@/lib/services/create-retry-prefill-service";
 import { productProfilePrompt } from "@/lib/contracts/product-profile";
 import { loadCreateShortcutsOrNone, loadProductProfilePrefill } from "@/lib/services/product-profile-service";
+import { DEFAULT_CREATE_OPTIONS, type CreateOptions } from "@/lib/create/create-draft";
+import { productPhotoAsset, type StoredPhoto } from "@/lib/create/product-photo";
 import { stripProductSize } from "@/lib/create/product-size";
-import { applyHookAngle, HOOK_ANGLES, stripHookAngle } from "@/lib/create/hook-angles";
-import { resolveOwnedImageAssets } from "@/lib/services/media-asset-service";
+import { detectHookAngle, HOOK_ANGLE_IDS, stripHookAngle } from "@/lib/create/hook-angles";
+import { MediaAssetNotFoundError, MediaAssetTypeError, resolveOwnedImageAssets } from "@/lib/services/media-asset-service";
 import { readMachineVideoTaskPrefill } from "@/lib/services/machine-video-task-service";
 import { countFinished, loadExchangeReadings, loadProductionCounts, loadVideoQuota } from "@/lib/services/exchange-readings";
-import type { UploadedAsset } from "@/types/video-generation";
 import { getServerLocale } from "@/i18n/server";
+import { TEXT_COLUMN } from "@/i18n/text-column";
 import { listWorkspaceBrandPackagesForUser } from "@/lib/services/workspace-brand-package-service";
+import { DIRECTOR_DESCRIPTION_MAX, directorStyle } from "@/lib/video-generation/director-line-policy";
 import { workspaceNavTitle } from "@/components/exchange/workspace-page";
 
 /** 浏览器标签页的标题：跟导航名走（之前每一页都是同一句英文站名，开几个标签分不清） */
@@ -38,122 +39,104 @@ export default async function PlatformCreatePage({
     machineTask?: string;
     /// 拍这件存好的商品（商品页 / 创作页「接着拍」带过来）：带入它的商品图、名字、卖点和尺寸
     product?: string;
-    /// 成品库顶部「回创作页继续」带过来：明确要接着处理上一轮故事板（失败的那一轮也直接带回来）
+    /// 成品库「回创作页继续」带过来：1 = 最近没走完的那一轮，其余 = 那一轮的 id（失败的那一轮也直接带回来）
     resume?: string;
   }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?from=/app/create");
+  const userId = session.user.id;
   const [{ styleTemplate, prompt, guide, retry, hook, machineTask, product, resume }, locale] = await Promise.all([
     searchParams,
     getServerLocale(),
   ]);
   const [brandPackages, readings, capabilities, finishedCount] = await Promise.all([
-    listWorkspaceBrandPackagesForUser(session.user.id),
-    loadCreateReadings(session.user.id),
-    /// C4：能力状态（纯 DTO）交给客户端——口播稿起草与镜头规划的说明据此诚实显示。永不抛出。
+    listWorkspaceBrandPackagesForUser(userId),
+    loadCreateReadings(userId),
+    /// C4：能力状态（纯 DTO）交给客户端——写不了脚本时页面据此如实说明。永不抛出。
     getCapabilities(),
-    /// 出过成片的账号不再被当成新人弹首启引导（只看本地记号时，换台电脑就又弹一次）
-    countFinished(session.user.id).catch(() => 0),
+    /// 出过成片的账号不再被当成新人（只看本地记号时，换台电脑就又介绍一次）
+    countFinished(userId).catch(() => 0),
   ]);
   /// 成品库「重新生成」：按属主读回原订单的产品照片与创作方向（别人的订单当作不存在）。
-  const retryPrefill = typeof retry === "string" && retry
-    ? await loadCreateRetryPrefill(retry, session.user.id)
-    : null;
+  const retryPrefill = retry ? await loadCreateRetryPrefill(retry, userId) : null;
   /// 商品档案：按属主读（别人的、归档的当作不存在）。和「重新生成」同时带时以重新生成为准。
-  const productPrefill = typeof product === "string" && product && !retryPrefill
-    ? await loadProductProfilePrefill(session.user.id, product)
-    : null;
-  const machinePrefill = typeof machineTask === "string" && machineTask && !retryPrefill && !productPrefill
-    ? await readMachineVideoTaskPrefill(session.user.id, machineTask)
-    : null;
-  const machineAssets = machinePrefill?.assetIds.length
-    ? await loadMachineTaskAssets(session.user.id, machinePrefill.assetIds, locale)
-    : [];
-  const hookAngle = HOOK_ANGLES.find((angle) => angle.id === hook)?.id ?? null;
+  const productPrefill = product && !retryPrefill ? await loadProductProfilePrefill(userId, product) : null;
+  const machinePrefill =
+    machineTask && !retryPrefill && !productPrefill ? await readMachineVideoTaskPrefill(userId, machineTask) : null;
   /// 「接着拍这些商品」：只在空白创作页上用得着（带着预填进来的不查）；读不到由服务层记日志、当作没有，不拦创作
   /// 存好的商品在前，不够四格再用最近拍过、还没存的补上。
   const recentSources = retryPrefill || machinePrefill || productPrefill
     ? []
-    : (await loadCreateShortcutsOrNone(session.user.id)).map((shortcut) => ({
+    : (await loadCreateShortcutsOrNone(userId)).map((shortcut) => ({
         id: `${shortcut.kind}:${shortcut.id}`,
         href: shortcut.kind === "product"
           ? `/app/create?product=${encodeURIComponent(shortcut.id)}`
           : `/app/create?retry=${encodeURIComponent(shortcut.id)}`,
-        /// 商品用它的名字；拍过的一单用当时描述的第一行（去掉我们补的「开头方向」和「尺寸」那两行）
+        /// 商品用它的名字；拍过的一单用当时描述的第一行（去掉我们补的「开头方向」和「尺寸」那两行），放不下由卡片去省略
         title: shortcut.kind === "product"
           ? shortcut.title
-          : Array.from(stripProductSize(stripHookAngle(shortcut.title)).split("\n")[0] ?? "").slice(0, 40).join(""),
+          : Array.from(stripProductSize(stripHookAngle(shortcut.title)).split("\n")[0] ?? "").slice(0, 120).join(""),
         thumbnailUrl: absoluteAssetUrl(shortcut.thumbnailUrl),
         imageCount: shortcut.imageCount,
       }));
-  const productAssets: UploadedAsset[] = (productPrefill?.productAssets ?? []).map((asset, index) => ({
-    id: asset.id,
-    assetId: asset.id,
-    type: "IMAGE",
-    inferredRole: "product_image",
-    roleConfidence: 1,
-    url: absoluteAssetUrl(asset.url),
-    mimeType: asset.mimeType,
-    fileName: `product-image-${index + 1}`,
-    width: asset.width,
-    height: asset.height,
-    durationSeconds: null,
-    userAssignedRole: "product_image",
-    suggestedUse: locale === "en-US" ? "Loaded from your saved product." : "已从你存的商品载入。",
-    warnings: [],
-  }));
-  const retryAssets: UploadedAsset[] = (retryPrefill?.productAssets ?? []).map((asset, index) => ({
-    id: asset.id,
-    assetId: asset.id,
-    type: "IMAGE",
-    inferredRole: "product_image",
-    roleConfidence: 1,
-    url: absoluteAssetUrl(asset.url),
-    mimeType: asset.mimeType,
-    fileName: `product-image-${index + 1}`,
-    width: asset.width,
-    height: asset.height,
-    durationSeconds: null,
-    userAssignedRole: "product_image",
-    suggestedUse: locale === "en-US" ? "Loaded from the video you are regenerating." : "已从要重新生成的那条视频载入。",
-    warnings: [],
-  }));
-  const initialAssets: UploadedAsset[] =
-    retryAssets.length > 0
-      ? retryAssets
-      : productAssets.length > 0
-        ? productAssets
-        : machineAssets;
+
+  const photos =
+    retryPrefill?.productAssets
+    ?? productPrefill?.productAssets
+    ?? (machinePrefill ? await loadMachineTaskPhotos(userId, machinePrefill.assetIds) : []);
+  const described = (
+    retryPrefill?.prompt
+    || (productPrefill ? productProfilePrompt(productPrefill, TEXT_COLUMN[locale]) : "")
+    || machinePrefill?.prompt
+    || prompt
+    || ""
+  ).slice(0, DIRECTOR_DESCRIPTION_MAX);
+  /// Logo 和落款预填只认商家自己工作区的品牌包（默认的那个优先），不拿全局包：
+  /// 10-28 的「保温杯配窗帘厂 Logo」就是别人的品牌被默认带上了
+  const ownBrands = brandPackages.filter((entry) => entry.scope === "workspace");
+  const ownBrand = ownBrands.find((entry) => entry.isDefault) ?? ownBrands[0] ?? null;
+  const options: CreateOptions = {
+    ...DEFAULT_CREATE_OPTIONS,
+    /// 60 秒已经下线：以前的 60 秒片再做一条，按 30 秒来
+    durationSec: (retryPrefill?.durationSec ?? machinePrefill?.durationSec ?? 15) === 15 ? 15 : 30,
+    aspectRatio: retryPrefill?.aspectRatio ?? machinePrefill?.aspectRatio ?? "9:16",
+    styleTemplateId: directorStyle(styleTemplate)?.id ?? null,
+    spokenLanguage: retryPrefill?.spokenLanguage ?? machinePrefill?.spokenLanguage ?? null,
+    /// 换个开头再做一条；没点名要的，认出旧描述末尾带着的那句「开头怎么拍」。都放进单独那一格，描述里只留商家自己的话
+    openingAngle: (retryPrefill && HOOK_ANGLE_IDS.find((id) => id === hook)) || detectHookAngle(described),
+    voiceoverScript: machinePrefill?.voiceoverScript ?? "",
+    signoffBrand: ownBrand?.brandName ?? "",
+    signoffCta: ownBrand?.cta ?? "",
+  };
+  const origin = retryPrefill
+    ? `retry:${retryPrefill.orderId}:${hook ?? ""}`
+    : productPrefill
+      ? `product:${productPrefill.id}`
+      : machinePrefill
+        ? `machine:${machineTask}`
+        : styleTemplate || prompt
+          ? `start:${styleTemplate ?? ""}:${(prompt ?? "").slice(0, 80)}`
+          : "blank";
   return (
     <div data-route-state="ready">
       <StreamlinedVideoStudio
-        resumeRequested={resume === "1"}
-        initialAssets={initialAssets}
-        initialStyleTemplateId={styleTemplate}
-        initialPrompt={
-          retryPrefill?.prompt && hookAngle
-            /// 带回的描述换上选好的开头方向（原来带着别的方向就替换掉）；超长时 applyHookAngle 原样返回
-            ? applyHookAngle(retryPrefill.prompt.slice(0, 4000), hookAngle, locale === "en-US" ? "en" : "zh")
-            : (
-                retryPrefill?.prompt
-                || (productPrefill ? productProfilePrompt(productPrefill, locale === "en-US" ? "en" : "zh") : "")
-                || machinePrefill?.prompt
-                || prompt
-              )?.slice(0, 4000) ?? ""
-        }
-        initialDurationSec={supportedDuration(retryPrefill?.durationSec ?? machinePrefill?.durationSec)}
-        initialAspectRatio={supportedAspect(retryPrefill?.aspectRatio ?? machinePrefill?.aspectRatio)}
-        initialVoiceoverScript={machinePrefill?.voiceoverScript ?? ""}
-        machineTaskId={
-          machinePrefill && !machinePrefill.storyboardRunId && typeof machineTask === "string"
-            ? machineTask
-            : null
-        }
-        retryOfOrderId={retryPrefill?.orderId ?? null}
-        loadedProductName={productAssets.length > 0 && retryAssets.length === 0 ? productPrefill?.name ?? null : null}
+        /// 只换查询参数时 Next 不会重建页面：换一个入口就是一张新表单，不然点了商品卡什么都不变
+        key={origin}
+        userId={userId}
+        origin={origin}
+        initial={{
+          prompt: stripHookAngle(described),
+          photos: photos.map((photo, index) => productPhotoAsset({ ...photo, url: absoluteAssetUrl(photo.url) }, index)),
+          options,
+        }}
+        loadedFrom={productPrefill ? { kind: "product", name: productPrefill.name } : retryPrefill ? { kind: "film" } : null}
+        /// 任务已经有一轮故事板：直接接着做那一轮，不另写一份
+        machineTaskId={machinePrefill && !machinePrefill.storyboardRunId ? machineTask! : null}
+        resume={machinePrefill?.storyboardRunId ?? (resume === "1" ? "latest" : resume || null)}
         recentSources={recentSources}
         brandPackages={brandPackages}
+        logoUrl={ownBrand?.logoAsset?.url ?? null}
         forceOnboarding={guide === "open"}
         returningUser={finishedCount > 0}
         capabilities={capabilities}
@@ -185,41 +168,13 @@ async function loadCreateReadings(userId: string): Promise<StudioReadings> {
   };
 }
 
-function supportedDuration(value: number | undefined): 15 | 30 | 60 | undefined {
-  return value === 15 || value === 30 || value === 60 ? value : undefined;
-}
-
-function supportedAspect(value: string | undefined): "9:16" | "16:9" | "1:1" | undefined {
-  return value === "9:16" || value === "16:9" || value === "1:1" ? value : undefined;
-}
-
-async function loadMachineTaskAssets(
-  userId: string,
-  assetIds: string[],
-  locale: string,
-): Promise<UploadedAsset[]> {
+/** 机器任务带来的商品图；有一张找不到了就都不带，页面照常打开，让商家自己补。读库失败不算「找不到」，照常抛给 error.tsx。 */
+async function loadMachineTaskPhotos(userId: string, assetIds: string[]): Promise<StoredPhoto[]> {
   try {
-    const assets = await resolveOwnedImageAssets({ userId, assetIds });
-    return assets.map((asset, index) => ({
-      id: asset.id,
-      assetId: asset.id,
-      type: "IMAGE" as const,
-      inferredRole: "product_image" as const,
-      roleConfidence: 1,
-      url: absoluteAssetUrl(asset.url),
-      mimeType: asset.mimeType,
-      fileName: `product-image-${index + 1}`,
-      width: asset.width,
-      height: asset.height,
-      durationSeconds: null,
-      userAssignedRole: "product_image" as const,
-      suggestedUse: locale === "en-US"
-        ? "Loaded from a video task waiting for confirmation."
-        : "已从待确认的视频任务载入。",
-      warnings: [],
-    }));
-  } catch {
-    return [];
+    return await resolveOwnedImageAssets({ userId, assetIds });
+  } catch (error) {
+    if (error instanceof MediaAssetNotFoundError || error instanceof MediaAssetTypeError) return [];
+    throw error;
   }
 }
 

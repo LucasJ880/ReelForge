@@ -13,10 +13,12 @@ const source = readFileSync(
   "src/components/video-generation/audio-caption-controls.tsx",
   "utf8",
 );
-const studio = readFileSync(
+/// 2027-01-01：创作页拆开了——这组设置摆在「更多设置」里，请求体在 creation-request.ts 里拼（值由 creation-request.test.ts 守）
+const studio = [
   "src/components/video-generation/streamlined-video-studio.tsx",
-  "utf8",
-);
+  "src/components/video-generation/more-options.tsx",
+  "src/lib/create/creation-request.ts",
+].map((file) => readFileSync(file, "utf8")).join("\n");
 
 test("声音设置只剩一个可不填的输入框：台词由 AI 导演写，商家想自己定就写在这里", () => {
   assert.match(source, /data-testid="director-script-input"/);
@@ -25,6 +27,7 @@ test("声音设置只剩一个可不填的输入框：台词由 AI 导演写，�
   /// 老线路的「原生口播」开关、声音风格、按模板 / AI 起口播稿、曲库都不在了
   assert.doesNotMatch(source, /VOICE_OPTIONS|<BgmPicker|generateVoiceoverScript|onRegenerate|RefreshCw|voiceoverToggleLocked/);
   assert.doesNotMatch(studio, /\/api\/video-generation\/voiceover-draft|generateVoiceoverScript|autoVoiceoverScript|PlanPreviewCard|\/api\/video-generation\/plan/);
+  assert.match(studio, /<AudioCaptionControls/);
   assert.match(studio, /audio:\s*\{\s*voiceover:/);
   assert.match(studio, /captions:/);
   /// 没写自己的稿子就不带「开着口播」：服务端按镜头脚本定口播与字幕
@@ -88,10 +91,13 @@ test("字幕样式分档由 wordTimestampsAvailable 控制：默认仍只列两�
   assert.doesNotMatch(studio, /wordTimestampsAvailable/);
 });
 
-test("P04-B：口播 / 字幕语言按口播稿检测，不再拿界面 locale 代替", () => {
-  assert.match(studio, /import \{ detectScriptLanguage \} from "@\/lib\/video-generation\/detect-script-language";/);
-  assert.match(studio, /const script = voiceoverScript\.trim\(\);/);
-  assert.match(studio, /voiceover:\s*\{[\s\S]*?language:\s*detectScriptLanguage\(script, locale\)/);
-  assert.match(studio, /captions:\s*\{[\s\S]*?language:\s*detectScriptLanguage\(script, locale\)/);
+/// 2027-01-01：台词语言现在是商家在主卡上选的一项（没选过就按描述猜，一直亮着），不再等写了口播稿才去认语言
+test("P04-B：口播 / 字幕语言跟着选定的台词语言，不拿界面 locale 代替", () => {
+  const request = readFileSync("src/lib/create/creation-request.ts", "utf8");
+  assert.doesNotMatch(request, /locale/i, "拼请求的地方根本看不到界面语言");
+  const form = readFileSync("src/components/video-generation/use-create-form.ts", "utf8");
+  assert.match(form, /spokenLanguage: options\.spokenLanguage \?\? lastLanguage \?\? guessSpokenLanguage\(prompt, locale\),/);
+  /// 脚本写好之后以脚本为准：片子里念的是哪种，字幕就是哪种
+  assert.match(studio, /spokenLanguage: run\?\.director\?\.spokenLanguage \?\? form\.spokenLanguage,/);
 });
 

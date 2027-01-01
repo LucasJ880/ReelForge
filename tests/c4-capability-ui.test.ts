@@ -16,6 +16,7 @@ import {
 } from "../src/lib/capabilities/registry";
 import { customerApiErrorSchema } from "../src/lib/contracts/customer-api";
 import { middleware } from "../src/middleware";
+import { createPageSource, renderCreatePage } from "./helpers/create-page";
 
 /**
  * C4 · 界面只在指定几处把能力状态诚实地摆出来：口播稿起草、本周内容页头、
@@ -99,14 +100,16 @@ test("创作页：服务端读好能力状态传给创作台；实拍图库线�
 
 /* ── 创作页的能力说明 ──────────────────────────────────────────────── */
 
-test("创作页：写作暂停时写明镜头按模板规划；成片画面质检已删，不再有「质检暂停」这句说明", () => {
-  const studio = read("src/components/video-generation/streamlined-video-studio.tsx");
-  assert.match(studio, /featureGate\(capabilities, "scriptWriting"\)\.status === "blocked"/);
-  assert.doesNotMatch(studio, /frameQa|quickHintNoQa|quickHintTemplateShotsNoQa|画面质检暂停|frame checks are paused/);
-  /// 2026-10-28 晚：生成方式并进模板芯片——说明挂在芯片上，能力暂停时卡下再明写一行
-  assert.match(studio, /const quickModeHint = shotsFromTemplate \? copy\.quickHintTemplateShots : copy\.quickHint;/);
-  assert.match(studio, /const capabilityDegraded = shotsFromTemplate;/);
-  assert.match(studio, /data-testid="create-capability-notice">\{quickModeHint\}/);
+/// 2027-01-01：只有导演线路之后，写作暂停就是写不了脚本（没有「按模板规划」这条退路了），大按钮上面如实写一行
+test("创作页：写作暂停时写明现在写不了脚本；正常时不摆这一行，也没有「质检暂停」的说明", () => {
+  const notice = /data-testid="create-capability-notice">([^<]+)</;
+  const paused = view([{ key: "text", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() }]);
+  assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了镜头脚本.*恢复后自动启用/);
+  assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /scripts can't be written right now/);
+  for (const locale of ["zh-CN", "en-US"] as const) {
+    assert.doesNotMatch(renderCreatePage(locale, { capabilities: view([]) }), notice, locale);
+  }
+  assert.doesNotMatch(createPageSource(), /frameQa|画面质检|frame checks are paused|按模板规划/);
 });
 
 /* ── 本周内容页头 ──────────────────────────────────────────────────── */

@@ -60,24 +60,21 @@ test("询盘归档 / 追踪链接停用：标题带上是哪一条，正文说�
   assert.match(links, /onClick=\{\(\) => \{\s+setDisabling\(link\);\s+setDisableOpen\(true\);\s+\}\}/);
 });
 
-test("修改创作方向：有故事板先问，确认后才放弃这一轮；取消被拒时故事板还在", () => {
+/// 2027-01-01：「修改创作方向」和「退出故事板」本来就是同一件事，合成一颗「放弃这份脚本」
+test("放弃这份脚本：先问，确认后才放弃这一轮；取消被拒时故事板还在", () => {
   const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /onEditPlan=\{requestEditStoryboardDirection\}/);
-  const request = studio.slice(
-    studio.indexOf("function requestEditStoryboardDirection()"),
-    studio.indexOf("async function editStoryboardDirection()"),
-  );
-  assert.match(request, /if \(storyboard\) setEditConfirmOpen\(true\);\s+else void editStoryboardDirection\(\);/);
-  assert.match(studio, /busy=\{cancellingRound\}/);
-  assert.match(studio, /onConfirm=\{\(\) => void editStoryboardDirection\(\)\.finally\(\(\) => setEditConfirmOpen\(false\)\)\}/);
-  const edit = studio.slice(
-    studio.indexOf("async function editStoryboardDirection()"),
-    studio.indexOf("async function handleGenerate()"),
-  );
-  assert.match(edit, /if \(!cancelled\) return;/);
-  for (const key of ["editStoryboardTitle", "editStoryboardBody", "editStoryboardConfirm", "editStoryboardStay"]) {
-    assert.equal((studio.match(new RegExp(`^  ${key}: "`, "gmu")) ?? []).length, 2, `${key} 中英各一份`);
-  }
+  assert.match(studio, /onDiscard=\{\(\) => setDiscard\("asking"\)\}/);
+  /// 画面没画成、也重画不了时，大按钮走的也是这同一问
+  assert.match(studio, /case "restart":\s+return setDiscard\("asking"\);/);
+  const dialog = studio.slice(studio.indexOf("<ConfirmDialog"), studio.indexOf("storyboard-sticky-bar"));
+  assert.match(dialog, /open=\{discard !== "closed"\}/);
+  assert.match(dialog, /busy=\{discard === "working"\}/);
+  assert.match(dialog, /onConfirm=\{\(\) => void discardRound\(\)\}/);
+  assert.equal(studio.match(/discardRound\(\)/g)!.length, 2, "只有确认框能放弃这一轮（加上函数本身）");
+  /// 服务端真停下了才清掉页面上的这一轮；没停成就说一声，脚本和画面都还在
+  const discard = studio.slice(studio.indexOf("async function discardRound()"), studio.indexOf("function setRoundAside"));
+  assert.match(discard, /await cancelRound\(run\.id\);\s+forgetRound\(run\.id\);\s+round\.clear\(\);/);
+  assert.match(discard, /\} catch \(error\) \{\s+setNotice\(noticeFromError\(error, locale, copy\.discardFailed\)\);/);
 });
 
 test("侧栏：创作页的入口只有顶部那颗「新建视频」，移动端 tab 条不变", () => {

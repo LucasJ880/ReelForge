@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { StoryboardWorkflowPanel } from "../src/components/video-generation/storyboard-workflow-panel";
 import { containsBannedCustomerTerm } from "../src/lib/video-generation/business-status";
 import {
   PLANNING_DEGRADED_LOG_PREFIX,
@@ -23,6 +20,7 @@ import {
 import { buildQualityReview } from "../src/lib/video-generation/quality-reviewer";
 import { storyboardRunView } from "../src/lib/video-generation/storyboard-service";
 import { videoGenerationPlanSchema } from "../src/lib/schemas/unified-input";
+import { renderStoryboardPanel } from "./helpers/create-page";
 
 /**
  * 2026-10-29 · 出方案阶段 AI 调用失败后退回启发式 / 模板，要在方案上看得到：
@@ -254,23 +252,13 @@ test("故事板视图只下发降级的步骤（去重），不下发原因原�
 
 test("故事板面板：镜头卡退回模板节奏时提醒一句（与「请注意」同色），锁定后、没降级时都不提醒", () => {
   const render = (english: boolean, view: ReturnType<typeof viewOf>) =>
-    renderToStaticMarkup(
-      React.createElement(StoryboardWorkflowPanel, {
-        run: view,
-        english,
-        busyFrameId: null,
-        approving: false,
-        onRegenerate: () => undefined,
-        onApprove: () => undefined,
-        onEditPlan: () => undefined,
-      }),
-    );
+    renderStoryboardPanel(view, { locale: english ? "en-US" : "zh-CN" });
   const degraded = viewOf([{ stage: "shot_cards", reason: "x", fallback: "template_beats" }]);
   const zh = render(false, degraded);
   assert.match(zh, /data-testid="storyboard-degraded-notice"/);
   assert.match(zh, /text-warning/);
   assert.ok(zh.includes(planningDegradationNotice("shot_cards", "zh")));
-  assert.ok(render(true, degraded).includes(planningDegradationNotice("shot_cards", "en").replaceAll("'", "&#x27;")));
+  assert.ok(render(true, degraded).includes(planningDegradationNotice("shot_cards", "en")));
   assert.doesNotMatch(render(false, viewOf(null)), /storyboard-degraded-notice/);
   const approved = viewOf([{ stage: "shot_cards", reason: "x", fallback: "template_beats" }], "APPROVED");
   assert.doesNotMatch(render(false, approved), /storyboard-degraded-notice/);

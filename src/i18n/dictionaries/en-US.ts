@@ -166,14 +166,6 @@ export const enUS: Dictionary = {
       activeBatches: "Active batches",
       failedJobs: "Failures to review",
     },
-    videoActions: {
-      refresh: "Refresh progress",
-      retryFailed: "Generate again",
-      refreshFailed: "Could not refresh — try again",
-      retryFailedMsg: "Retry failed — try again or regenerate",
-      retryStarted: "Retry started — refresh to see progress",
-      networkError: "Network error — try again",
-    },
   },
   language: {
     switch: "Switch language",

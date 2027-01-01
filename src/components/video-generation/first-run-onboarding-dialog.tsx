@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,32 +9,35 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { cn } from "@/lib/utils";
 
 /**
- * 首用引导（1025 · B2.8）：用共享 Dialog（Esc 关闭 = 跳过、焦点困在弹窗里、关闭后焦点回到原处），
- * 步骤与页内提示条、右栏「当前创作流程」同一个来源（platform-copy create.flowSteps）——
- * 之前弹窗写 3 步、提示条写 5 步、委托单编到 06，同一个流程三种步数。
+ * 新手指引弹窗（1025 · B2.8）：用共享 Dialog（Esc、右上角关闭 = 跳过，焦点困在弹窗里、关闭后回到原处），
+ * 步骤与页内提示、「当前步骤」同一个来源（platform-copy create.flowSteps）。
+ *
+ * 只在商家自己点「重开新手指引」时出现，不再自动弹：以前第一次打开创作页就弹，iPhone SE 上它比屏幕还高，
+ * 两枚按钮都在屏幕外面、又滚不动，人就卡在第一步。现在步骤放不下就在中间滚，按钮一直贴在弹窗底部。
  */
 export function FirstRunOnboardingDialog({
   open,
-  english,
+  locale,
   keepHints,
   onKeepHintsChange,
   onSkip,
   onStart,
 }: {
   open: boolean;
-  english: boolean;
+  locale: Locale;
   keepHints: boolean;
   onKeepHintsChange: (next: boolean) => void;
   onSkip: () => void;
   onStart: () => void;
 }) {
-  const create = getPlatformCopy(english ? "en-US" : "zh-CN").create;
+  const create = getPlatformCopy(locale).create;
   const steps = create.flowSteps;
   const copy = create.onboarding;
+  const start = useRef<HTMLButtonElement>(null);
   return (
     <Dialog
       open={open}
@@ -43,51 +46,39 @@ export function FirstRunOnboardingDialog({
       }}
     >
       {/* 不透明浮层：popover 实底 + 浮空投影，不做模糊；标题自己承重，不加眉题 */}
-      <DialogContent data-testid="first-run-onboarding" className="sm:max-w-lg" showCloseButton={false}>
-        <DialogHeader>
+      {/* 焦点从「开始创作」起：缺省落在第一个能点的东西上，那是个「保留提示」的勾选框 */}
+      <DialogContent data-testid="first-run-onboarding" initialFocus={start} className="sm:max-w-lg">
+        <DialogHeader className="pr-8">
           <DialogTitle className="text-title font-medium leading-tight">
             {copy.title.replace("{n}", String(steps.length))}
           </DialogTitle>
           <DialogDescription className="text-meta">{copy.body}</DialogDescription>
         </DialogHeader>
-        <ol className="x-wall">
+        <ol className="divide-y divide-border rounded-(--radius-card) border border-border bg-surface">
           {steps.map((step, index) => (
-            <li key={step.title} className="flex items-start gap-4 px-4 py-3">
-              <span className="x-label mt-1 shrink-0 tabular-nums">
-                {String(index + 1).padStart(2, "0")}
-              </span>
+            <li key={step.title} className="flex items-start gap-3 px-4 py-3">
+              <span aria-hidden className="mt-0.5 shrink-0 font-mono text-data tabular-nums text-tertiary">{index + 1}</span>
               <span className="min-w-0">
                 <span className="block text-body font-medium text-foreground">{step.title}</span>
-                <span className="mt-0.5 block text-meta text-muted-foreground">{step.body}</span>
+                <span className="mt-0.5 block text-pretty text-meta text-muted-foreground">{step.body}</span>
               </span>
             </li>
           ))}
         </ol>
-        <div className="flex flex-wrap items-center gap-3 pt-3">
-          <button
-            type="button"
-            onClick={() => onKeepHintsChange(!keepHints)}
-            aria-pressed={keepHints}
-            className="flex items-center gap-2 rounded-(--radius-sm) text-meta text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "flex size-4 items-center justify-center rounded-(--radius-sm) border",
-                keepHints ? "border-(--accent-line) text-accent" : "border-border-strong text-transparent",
-              )}
-            >
-              <Check className="size-3" />
-            </span>
+        {/* 贴住弹窗的下沿：`bottom-0` 只到内边距那条线，底下会露出一截正在滚的字 */}
+        <div className="sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-popover px-6 py-3">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-meta text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={keepHints}
+              className="size-5 shrink-0 accent-primary"
+              onChange={(event) => onKeepHintsChange(event.target.checked)}
+            />
             {copy.keepHints}
-          </button>
+          </label>
           <span className="ml-auto flex gap-2">
-            <Button type="button" variant="outline" onClick={onSkip}>
-              {copy.skip}
-            </Button>
-            <Button type="button" onClick={onStart}>
-              {copy.start}
-            </Button>
+            <Button type="button" variant="outline" onClick={onSkip}>{copy.skip}</Button>
+            <Button ref={start} type="button" onClick={onStart}>{copy.start}</Button>
           </span>
         </div>
       </DialogContent>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
 import {
@@ -137,10 +137,14 @@ test("注册表：同名必同值——每种语言里名字唯一，零不上�
 });
 
 test("各页读数都从注册表与 exchange-readings 取，不再各算各的", () => {
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /readingStat\("generating", readings\.generating, locale\)/);
-  assert.match(studio, /quotaStat\(readings\.quotaUsed, readings\.quotaLimit, locale\)/);
-  assert.doesNotMatch(studio, /import (?!type )[^;]*from "@\/lib\/services\//, "client studio 只拿纯数字（服务端模块只能 import type）");
+  /// 2027-01-01：创作页的读数搬进 create-extras.tsx（表单下面那几格）
+  const extras = readFileSync("src/components/video-generation/create-extras.tsx", "utf8");
+  assert.match(extras, /readingStat\("generating", readings\.generating, locale\)/);
+  assert.match(extras, /quotaStat\(readings\.quotaUsed, readings\.quotaLimit, locale\)/);
+  for (const file of readdirSync("src/components/video-generation")) {
+    const source = readFileSync(`src/components/video-generation/${file}`, "utf8");
+    assert.doesNotMatch(source, /import (?!type )[^;]*from "@\/lib\/services\//, `${file}：客户端只拿纯数字（服务端模块只能 import type）`);
+  }
 
   const create = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   assert.match(create, /loadVideoQuota\(userId\)/);

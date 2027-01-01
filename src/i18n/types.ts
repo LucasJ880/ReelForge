@@ -167,14 +167,6 @@ export type Dictionary = {
       activeBatches: string;
       failedJobs: string;
     };
-    videoActions: {
-      refresh: string;
-      retryFailed: string;
-      refreshFailed: string;
-      retryFailedMsg: string;
-      retryStarted: string;
-      networkError: string;
-    };
   };
   language: {
     switch: string;

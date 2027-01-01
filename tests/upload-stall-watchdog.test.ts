@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
 import {
   UPLOAD_FIRST_BYTE_TIMEOUT_MS,
   UPLOAD_STALL_TIMEOUT_MS,
@@ -164,9 +165,14 @@ test("接线：直传那一步挂着看门狗；商家取消优先于卡住；�
   const cancelled = direct.indexOf("if (signal?.aborted) throw abortError();");
   const stalled = direct.indexOf("if (stalled) {");
   assert.ok(cancelled > 0 && cancelled < stalled, "先看是不是商家自己取消的");
-  assert.match(direct, /throw new Error\(UPLOAD_STALLED_MESSAGE\);/);
+  /// 2027-01-01 起抛的是错误码，不再是一句写死的中文：英文页面以前也看到中文。那句话在 error-copy 里，每种语言一份
+  assert.match(direct, /throw new UploadFailure\("UPLOAD_STALLED"\);/);
   assert.match(direct, /\} finally \{\s+watchdog\.stop\(\);\s+merged\.release\(\);\s+\}/);
-  assert.match(upload, /export const UPLOAD_STALLED_MESSAGE = "上传卡住了，一直没有进展。请检查网络后再试一次";/);
+  assert.match(CUSTOMER_ERROR_COPY["zh-CN"].UPLOAD_STALLED, /上传卡住了，一直没有进展/);
+  assert.match(CUSTOMER_ERROR_COPY["en-US"].UPLOAD_STALLED, /got stuck/);
+  for (const copy of Object.values(CUSTOMER_ERROR_COPY)) {
+    assert.notEqual(copy.UPLOAD_STALLED, copy.UPLOAD_FAILED, "卡住和没传上去是两句话");
+  }
   /// 看门狗是纯逻辑：客户端组件间接引用它，不能带服务端依赖
   const watchdog = readFileSync("src/lib/upload/stall-watchdog.ts", "utf8");
   assert.doesNotMatch(watchdog, /^import /mu);

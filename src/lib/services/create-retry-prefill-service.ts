@@ -1,11 +1,13 @@
 import { db } from "@/lib/db";
+import { readStoredDirectorScript } from "@/lib/video-generation/director-line";
+import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
  * 成品库「重新生成」→ /app/create?retry=<orderId> 的预填数据。
  *
  * 只按属主读（createdById = 当前用户），别人的订单一律当作不存在。预填的是
  * 商家当时真正交给我们的东西：出故事板用的那几张产品照片（MediaAsset，仍归本人
- * 所有的才带上）+ 创作描述 + 时长 / 画幅。不复制任何生成结果，也不自动提交——
+ * 所有的才带上）+ 创作描述 + 时长 / 画幅 / 台词语言。不复制任何生成结果，也不自动提交——
  * 用户在创作台确认后照常走「故事板 → 确认 → 生成」，每一步都可取消。
  */
 export interface CreateRetryPrefill {
@@ -13,6 +15,8 @@ export interface CreateRetryPrefill {
   prompt: string;
   durationSec: 15 | 30 | 60 | null;
   aspectRatio: "9:16" | "16:9" | "1:1" | null;
+  /** 那条片的台词语言；没有存过脚本的旧片 → null，由创作页照常去猜 */
+  spokenLanguage: SpokenLanguage | null;
   productAssets: Array<{
     id: string;
     url: string;
@@ -57,6 +61,7 @@ export async function loadCreateRetryPrefill(
                       durationSec: true,
                       aspectRatio: true,
                       inputAssetIds: true,
+                      visualReference: true,
                     },
                   },
                 },
@@ -89,6 +94,8 @@ export async function loadCreateRetryPrefill(
   );
   const aspectRatio = pickAspectRatio(storyboard?.aspectRatio ?? brief?.aspectRatio);
 
+  const spokenLanguage = readStoredDirectorScript(storyboard?.visualReference)?.spokenLanguage ?? null;
+
   const assetIds = [...new Set(storyboard?.inputAssetIds ?? [])];
   const assets = assetIds.length
     ? await db.mediaAsset.findMany({
@@ -104,7 +111,7 @@ export async function loadCreateRetryPrefill(
     );
 
   if (!prompt && productAssets.length === 0) return null;
-  return { orderId: order.id, prompt, durationSec, aspectRatio, productAssets };
+  return { orderId: order.id, prompt, durationSec, aspectRatio, spokenLanguage, productAssets };
 }
 
 /** 创作页「接着拍这些商品」的一格：点了就是 /app/create?retry=<orderId>。 */

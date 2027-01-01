@@ -7,6 +7,7 @@ import { VIDEO_ROUTE_REGISTRY } from "../src/lib/video-generation/video-route-re
 import { READINGS } from "../src/lib/exchange/readings-registry";
 import { templateDisplayName, toBatchLibraryRow } from "../src/lib/services/unified-library-service";
 import { leadMilestone } from "../src/components/leads/lead-milestone";
+import { renderActionBar, tagOf, textOf } from "./helpers/create-page";
 
 /**
  * 1025 · UI 复核修复（LENS-1 … LENS-10）的回归测试。DB 一律打桩，不连数据库、不调供应商。
@@ -152,14 +153,22 @@ test("LENS-7 手工登记表单用商家口吻的字段名，不借访客表单�
 /* ── LENS-3 客户看额度（成片条数），供应商积分只给内部角色 ─────────── */
 
 test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不再写死 900 积分", () => {
-  const studio = read("src/components/video-generation/streamlined-video-studio.tsx");
+  /// 2027-01-01：大按钮那一条是 create-action-bar.tsx，直接看渲染出来的字
+  const usage = { used: 12, limit: 30 };
+  const film = { kind: "film", frameId: "f0" } as const;
   /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成 AI 故事板」（方案在里面一并出）
-  assert.match(studio, /createStoryboard: "生成 AI 故事板",/);
-  assert.match(studio, /createStoryboard: "Generate AI storyboard",/);
-  assert.doesNotMatch(studio, /reviewSpecs/);
-  assert.doesNotMatch(studio, /shuyuEstimate|"900"/);
-  assert.match(studio, /quotaHint: "提交时预占 1 条额度，失败与取消自动返还：本月已用 \{used\} \/ \{limit\} 条。"/);
-  assert.match(studio, /copy\.quotaHint\s*\.replace\("\{used\}", String\(readings\.quotaUsed\)\)\s*\.replace\("\{limit\}", String\(readings\.quotaLimit\)\)/);
+  assert.match(textOf(renderActionBar({ usage })), /不占额度.*本月已用 12 \/ 30 条。 生成 AI 故事板$/);
+  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't use a video.*You've used 12 of 30 videos this month\. Generate AI storyboard$/);
+  assert.match(textOf(renderActionBar({ usage, step: film, round: "open" })), /^提交时预占 1 条额度，失败与取消自动返还：本月已用 12 \/ 30 条。 用这一张，生成视频$/);
+  assert.match(
+    textOf(renderActionBar({ usage, step: film, round: "open", locale: "en-US" })),
+    /^This uses 1 of your 30 videos this month \(12 used so far\)\. You get it back if it fails or you cancel\. Use this frame and make the video$/,
+  );
+  const bar = read("src/components/video-generation/create-action-bar.tsx");
+  assert.doesNotMatch(bar, /reviewSpecs|shuyuEstimate|900|积分|credits?/);
+  /// 条数来自真实读数；那句话放得下（可以折行），以前在手机上被截掉后半句
+  assert.match(read("src/components/video-generation/streamlined-video-studio.tsx"), /\{ used: readings\.quotaUsed, limit: readings\.quotaLimit \}/);
+  assert.doesNotMatch(tagOf(renderActionBar({ usage }), 'data-testid="cost-line"'), /truncate|line-clamp|whitespace-nowrap/);
   /// 读数注册表：英文口径与中文一致（取消也返还）
   assert.equal(READINGS.monthlyQuota.formula["en-US"], "Used (incl. in progress) ÷ plan limit · UTC month · failures and cancels refunded");
 });

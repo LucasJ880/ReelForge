@@ -44,15 +44,15 @@ export default async function TermsPage() {
 
       <p className="border-t border-border pt-6 text-muted-foreground">
         {copy.questions}{" "}
-        <a className="text-primary underline" href={`mailto:${contact}`}>
+        <a className="text-accent underline" href={`mailto:${contact}`}>
           {contact}
         </a>{" "}
         ·{" "}
-        <Link href="/privacy" className="text-primary underline">
+        <Link href="/privacy" className="text-accent underline">
           {copy.privacyLink}
         </Link>{" "}
         ·{" "}
-        <Link href="/login" className="text-primary underline">
+        <Link href="/login" className="text-accent underline">
           {copy.signInLink}
         </Link>
       </p>

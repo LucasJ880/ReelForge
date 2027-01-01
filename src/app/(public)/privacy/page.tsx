@@ -38,7 +38,7 @@ export default async function PrivacyPage() {
         <h2 className="font-heading text-title font-semibold">{copy.retention.title}</h2>
         <p>
           {copy.retention.beforeContact}{" "}
-          <a className="text-primary underline" href={`mailto:${contact}`}>
+          <a className="text-accent underline" href={`mailto:${contact}`}>
             {contact}
           </a>
           {locale === "zh-CN" ? "，" : ". "}
@@ -55,7 +55,7 @@ export default async function PrivacyPage() {
         <h2 className="font-heading text-title font-semibold">{copy.contactTitle}</h2>
         <p>
           {copy.contactLead}{" "}
-          <a className="text-primary underline" href={`mailto:${contact}`}>
+          <a className="text-accent underline" href={`mailto:${contact}`}>
             {contact}
           </a>
           {locale === "zh-CN" ? "。" : "."}
@@ -63,11 +63,11 @@ export default async function PrivacyPage() {
       </section>
 
       <p className="border-t border-border pt-6 text-muted-foreground">
-        <Link href="/terms" className="text-primary underline">
+        <Link href="/terms" className="text-accent underline">
           {copy.termsLink}
         </Link>{" "}
         ·{" "}
-        <Link href="/login" className="text-primary underline">
+        <Link href="/login" className="text-accent underline">
           {copy.signInLink}
         </Link>
       </p>

@@ -472,9 +472,24 @@
   .x-page {
     padding: var(--space-6) var(--space-4) var(--space-12);
   }
+}
 
-  .desk-theme {
-    --control-height: 40px;
+/* 手机和平板上全站一条尺寸规矩：按钮、下拉、输入框 44px 高，拇指点得准；
+   输入框字号 16px——iPhone 点进更小字号的输入框会自动把整页放大。
+   选择器要和 tokens.css 的密度块一样：打包后那一组合成一个 :is(…)，按其中最高的优先级算，只写 .desk-theme 压不过它。 */
+@media (max-width: 767px), (pointer: coarse) {
+  :root,
+  :root:has(.desk-theme),
+  .desk-theme,
+  :root:has(.gate-theme),
+  .gate-theme {
+    --control-height: 2.75rem;
+  }
+
+  input,
+  textarea,
+  select {
+    --font-size-body: 1rem;
   }
 }
 

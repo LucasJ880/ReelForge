@@ -36,6 +36,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast !border-border !bg-popover !text-foreground !shadow-(--shadow-float)",
+          /// 组件自带的焦点圈是深色的，压在深色提示上看不见；按钮只有 24px 高，手机上点不准
+          actionButton: "focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-ring max-md:!h-11 max-md:!px-4 pointer-coarse:!h-11 pointer-coarse:!px-4",
         },
       }}
       {...props}

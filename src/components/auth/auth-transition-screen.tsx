@@ -22,7 +22,7 @@ export function AuthTransitionScreen({
           <p className="text-title font-medium">Aivora</p>
           <p className="text-body text-muted-foreground">{studio}</p>
         </div>
-        <div className="flex items-center gap-2 text-meta font-medium text-primary">
+        <div className="flex items-center gap-2 text-meta font-medium text-accent">
           <Loader2
             className="animate-spin motion-reduce:animate-none"
             strokeWidth={1.5}

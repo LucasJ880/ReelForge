@@ -16,7 +16,7 @@ const badgeVariants = cva(
         warning: "text-gold before:bg-gold",
         outline: "before:bg-foreground",
         ghost: "text-muted-foreground before:bg-muted-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-accent underline-offset-4 hover:underline",
       },
     },
     defaultVariants: {

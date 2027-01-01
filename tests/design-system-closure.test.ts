@@ -26,6 +26,28 @@ test("approved theme topology: 全站单一深海交易大厅，工作区与登�
   assert.doesNotMatch(tokens, /color-scheme:\s*light/);
 });
 
+test("手机和平板的尺寸规矩只写一处：控件 44px 高，输入框字号 16px（再小 iPhone 会把整页放大）", () => {
+  const rule = readFileSync("src/app/globals.css", "utf8").match(
+    /@media \(max-width: 767px\), \(pointer: coarse\) \{\s*([^{]+)\{\s*--control-height: 2\.75rem;\s*\}\s*([^{]+)\{\s*--font-size-body: 1rem;\s*\}\s*\}/,
+  );
+  assert.ok(rule, "globals.css 里没有这条规矩");
+  const selectors = (list: string) => list.split(/,\s*\n\s*/).map((item) => item.trim());
+  /// 密度块（36px）打包后合成一个 :is(…)，优先级按其中最高的算：这里少写一条就压不过它（2027-01-01 真浏览器里量到，原来的 40px 一直没生效）
+  assert.deepEqual(selectors(rule[1]!), [":root", ":root:has(.desk-theme)", ".desk-theme", ":root:has(.gate-theme)", ".gate-theme"]);
+  assert.deepEqual(selectors(rule[2]!), ["input", "textarea", "select"]);
+  const ownRules = walk("src").filter((file) => /\.tsx?$/.test(file) && /\[--(?:control-height|font-size-body):/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(ownRules, []);
+});
+
+test("键盘焦点看得见：outline-none 会把后面的 focus-visible:outline-2 一起关掉，两个不能写在一起", () => {
+  const silent = walk("src")
+    .filter((file) => file.endsWith(".tsx"))
+    .filter((file) => [...readFileSync(file, "utf8").matchAll(/"[^"\n]*"/g)].some(([text]) => / outline-none /.test(text) && / focus-visible:outline-2 /.test(text)));
+  assert.deepEqual(silent, []);
+  /// 提示条里的按钮：组件自带的焦点圈是一圈黑影，深色条上看不见
+  assert.match(readFileSync("src/components/ui/sonner.tsx", "utf8"), /actionButton: "focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-ring/);
+});
+
 test("literal DOM colors stay in the single token source", () => {
   const offenders = walk("src")
     .filter((file) => /\.(?:css|tsx?)$/.test(file))
@@ -34,6 +56,13 @@ test("literal DOM colors stay in the single token source", () => {
       const source = readFileSync(file, "utf8");
       return /#[\da-f]{3,8}\b|(?:rgb|hsl|oklch)a?\(/i.test(source) ? [file] : [];
     });
+  assert.deepEqual(offenders, []);
+});
+
+test("按钮底色不当文字色：电光蓝紫在黑底上对比只有 2.7:1，链接、图标、读数用 text-accent", () => {
+  const offenders = walk("src")
+    .filter((file) => file.endsWith(".tsx"))
+    .filter((file) => /(?<![\w-])(?:[\w-]+:)*text-primary(?![\w-])/.test(readFileSync(file, "utf8")));
   assert.deepEqual(offenders, []);
 });
 

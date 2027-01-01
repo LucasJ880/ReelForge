@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Locale } from "@/i18n/config";
 
 /**
  * 时间一律按访问者本机时区显示（1025 · B1.7）。服务端只传 ISO，先渲染占位，
@@ -48,12 +49,13 @@ function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-function today(locale: string): string {
-  return locale === "en-US" ? "Today" : "今天";
-}
+const WORDS: Record<Locale, { today: string; justNow: string }> = {
+  "zh-CN": { today: "今天", justNow: "刚刚" },
+  "en-US": { today: "Today", justNow: "Just now" },
+};
 
 /** 纯函数：给测试与服务端校验用。now 与 at 都按运行环境的本地时区解读。 */
-export function formatLocalTime(iso: string, locale: string, variant: LocalTimeVariant, now: Date = new Date()): string {
+export function formatLocalTime(iso: string, locale: Locale, variant: LocalTimeVariant, now: Date = new Date()): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return PLACEHOLDER[variant];
   const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
@@ -65,10 +67,10 @@ export function formatLocalTime(iso: string, locale: string, variant: LocalTimeV
 
   if (variant === "time") return clock;
   if (variant === "datetime") return isToday ? clock : `${day} ${clock}`;
-  if (variant === "date") return isToday ? today(locale) : day;
+  if (variant === "date") return isToday ? WORDS[locale].today : day;
 
   const ago = now.getTime() - at.getTime();
-  if (ago < MINUTE && ago > -MINUTE) return locale === "en-US" ? "Just now" : "刚刚";
+  if (ago < MINUTE && ago > -MINUTE) return WORDS[locale].justNow;
   if (ago < 0 || ago >= 7 * DAY) return isToday ? clock : day;
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   if (ago < HOUR) return relative.format(-Math.floor(ago / MINUTE), "minute");
@@ -83,7 +85,7 @@ export function LocalTime({
   className,
 }: {
   iso: string;
-  locale: string;
+  locale: Locale;
   variant?: LocalTimeVariant;
   className?: string;
 }) {

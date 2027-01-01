@@ -147,6 +147,6 @@ test("等得比平时久的提示：中英文都带分钟占位、说明可以�
     assert.equal(containsBannedCustomerTerm(copy.waitingLong), false, locale);
   }
   const zh = getPlatformCopy("zh-CN").library;
-  assert.ok(zh.waitingLong.includes(`「${zh.cancelVideo}」`), "提示里的按钮名要和真按钮一字不差");
+  assert.ok(zh.waitingLong.includes(`「${zh.cancelFilm.action}」`), "提示里的按钮名要和真按钮一字不差");
   assert.doesNotMatch(getPlatformCopy("en-US").library.waitingLong, /[㐀-鿿]/);
 });

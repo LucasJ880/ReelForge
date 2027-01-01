@@ -3,14 +3,21 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import type { ExchangePulse } from "@/lib/exchange/pulse";
-import { nextReadyAnnouncement } from "@/lib/exchange/ready-announcement";
+import {
+  announcementMessage,
+  readSeenMarks,
+  saveSeenMarks,
+  unseenOutcomes,
+  type AnnouncementCopy,
+  type SeenMarks,
+} from "@/lib/exchange/ready-announcement";
 
-type AnnouncementCopy = { toast: string; action: string; tabTitle: string };
+const localStore = () => window.localStorage;
 
 /**
- * 成片做好时在站内说一声（2026-11-10）。出片中位约 10 分钟、长的要四十多分钟，之前做好了没有任何提示，
- * 商家只能自己回成品库刷新。现在：壳层脉搏带回「最近做好的一条」，比上次见到的新就弹一条可点的提示；
- * 标签页在后台时把标签页标题换成「成片做好了」，切回来再还原。只提示打开页面之后做好的，不翻旧账。
+ * 片子做好了、或者没做成，在站内说一声。出片中位约 10 分钟、长的要四十多分钟，页面上写着「可以关掉」，
+ * 商家真的会关掉——所以看到哪一刻记在这台设备上：关掉页面期间有了结果，下次打开就说，同一个结果不说第二遍。
+ * 标签页在后台时只把标签页标题换掉，切回来看得见了才弹提示、才算说过。
  */
 export function useReadyAnnouncement({
   pulse,
@@ -23,39 +30,54 @@ export function useReadyAnnouncement({
   copy: AnnouncementCopy;
   onOpen: (href: string) => void;
 }): void {
-  /// 基线：首屏那一刻已经做好的不算新；之后每提示一条就前移
-  const seenAt = useRef(pulse.latestReady?.at ?? pulse.at);
+  /// 这台设备第一次打开：只说从现在起的，不翻旧账
+  const marks = useRef<SeenMarks>({ ready: pulse.at, failed: pulse.at });
   const restoreTitle = useRef<string | null>(null);
-  const openRef = useRef(onOpen);
-  useEffect(() => {
-    openRef.current = onOpen;
-  }, [onOpen]);
+  const announce = useRef(() => {});
 
   useEffect(() => {
-    const restore = () => {
-      if (document.visibilityState !== "visible" || restoreTitle.current === null) return;
-      document.title = restoreTitle.current;
-      restoreTitle.current = null;
+    announce.current = () => {
+      /// 每次都重读：另一个标签页可能已经说过了
+      const seen = readSeenMarks(localStore, pulse.account);
+      if (seen) marks.current = seen;
+      else saveSeenMarks(localStore, pulse.account, marks.current);
+      const news = unseenOutcomes(pulse, marks.current, pathname);
+
+      if (document.visibilityState !== "visible") {
+        if (news.length > 0 && restoreTitle.current === null) {
+          restoreTitle.current = document.title;
+          document.title = `${copy[news[0].outcome].tabTitle} · ${restoreTitle.current}`;
+        }
+        return;
+      }
+      if (restoreTitle.current !== null) {
+        document.title = restoreTitle.current;
+        restoreTitle.current = null;
+      }
+      if (news.length === 0) return;
+      const message = announcementMessage(news, copy);
+      if (message) {
+        (message.outcome === "ready" ? toast.success : toast.error)(message.text, {
+          description: message.more,
+          duration: 20_000,
+          action: { label: message.action, onClick: () => onOpen(message.href) },
+        });
+      }
+      for (const { outcome, at } of news) marks.current = { ...marks.current, [outcome]: at };
+      saveSeenMarks(localStore, pulse.account, marks.current);
     };
-    document.addEventListener("visibilitychange", restore);
-    return () => document.removeEventListener("visibilitychange", restore);
-  }, []);
+  });
 
-  const latest = pulse.latestReady ?? null;
+  const { latestReady, latestFailed } = pulse;
   useEffect(() => {
-    const announcement = nextReadyAnnouncement(latest, seenAt.current, pathname);
-    if (!announcement) return;
-    seenAt.current = announcement.at;
-    if (announcement.silent) return;
-    toast.success(copy.toast.replace("{title}", announcement.title), {
-      duration: 20_000,
-      action: { label: copy.action, onClick: () => openRef.current(announcement.href) },
-    });
-    if (document.visibilityState !== "visible" && restoreTitle.current === null) {
-      restoreTitle.current = document.title;
-      document.title = `${copy.tabTitle} · ${restoreTitle.current}`;
-    }
-    /// 只在「最近做好的一条」换了的时候判断；换页不重弹
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latest?.id, latest?.at]);
+    /// 等这一拍走完再说：刚打开页面时，根布局里的提示容器比这里晚一步才开始听，早说的那一条会直接丢掉
+    const timer = window.setTimeout(() => announce.current(), 0);
+    return () => window.clearTimeout(timer);
+  }, [latestReady?.id, latestReady?.at, latestFailed?.id, latestFailed?.at]);
+
+  useEffect(() => {
+    const onVisibility = () => announce.current();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 }

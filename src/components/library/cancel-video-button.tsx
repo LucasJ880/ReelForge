@@ -3,66 +3,73 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useTranslation } from "@/i18n/useTranslation";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
 
 /**
- * 成品库详情 · 生成中的单条视频可取消（铁律 #7）。两步确认就地完成（不弹浏览器确认框），
- * 说清楚取消的后果：额度立即返还，素材保留。
+ * 成片页 · 取消（铁律 #7：每一轮任务都必须可取消）。同一个接口管三件事，只动正在进行的那一件：
+ * 还在做的整条片、正在重拍的一段、正在重新合成的新一版。确认框里说清后果。
  */
 export function CancelVideoButton({
   orderId,
   copy,
+  tone = "danger",
 }: {
   orderId: string;
-  copy: {
-    cancelVideo: string;
-    cancelConfirm: string;
-    cancelKeep: string;
-    cancelConfirmHint: string;
-    cancelling: string;
-    cancelFailed: string;
-  };
+  /** 留着现在这一版不是坏事：那一种用 default */
+  tone?: "default" | "danger";
+  copy: { action: string; title: string; hint: string; confirm: string; keep: string; failed: string };
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<"idle" | "confirm" | "busy">("idle");
+  const { locale } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function cancel() {
-    setStep("busy");
+    setBusy(true);
     setError(null);
     try {
       const response = await fetch(`/api/library/${encodeURIComponent(orderId)}/cancel`, { method: "POST" });
-      const payload = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       /// 409 = 已经结束（期间成片或失败了）：刷新让页面显示真实状态，不当成错误。
-      if (!response.ok && response.status !== 409) throw new Error(payload?.error ?? copy.cancelFailed);
+      if (!response.ok && response.status !== 409) {
+        setError(customerErrorText(await response.json().catch(() => null), locale, copy.failed));
+        return;
+      }
+      setOpen(false);
       requestPulseRefresh();
       router.refresh();
-      setStep("idle");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : copy.cancelFailed);
-      setStep("confirm");
+      setError(customerExceptionText(reason, locale, copy.failed));
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (step === "idle") {
-    return (
-      <Button type="button" variant="outline" size="sm" onClick={() => setStep("confirm")}>
-        {copy.cancelVideo}
-      </Button>
-    );
-  }
   return (
-    <div className="flex w-full flex-col gap-2" role="group" aria-label={copy.cancelVideo}>
-      <p className="text-meta text-muted-foreground">{copy.cancelConfirmHint}</p>
-      {error ? <p role="alert" className="text-meta text-danger">{error}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="destructive" size="sm" disabled={step === "busy"} onClick={cancel}>
-          {step === "busy" ? copy.cancelling : copy.cancelConfirm}
-        </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={step === "busy"} onClick={() => setStep("idle")}>
-          {copy.cancelKeep}
-        </Button>
-      </div>
-    </div>
+    <>
+      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+        {copy.action}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={copy.title}
+        description={
+          <>
+            {copy.hint}
+            {error ? <span role="alert" className="mt-2 block text-danger">{error}</span> : null}
+          </>
+        }
+        confirmLabel={copy.confirm}
+        cancelLabel={copy.keep}
+        onConfirm={() => void cancel()}
+        tone={tone}
+        busy={busy}
+        testId="cancel-video-dialog"
+      />
+    </>
   );
 }

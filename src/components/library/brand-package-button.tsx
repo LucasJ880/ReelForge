@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BadgeCheck, Download, Loader2, Stamp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { getCustomerDownloadUrl } from "@/components/library/video-download-link";
 
 /**
  * 成品库「品牌封装」入口：对一条干净成片叠加 logo 角标 + 品牌尾卡。
@@ -45,9 +46,7 @@ export function BrandPackageButton({
           {copy.packaged}
         </Badge>
         <Button
-          render={
-            <a href={brandedVideoUrl} download target="_blank" rel="noreferrer" />
-          }
+          render={<a href={getCustomerDownloadUrl(brandedVideoUrl)} download />}
           size="sm"
         >
           <Download aria-hidden />

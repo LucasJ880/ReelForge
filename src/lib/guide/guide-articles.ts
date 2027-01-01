@@ -2,7 +2,7 @@
  * 客户使用指南（2026-10-28，CEO 要的 user guide；版式学 LibTV「学院」：一张上手主卡 + 教程卡片墙）。
  *
  * 纯数据、无服务端依赖：服务端页面与客户端组件都能引用。用词与界面按钮逐字一致
- *（「生成 AI 故事板」「生成视频」「重拍整条」「换字幕 / BGM / 片尾落款」「下载成片」
+ *（「生成 AI 故事板」「生成视频」「重拍整条」「换字幕 / 片尾落款」「下载成片」
  * 「换个开头」「用同样的素材再做一条」），
  * 界面改名时同步改这里。封面是我们自己的测试片（毛毯）的画面拼的三联：商品图、开场画面、成片镜头，在 public/guide/；不放客户素材。
  */
@@ -48,7 +48,7 @@ const ARTICLES: readonly ArticleSource[] = [
     href: "/app/create?guide=open",
     copy: {
       "zh-CN": {
-        title: "10 分钟做出第一条视频",
+        title: "做出第一条视频",
         summary: "从一张商品实拍图到一条能直接发的成片：上传、写一句话、确认开场画面和镜头脚本、生成、下载。",
         features: ["上传产品图", "生成 AI 故事板", "生成视频", "成品库"],
         sections: [
@@ -60,7 +60,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "2. 用一句话说清楚你想拍什么",
             body: "像跟摄影师说话一样写：谁在用、在哪、想让客户记住哪一点。例如「宝宝吃辅食总漏一身，戴上口水巾，衣服干干净净」。不知道怎么写就点「帮我写」。",
-            tip: "写好之后，下面会出现「换个开头」：痛点开场、结果前置、细节特写开场、前后对比开场，点一个就换一种开场方式。时长选 15 秒或 30 秒，「创意模板」里选风格，拿不准就留「自动匹配」。",
+            tip: "时长选 15 秒或 30 秒，其余的都替你选好了。想自己定，就打开「更多设置」：「创意模板」选风格，「换个开头」选开场（痛点开场、结果前置、细节特写开场、前后对比开场）。拿不准就不动，AI 导演会按商品来定。",
           },
           {
             heading: "3. 点「生成 AI 故事板」",
@@ -68,8 +68,8 @@ const ARTICLES: readonly ArticleSource[] = [
             tip: "这一步不扣视频额度。两张都不满意可以单独重出某一张，脚本不对路就改描述重来一轮。",
           },
           {
-            heading: "4. 确认后点「生成视频」",
-            body: "确认了开场画面和脚本才会开拍，整条片一次拍完。一般 10–15 分钟出片，少数要半小时以上。不用守着页面：做好了页面上会提示你，成片也会出现在「成品库」。",
+            heading: "4. 挑好画面，点「用这一张，生成视频」",
+            body: "挑商品画得更准的那张，台词也看一眼，不对就点「改台词」。点了才会开拍，整条片一次拍完。一般 10–15 分钟出片，少数要半小时以上。不用守着页面：下次打开 Aivora 会告诉你结果，成片在「成品库」。",
           },
           {
             heading: "5. 在「成品库」下载",
@@ -79,7 +79,7 @@ const ARTICLES: readonly ArticleSource[] = [
         cta: "去做第一条",
       },
       "en-US": {
-        title: "Your first video in 10 minutes",
+        title: "Make your first video",
         summary: "From one real product photo to a video you can post: upload, write one sentence, approve the opening frame and shot script, generate, download.",
         features: ["Upload product photos", "Generate AI storyboard", "Generate video", "Library"],
         sections: [
@@ -91,7 +91,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "2. Say what you want in one sentence",
             body: "Write it the way you'd brief a photographer: who uses it, where, and the one thing a customer should remember. Not sure how? Use \"Write it for me\".",
-            tip: "Once it's written, Change the opening appears below: pick one to open the video a different way. Then choose 15s or 30s and a style under Creative template; if unsure, leave it on Auto match.",
+            tip: "Choose 15 or 30 seconds; the rest is already set for you. To decide more yourself, open More options: Creative template sets the style, and Change the opening sets how it starts (Open on the problem, Result first, Open on a detail, Before and after). If unsure, leave them and the AI director decides from your product.",
           },
           {
             heading: "3. Choose Generate AI storyboard",
@@ -99,8 +99,8 @@ const ARTICLES: readonly ArticleSource[] = [
             tip: "This step doesn't use a video credit. If neither frame works you can redo one on its own, or change the description and start a new round.",
           },
           {
-            heading: "4. Approve, then Generate video",
-            body: "Filming starts only after you approve the opening frame and script, and the whole video is filmed in one go. Usually 10–15 minutes, occasionally over half an hour. You don't need to keep the page open.",
+            heading: "4. Pick a frame, then choose Use this frame and make the video",
+            body: "Pick the frame where your product looks right, and read the spoken lines. To change one, choose Edit line. Filming starts only when you choose that button, and the whole video is filmed in one go. Most videos take 10 to 15 minutes; a few take over half an hour. You don't need to keep the page open: the next time you open Aivora we'll tell you how it went.",
           },
           {
             heading: "5. Download from the Library",
@@ -120,7 +120,7 @@ const ARTICLES: readonly ArticleSource[] = [
       "zh-CN": {
         title: "看懂故事板：挑一张开场画面 + 一份镜头脚本",
         summary: "开拍之前最省钱的修改机会：先看 AI 打算怎么拍，不对就在这一步改，不扣视频额度。",
-        features: ["生成 AI 故事板", "镜头脚本", "确认开场画面和脚本"],
+        features: ["生成 AI 故事板", "镜头脚本", "挑一张开场画面"],
         sections: [
           {
             heading: "故事板里有什么",
@@ -128,12 +128,16 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "两张开场画面都不满意",
-            steps: ["展开其中一张下面的「重做前补充要求」，写一句要怎么改（比如「商品放在画面正中」「光线再亮一点」）", "点「重做这一帧」", "只重出这一张，另一张和脚本都不变"],
+            steps: ["点其中一张下面的「重做这一帧」", "写一句要怎么改（比如「商品放在画面正中」「光线再亮一点」），不写也行", "再点「重做这一帧」：只重画这一张，另一张和脚本都不变"],
             tip: "选商品和你的实拍图更一致的那张；两张都走样就重出，别带着走样的画面开拍。",
           },
           {
             heading: "脚本不对路",
-            body: "镜头拍的不是你想要的场景、卖点没讲到，就取消这一轮，把描述写具体一点（谁在用、在哪用、最想让人记住哪一点）再生成。想自己定台词，在「更多设置」里填「想让 AI 照着念的口播稿」。",
+            body: "某一句台词不对，点那一镜的「改台词」直接改。拍的不是你想要的场景、卖点没讲到，就点「放弃这份脚本」：照片和描述都留着，把描述写具体一点（谁在用、在哪用、最想让人记住哪一点）再生成。想自己定全部台词，在「更多设置」里填「想让 AI 照着念的口播稿」。",
+          },
+          {
+            heading: "想过几天再拍",
+            body: "不用当场拍完。写好没拍的脚本都在成品库最上面的「还没开拍」里，点开就能接着做。画好的开场画面留 14 天。",
           },
         ],
         cta: "去创作",
@@ -141,7 +145,7 @@ const ARTICLES: readonly ArticleSource[] = [
       "en-US": {
         title: "Reading the storyboard: pick an opening frame, check the shot script",
         summary: "The cheapest moment to change things: see how the AI plans to film it and fix it here, before a video credit is used.",
-        features: ["Generate AI storyboard", "Shot script", "Approve frame and script"],
+        features: ["Generate AI storyboard", "Shot script", "Pick your opening frame"],
         sections: [
           {
             heading: "What's in it",
@@ -149,12 +153,16 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "If neither opening frame is right",
-            steps: ["Add one line about what to change under one of the frames (for example \"product centred\" or \"brighter light\")", "Choose Regenerate frame", "Only that frame is redone; the other frame and the script stay"],
+            steps: ["Choose Redraw under one of the frames", "Say what should change (for example \"product centred\" or \"brighter light\"), or leave it empty", "Choose Redraw again: only that frame is drawn anew; the other frame and the script stay"],
             tip: "Pick the frame where the product matches your photos best. If both are off, redo one before filming.",
           },
           {
             heading: "If the script misses the point",
-            body: "Cancel the round, make the description more specific (who uses it, where, the one thing to remember) and generate again. To set the spoken lines yourself, fill in your own voiceover script under More settings.",
+            body: "If one spoken line is wrong, choose Edit line on that shot. If the shots aren't what you wanted, choose Discard this script: your photos and description stay, so make the description more specific (who uses it, where, the one thing to remember) and generate again. To set every spoken line yourself, fill in Your own voiceover script under More options.",
+          },
+          {
+            heading: "If you'd rather film it later",
+            body: "You don't have to film it today. Scripts you haven't used are at the top of your library, under Not filmed yet. Open one to carry on. Finished opening frames are kept for 14 days.",
           },
         ],
         cta: "Go to Create",
@@ -169,23 +177,23 @@ const ARTICLES: readonly ArticleSource[] = [
     copy: {
       "zh-CN": {
         title: "选风格：同一件商品，二十来种拍法",
-        summary: "「创意模板」里的每一种风格都是一套拍法。拿不准就用「自动匹配」，让 AI 导演按商品来定。",
+        summary: "创作页「更多设置」里的「创意模板」，每一种风格都是一套拍法。拿不准就留「自动匹配」，让 AI 导演按商品来定。",
         features: ["创意模板", "自动匹配", "换个开头"],
         sections: [
           {
             heading: "五组风格，各管一种目的",
             steps: [
-              "带货：电商快销、痛点解决、开箱上手、卖点实测、三个理由、促销快讯、一问一答——讲清卖点、催下单",
-              "种草：情绪种草、真实测评、生活方式、一天陪伴、送礼时刻、一物多用——让人想拥有",
+              "带货：电商快销、痛点解决、开箱上手、功能演示、三个理由、促销快讯、一问一答——讲清卖点、催下单",
+              "种草：情绪种草、细看一遍、生活方式、一天陪伴、送礼时刻、一物多用——让人想拥有",
               "质感：质感特写、静物大片、沉浸声音、新品亮相、上身穿搭——慢一点、近一点，卖用料和做工",
               "剧情：日常轻喜剧、温情小剧场——用一个小故事带出商品",
               "场景：探厂探店——带买家走一遍真实的厂房或门店，上传的是场地照片",
             ],
-            tip: "选中一种，芯片下面会写一句它拍出来是什么感觉。价格和促销信息只会出现在口播里，画面上不出字。",
+            tip: "选中一种，下面会写一句它拍出来是什么感觉。价格和促销信息只会出现在口播里，画面上不出字。",
           },
           {
             heading: "风格之外还能换什么",
-            body: "写好描述后点「换个开头」，同一件商品换一种开场方式（痛点开场、结果前置、细节特写、前后对比）。风格管整条片怎么拍，开头管前两秒怎么抓人。",
+            body: "「更多设置」里还有「换个开头」：同一件商品换一种开场方式（痛点开场、结果前置、细节特写开场、前后对比开场）。风格管整条片怎么拍，开头管前两秒怎么抓人。",
           },
           {
             heading: "同一件商品多拍几条",
@@ -196,27 +204,27 @@ const ARTICLES: readonly ArticleSource[] = [
       },
       "en-US": {
         title: "Styles: twenty-odd ways to film the same product",
-        summary: "Each option under Creative template is a way of filming. If unsure, use Auto match and let the AI director decide from the product.",
+        summary: "Under More options on the Create page, each Creative template is a way of filming. If unsure, leave it on Auto match and the AI director decides from your product.",
         features: ["Creative template", "Auto match", "Change the opening"],
         sections: [
           {
             heading: "Five groups, each for a purpose",
             steps: [
-              "Selling: fast e-commerce ad, problem then fix, unboxing, proof test, three reasons, offer spot, question and answer; make the benefit clear and drive the order",
-              "Lifestyle: emotion-led story, honest review, lifestyle scene, a day with it, gift moment, many uses; make people want it",
+              "Selling: fast e-commerce ad, problem then fix, unboxing, feature demo, three reasons, offer spot, question and answer; make the benefit clear and drive the order",
+              "Lifestyle: emotion-led story, closer look, lifestyle scene, a day with it, gift moment, many uses; make people want it",
               "Texture: texture close-ups, still life, sound first, launch reveal, worn and styled; slower and closer, selling materials and workmanship",
               "Story: light comedy, small story; a short story that carries the product",
               "Place: factory or store tour; walk the buyer through the real place, using photos of the site",
             ],
-            tip: "Pick one and a line under the chips says what it will feel like. Prices and offers are only ever spoken, never drawn on screen.",
+            tip: "Pick one and a line below it says what it will feel like. Prices and offers are only ever spoken, never drawn on screen.",
           },
           {
             heading: "What else you can change",
-            body: "After writing the description, use Change the opening to try another hook (pain point first, result first, detail close-up, before and after). The style decides how the whole video is filmed; the opening decides the first two seconds.",
+            body: "More options also has Change the opening: the same product, opened a different way (Open on the problem, Result first, Open on a detail, Before and after). The style decides how the whole video is filmed; the opening decides the first two seconds.",
           },
           {
             heading: "More videos of the same product",
-            body: "In a finished video, choose Make another with the same assets and pick another style or opening. Save products you film often under Products to load them in one click.",
+            body: "In a finished video, choose Make another with the same photos and pick another style or opening. Save products you film often under Products to load them in one click.",
           },
         ],
         cta: "Pick a style",
@@ -235,37 +243,37 @@ const ARTICLES: readonly ArticleSource[] = [
         features: ["品牌", "右上角 Logo", "片尾落款"],
         sections: [
           { heading: "先在「品牌」页放好 Logo", body: "上传一张 Logo（透明底 PNG 最好，白底线稿也可以），填品牌名和一句行动指引。存一次，以后每条片都能用。" },
-          { heading: "右上角 Logo", body: "创作页「更多设置」里勾上「右上角 Logo」，成片全程在右上角挂一个半透明的图形角标，像水印一样，不抢画面。每条单独勾，默认不带。" },
+          { heading: "右上角 Logo", body: "创作页「更多设置」里打开「全程在右上角挂上 Logo」，成片右上角会一直挂着一个半透明的图形角标，像水印一样，不抢画面。每条单独开，默认不带。" },
           {
             heading: "片尾落款",
             steps: [
-              "创作时在「更多设置」里勾上「片尾落款」，或者成片做好后在成片详情「换字幕 / BGM / 片尾落款」里加",
+              "创作时在「更多设置」里打开「片尾落款」，或者成片做好后在成片详情「换字幕 / 片尾落款」里加",
               "填品牌名和一句行动指引（比如「主页看更多」）",
-              "成片最后两秒压上这两行字；事后加的话点「重拼成片」，一两分钟换好",
+              "成片最后两秒压上这两行字；事后加的话点「更新成片」，一两分钟换好",
             ],
-            tip: "落款不另加一帧，也不扣额度；随时可以关掉再重拼。",
+            tip: "落款不另加一帧，也不扣额度；随时可以关掉，再更新一次。",
           },
           { heading: "商品上本来就有的 Logo", body: "商品上印着的字和图形，照着你的实拍图拍。想让它清楚：Logo 正对镜头、光线均匀、多给一张特写。很小的字在成片里可能有细微变形，价格、促销这类字建议放在片尾落款或发布文案里。" },
         ],
         cta: "去创作",
       },
       "en-US": {
-        title: "Getting your brand into the video: corner logo and sign-off",
+        title: "Getting your brand into the video: corner logo and end card",
         summary: "Two ways to carry your brand. Both are added when the video is assembled, not drawn by the AI, so they never come out distorted or misspelled.",
-        features: ["Brand", "Corner logo", "Brand sign-off"],
+        features: ["Brand", "Corner logo", "End card"],
         sections: [
           { heading: "Add your logo on the Brand page first", body: "Upload a logo (a transparent PNG is best; dark line art on white also works), your brand name and a short call to action. Save once and reuse it." },
-          { heading: "Corner logo", body: "Under More settings, tick Corner logo. The finished video carries a semi-transparent mark in the top-right corner throughout, like a watermark. It's per video and off by default." },
+          { heading: "Corner logo", body: "Under More options on the Create page, turn on Keep your logo in the top-right corner. The finished video carries it throughout as a see-through mark, like a watermark. It's per video and off by default." },
           {
-            heading: "Brand sign-off",
+            heading: "End card",
             steps: [
-              "Tick Brand sign-off under More settings when creating, or add it later under Change captions / BGM / sign-off on the finished video",
-              "Enter your brand name and a short call to action",
-              "The last two seconds show those two lines; if added later, choose Re-assemble video and it is swapped in within a minute or two",
+              "Turn on End card under More options when you create a video, or add it later under Change captions or end card on the finished video",
+              "Enter your brand name and a short line, such as See more on our profile",
+              "Those two lines show for the last two seconds. If you add them later, choose Update the video; it takes a minute or two",
             ],
-            tip: "The sign-off adds no extra frame and uses no credit. Turn it off and re-stitch at any time.",
+            tip: "The end card doesn't make the video longer and doesn't use a credit. You can turn it off and update the video at any time.",
           },
-          { heading: "Logos already printed on the product", body: "Text and marks printed on the product are filmed from your photos. Keep the logo facing the camera, evenly lit, and add a close-up. Very small text can shift slightly; put prices and promotions in the sign-off or your post caption." },
+          { heading: "Logos already printed on the product", body: "Text and marks printed on the product are filmed from your photos. Keep the logo facing the camera, evenly lit, and add a close-up. Very small text can shift slightly; put prices and promotions on the end card or in your post caption." },
         ],
         cta: "Go to Create",
       },
@@ -280,14 +288,15 @@ const ARTICLES: readonly ArticleSource[] = [
       "zh-CN": {
         title: "成品库：下载、换字幕、再做一条",
         summary: "做好的片都在这里。字幕和落款可以免费换；画面不满意就整条重拍，或者换个开头、换种风格再做一条。",
-        features: ["成品库", "换字幕 / BGM / 片尾落款", "整条重拍", "用同样的素材再做一条", "下载成片"],
+        features: ["成品库", "换字幕 / 片尾落款", "整条重拍", "用同样的素材再做一条", "下载成片"],
         sections: [
-          { heading: "下载", body: "「下载成片」拿 MP4；「下载字幕（SRT）」拿单独的字幕文件，方便发到不同平台。" },
-          { heading: "只换字幕或片尾落款", body: "「换字幕 / BGM / 片尾落款」只重新合成，不重新生成画面，不计生成额度；没成功会自动回到旧成片。配音和配乐是随片子一起拍出来的，这里不能单独换。" },
+          { heading: "下载和分享", body: "「下载成片」拿 MP4；「下载字幕（SRT）」拿单独的字幕文件，方便发到不同平台。手机上点「分享或保存」，可以直接交给别的应用。" },
+          { heading: "发出去", body: "「发布这条片」里有照着片子写好的文案和话题，复制就能用；下面写着各个平台的 AI 标识在哪里打开。" },
+          { heading: "只换字幕或片尾落款", body: "「换字幕 / 片尾落款」只重新合成，不重新生成画面，不计生成额度；没成功会自动回到旧成片。配音和配乐是随片子一起拍出来的，这里不能单独换。" },
           {
             heading: "画面不满意：整条重拍",
-            steps: ["在成片详情里点「重拍整条」", "在「想让这一段怎么改」写一句（可不填）", "确认后按同一份镜头脚本重新拍一遍，扣 1 段额度"],
-            tip: "新的一条做好之前，现在这条一直保留、照常可看可下载；没做成会退回额度。",
+            steps: ["在成片详情里点「重拍整条」", "写一句想怎么改（可不填）", "点「开始重拍」，按同一份镜头脚本重新拍一遍"],
+            tip: "不算新的一条，但每个月能拍的总量有上限。新的一条做好之前，现在这条一直保留、照常可看可下载；没做成就保持原样，这次不算。",
           },
           { heading: "同一件商品再拍一条", body: "点「用同样的素材再做一条」，商品图、描述、时长和画幅都会带回创作页，换一种风格或「换个开头」就是一条新的变体。" },
           { heading: "告诉我们这条怎么样", body: "成片详情里有「这条成片怎么样？」。不满意的话选一下哪里不对（商品不像、画面或动作不自然、没按我说的拍、口播或字幕有问题），页面会直接告诉你下一步怎么改最省事。评价只用来改进出片质量，随时可以改。" },
@@ -296,18 +305,19 @@ const ARTICLES: readonly ArticleSource[] = [
       },
       "en-US": {
         title: "Library: download, change captions, make another",
-        summary: "Every finished video lives here. Captions and the sign-off can be changed for free; if the picture is off, re-film it, or make another with a different opening or style.",
-        features: ["Library", "Change captions / BGM / sign-off", "Reshoot the whole video", "Make another with the same assets", "Download video"],
+        summary: "Every finished video is here. You can change the captions and the end card for free. If the picture isn't right, film it again, or make another with a different opening or style.",
+        features: ["Library", "Change captions or end card", "Film it again", "Make another with the same photos", "Download video"],
         sections: [
-          { heading: "Download", body: "Download video gives you the MP4; Download captions (SRT) gives a separate caption file for other platforms." },
-          { heading: "Change captions or the sign-off only", body: "Change captions / BGM / sign-off only re-assembles the video. Nothing is re-filmed and no credit is used; if it fails you keep the previous version. Voice and music are filmed with the video and can't be swapped here." },
+          { heading: "Download or share", body: "Download video gives you the MP4. Download captions (SRT) gives you a separate caption file for other platforms. On a phone, Share or save hands the video to your other apps." },
+          { heading: "Post it", body: "Post this video has a caption and hashtags ready to copy, and shows where to turn on the AI label in each app." },
+          { heading: "Change only the captions or the end card", body: "Change captions or end card puts the same footage together again. Nothing is filmed again and no credit is used. If it doesn't work, you keep the version you had. The voice and music are made together with the picture, so they can't be changed here." },
           {
-            heading: "If the picture is off: reshoot the whole video",
-            steps: ["Choose Reshoot it on the video page", "Add one line about what to change (optional)", "It is filmed again from the same shot script and uses 1 segment credit"],
-            tip: "Your current video stays available until the new one is ready; the credit is returned if it fails.",
+            heading: "If the picture isn't right: film it again",
+            steps: ["Choose Film it again on the video page", "Write one line about what should change (optional)", "Choose Start filming. The whole video is filmed again from the same script"],
+            tip: "It isn't counted as a new video, though there is a monthly limit on how much we can film. The video you have stays here until the new one is ready; if that doesn't work, nothing changes and it isn't counted.",
           },
-          { heading: "Another video of the same product", body: "Choose Make another with the same assets. Photos, description, length and aspect ratio come back to Create; pick another style or opening for a new variant." },
-          { heading: "Tell us how it turned out", body: "The video page asks \"How is this video?\". If you're not happy, pick what's wrong (product looks wrong, unnatural visuals or motion, not what I described, voiceover or captions) and the page points you to the quickest fix. Ratings only improve quality and can be changed any time." },
+          { heading: "Another video of the same product", body: "Choose Make another with the same photos. Your photos, description, length and shape come back to the create page. Pick another style or opening and you have a new video." },
+          { heading: "Tell us how it turned out", body: "The video page asks \"How is this video?\". If you're not happy, pick what went wrong (the product looks wrong, looks or moves unnaturally, not what I described, the voice or the captions) and the page shows you the quickest fix. We only use your answer to make better videos, and you can change it anytime." },
         ],
         cta: "Open the Library",
       },
@@ -324,9 +334,9 @@ const ARTICLES: readonly ArticleSource[] = [
         summary: "什么时候扣额度、失败怎么退、取消要不要钱——一页说清。",
         features: ["本月额度", "失败退回", "取消"],
         sections: [
-          { heading: "什么时候扣额度", body: "点「生成视频」提交时预留额度；生成故事板、重出开场画面、换字幕 / BGM / 片尾落款都不扣视频额度。整条重拍扣 1 段。" },
+          { heading: "什么时候扣额度", body: "点「用这一张，生成视频」开拍时预留一条额度；生成故事板、重画开场画面、换字幕和片尾落款都不扣视频额度。整条重拍不算新的一条，但每个月能拍的总量有上限。" },
           { heading: "失败自动退回", body: "生成失败（包括视频模型那边出错）会自动把额度退回本月，不需要找客服。" },
-          { heading: "取消永远免费", body: "任何一轮都可以取消；已经产出的图片和素材会保留在历史里，随时可以用同样的输入重新生成。" },
+          { heading: "取消永远免费", body: "片子做好之前随时可以取消，额度马上退回。照片、描述和开场画面都留着，改一改就能重新开始。" },
           { heading: "AI 生成标注", body: "成片画面由 AI 生成，发布时请按平台要求保留或添加 AI 生成标注。" },
         ],
         cta: "去创作",
@@ -336,9 +346,9 @@ const ARTICLES: readonly ArticleSource[] = [
         summary: "When credit is used, how failures are refunded, and whether cancelling costs anything.",
         features: ["Monthly credit", "Automatic refunds", "Cancel"],
         sections: [
-          { heading: "When credit is used", body: "Credit is reserved when you click Generate video. Storyboards, redoing the opening frame, and changing captions or the sign-off don't use video credit. Re-filming uses 1 segment." },
-          { heading: "Failures are refunded automatically", body: "If a generation fails, including provider errors, the credit goes back to this month on its own." },
-          { heading: "Cancelling is always free", body: "You can cancel any round; images and assets already made stay in your history to reuse." },
+          { heading: "When credit is used", body: "A credit is set aside when you choose Use this frame and make the video. Writing the script, redrawing an opening frame, and changing captions or the end card don't use one. Filming a video again isn't counted as a new video, though there is a monthly limit on how much we can film." },
+          { heading: "Failures are refunded automatically", body: "If a video can't be made, even when the video model is at fault, the credit comes back to this month by itself." },
+          { heading: "Cancelling is always free", body: "You can cancel any time until the video is ready, and your credit comes back right away. Your photos, description and opening frame stay, so you can change things and start again." },
           { heading: "AI-generated label", body: "Videos are AI-generated; keep or add an AI label where the platform requires it." },
         ],
         cta: "Open Create",
@@ -371,7 +381,7 @@ const ARTICLES: readonly ArticleSource[] = [
         sections: [
           {
             heading: "How to shoot",
-            steps: ["Front, side and a detail shot, in even light", "Product fills at least half the frame, plain background", "Add one or two photos of it in real use", "Upload one product per video (same color and parts)"],
+            steps: ["Front, side and a detail shot, in even light", "Product fills at least half the frame, plain background", "Add one or two photos of it in real use", "Upload one product per video (same colour and parts)"],
           },
           { heading: "Avoid", body: "Photos with large text, watermarks or collages, and mixing different variants in one upload, which blends them into a product that doesn't exist." },
         ],
@@ -408,7 +418,7 @@ export const GUIDE_PAGE_COPY: Localized<{
 }> = {
   "zh-CN": {
     title: "使用指南",
-    subtitle: "10 分钟上手 Aivora：从一张商品图，到一条可以直接发的成片。",
+    subtitle: "从一张商品图，到一条可以直接发的成片。",
     all: "全部教程",
     read: "开始阅读",
     minutes: "阅读 {n} 分钟",
@@ -419,7 +429,7 @@ export const GUIDE_PAGE_COPY: Localized<{
   },
   "en-US": {
     title: "User guide",
-    subtitle: "Get going with Aivora in 10 minutes: from one product photo to a video you can post.",
+    subtitle: "From one product photo to a video you can post.",
     all: "All guides",
     read: "Read",
     minutes: "{n} min read",

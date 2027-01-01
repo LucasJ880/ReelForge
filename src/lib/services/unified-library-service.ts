@@ -19,11 +19,19 @@ import {
   type UnifiedLibrarySegment,
   type UnifiedLibraryStatus,
 } from "@/lib/contracts/unified-library";
+import { CANCELLABLE_JOB_STATUSES, canCancelFilm } from "@/lib/video-generation/film-cancel";
 import { isCurrentSegmentJob, isSegmentRedoCandidate } from "@/lib/video-generation/segment-redo";
 import { readBatchPostProductionFromSnapshot } from "@/lib/library/batch-post-production";
-import { firstSpokenLine } from "@/lib/library/group-rows";
-import { isStoredDirectorScript } from "@/lib/video-generation/director-line";
+import { firstSpokenLine, spokenScript } from "@/lib/library/group-rows";
+import { splitSentences } from "@/lib/library/display-title";
+import { FILM_FAILURE_JOB_SELECT, describeFilmFailure, filmFailedAt, segmentFailureCause } from "@/lib/library/film-failure";
+import { isMissingTableError } from "@/lib/prisma-errors";
+import { isStoredDirectorScript, readStoredDirectorScript } from "@/lib/video-generation/director-line";
+import { directorSpokenLines } from "@/lib/video-generation/director-plan";
+import { filmFollowState } from "@/lib/video-generation/film-follow-state";
+import { guessSpokenLanguage, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 import { SHOWCASE_SAMPLES, type ShowcaseSample } from "@/lib/config/showcase-allowlist";
+import { RESTITCH_CANCEL_MESSAGE } from "@/lib/services/single-video-cancel-service";
 import { resolveShowcaseFor, type ShowcaseAllowlist } from "@/lib/services/showcase-library";
 import { bgmAttributionFor } from "@/lib/video-generation/bgm-attribution";
 import { readTemplateSnapshot } from "@/lib/video-generation/creative-recipe";
@@ -43,7 +51,8 @@ export type MakingProcessStepStatus =
   | "completed"
   | "current"
   | "pending"
-  | "failed";
+  | "failed"
+  | "cancelled";
 
 export type MakingProcessStep = {
   key: MakingProcessStepKey;
@@ -103,8 +112,12 @@ const unifiedLibraryOrderSelect = {
               brandedVideoUrl: true,
               takedownAt: true,
               createdAt: true,
+              /// 没成的片：额度退回了没有
+              quotaRefundedAt: true,
               storyboardRun: {
                 select: {
+                  /// 第一张商品图：拍的是哪件存好的商品靠它认
+                  inputAssetIds: true,
                   /// 只为判断这条片是不是导演线路出的（音轨是不是模型原生的）
                   visualReference: true,
                   status: true,
@@ -116,6 +129,7 @@ const unifiedLibraryOrderSelect = {
               finalVideo: {
                 select: {
                   status: true,
+                  ffmpegError: true,
                   stitchedVideoUrl: true,
                   thumbnailUrl: true,
                   subtitleFileUrl: true,
@@ -130,7 +144,8 @@ const unifiedLibraryOrderSelect = {
               },
               videoJobs: {
                 select: {
-                  status: true,
+                  ...FILM_FAILURE_JOB_SELECT,
+                  pollErrors: true,
                   lastProgress: true,
                   submittedAt: true,
                   finishedAt: true,
@@ -144,7 +159,6 @@ const unifiedLibraryOrderSelect = {
                   finalVideoId: true,
                   replacesJobId: true,
                   supersededAt: true,
-                  userSafeError: true,
                 },
               },
             },
@@ -158,6 +172,38 @@ const unifiedLibraryOrderSelect = {
 type UnifiedLibraryOrder = Prisma.DeliveryOrderGetPayload<{
   select: typeof unifiedLibraryOrderSelect;
 }>;
+
+/// 成片页另外要的两样：商家写的整段描述、这条片是不是给抖音做的。列表一次几百行，不带
+const unifiedLibraryDetailSelect = {
+  ...unifiedLibraryOrderSelect,
+  productInput: true,
+  targetPlatform: true,
+} satisfies Prisma.DeliveryOrderSelect;
+
+type UnifiedLibraryDetailOrder = Prisma.DeliveryOrderGetPayload<{
+  select: typeof unifiedLibraryDetailSelect;
+}>;
+
+type LibraryProduct = { id: string; name: string };
+
+/**
+ * 商品图 → 存好的商品。订单上没有商品编号，和「接着拍这些商品」同一个认法：看这一单的第一张商品图。
+ * 归档过的也认（在用的优先），归过栏的片不会因为归档散开；表还没建当作没存过商品。
+ */
+async function loadProductsByPhoto(userId: string): Promise<Map<string, LibraryProduct>> {
+  const products = await db.productProfile
+    .findMany({
+      where: { userId },
+      orderBy: [{ archivedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "asc" }],
+      select: { id: true, name: true, imageAssetIds: true },
+    })
+    .catch((error: unknown) => {
+      if (!isMissingTableError(error)) throw error;
+      console.warn("[unified-library] product profiles are not set up yet");
+      return [];
+    });
+  return new Map(products.flatMap(({ id, name, imageAssetIds }) => imageAssetIds.map((photo) => [photo, { id, name }] as const)));
+}
 
 function latestDate(
   values: Array<Date | null | undefined>,
@@ -259,7 +305,7 @@ export function deriveMakingProcess(
     generationStatus = "current";
     generationSummary = "generation_running";
   } else if (cancelled) {
-    generationStatus = "failed";
+    generationStatus = "cancelled";
     generationSummary = "generation_cancelled";
   } else if (hasFailedGeneration) {
     generationStatus = "failed";
@@ -269,13 +315,13 @@ export function deriveMakingProcess(
     key: "generation",
     status: generationStatus,
     timestamp:
-      generationStatus === "completed" || generationStatus === "failed"
-        ? latestDate(evidence.videoJobs.map((job) => job.finishedAt))
-        : latestDate(
+      generationStatus === "current" || generationStatus === "pending"
+        ? latestDate(
             evidence.videoJobs.map(
               (job) => job.submittedAt ?? job.createdAt,
             ),
-          ),
+          )
+        : latestDate(evidence.videoJobs.map((job) => job.finishedAt)),
     summary: generationSummary,
     completed,
     total,
@@ -352,6 +398,7 @@ function parseLibraryRow(candidate: Record<string, unknown>): UnifiedLibraryRow 
 export function toUnifiedLibraryRow(
   order: UnifiedLibraryOrder,
   isShowcase = false,
+  productsByPhoto: ReadonlyMap<string, LibraryProduct> = new Map(),
 ): UnifiedLibraryRow | null {
   const brief = order.rounds[0]?.angles[0]?.videoBrief ?? null;
   if (brief?.takedownAt) return null;
@@ -379,6 +426,10 @@ export function toUnifiedLibraryRow(
       ? "cancelled"
       : refineOrderLibraryStatus(derived.status, jobStatuses);
   const active = status === "generating" || status === "assembling";
+  const failure =
+    brief && !isShowcase && (status === "failed" || failedSceneCount > 0)
+      ? describeFilmFailure({ jobs: currentJobs, finalVideo, segmentCount })
+      : null;
   /// P05-B 只重拼（与 stitch-service prepareRestitch 同一套判据）：READY + 有后期快照 +
   /// brief 在可改成片的状态（归档 / 弃用不行）+ 段原片不是会过期的临时签名地址 +
   /// 不是直接复用某段原片（reuse_single_segment / reuse_first_segment_demo 会把首段 URL 原样写进
@@ -415,6 +466,7 @@ export function toUnifiedLibraryRow(
     brandedVideoUrl: customerSafeFinalVideoUrl(brief?.brandedVideoUrl ?? null),
     bgmAttribution: bgmAttributionFor(finalVideo?.postProduction ?? null),
     title: order.title,
+    product: productsByPhoto.get(brief?.storyboardRun?.inputAssetIds?.[0] ?? "") ?? null,
     hook: firstSpokenLine(finalVideo?.postProduction ?? null),
     updatedAt: order.updatedAt,
     status,
@@ -430,7 +482,9 @@ export function toUnifiedLibraryRow(
     durationSec: brief?.durationSec ?? null,
     aspectRatio: brief?.aspectRatio ?? null,
     failedSceneCount,
-    canRetry: status === "failed" || failedSceneCount > 0,
+    canRetry: failure !== null && failure.retryBlocked === null,
+    retryBlocked: failure?.retryBlocked ?? null,
+    failureCause: status === "failed" ? (failure?.cause ?? null) : null,
     canRestitch,
     segments,
     redoInFlight,
@@ -439,17 +493,21 @@ export function toUnifiedLibraryRow(
       !isShowcase &&
       Boolean(finalVideo?.previousStitchedVideoUrl) &&
       (finalVideo?.status === "PENDING" || finalVideo?.status === "STITCHING"),
+    /// 成片是 READY 却带着报错，只有一种来历：rollbackRestitch 退回了旧成片
+    changeFailed:
+      !isShowcase &&
+      finalVideo?.status === "READY" &&
+      Boolean(finalVideo.ffmpegError) &&
+      finalVideo.ffmpegError !== RESTITCH_CANCEL_MESSAGE &&
+      Date.now() - (finalVideo.finishedAt?.getTime() ?? 0) < CHANGE_FAILED_NOTICE_MS,
     waitingMinutes: status === "generating" ? runningLongMinutes(runningSummary.runningElapsedMs) : null,
     elapsedMinutes: status === "generating" ? runningElapsedMinutes(runningSummary.runningElapsedMs) : null,
   });
 }
 
-const REDO_IN_FLIGHT_STATUSES: ReadonlySet<string> = new Set([
-  "QUEUED",
-  "RUNNING",
-  "PAUSED",
-  "SUCCEEDED",
-]);
+const CHANGE_FAILED_NOTICE_MS = 24 * 60 * 60_000;
+
+const REDO_IN_FLIGHT_STATUSES: ReadonlySet<string> = new Set([...CANCELLABLE_JOB_STATUSES, "SUCCEEDED"]);
 
 type LibrarySegmentJob = {
   id?: string;
@@ -458,7 +516,7 @@ type LibrarySegmentJob = {
   segmentDurationSec?: number | null;
   outputVideoUrl?: string | null;
   replacesJobId?: string | null;
-  userSafeError?: string | null;
+  errorMessage?: string | null;
   createdAt?: Date | null;
 };
 
@@ -492,7 +550,7 @@ function librarySegments(
         durationSec: job.segmentDurationSec && job.segmentDurationSec > 0 ? job.segmentDurationSec : null,
         redo: redoStateOf(redo?.status),
         redoJobId: redo?.id ?? null,
-        redoError: redo?.status === "FAILED" ? redo.userSafeError || null : null,
+        redoCause: redo?.status === "FAILED" ? segmentFailureCause(redo) : null,
         canRedo,
       };
     });
@@ -519,16 +577,50 @@ export function restitchDefaultsFor(postProduction: unknown, options: { director
   };
 }
 
+/** 片里说的每一句、用的哪种语言：按镜头脚本；没有脚本的老片退回后期快照里的口播稿。没有口播就是空的。 */
+function filmSpeech(
+  visualReference: unknown,
+  postProduction: unknown,
+  description: string,
+): { language: SpokenLanguage; lines: string[] } {
+  const script = readStoredDirectorScript(visualReference);
+  if (script) return { language: script.spokenLanguage, lines: directorSpokenLines(script.job).map((line) => line.text) };
+  const spoken = spokenScript(postProduction) ?? "";
+  return { language: guessSpokenLanguage(spoken || description, "en-CA"), lines: splitSentences(spoken) };
+}
+
+/** 商家写的整段描述；订单标题只存了前 120 个字。 */
+function fullDescription(order: Pick<UnifiedLibraryDetailOrder, "productInput" | "title">): string {
+  const input = order.productInput;
+  const prompt = input && typeof input === "object" && !Array.isArray(input) ? input.rawPrompt : null;
+  return typeof prompt === "string" && prompt.trim() ? prompt.trim() : order.title;
+}
+
 function toUnifiedLibraryDetail(
-  order: UnifiedLibraryOrder,
+  order: UnifiedLibraryDetailOrder,
   isShowcase = false,
+  productsByPhoto?: ReadonlyMap<string, LibraryProduct>,
 ) {
-  const row = toUnifiedLibraryRow(order, isShowcase);
+  const row = toUnifiedLibraryRow(order, isShowcase, productsByPhoto);
   if (!row) return null;
   const brief = order.rounds[0]?.angles[0]?.videoBrief ?? null;
   const finalVideo = brief?.finalVideo ?? null;
+  const currentJobs = (brief?.videoJobs ?? []).filter(isCurrentSegmentJob);
+  const description = fullDescription(order);
   return {
     ...row,
+    /// 与取消接口同一个判据：从排队到成片合成好之前
+    canCancel: !isShowcase && canCancelFilm({ jobs: currentJobs, finalVideo }),
+    /// 没成 / 取消的片，这条的额度退回了没有（返还由清扫器做，比失败晚一两分钟）
+    creditReturned: Boolean(brief?.quotaRefundedAt),
+    /// 没成是哪一刻：订单的更新时间停在提交那一刻，不随失败变（取消会更新它）
+    endedAt: filmFailedAt({ finalVideo, videoJobs: currentJobs }) ?? order.updatedAt,
+    description,
+    targetPlatform: order.targetPlatform,
+    speech: filmSpeech(brief?.storyboardRun?.visualReference, finalVideo?.postProduction, description),
+    signoff: postProductionPlanSchema.safeParse(finalVideo?.postProduction).data?.signoff ?? null,
+    /// 还在做、但有件事要照实说：查不到进度 / 模型报了问题在确认 / 第一次没成已经自动重来
+    followState: currentJobs.map(filmFollowState).find((state) => state !== null) ?? null,
     subtitleFileUrl: customerSafeFinalVideoUrl(
       finalVideo?.subtitleFileUrl ?? null,
     ),
@@ -546,7 +638,7 @@ function toUnifiedLibraryDetail(
       storyboardCreatedAt: brief?.storyboardRun?.createdAt,
       storyboardApprovedAt: brief?.storyboardRun?.approvedAt,
       storyboardUpdatedAt: brief?.storyboardRun?.updatedAt,
-      videoJobs: (brief?.videoJobs ?? []).filter(isCurrentSegmentJob),
+      videoJobs: currentJobs,
       finalVideoStatus: finalVideo?.status ?? null,
       finalVideoStartedAt: finalVideo?.startedAt,
       finalVideoFinishedAt: finalVideo?.finishedAt,
@@ -608,7 +700,7 @@ export function templateDisplayName(
   template: { name: string; nameZh: string | null },
   locale: Locale,
 ): string {
-  return locale === "en-US" ? template.name : (template.nameZh ?? template.name);
+  return locale === "zh-CN" ? (template.nameZh ?? template.name) : template.name;
 }
 
 export function toBatchLibraryRow(
@@ -762,9 +854,10 @@ function mapRows(
   contentPosts: ContentPostLibraryRow[],
   isShowcase: boolean,
   locale: Locale,
+  productsByPhoto?: ReadonlyMap<string, LibraryProduct>,
 ): UnifiedLibraryRow[] {
   return [
-    ...orders.map((order) => toUnifiedLibraryRow(order, isShowcase)),
+    ...orders.map((order) => toUnifiedLibraryRow(order, isShowcase, productsByPhoto)),
     ...batchJobs.map((job) => toBatchLibraryRow(job, isShowcase, locale)),
     ...contentPosts.map((post) => toContentPostLibraryRow(post, isShowcase)),
   ]
@@ -779,7 +872,7 @@ async function loadRowsForOwner(
 ): Promise<{ rows: UnifiedLibraryRow[]; truncated: boolean }> {
   /// 多取一行用来判断是否截断。
   const take = LIBRARY_ROWS_PER_SOURCE + 1;
-  const [orders, batchJobs, contentPosts] = await Promise.all([
+  const [orders, batchJobs, contentPosts, productsByPhoto] = await Promise.all([
     db.deliveryOrder.findMany({
       where: { createdById: ownerId, productCategory: "unified_input" },
       orderBy: { updatedAt: "desc" },
@@ -799,6 +892,7 @@ async function loadRowsForOwner(
       take,
       select: contentPostLibrarySelect,
     }),
+    loadProductsByPhoto(ownerId),
   ]);
   const truncated = [orders, batchJobs, contentPosts].some((list) => list.length > LIBRARY_ROWS_PER_SOURCE);
   const rows = mapRows(
@@ -807,6 +901,7 @@ async function loadRowsForOwner(
     contentPosts.slice(0, LIBRARY_ROWS_PER_SOURCE),
     isShowcase,
     locale,
+    productsByPhoto,
   );
 
   // 样片只暴露已完成成片，避免把半成品/失败的 demo 内容展示给其他用户。
@@ -941,9 +1036,9 @@ export async function getUnifiedLibraryItem(
       createdById: userId,
       productCategory: "unified_input",
     },
-    select: unifiedLibraryOrderSelect,
+    select: unifiedLibraryDetailSelect,
   });
-  if (own) return toUnifiedLibraryDetail(own);
+  if (own) return toUnifiedLibraryDetail(own, false, await loadProductsByPhoto(userId));
 
   // 命中白名单样片（且属于样片账号、已成片）才以只读样片形式返回；白名单默认空 ⇒ 404。
   const showcase = await resolveShowcaseFor(userId, showcaseSamples);
@@ -952,7 +1047,7 @@ export async function getUnifiedLibraryItem(
   if (!sampleWhere) return null;
   const sample = await db.deliveryOrder.findFirst({
     where: { ...sampleWhere, id: orderId },
-    select: unifiedLibraryOrderSelect,
+    select: unifiedLibraryDetailSelect,
   });
   const detail = sample ? toUnifiedLibraryDetail(sample, true) : null;
   return detail && detail.status === "ready" ? detail : null;

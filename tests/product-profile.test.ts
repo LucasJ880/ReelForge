@@ -10,8 +10,10 @@ import {
   productProfilePatchSchema,
   productProfilePrompt,
 } from "../src/lib/contracts/product-profile";
+import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
 import { applyHookAngle } from "../src/lib/create/hook-angles";
 import { PLATFORM_PRIMARY_NAV } from "../src/lib/platform-routes";
+import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
 
 /**
  * 2026-11-10 商品档案：常拍的商品存一次（名字、卖点、尺寸、商品图），以后点一下就带进创作页。
@@ -121,6 +123,13 @@ test("从拍过的描述拆草稿：去掉开头方向和尺寸行，第一句�
   /// 没有标点的一句话：整句当名字（截到上限）
   assert.equal(productDraftFromPrompt("一只会自己加热的保温杯").name, "一只会自己加热的保温杯");
   assert.equal(Array.from(productDraftFromPrompt("字".repeat(80)).name).length, PRODUCT_NAME_MAX);
+  /// 数字里的点不是句号；英文、法文不从词中间断
+  assert.equal(productDraftFromPrompt("Our 1.5 L insulated bottle, made in Ontario. Keeps tea hot.").name, "Our 1.5 L insulated bottle");
+  assert.equal(
+    productDraftFromPrompt("Bougies de soja coulées à la main dans notre atelier de Québec").name,
+    "Bougies de soja coulées à la main dans",
+  );
+  assert.equal(productDraftFromPrompt("x".repeat(80)).name, "x".repeat(PRODUCT_NAME_MAX));
   assert.deepEqual(productDraftFromPrompt("  "), { name: "", sellingPoints: "", size: null });
 });
 
@@ -201,21 +210,34 @@ test("商品页组件：客户端文件不引服务端模块；归档要先确�
 
 test("创作页：?product= 带入商品图和那段话；「接着拍」先放存好的商品", () => {
   const page = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
-  assert.match(page, /await loadProductProfilePrefill\(session\.user\.id, product\)/);
-  assert.match(page, /productProfilePrompt\(productPrefill, locale === "en-US" \? "en" : "zh"\)/);
-  assert.match(page, /await loadCreateShortcutsOrNone\(session\.user\.id\)/);
+  /// 只按登录的人读：userId 就是 session.user.id
+  assert.match(page, /const userId = session\.user\.id;/);
+  assert.match(page, /await loadProductProfilePrefill\(userId, product\)/);
+  assert.match(page, /productProfilePrompt\(productPrefill, TEXT_COLUMN\[locale\]\)/);
+  assert.match(page, /await loadCreateShortcutsOrNone\(userId\)/);
+  /// 2027-01-01：在创作页上点一张存好的商品，地址只变了参数，Next 不重建页面——换一个入口就换一张新表单
+  assert.match(page, /\? `product:\$\{productPrefill\.id\}`/);
+  assert.match(page, /key=\{origin\}\s+userId=\{userId\}\s+origin=\{origin\}/);
   assert.match(page, /`\/app\/create\?product=\$\{encodeURIComponent\(shortcut\.id\)\}`/);
   assert.match(page, /`\/app\/create\?retry=\$\{encodeURIComponent\(shortcut\.id\)\}`/);
   const service = readFileSync("src/lib/services/product-profile-service.ts", "utf8");
   const shortcuts = service.slice(service.indexOf("export async function loadCreateShortcutsOrNone"));
   assert.ok(shortcuts.indexOf('kind: "product"') < shortcuts.indexOf('kind: "order"'), "商品在前，最近拍过的补位");
   assert.match(shortcuts, /unsavedSources\(await listRecentCreateSources\(userId, limit \* 2\), products\)/);
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /<Link\s+href=\{source\.href\}/);
-  assert.match(studio, /href="\/app\/products"/);
-  /// 带着商品进来时，「已载入」那句话说的是这件商品
-  assert.match(page, /loadedProductName=\{productAssets\.length > 0 && retryAssets\.length === 0 \? productPrefill\?\.name \?\? null : null\}/);
-  const notice = studio.slice(studio.indexOf("loadedFromStudio.length > 0 ? ("), studio.indexOf("{!storyboard ? statusNotices : null}"));
-  assert.ok(notice.indexOf("loadedProductName ? (") < notice.indexOf("retryOfOrderId || machineTaskId ? ("));
-  assert.match(notice, /已载入「\$\{loadedProductName\}」的 \$\{loadedFromStudio\.length\} 张商品图。接着写这次想怎么拍。/);
+  const source = { id: "product:p1", href: "/app/create?product=p1", title: "奶油色保温杯", thumbnailUrl: PHOTO.url, imageCount: 2 };
+  const blank = renderCreatePage("zh-CN", { recentSources: [source] });
+  assert.match(blank, /<a [^>]*href="\/app\/create\?product=p1"/);
+  assert.match(blank, /<a [^>]*href="\/app\/products"[^>]*>管理商品<\/a>/);
+  /// 带着商品进来时，「已载入」那句话说的是这件商品（名字原样，带 $ 也不走样）
+  assert.match(page, /loadedFrom=\{productPrefill \? \{ kind: "product", name: productPrefill\.name \} : retryPrefill \? \{ kind: "film" \} : null\}/);
+  const initial = { prompt: "奶油色保温杯。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS };
+  const loaded = (locale: "zh-CN" | "en-US") =>
+    textOf(renderCreatePage(locale, { origin: "product:p1", loadedFrom: { kind: "product", name: "$& 保温杯" }, initial }));
+  assert.match(loaded("zh-CN"), /已载入「\$& 保温杯」的 1 张商品图。接着写这次想怎么拍。/);
+  assert.match(loaded("en-US"), /We brought in 1 photo of “\$& 保温杯”\. Now describe how you want to film it this time\./);
+  /// 一张图都没带进来就不说「已载入」
+  assert.doesNotMatch(
+    renderCreatePage("zh-CN", { origin: "product:p1", loadedFrom: { kind: "product", name: "保温杯" }, initial: { ...initial, photos: [] } }),
+    /data-testid="prefill-assets-notice"/,
+  );
 });

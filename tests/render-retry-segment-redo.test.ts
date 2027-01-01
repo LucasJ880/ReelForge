@@ -883,7 +883,8 @@ test("成品库：重做在途 → 仍 READY、不能只重拼、各段都不能
     durationSec: 5,
     redo: "failed",
     redoJobId: "redo-1",
-    redoError: "生成服务拒绝了这段",
+    /// 2026-12-31：只给原因的类别，界面按自己的语言说；供应商 / 服务端的中文原话不再下发
+    redoCause: "video_model",
     canRedo: true,
   });
 });
@@ -919,6 +920,8 @@ test("接线：redoSegment 分支 演示账号拦截 → 参数 → 预检 → �
   assert.doesNotMatch(panel, /from "@\/lib\/services\//, "客户端面板不引服务端模块");
   assert.doesNotMatch(panel, /from "@\/lib\/video-generation\/segment-redo"/, "说明上限由页面作为 prop 传入");
 
+  /// 2026-12-31：「段」的额度商家在任何地方都看不到，只说他用得上的：不算新的一条、有总量上限、没做成不算
   const copy = await readFile("src/i18n/platform-copy.ts", "utf8");
-  assert.match(copy, /redoHint: "只重新生成你选的这一段，扣 1 段额度。新的一段做好并拼进成片之前，旧成片一直保留/);
+  assert.match(copy, /redoHint: "只重拍你选的这一段。不算新的一条，但每个月能拍的总量有上限。新的一段拼进成片之前，旧成片一直保留/);
+  assert.doesNotMatch(copy, /扣 \d+ 段/);
 });

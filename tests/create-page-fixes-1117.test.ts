@@ -7,9 +7,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decideStoryboardResume } from "../src/lib/create/storyboard-resume";
+import React from "react";
+import { ResumeOffer } from "../src/components/video-generation/resume-notes";
+import { addressWithoutResume, decideStoryboardResume, formMatchesRound } from "../src/lib/create/storyboard-resume";
+import { renderApp, textOf } from "./helpers/create-page";
 
-const base = { runStatus: "AWAITING_APPROVAL", formTouched: false, resumeRequested: false, dismissed: false, storyboardOnPage: false };
+const base = {
+  runStatus: "AWAITING_APPROVAL",
+  formTouched: false,
+  formStored: false,
+  sameContent: false,
+  prefilled: false,
+  resumeRequested: false,
+  dismissed: false,
+  storyboardOnPage: false,
+};
 
 test("恢复上一轮故事板：表单是空的、那一轮还在进行中才直接带回来", () => {
   for (const runStatus of ["GENERATING", "AWAITING_APPROVAL", "APPROVED"]) {
@@ -39,21 +51,74 @@ test("恢复上一轮故事板：已取消、说过不用了、或者页面上�
   assert.equal(decideStoryboardResume({ ...base, runStatus: "CANCELLED", resumeRequested: true }), "ignore");
 });
 
-test("创作页接线：恢复按请求回来那一刻的表单现状判断；提示条两个按钮；成品库入口带 resume=1", () => {
+/// 2027-01-01 真浏览器里撞到的：同时做两件商品，从成品库点开第一件，页面却摆着第二件的草稿、只问一句要不要换
+test("从成品库点名接着做一轮：草稿里是另一轮已经写成脚本的内容就直接换过去，没写成的、刚动过的才先问", () => {
+  for (const runStatus of ["GENERATING", "AWAITING_APPROVAL", "APPROVED", "FAILED"]) {
+    const asked = { ...base, runStatus, resumeRequested: true, formTouched: true };
+    assert.equal(decideStoryboardResume({ ...asked, formStored: true }), "apply", runStatus);
+    assert.equal(decideStoryboardResume({ ...asked, formStored: false }), "offer", runStatus);
+  }
+  /// 没点名：草稿自己那一轮已经不在了，别的一轮不能悄悄把它换掉
+  assert.equal(decideStoryboardResume({ ...base, formTouched: true, formStored: true }), "offer");
+});
+
+test("网址里点名的那一轮只接一次：拿掉之后别的参数都在；本来就没有就不动网址", () => {
+  assert.equal(addressWithoutResume("https://aivora.example/app/create?resume=run-1"), "https://aivora.example/app/create");
+  assert.equal(
+    addressWithoutResume("https://aivora.example/app/create?guide=open&resume=1#captions"),
+    "https://aivora.example/app/create?guide=open#captions",
+  );
+  assert.equal(addressWithoutResume("https://aivora.example/app/create?retry=order-1"), null);
+});
+
+/// 2027-01-01 起草稿会先回来：刷新之后表单不再是空的，但里面就是那一轮的内容——这不算「别的内容」，直接接上
+test("恢复上一轮故事板：表单里就是那一轮当初提交的内容 → 直接接上，失败的、从商品页进来的也一样", () => {
+  for (const runStatus of ["GENERATING", "AWAITING_APPROVAL", "APPROVED", "FAILED"]) {
+    for (const prefilled of [false, true]) {
+      assert.equal(decideStoryboardResume({ ...base, runStatus, formTouched: true, sameContent: true, prefilled }), "apply", runStatus);
+    }
+  }
+  assert.equal(decideStoryboardResume({ ...base, sameContent: true, dismissed: true }), "ignore", "放弃过的不再提");
+
+  const context = {
+    prompt: "Muslin bibs, three in a pack.",
+    durationSec: 15,
+    aspectRatio: "9:16",
+    sourceAssets: [{ id: "a" }, { id: "b" }],
+  };
+  assert.equal(formMatchesRound({ prompt: " Muslin bibs, three in a pack. ", photoIds: ["a", "b"] }, context), true);
+  assert.equal(formMatchesRound({ prompt: "Muslin bibs, now $19.", photoIds: ["a", "b"] }, context), false);
+  assert.equal(formMatchesRound({ prompt: context.prompt, photoIds: ["a"] }, context), false);
+  assert.equal(formMatchesRound({ prompt: "", photoIds: [] }, { ...context, prompt: "", sourceAssets: [] }), false, "两边都空不算同一份");
+});
+
+test("恢复上一轮故事板：从商品卡、「再做一条」进来是要开始新的一条 → 别的旧故事板不插嘴，点名要的除外", () => {
+  for (const formTouched of [false, true]) {
+    assert.equal(decideStoryboardResume({ ...base, prefilled: true, formTouched }), "ignore");
+  }
+  assert.equal(decideStoryboardResume({ ...base, prefilled: true, formTouched: true, resumeRequested: true }), "offer");
+});
+
+test("创作页接线：恢复按请求回来那一刻的表单现状判断；提示条两个按钮；成品库入口指名是哪一轮", () => {
   const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /formTouched: interactedRef\.current \|\| formDirtyRef\.current/);
-  /// 表单现状：描述、商品图、正在上传，三样都算
-  assert.match(studio, /formDirtyRef\.current =\s+rawPrompt\.trim\(\) !== initialPrompt\.trim\(\)\s+\|\| productAssets\.length !== initialProductAssets\.length\s+\|\| uploadingTarget !== null;/);
-  assert.match(studio, /storyboardOnPage: storyboardOnPageRef\.current/);
-  assert.match(studio, /if \(decision === "apply"\) applyResume\(payload\.resume\);\s+else if \(decision === "offer"\) setResumeOffer\(payload\.resume\);/);
-  assert.match(studio, /data-testid="storyboard-resume-offer"/);
-  assert.match(studio, /onClick=\{\(\) => applyResume\(resumeOffer\)\}/);
-  assert.match(studio, /markStoryboardRunDismissed\(resumeOffer\.run\.id\);\s+setResumeOffer\(null\);/);
-  assert.match(studio, /resumeOfferHint: "接着处理会把那一轮的商品图和描述带回来，替换现在填的内容。"/);
+  assert.match(studio, /formTouched: form\.touched \|\| !form\.empty,/);
+  /// 表单现状：描述、商品图（正在传的也算），都没有才是空的
+  const form = readFileSync("src/components/video-generation/use-create-form.ts", "utf8");
+  assert.match(form, /empty: prompt\.trim\(\) === "" && photos\.slots\.length === 0,/);
+  /// 页面上已经有一轮、或者新的一轮正在写，都算「已经有新的了」
+  assert.match(studio, /storyboardOnPage: run !== null \|\| scriptWait\.current !== null,/);
+  assert.match(studio, /if \(decision === "apply"\) resumeRound\(found\);\s+else if \(decision === "offer"\) setResumeOffer\(found\);/);
+  assert.match(studio, /onApply=\{\(\) => \{\s+resumeRound\(resumeOffer\);/);
+  assert.match(studio, /if \(resumeOffer\) markStoryboardRunDismissed\(deviceStorage\(\), resumeOffer\.run\.id\);\s+setResumeOffer\(null\);/);
+  const nothing = () => undefined;
+  const offer = renderApp("zh-CN", React.createElement(ResumeOffer, { status: "AWAITING_APPROVAL", description: "手工陶瓷马克杯，枫叶釉面。拍一个慢悠悠的早晨。", locale: "zh-CN", disabled: false, onApply: nothing, onDismiss: nothing }));
+  assert.match(offer, /data-testid="storyboard-resume-offer"/);
+  assert.match(textOf(offer), /等你确认。 ?手工陶瓷马克杯，枫叶釉面 ?接着处理会把那一轮的商品图和描述带回来，替换现在填的内容。 接着处理那一轮 不用了/);
   const page = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
-  assert.match(page, /resumeRequested=\{resume === "1"\}/);
-  const library = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(library, /href="\/app\/create\?resume=1"\s+data-testid="library-pending-storyboard"/);
+  assert.match(page, /resume=\{machinePrefill\?\.storyboardRunId \?\? \(resume === "1" \? "latest" : resume \|\| null\)\}/);
+  /// 2026-12-31：成品库把没开拍的几轮都摆出来，点哪一轮就带哪一轮的编号回来
+  const rounds = readFileSync("src/components/library/unfinished-rounds.tsx", "utf8");
+  assert.match(rounds, /href=\{`\/app\/create\?resume=\$\{encodeURIComponent\(round\.id\)\}`\}/);
 });
 
 test("贴底操作条有不透明的底色：用主题里真有的颜色；bg-surface 也补进了主题", () => {

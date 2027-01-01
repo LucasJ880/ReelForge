@@ -1,9 +1,15 @@
 import type { Prisma, VideoBriefStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Locale } from "@/i18n/config";
-import { classifyCustomerGenerationError } from "@/lib/api/customer-generation-error";
-import type { CustomerRecoveryAction } from "@/lib/contracts/customer-api";
 import type { ExchangePulse, PulsePlan } from "@/lib/exchange/pulse";
+import {
+  FILM_FAILURE_JOB_SELECT,
+  describeFilmFailure,
+  filmFailedAt,
+  type FilmFailureCause,
+  type FilmRetryBlock,
+} from "@/lib/library/film-failure";
+import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
 import { countNewLeads } from "@/lib/services/lead-service";
 import { getUsageSummary } from "@/lib/services/quota-service";
 import { CUSTOMER_CANCELLED_CLASS } from "@/lib/services/single-video-cancel-service";
@@ -213,21 +219,23 @@ export async function loadPulse(
     select: { id: true, failuresAckedAt: true },
   });
   const since = needsAttentionSince(now, workspace?.failuresAckedAt);
-  const [production, needsAttention, newLeads, quota, latestReady] = await Promise.all([
+  const [production, needsAttention, newLeads, quota, latestReady, latestFailed] = await Promise.all([
     loadProductionCounts(userId),
     countNeedsAttention(userId, since),
     workspace ? countNewLeads(workspace.id) : Promise.resolve(0),
     loadVideoQuota(userId),
-    /// 只是给「成片做好了」提示用的点缀：读不到就当没有，不能拖垮整份脉搏
+    /// 只是给「做好了 / 没做成」提示用的点缀：读不到就当没有，不能拖垮整份脉搏
     loadLatestReady(userId, now).catch(() => null),
+    loadLatestFailed(userId, since).catch(() => null),
   ]);
-  return { ...production, needsAttention, newLeads, quota, latestReady, at: now.toISOString() };
+  return { account: userId, ...production, needsAttention, newLeads, quota, latestReady, latestFailed, at: now.toISOString() };
 }
 
-const LATEST_READY_WINDOW_MS = 24 * 60 * 60_000;
+/// 隔了个周末才回来的商家也要能听到「做好了」，与「需要处理」同一个窗口
+const LATEST_READY_WINDOW_MS = NEEDS_ATTENTION_WINDOW_DAYS * DAY_MS;
 
 /**
- * 最近做好的一条单条成片（24 小时内）。壳层拿它判断「有新成片做好了」并提示商家；
+ * 最近做好的一条单条成片（近 7 天）。壳层拿它判断「有新成片做好了」并提示商家；
  * 一次带索引的 findFirst，不扫成品库。
  */
 async function loadLatestReady(userId: string, now: Date): Promise<ExchangePulse["latestReady"]> {
@@ -248,20 +256,42 @@ async function loadLatestReady(userId: string, now: Date): Promise<ExchangePulse
   return { id: order.id, title: order.title, at: finishedAt.toISOString() };
 }
 
+/**
+ * 最近没做成的一条：与「需要处理」徽标同一个 where。失败那一刻散在分段和成片两张表上，库里排不了序，
+ * 取最近动过的几条在这里比；没有时间戳的旧数据不拿来提示（updatedAt 会被退额度这类写入刷新，会说第二遍）。
+ */
+async function loadLatestFailed(userId: string, since: Date): Promise<ExchangePulse["latestFailed"]> {
+  const briefs = await db.videoBrief.findMany({
+    where: orderFailureWhere(userId, { gte: since }),
+    orderBy: { updatedAt: "desc" },
+    take: 5,
+    select: {
+      finalVideo: { select: { status: true, finishedAt: true } },
+      videoJobs: { where: { status: "FAILED" }, select: { status: true, finishedAt: true } },
+      contentAngle: { select: { round: { select: { deliveryOrder: { select: { id: true, title: true } } } } } },
+    },
+  });
+  const news = briefs.flatMap((brief) => {
+    const at = filmFailedAt(brief);
+    return at ? [{ ...brief.contentAngle.round.deliveryOrder, at: at.toISOString() }] : [];
+  });
+  return news.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
+}
+
 /* ── 需要处理：成品库列出的那一批，与徽标同一个 where ─────────────────── */
 
 export type NeedsAttentionItem = {
-  kind: "order";
   /** 成品库行 id（订单 id），?highlight= 用它。 */
   rowId: string;
+  briefId: string;
   title: string;
-  /** 客户可见原因（中文）；英文界面按 code 取译文。 */
-  reason: string;
-  code: string;
-  action: CustomerRecoveryAction;
-  /** 详情页；重新生成走 retryHref（预填原素材）。 */
+  cause: FilmFailureCause;
+  /** 照原脚本再试为什么不行；能试是 null */
+  retryBlocked: FilmRetryBlock | null;
+  creditReturned: boolean;
+  /** 详情页；改描述重来走 retryHref（预填原素材）。 */
   href: string;
-  retryHref: string | null;
+  retryHref: string;
   at: Date;
 };
 
@@ -284,14 +314,11 @@ export async function loadNeedsAttention(
       take,
       select: {
         id: true,
-        errorMessage: true,
         updatedAt: true,
-        finalVideo: { select: { status: true, finishedAt: true } },
+        quotaRefundedAt: true,
+        finalVideo: { select: { status: true, ffmpegError: true, finishedAt: true, segmentCount: true } },
         videoJobs: {
-          where: { status: "FAILED", finishedAt: { not: null } },
-          select: { finishedAt: true },
-          orderBy: { finishedAt: "desc" },
-          take: 1,
+          select: { ...FILM_FAILURE_JOB_SELECT, finishedAt: true, replacesJobId: true, finalVideoId: true, supersededAt: true },
         },
         contentAngle: { select: { round: { select: { deliveryOrder: { select: { id: true, title: true } } } } } },
       },
@@ -299,29 +326,25 @@ export async function loadNeedsAttention(
     countNeedsAttention(userId, since),
   ]);
 
-  const items: NeedsAttentionItem[] = [
-    ...briefs.map((brief): NeedsAttentionItem => {
+  const items = briefs
+    .map((brief): NeedsAttentionItem => {
       const order = brief.contentAngle.round.deliveryOrder;
-      const error = classifyCustomerGenerationError({ status: "FAILED", errorMessage: brief.errorMessage });
-      /// 失败那一刻：失败成片 / 失败分段的 finishedAt 取较晚者，都没有才退回 brief 的 updatedAt
-      const failedAt = [
-        brief.finalVideo?.status === "FAILED" ? brief.finalVideo.finishedAt : null,
-        brief.videoJobs[0]?.finishedAt ?? null,
-      ].filter((value): value is Date => value instanceof Date);
-      const at = failedAt.length > 0 ? new Date(Math.max(...failedAt.map((value) => value.getTime()))) : brief.updatedAt;
+      const jobs = brief.videoJobs.filter(isCurrentSegmentJob);
       return {
-        kind: "order",
         rowId: order.id,
+        briefId: brief.id,
         title: order.title,
-        reason: error?.message ?? "视频生成失败。",
-        code: error?.code ?? "PROVIDER_ERROR",
-        action: error?.action ?? "retry",
+        ...describeFilmFailure({
+          jobs,
+          finalVideo: brief.finalVideo,
+          segmentCount: brief.finalVideo?.segmentCount ?? jobs.length,
+        }),
+        creditReturned: brief.quotaRefundedAt !== null,
         href: `/app/library/${order.id}`,
         retryHref: `/app/create?retry=${encodeURIComponent(order.id)}`,
-        at,
+        at: filmFailedAt(brief) ?? brief.updatedAt,
       };
-    }),
-  ]
+    })
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, take);
 

@@ -6,6 +6,7 @@ import { NewProductButton, ProductLibrary, ProductLibraryProvider } from "@/comp
 import { authOptions } from "@/lib/auth";
 import { stripHookAngle } from "@/lib/create/hook-angles";
 import { stripProductSize } from "@/lib/create/product-size";
+import { libraryDisplayTitle } from "@/lib/library/display-title";
 import { loadProductLibrary } from "@/lib/services/product-profile-service";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { getServerLocale } from "@/i18n/server";
@@ -45,8 +46,8 @@ export default async function PlatformProductsPage() {
             initialProducts={library.products}
             suggestions={library.suggestions.map((source) => ({
               orderId: source.orderId,
-              /// 标题 = 当时描述的第一行，去掉我们补的「开头方向」和「尺寸」那两行
-              title: Array.from(stripProductSize(stripHookAngle(source.prompt)).split("\n")[0] ?? "").slice(0, 40).join(""),
+              /// 去掉我们补的「开头方向」和「尺寸」那两行，再和成品库用同一种标题
+              title: libraryDisplayTitle(stripProductSize(stripHookAngle(source.prompt))),
               thumbnailUrl: source.thumbnailUrl,
               imageCount: source.imageCount,
             }))}

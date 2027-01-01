@@ -27,7 +27,8 @@ test("不在生成阶段（合成中 / 已成片 / 排队）或读不到数：�
 test("详情页：数字用壳层同一个「生成中」读数，只在这条正在生成时才查；文案两种语言都有", () => {
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   assert.match(page, /item\.status === "generating" && !item\.isShowcase \? \(await loadProductionCounts\(session\.user\.id\)\)\.generating : null/);
-  assert.match(page, /data-testid="library-waiting-concurrent"/);
+  assert.match(page, /<FilmWaiting[\s\S]*?concurrent=\{concurrent\}/);
+  assert.match(readFileSync("src/components/library/film-waiting.tsx", "utf8"), /data-testid="library-waiting-concurrent"/);
   for (const locale of ["zh-CN", "en-US"] as const) {
     assert.match(getPlatformCopy(locale).library.waitingConcurrent, /\{n\}/);
   }

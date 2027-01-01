@@ -8,8 +8,11 @@ import {
   CAPTION_STYLE_OPTIONS,
   captionStyleSelectValue,
 } from "@/components/video-generation/audio-caption-controls";
+import type { Locale } from "@/i18n/config";
+import { TEXT_COLUMN } from "@/i18n/text-column";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
-import { SIGNOFF_BRAND_MAX, SIGNOFF_CTA_MAX } from "@/lib/video-generation/brand-signoff";
+import { signoffTextProblem } from "@/lib/video-generation/brand-signoff";
 import type {
   BgmTrackId,
   CaptionPosition,
@@ -42,6 +45,8 @@ export type SignoffCopy = {
   ctaLabel: string;
   ctaPlaceholder: string;
   brandRequired: string;
+  brandTooLong: string;
+  ctaTooLong: string;
   /** 「在品牌名上方带上 Logo」；{name} = 品牌包的名字 */
   logoToggle: string;
   logoHint: string;
@@ -53,9 +58,38 @@ const DEFAULT_BGM_VOLUME = 0.2;
 const SELECT_CLASS =
   "mt-2 h-(--control-height) w-full rounded-(--radius-md) x-well border-input px-3 text-body text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50";
 
+const LABELS: Record<Locale, {
+  captions: string;
+  style: string;
+  position: string;
+  positions: Record<CaptionPosition, string>;
+  nativeMusic: string;
+  music: string;
+  volume: string;
+}> = {
+  "zh-CN": {
+    captions: "字幕",
+    style: "字幕样式",
+    position: "字幕位置",
+    positions: { bottom: "底部", center: "居中", top: "顶部" },
+    nativeMusic: "这条片的配乐是随画面一起配好的，这里不用另选。",
+    music: "背景音乐",
+    volume: "音乐音量",
+  },
+  "en-US": {
+    captions: "Captions",
+    style: "Style",
+    position: "Position",
+    positions: { bottom: "Bottom", center: "Centre", top: "Top" },
+    nativeMusic: "This video's music was made together with the footage, so there is no track to pick here.",
+    music: "Background music",
+    volume: "Music volume",
+  },
+};
+
 export function RestitchForm({
   briefId,
-  english,
+  locale,
   defaults,
   branded = false,
   signoffSuggestion = null,
@@ -63,7 +97,7 @@ export function RestitchForm({
   copy,
 }: {
   briefId: string;
-  english: boolean;
+  locale: Locale;
   defaults: RestitchDefaults;
   /** 已有品牌封装成片：提示换完要重新封装（服务端会清空旧封装） */
   branded?: boolean;
@@ -76,13 +110,12 @@ export function RestitchForm({
     submit: string;
     submitting: string;
     started: string;
-    invalidState: string;
-    rateLimited: string;
     failed: string;
     repackageHint: string;
   };
 }) {
   const router = useRouter();
+  const labels = LABELS[locale];
   const [pending, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "ok" | "fault"; text: string } | null>(null);
@@ -104,7 +137,12 @@ export function RestitchForm({
   const signoffChanged =
     signoffEffect(signoffEnabled, signoffBrand, signoffCta, signoffLogo) !==
     signoffEffect(Boolean(savedSignoff?.enabled), savedSignoff?.brandName ?? "", savedSignoff?.cta, Boolean(savedSignoff?.logo));
-  const signoffInvalid = signoffEnabled && !signoffBrand.trim();
+  /// 品牌页存的名字和行动指引可以比落款放得下的长：预填进来就标出来，写在是哪一栏旁边
+  const signoffProblem = signoffEnabled ? signoffTextProblem(signoffBrand, signoffCta) : null;
+  const signoffInvalid = signoffProblem !== null;
+  const brandProblem =
+    signoffProblem === "brand_missing" ? signoffCopy.brandRequired : signoffProblem === "brand_too_long" ? signoffCopy.brandTooLong : null;
+  const ctaProblem = signoffProblem === "cta_too_long" ? signoffCopy.ctaTooLong : null;
 
   const unchanged =
     captionsEnabled === defaults.captions.enabled &&
@@ -147,23 +185,14 @@ export function RestitchForm({
         }),
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { code?: string; error?: string } | null;
-        const text =
-          body?.code === "RATE_LIMITED"
-            ? copy.rateLimited
-            : body?.code === "INVALID_STATE"
-              ? copy.invalidState
-              : body?.code === "VALIDATION_FAILED" && body.error
-                ? body.error
-                : copy.failed;
-        setFeedback({ tone: "fault", text });
+        setFeedback({ tone: "fault", text: customerErrorText(await response.json().catch(() => null), locale, copy.failed) });
         return;
       }
       setFeedback({ tone: "ok", text: copy.started });
       requestPulseRefresh();
       startTransition(() => router.refresh());
-    } catch {
-      setFeedback({ tone: "fault", text: copy.failed });
+    } catch (error) {
+      setFeedback({ tone: "fault", text: customerExceptionText(error, locale, copy.failed) });
     } finally {
       setSubmitting(false);
     }
@@ -181,12 +210,12 @@ export function RestitchForm({
           <Captions className="size-4 text-muted-foreground" aria-hidden />
           {copy.title}
         </p>
-        <p className="mt-1 text-meta text-muted-foreground">{copy.hint}</p>
+        <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.hint}</p>
         {branded ? <p className="mt-1 text-meta text-muted-foreground">{copy.repackageHint}</p> : null}
       </div>
 
-      <label className="flex cursor-pointer items-center justify-between gap-4 text-body text-foreground">
-        {english ? "Captions" : "字幕"}
+      <label className="flex min-h-(--control-height) cursor-pointer items-center justify-between gap-4 text-body text-foreground">
+        {labels.captions}
         <input
           type="checkbox"
           checked={captionsEnabled}
@@ -197,7 +226,7 @@ export function RestitchForm({
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-meta font-medium text-muted-foreground">
-          {english ? "Style" : "字幕样式"}
+          {labels.style}
           <select
             value={captionStyleSelectValue(captionStyle)}
             disabled={submitting || !captionsEnabled}
@@ -206,22 +235,22 @@ export function RestitchForm({
           >
             {CAPTION_STYLE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {english ? option.en : option.zh}
+                {option[TEXT_COLUMN[locale]]}
               </option>
             ))}
           </select>
         </label>
         <label className="text-meta font-medium text-muted-foreground">
-          {english ? "Position" : "字幕位置"}
+          {labels.position}
           <select
             value={captionPosition}
             disabled={submitting || !captionsEnabled}
             className={SELECT_CLASS}
             onChange={(event) => setCaptionPosition(event.target.value as CaptionPosition)}
           >
-            <option value="bottom">{english ? "Bottom" : "底部"}</option>
-            <option value="center">{english ? "Center" : "居中"}</option>
-            <option value="top">{english ? "Top" : "顶部"}</option>
+            <option value="bottom">{labels.positions.bottom}</option>
+            <option value="center">{labels.positions.center}</option>
+            <option value="top">{labels.positions.top}</option>
           </select>
         </label>
       </div>
@@ -229,24 +258,20 @@ export function RestitchForm({
       {defaults.nativeMusic ? (
         <p className="flex items-start gap-2 text-meta text-muted-foreground" data-testid="restitch-native-music">
           <Music2 className="mt-0.5 size-4 shrink-0 text-tertiary" aria-hidden />
-          <span className="text-pretty">
-            {english
-              ? "This video's music was scored with the footage, so there is no track to pick here."
-              : "这条片的配乐是随画面一起配好的，这里不用另选。"}
-          </span>
+          <span className="text-pretty">{labels.nativeMusic}</span>
         </p>
       ) : (
         <>
         <div className="block text-meta font-medium text-muted-foreground">
           <label htmlFor="restitch-bgm-track" className="flex items-center gap-2">
             <Music2 className="size-4" aria-hidden />
-            {english ? "Background music" : "背景音乐"}
+            {labels.music}
           </label>
           <BgmPicker
             id="restitch-bgm-track"
             value={bgmTrackId}
             disabled={submitting}
-            english={english}
+            english={TEXT_COLUMN[locale] === "en"}
             selectClassName={SELECT_CLASS}
             onChange={(next) => {
               setBgmTrackId(next);
@@ -257,7 +282,7 @@ export function RestitchForm({
         </div>
         <label className="block text-meta font-medium text-muted-foreground">
           <span className="flex justify-between">
-            <span>{english ? "Music volume" : "音乐音量"}</span>
+            <span>{labels.volume}</span>
             <span className="font-mono tabular-nums">{Math.round(bgmVolume * 100)}%</span>
           </span>
           <input
@@ -276,7 +301,7 @@ export function RestitchForm({
 
       {/* 片尾落款：最后两秒在画面上压品牌名 + 行动指引；每条片子单独勾，默认不带 */}
       <div className="flex min-w-0 flex-col gap-3 border-t border-border pt-3" data-testid="restitch-signoff">
-        <label className="flex cursor-pointer items-center justify-between gap-4 text-body text-foreground">
+        <label className="flex min-h-(--control-height) cursor-pointer items-center justify-between gap-4 text-body text-foreground">
           <span className="flex items-center gap-2">
             <Stamp className="size-4 text-muted-foreground" aria-hidden />
             {signoffCopy.title}
@@ -289,7 +314,7 @@ export function RestitchForm({
             onChange={(event) => setSignoffEnabled(event.target.checked)}
           />
         </label>
-        <p className="text-meta text-muted-foreground">{signoffCopy.hint}</p>
+        <p className="text-pretty text-meta text-muted-foreground">{signoffCopy.hint}</p>
         {signoffEnabled ? (
           <>
             <label className="block text-meta font-medium text-muted-foreground">
@@ -297,25 +322,32 @@ export function RestitchForm({
               <input
                 type="text"
                 value={signoffBrand}
-                maxLength={SIGNOFF_BRAND_MAX}
                 disabled={submitting}
                 placeholder={signoffCopy.brandPlaceholder}
-                aria-invalid={signoffInvalid}
+                aria-invalid={brandProblem !== null}
+                aria-describedby={brandProblem ? "restitch-signoff-brand-problem" : undefined}
                 className={SELECT_CLASS}
                 onChange={(event) => setSignoffBrand(event.target.value)}
               />
+              {brandProblem ? (
+                <span id="restitch-signoff-brand-problem" role="alert" className="mt-1.5 block text-pretty font-normal text-danger">{brandProblem}</span>
+              ) : null}
             </label>
             <label className="block text-meta font-medium text-muted-foreground">
               {signoffCopy.ctaLabel}
               <input
                 type="text"
                 value={signoffCta}
-                maxLength={SIGNOFF_CTA_MAX}
                 disabled={submitting}
                 placeholder={signoffCopy.ctaPlaceholder}
+                aria-invalid={ctaProblem !== null}
+                aria-describedby={ctaProblem ? "restitch-signoff-cta-problem" : undefined}
                 className={SELECT_CLASS}
                 onChange={(event) => setSignoffCta(event.target.value)}
               />
+              {ctaProblem ? (
+                <span id="restitch-signoff-cta-problem" role="alert" className="mt-1.5 block text-pretty font-normal text-danger">{ctaProblem}</span>
+              ) : null}
             </label>
             {logoAvailable ? (
               <label className="flex cursor-pointer items-start justify-between gap-4 text-meta text-muted-foreground" data-testid="restitch-signoff-logo">
@@ -339,7 +371,6 @@ export function RestitchForm({
                 />
               </label>
             ) : null}
-            {signoffInvalid ? <p role="alert" className="text-meta text-danger">{signoffCopy.brandRequired}</p> : null}
           </>
         ) : null}
       </div>
@@ -351,8 +382,8 @@ export function RestitchForm({
         </Button>
         {feedback ? (
           <span
-            role="status"
-            className={feedback.tone === "fault" ? "text-meta text-danger" : "text-meta text-muted-foreground"}
+            role={feedback.tone === "fault" ? "alert" : "status"}
+            className={feedback.tone === "fault" ? "text-pretty text-meta text-danger" : "text-pretty text-meta text-muted-foreground"}
           >
             {feedback.text}
           </span>

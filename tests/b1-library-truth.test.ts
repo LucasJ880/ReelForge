@@ -155,7 +155,7 @@ test("成品库每来源 300 条，超出时页面写明截断", () => {
   assert.match(page, /copy\.truncated\.replace\("\{n\}", String\(library\.perSourceLimit\)\)/);
 });
 
-test("成品库页面：生产线上只放真在生成的行；排队与暂停不挂光束、不写百分比", () => {
+test("成品库页面：「正在做」只放真在生成的行；排队与暂停不挂光束、不写百分比", () => {
   const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
   assert.match(page, /const makingRows = rows\.filter\(\(row\) => !isPost\(row\) && \(row\.status === "generating" \|\| row\.status === "assembling"\)\)/);
   assert.match(page, /const waitingRows = rows\.filter\(\(row\) => !isPost\(row\) && \(row\.status === "planning" \|\| row\.status === "paused"\)\)/);
@@ -171,10 +171,12 @@ test("需要处理：列出失败（原因 + 重试 / 联系支持），「看�
   assert.match(page, /loadNeedsAttention\(userId\)/);
   assert.match(page, /count=\{attention\.total\}/);
   assert.match(page, /<FailuresAckButton/);
-  assert.match(page, /failureReason\(item, english/);
+  /// 2026-12-31：原因和额度按界面语言各说一句；能再试的直接给按钮，服务端会拒绝的不摆那个按钮、改给「再做一条」和「联系我们」
+  assert.match(page, /const \{ happened, credit, startOver, contactUs \} = filmProblemText\(locale, item\);/);
+  assert.match(page, /\{contactUs \? \(\s*<Button render=\{<a href=\{filmContactHref\(locale, supportEmail, item\.rowId\)\}/);
+  assert.match(page, /item\.retryBlocked \? null : <RetryVideoButton briefId=\{item\.briefId\}/);
   /// 批量生产 2026-11-17 下线：失败只有单条的，不再有「去批次重试」
   assert.doesNotMatch(page, /retryInBatch|\/app\/batches/);
-  assert.match(page, /copy\.contactSupport/);
   const button = readFileSync("src/components/library/failures-ack-button.tsx", "utf8");
   assert.match(button, /fetch\("\/api\/exchange\/failures-ack", \{ method: "POST" \}\)/);
   assert.match(button, /requestPulseRefresh\(\);\s*router\.refresh\(\);/);

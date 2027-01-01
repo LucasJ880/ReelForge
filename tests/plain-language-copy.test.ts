@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { LOCALES, type Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
+import { DEFAULT_CREATE_OPTIONS } from "@/lib/create/create-draft";
+import { readingFormula } from "@/lib/exchange/readings-registry";
+import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
 
 test("品牌页不再承诺已经停用的片尾品牌卡会用在每条视频上", async () => {
   const copy = getPlatformCopy("zh-CN");
@@ -15,10 +19,14 @@ test("品牌页不再承诺已经停用的片尾品牌卡会用在每条视频�
   assert.match(policy, /export const BRAND_END_CARD_ENTRY_ENABLED = false;/, "入口放回时，把品牌页的说明一起改回来");
 });
 
-test("再做一条 / 重新生成带回的商品图，不说成「从产品图工作台载入」", async () => {
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /retryOfOrderId \|\| machineTaskId \? \(/);
-  assert.match(studio, /已载入那条视频的 \$\{loadedFromStudio\.length\} 张商品图/);
+test("再做一条 / 重新生成带回的商品图，不说成「从产品图工作台载入」", () => {
+  const initial = { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS };
+  /// 2027-01-01：直接看渲染出来的那句话；英文一张和几张各写各的
+  const notice = (locale: Locale) =>
+    textOf(renderCreatePage(locale, { origin: "retry:order-1:", loadedFrom: { kind: "film" }, initial }));
+  assert.match(notice("zh-CN"), /已载入那条视频的 1 张商品图和描述，改一改就能再拍一条。/);
+  assert.match(notice("en-US"), /We brought in 1 photo and the description from that video\./);
+  for (const locale of LOCALES) assert.doesNotMatch(notice(locale), /产品图工作台|image studio/i);
 });
 
 test("代码索引不收各会话的 worktree 副本", async () => {
@@ -37,5 +45,8 @@ test("成品库第三格是真实读数（已登记发布），不再恒为「�
   const readings = await readFile("src/lib/services/exchange-readings.ts", "utf8");
   assert.match(readings, /export async function countPublishRegistered\(userId: string\)/);
   assert.match(readings, /distinct: \["videoBriefId"\]/);
-  assert.doesNotMatch(getPlatformCopy("zh-CN").library.workflowDeliverHint, /品牌封装/);
+  /// 2026-12-31：那一格的说明（workflowDeliverHint）连同没人读的键一起删了，口径只剩读数注册表里的这一份
+  for (const locale of LOCALES) {
+    assert.doesNotMatch(readingFormula("publishRegistered", locale), /品牌封装|branded/i);
+  }
 });

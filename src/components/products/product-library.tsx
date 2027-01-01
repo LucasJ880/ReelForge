@@ -17,6 +17,8 @@ import {
   type ProductProfileImage,
   type ProductProfileView,
 } from "@/lib/contracts/product-profile";
+import { CustomerFacingError, customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
+import { PRODUCT_PHOTO_ACCEPT, productPhotoProblem } from "@/lib/create/product-photo";
 import { PRODUCT_SIZE_MAX } from "@/lib/create/product-size";
 import { uploadBlobWithProgress } from "@/lib/upload/blob-xhr";
 import type { Locale } from "@/i18n/config";
@@ -66,11 +68,11 @@ export function NewProductButton({ label, disabled = false }: { label: string; d
 
 type ApiResult<T> = { ok: true; data: T } | { ok: false; code: string | null };
 
-/** 接口回的错误码 → 界面语言的一句话；认不出的码用通用的「没存上」。接口里的中文原文不直接上屏。 */
-function errorText(copy: Copy, code: string | null): string {
+/** 接口回的错误码 → 界面语言的一句话：这一页自己的说法在前，其余用全站那张表。接口里的中文原文不直接上屏。 */
+function errorText(copy: Copy, locale: Locale, code: string | null): string {
   return code && Object.prototype.hasOwnProperty.call(copy.errors, code)
     ? copy.errors[code as keyof Copy["errors"]]
-    : copy.saveFailed;
+    : customerErrorText({ code }, locale, copy.saveFailed);
 }
 
 async function sendProduct<T>(url: string, method: "POST" | "PATCH", body: unknown): Promise<ApiResult<T>> {
@@ -87,7 +89,7 @@ async function sendProduct<T>(url: string, method: "POST" | "PATCH", body: unkno
     if (response.ok && payload?.ok) return { ok: true, data: payload };
     return { ok: false, code: payload && !payload.ok && payload.code ? payload.code : null };
   } catch {
-    return { ok: false, code: null };
+    return { ok: false, code: "NETWORK_ERROR" };
   }
 }
 
@@ -136,7 +138,7 @@ export function ProductLibrary({
     setArchiveBusy(false);
     setArchiveOpen(false);
     if (!result.ok) {
-      setNotice({ tone: "error", text: errorText(copy, result.code) });
+      setNotice({ tone: "error", text: errorText(copy, locale, result.code) });
       return;
     }
     setProducts((current) => current.filter((item) => item.id !== product.id));
@@ -150,7 +152,7 @@ export function ProductLibrary({
     const result = await sendProduct<{ product: ProductProfileView }>("/api/products", "POST", { fromOrderId: orderId });
     setImportingId(null);
     if (!result.ok) {
-      setNotice({ tone: "error", text: errorText(copy, result.code) });
+      setNotice({ tone: "error", text: errorText(copy, locale, result.code) });
       return;
     }
     upsert(result.data.product);
@@ -194,7 +196,7 @@ export function ProductLibrary({
                     <span className="size-20 shrink-0 rounded-(--radius-md) border border-border bg-secondary" aria-hidden />
                   )}
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-subhead font-medium text-foreground">{product.name}</h3>
+                    <h3 className="line-clamp-2 text-subhead font-medium text-foreground">{product.name}</h3>
                     <p className="mt-0.5 text-data tabular-nums text-tertiary">
                       {product.images.length > 0
                         ? copy.imageCount.replace("{count}", String(product.images.length))
@@ -271,7 +273,7 @@ export function ProductLibrary({
                   className="size-12 shrink-0 rounded-(--radius-md) bg-(--brand-tile) object-cover"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-meta font-medium text-foreground">{item.title}</span>
+                  <span className="line-clamp-2 text-meta font-medium text-foreground">{item.title}</span>
                   <span className="block text-data tabular-nums text-tertiary">
                     {copy.imageCount.replace("{count}", String(item.imageCount))}
                   </span>
@@ -296,6 +298,7 @@ export function ProductLibrary({
         <ProductEditor
           key={editor.product?.id ?? "new"}
           copy={copy}
+          locale={locale}
           product={editor.product}
           onClose={() => setEditor(null)}
           onSaved={(product) => {
@@ -326,11 +329,13 @@ export function ProductLibrary({
 
 function ProductEditor({
   copy,
+  locale,
   product,
   onClose,
   onSaved,
 }: {
   copy: Copy;
+  locale: Locale;
   product: ProductProfileView | null;
   onClose: () => void;
   onSaved: (product: ProductProfileView) => void;
@@ -349,7 +354,7 @@ function ProductEditor({
   useEffect(() => () => uploads.current?.abort(), []);
 
   async function addFiles(fileList: FileList | null) {
-    const files = Array.from(fileList ?? []).filter((file) => file.type.startsWith("image/"));
+    const files = Array.from(fileList ?? []);
     if (fileInput.current) fileInput.current.value = "";
     if (files.length === 0) return;
     const room = PRODUCT_IMAGES_MAX - images.length;
@@ -359,9 +364,11 @@ function ProductEditor({
     const controller = new AbortController();
     uploads.current = controller;
     setUploading({ done: 0, total: accepted.length });
-    let failed = false;
+    let problem: string | null = null;
     for (const [index, file] of accepted.entries()) {
       try {
+        const unusable = await productPhotoProblem(file);
+        if (unusable) throw new CustomerFacingError(unusable);
         const asset = await uploadBlobWithProgress({ file, signal: controller.signal });
         if (controller.signal.aborted) return;
         setImages((current) =>
@@ -369,14 +376,14 @@ function ProductEditor({
             ? current
             : [...current, { assetId: asset.assetId, url: asset.url }],
         );
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted) return;
-        failed = true;
+        problem = customerExceptionText(error, locale, copy.uploadFailed);
       }
       setUploading({ done: index + 1, total: accepted.length });
     }
     setUploading(null);
-    if (failed) setError(copy.uploadFailed);
+    if (problem) setError(problem);
   }
 
   async function save() {
@@ -401,7 +408,7 @@ function ProductEditor({
       : await sendProduct<{ product: ProductProfileView }>("/api/products", "POST", body);
     setSaving(false);
     if (!result.ok) {
-      setError(errorText(copy, result.code));
+      setError(errorText(copy, locale, result.code));
       return;
     }
     onSaved(result.data.product);
@@ -416,7 +423,7 @@ function ProductEditor({
         if (!next && !saving) onClose();
       }}
     >
-      <DialogContent className="max-h-[min(90vh,46rem)] overflow-y-auto sm:max-w-lg" data-testid="product-editor">
+      <DialogContent className="max-h-[min(90dvh,46rem)] overflow-y-auto sm:max-w-lg" data-testid="product-editor">
         <DialogHeader>
           <DialogTitle className="leading-snug">{product ? copy.dialogEdit : copy.dialogNew}</DialogTitle>
           <DialogDescription>{copy.dialogHint}</DialogDescription>
@@ -496,7 +503,7 @@ function ProductEditor({
             <input
               ref={fileInput}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={PRODUCT_PHOTO_ACCEPT}
               multiple
               hidden
               onChange={(event) => void addFiles(event.target.files)}

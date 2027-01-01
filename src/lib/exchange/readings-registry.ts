@@ -16,12 +16,12 @@ export type ReadingTone = "neutral" | "live" | "filled" | "winner" | "fault" | "
 /** 数据源：pulse = loadPulse（壳层同源）；readings = loadExchangeReadings；usage = UserUsagePeriod；其余是页面自有的 DB 计数。 */
 export type ReadingSource = "pulse" | "readings" | "usage";
 
-type Bilingual = { readonly "zh-CN": string; readonly "en-US": string };
+type Localized = Readonly<Record<Locale, string>>;
 
 export type ReadingDefinition = {
-  readonly name: Bilingual;
+  readonly name: Localized;
   /** 统计口径：一句话写清楚数的是什么、不数什么。 */
-  readonly formula: Bilingual;
+  readonly formula: Localized;
   readonly source: ReadingSource;
   /** 数值大于 0 时的颜色；为 0 时一律中性（零就写零，不上色）。 */
   readonly tone: ReadingTone;

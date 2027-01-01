@@ -5,18 +5,18 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { UsageResource } from "@prisma/client";
 import { QuotaNextSteps } from "../src/components/quota/quota-next-steps";
-import {
-  batchCreateErrorMessage,
-  customerDirectDispatchMessage,
-  dispatchRecoveryHint,
-} from "../src/lib/api/customer-video-dispatch-recovery";
+import { LOCALES } from "../src/i18n/config";
+import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
+import { batchCreateErrorMessage } from "../src/lib/api/customer-video-dispatch-recovery";
 import { DEFAULT_CONTACT_EMAIL } from "../src/lib/config/contact";
+import { noticeFromPayload } from "../src/lib/create/create-notice";
 import {
   PILOT_APPLY_HREF,
   quotaContactHref,
   quotaNextStepsSentence,
 } from "../src/lib/quota-next-steps";
 import { QuotaExceededError, userMessageForQuota } from "../src/lib/services/quota-service";
+import { renderCreatePage } from "./helpers/create-page";
 
 /**
  * 2026-10-25 审计 A7：额度用完是死路——服务端叫人去已下线的「用量与账单」（重定向到创作页），
@@ -54,23 +54,16 @@ test("所有会卡死出片的额度都给下一步；方案预览本来就有�
   assert.equal(error.message, userMessageForQuota("VIDEO_DISPATCH"));
 });
 
-test("客户端恢复提示（view_usage）中英双语给下一步，不再叫人找账户负责人 / 升级套餐", () => {
-  const zh = dispatchRecoveryHint("view_usage", "zh-CN");
-  const en = dispatchRecoveryHint("view_usage", "en-US");
-  assert.equal(zh, "想继续出片：在首页申请陪跑试点（/#pilot-apply），或联系我们。");
-  assert.match(en, /apply for the guided pilot on our homepage \(\/#pilot-apply\) or contact us/);
-  for (const hint of [zh, en]) assert.doesNotMatch(hint, DEAD_ENDS);
+/// 2026-12-31：按 action 拼的恢复提示没有了。提醒里一句话写事实，下一步是旁边那两个真链接（help: "plan" → QuotaNextSteps）
+test("提交时额度用完：每种界面语言都写事实、给出下一步的入口，不再叫人找账户负责人 / 升级套餐", () => {
+  for (const locale of LOCALES) {
+    const notice = noticeFromPayload({ code: "QUOTA_EXCEEDED", action: "view_usage" }, locale, "");
+    assert.deepEqual(notice, { text: CUSTOMER_ERROR_COPY[locale].QUOTA_EXCEEDED, help: "plan" });
+    assert.doesNotMatch(notice.text, DEAD_ENDS);
+  }
 });
 
-test("单条派发撞上额度：事实 + 下一步；批量向导中文沿用服务端那句（带邮箱），英文只写事实", () => {
-  assert.equal(
-    customerDirectDispatchMessage({ code: "QUOTA_EXCEEDED", action: "view_usage" }, "zh-CN"),
-    "本月视频额度已用完。 想继续出片：在首页申请陪跑试点（/#pilot-apply），或联系我们。",
-  );
-  assert.match(
-    customerDirectDispatchMessage({ code: "QUOTA_EXCEEDED", action: "view_usage" }, "en-US"),
-    /^This month's video allowance is used up\. To keep producing/,
-  );
+test("批量向导撞上额度：中文沿用服务端那句（带邮箱），英文只写事实", () => {
   const server = userMessageForQuota("VIDEO_DISPATCH", NO_ENV);
   assert.equal(batchCreateErrorMessage("QUOTA_EXCEEDED", "zh-CN", server), server);
   assert.equal(batchCreateErrorMessage("QUOTA_EXCEEDED", "en-US", server), "This month's video allowance can't cover this batch.");
@@ -113,22 +106,34 @@ test("入口组件：申请陪跑试点链到首页试点表单；有邮箱才�
 
 test("接线：邮箱只在服务端页面取、以 props 传下去；额度用完的每一处客户端界面都挂上入口", async () => {
   const read = (file: string) => readFile(file, "utf8");
-  const [createPage, libraryDetail, studio, actions] = await Promise.all([
+  const [createPage, libraryDetail, notices, actions] = await Promise.all([
     read("src/app/(platform)/app/create/page.tsx"),
     read("src/app/(platform)/app/library/[id]/page.tsx"),
-    read("src/components/video-generation/streamlined-video-studio.tsx"),
+    /// 2027-01-01：创作页的提醒搬进自己的文件
+    read("src/components/video-generation/create-notices.tsx"),
     read("src/components/library/video-actions.tsx"),
   ]);
   for (const page of [createPage, libraryDetail]) {
     assert.match(page, /import \{ contactEmail \} from "@\/lib\/config\/contact";/);
-    assert.match(page, /contactEmail=\{contactEmail\(\)\}/);
   }
-  for (const client of [studio, actions]) {
+  assert.match(createPage, /contactEmail=\{contactEmail\(\)\}/);
+  /// 成片页有几处要用（再试一次、联系我们、重拍），取一次往下传
+  assert.match(libraryDetail, /const supportEmail = contactEmail\(\);/);
+  assert.match(libraryDetail, /contactEmail=\{supportEmail\}/);
+  for (const client of [notices, actions]) {
     assert.match(client, /^"use client";/);
     assert.doesNotMatch(client, /@\/lib\/config\/contact/, "客户端组件不自己读联系邮箱");
     assert.match(client, /<QuotaNextSteps locale=\{[^}]+\} contactEmail=\{contactEmail\}/);
   }
-  assert.match(studio, /setQuotaError\(payload\.code === "QUOTA_EXCEEDED" \? message : null\);/);
-  assert.match(studio, /readings\.quotaUsed >= readings\.quotaLimit/, "额度已用完时提交前就给下一步");
+  /// 额度已用完时提交前就给下一步：打开创作页就看得到，不等写完脚本、挑好画面才撞墙
+  for (const locale of LOCALES) {
+    const page = (quotaUsed: number) =>
+      renderCreatePage(locale, { readings: { generating: 0, filled24h: 0, quotaUsed, quotaLimit: 3, successRate7d: null } });
+    const usedUp = page(3);
+    assert.match(usedUp, /data-testid="quota-exhausted-notice"/);
+    assert.match(usedUp, /href="\/#pilot-apply"/);
+    assert.match(usedUp, /href="mailto:hello@example\.com/);
+    assert.doesNotMatch(page(2), /data-testid="quota-exhausted-notice"/);
+  }
   assert.match(actions, /body\?\.code === "QUOTA_EXCEEDED"/);
 });

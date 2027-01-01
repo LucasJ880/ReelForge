@@ -4,6 +4,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { filmContactHref, getFilmPageCopy } from "@/i18n/film-page-copy";
+import { useTranslation } from "@/i18n/useTranslation";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
 import type { UnifiedLibrarySegment } from "@/lib/contracts/unified-library";
 
@@ -16,6 +19,7 @@ import type { UnifiedLibrarySegment } from "@/lib/contracts/unified-library";
  * 说明的长度上限由服务端页面以 prop 传入（本文件不得引服务端模块的值）。
  */
 export function SegmentRedoPanel({
+  videoId,
   briefId,
   segments,
   redoInFlight,
@@ -23,6 +27,7 @@ export function SegmentRedoPanel({
   contactEmail,
   copy,
 }: {
+  videoId: string;
   briefId: string;
   segments: UnifiedLibrarySegment[];
   redoInFlight: boolean;
@@ -48,14 +53,13 @@ export function SegmentRedoPanel({
     rewrite: string;
     contact: string;
     inFlightHint: string;
-    invalidState: string;
-    rateLimited: string;
     quotaExceeded: string;
-    demoBlocked: string;
     submitFailed: string;
   };
 }) {
   const router = useRouter();
+  const { locale } = useTranslation();
+  const happened = getFilmPageCopy(locale).problem.happened;
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useState<number | null>(null);
   const [note, setNote] = useState("");
@@ -75,8 +79,12 @@ export function SegmentRedoPanel({
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as { code?: string; error?: string } | null;
-        setFeedback({ tone: "fault", text: errorText(payload) });
+        const payload = (await response.json().catch(() => null)) as { code?: string } | null;
+        setFeedback({
+          tone: "fault",
+          /// 这里用完的是重拍次数，不是视频条数：不能借「视频条数用完了」那句
+          text: payload?.code === "QUOTA_EXCEEDED" ? copy.quotaExceeded : customerErrorText(payload, locale, copy.submitFailed),
+        });
         return;
       }
       setFeedback({ tone: "ok", text: copy.started });
@@ -84,27 +92,10 @@ export function SegmentRedoPanel({
       setNote("");
       requestPulseRefresh();
       startTransition(() => router.refresh());
-    } catch {
-      setFeedback({ tone: "fault", text: copy.submitFailed });
+    } catch (error) {
+      setFeedback({ tone: "fault", text: customerExceptionText(error, locale, copy.submitFailed) });
     } finally {
       setBusy(null);
-    }
-  }
-
-  function errorText(payload: { code?: string; error?: string } | null): string {
-    switch (payload?.code) {
-      case "RATE_LIMITED":
-        return copy.rateLimited;
-      case "QUOTA_EXCEEDED":
-        return copy.quotaExceeded;
-      case "DEMO_BLOCKED":
-        return copy.demoBlocked;
-      case "INVALID_STATE":
-        return payload.error || copy.invalidState;
-      case "VALIDATION_FAILED":
-        return payload.error || copy.submitFailed;
-      default:
-        return copy.submitFailed;
     }
   }
 
@@ -131,8 +122,8 @@ export function SegmentRedoPanel({
           <RotateCcw className="size-4 text-muted-foreground" aria-hidden />
           {copy.title}
         </p>
-        <p className="mt-1 text-meta text-muted-foreground">{copy.hint}</p>
-        {redoInFlight ? <p className="mt-1 text-meta text-muted-foreground">{copy.inFlightHint}</p> : null}
+        <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.hint}</p>
+        {redoInFlight ? <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.inFlightHint}</p> : null}
       </div>
 
       <ul className="flex flex-col gap-2">
@@ -170,8 +161,8 @@ export function SegmentRedoPanel({
 
             {segment.redo === "failed" ? (
               <div className="flex flex-col gap-2">
-                <p className="text-meta text-danger">{segment.redoError ?? copy.failed}</p>
-                {segment.redoError ? <p className="text-meta text-muted-foreground">{copy.failed}</p> : null}
+                {segment.redoCause ? <p className="text-pretty text-meta text-danger">{happened[segment.redoCause]}</p> : null}
+                <p className="text-pretty text-meta text-muted-foreground">{copy.failed}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   {segment.redoJobId && !redoInFlight ? (
                     <Button
@@ -185,12 +176,9 @@ export function SegmentRedoPanel({
                       {busy === "retry" ? copy.retrying : copy.retry}
                     </Button>
                   ) : null}
-                  <a
-                    className="text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                    href={`mailto:${contactEmail}?subject=${encodeURIComponent(`${copy.title} ${briefId}`)}`}
-                  >
+                  <Button render={<a href={filmContactHref(locale, contactEmail, videoId)} />} variant="ghost" size="sm">
                     {copy.contact}
-                  </a>
+                  </Button>
                 </div>
               </div>
             ) : segment.redo === "cancelled" ? (
@@ -215,7 +203,7 @@ export function SegmentRedoPanel({
                   </span>
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" size="sm" disabled={disabled}>
+                  <Button type="submit" variant="outline" size="sm" disabled={disabled}>
                     {busy === "submit" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
                     {busy === "submit" ? copy.submitting : copy.submit}
                   </Button>
@@ -239,7 +227,10 @@ export function SegmentRedoPanel({
       </ul>
 
       {feedback ? (
-        <p role="status" className={feedback.tone === "fault" ? "text-meta text-danger" : "text-meta text-muted-foreground"}>
+        <p
+          role={feedback.tone === "fault" ? "alert" : "status"}
+          className={feedback.tone === "fault" ? "text-pretty text-meta text-danger" : "text-pretty text-meta text-muted-foreground"}
+        >
           {feedback.text}
         </p>
       ) : null}

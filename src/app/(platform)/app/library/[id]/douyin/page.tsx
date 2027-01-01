@@ -75,23 +75,21 @@ export default async function DouyinPublishKitPage({ params }: { params: Promise
             caption: registration ? undefined : copy.readingAccountEmpty,
             tone: registration ? "filled" : "neutral",
           },
-          {
-            label: copy.readingEndCard,
-            value: endCard ? copy.endCardOn : copy.endCardOff,
-            caption: endCard ? copy.endCardOnHint : copy.endCardOffHint,
-          },
+          /// 只有我们自己的矩阵账号才接 Aivora 尾卡，别的商家看不到这一格
+          ...(endCard ? [{ label: copy.readingEndCard, value: copy.endCardOn, caption: copy.endCardOnHint }] : []),
         ]}
         scope={copy.scope.replace("{id}", context.orderId)}
       />
 
       <section className="grid min-w-0 gap-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        <div className="x-panel flex min-w-0 justify-center p-4 lg:sticky lg:top-4">
+        <div className="x-panel flex min-w-0 justify-center p-4 lg:sticky lg:top-[calc(var(--shell-bar)+1rem)]">
           <video
             controls
+            playsInline
             preload="metadata"
             poster={context.thumbnailUrl ?? undefined}
             src={context.cleanVideoUrl}
-            className="max-h-[60vh] w-auto max-w-full rounded-(--radius-md)"
+            className="max-h-[46svh] w-auto max-w-full rounded-(--radius-md) sm:max-h-[60vh]"
           />
         </div>
         <DouyinPublishKit

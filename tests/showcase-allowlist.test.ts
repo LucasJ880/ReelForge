@@ -136,6 +136,8 @@ function stubLibrarySources(t: TestContext, rows: { orders?: unknown[]; jobs?: u
     wheres.posts.push(args.where);
     return JSON.stringify(args.where).includes("showcase-owner") ? rows.posts ?? [] : [];
   });
+  /// 2026-12-31：归栏要认存好的商品，只查各自账号名下的
+  patch(t, anyDb.productProfile, "findMany", async () => []);
   return wheres;
 }
 
@@ -193,7 +195,7 @@ test("详情页：白名单为空时样片账号的订单一律 404（不再按�
 test("接线：批次详情只读展示也要命中白名单；样片标注写明不计入读数", async () => {
   assert.match(getPlatformCopy("zh-CN").library.showcaseBadge, /^样片$/);
   assert.match(getPlatformCopy("zh-CN").library.showcaseHint, /不计入任何读数/);
-  assert.match(getPlatformCopy("en-US").library.showcaseHint, /not counted in any reading/);
+  assert.match(getPlatformCopy("en-US").library.showcaseHint, /view only, not counted anywhere/);
   /// 与状态栏「不含示例数据」同一口径：成品库读数口径写明不含样片
   assert.match(getPlatformCopy("zh-CN").library.scope, /不含样片/);
   assert.match(getPlatformCopy("zh-CN").shell.statusSource, /不含示例数据/);

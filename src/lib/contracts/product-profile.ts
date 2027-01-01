@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { stripHookAngle } from "@/lib/create/hook-angles";
 import { PRODUCT_SIZE_MAX, applyProductSize, detectProductSize, stripProductSize } from "@/lib/create/product-size";
+import { firstClause } from "@/lib/library/display-title";
 
 /**
  * 商品档案（2026-11-10）。纯契约：客户端组件、接口与测试共用，不引服务端模块。
@@ -105,18 +106,24 @@ export function productProfilePrompt(
   return applyProductSize(base, profile.size ?? "", locale);
 }
 
+/** 截到名字的上限；断在一个外文词中间就退回这个词前面。名字要拿去当名字用，不加省略号。 */
+function withinNameLimit(text: string): string {
+  const chars = Array.from(text);
+  if (chars.length <= PRODUCT_NAME_MAX) return text;
+  const head = chars.slice(0, PRODUCT_NAME_MAX).join("");
+  const inWord = /[\p{Script=Latin}\p{N}'’-]/u.test(chars[PRODUCT_NAME_MAX]) && /[\p{Script=Latin}\p{N}'’-]$/u.test(head);
+  return ((inWord && head.replace(/\s+\S*$/u, "")) || head).trim();
+}
+
 /**
  * 从以前写过的一段创作描述里拆出一份档案草稿：去掉我们补的「开头方向」「尺寸」那两行，
- * 第一句当名字（冒号 / 句号 / 逗号之前，截到上限），整段当卖点，尺寸行单独取出来。
+ * 第一小句当名字（和成品库的标题同一套断句：「1.5 L」「No. 5」里的点不算），整段当卖点，尺寸行单独取出来。
  */
 export function productDraftFromPrompt(prompt: string): { name: string; sellingPoints: string; size: string | null } {
   const size = detectProductSize(prompt)?.trim() || null;
   const body = stripProductSize(stripHookAngle(prompt)).trim();
-  const firstLine = body.split("\n")[0] ?? "";
-  const head = firstLine.split(/[：:。.，,；;！!？?]/u)[0]?.trim() || firstLine.trim();
-  const name = Array.from(head).slice(0, PRODUCT_NAME_MAX).join("");
   return {
-    name,
+    name: withinNameLimit(firstClause(body)),
     sellingPoints: Array.from(body).slice(0, PRODUCT_SELLING_POINTS_MAX).join(""),
     size: size ? Array.from(size).slice(0, PRODUCT_SIZE_MAX).join("") : null,
   };

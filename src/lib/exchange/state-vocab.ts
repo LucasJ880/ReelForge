@@ -15,7 +15,7 @@ import type { Locale } from "@/i18n/config";
 /** 记号的形：上涨三角 / 实心圆 / 半圆 / 下跌三角 / 双竖 / 叉 / 空心圈。 */
 export type TickTone = "live" | "filled" | "partial" | "fault" | "idle" | "void" | "queued";
 
-type VocabEntry = { readonly tone: TickTone; readonly "zh-CN": string; readonly "en-US": string };
+type VocabEntry = { readonly tone: TickTone } & Readonly<Record<Locale, string>>;
 
 function entry(tone: TickTone, zh: string, en: string): VocabEntry {
   return { tone, "zh-CN": zh, "en-US": en };
@@ -48,11 +48,10 @@ export const STATE_VOCAB = {
     failed: FAILED,
     cancelled: CANCELLED,
   },
-  /** 故事板的一帧画面。held = 单帧重生成被计费核对挡住（不是失败，也不在生成）。 */
+  /** 故事板的一帧画面。 */
   frame: {
     queued: QUEUED,
     generating: GENERATING,
-    held: entry("idle", "等待计费核对", "Pending billing check"),
     done: entry("filled", "已出图", "Drawn"),
     failed: FAILED,
   },

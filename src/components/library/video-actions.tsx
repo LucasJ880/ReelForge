@@ -3,106 +3,106 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { QuotaNextSteps } from "@/components/quota/quota-next-steps";
+import { getFilmPageCopy } from "@/i18n/film-page-copy";
 import { useTranslation } from "@/i18n/useTranslation";
-import { quotaNextStepsCopy } from "@/lib/quota-next-steps";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
+import { requestPulseRefresh } from "@/lib/exchange/pulse";
 
-export function VideoActions({
+/**
+ * 照原脚本再试一次：没成的段重新提交；只差最后合成的，从那一步接着做。
+ * 已退回的额度会先补扣，扣不到就给「额度用完」的真实下一步；别的原因按服务端给的 code / reason 说清楚，不笼统写「重试失败」。
+ */
+export function RetryVideoButton({
   briefId,
-  failedSceneCount,
-  canRetry,
-  showRefresh = true,
   contactEmail = null,
+  variant = "default",
 }: {
   briefId: string;
-  failedSceneCount: number;
-  canRetry: boolean;
-  /** 已成片没有进度可刷新：详情页对 ready 的成片传 false，只留「重试失败片段」。 */
-  showRefresh?: boolean;
-  /** 对外联系邮箱（服务端取值传入）：重试撞上本月额度用完时给「联系我们」入口（审计 A7）。 */
+  /** 对外联系邮箱（服务端取值传入）：额度用完时给「联系我们」入口（审计 A7）。 */
   contactEmail?: string | null;
+  variant?: "default" | "outline";
 }) {
   const router = useRouter();
-  const { t, locale } = useTranslation();
-  const [refreshing, setRefreshing] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  const { locale } = useTranslation();
+  const copy = getFilmPageCopy(locale);
+  const [busy, setBusy] = useState(false);
   const [pending, startTransition] = useTransition();
-  const [feedback, setFeedback] = useState<string | null>(null);
-  /// 重试前要先补扣已返还的那一条额度；额度用完时接口回 QUOTA_EXCEEDED，这里给真实下一步而不是笼统的「重试失败」。
+  const [problem, setProblem] = useState<string | null>(null);
   const [quotaExhausted, setQuotaExhausted] = useState(false);
 
-  async function post(kind: "refresh" | "retry") {
-    setFeedback(null);
+  async function retry() {
+    setBusy(true);
+    setProblem(null);
     setQuotaExhausted(false);
-    if (kind === "refresh") setRefreshing(true);
-    else setRetrying(true);
     try {
-      const response = await fetch(
-        `/api/briefs/${briefId}/${kind === "refresh" ? "render-status" : "render-retry"}`,
-        kind === "refresh"
-          ? { method: "POST" }
-          : {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ all: true }),
-            },
-      );
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { code?: string } | null;
-        if (kind === "retry" && body?.code === "QUOTA_EXCEEDED") {
-          setQuotaExhausted(true);
-          setFeedback(quotaNextStepsCopy(locale).exhausted);
-          return;
-        }
-        setFeedback(
-          t(
-            kind === "refresh"
-              ? "shell.videoActions.refreshFailed"
-              : "shell.videoActions.retryFailedMsg",
-          ),
-        );
-      } else {
-        if (kind === "retry") setFeedback(t("shell.videoActions.retryStarted"));
+      const response = await fetch(`/api/briefs/${briefId}/render-retry`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      if (response.ok) {
+        toast.success(copy.retry.started);
+        requestPulseRefresh();
         startTransition(() => router.refresh());
+        return;
       }
-    } catch {
-      setFeedback(t("shell.videoActions.networkError"));
+      const body = (await response.json().catch(() => null)) as { code?: string } | null;
+      setProblem(customerErrorText(body, locale, copy.retry.failed));
+      setQuotaExhausted(body?.code === "QUOTA_EXCEEDED");
+      /// 这条的状态和页面上看到的不一样了：把最新的拉回来
+      if (response.status === 409) startTransition(() => router.refresh());
+    } catch (error) {
+      setProblem(customerExceptionText(error, locale, copy.retry.failed));
     } finally {
-      if (kind === "refresh") setRefreshing(false);
-      else setRetrying(false);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button type="button" variant={variant} disabled={busy || pending} onClick={() => void retry()} data-testid="film-retry">
+        {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <RotateCcw aria-hidden />}
+        {copy.problem.retry}
+      </Button>
+      {problem ? <p role="alert" className="text-pretty text-meta text-danger">{problem}</p> : null}
+      {quotaExhausted ? <QuotaNextSteps locale={locale} contactEmail={contactEmail} /> : null}
+    </div>
+  );
+}
+
+/** 在做的片：不等下一分钟的自动核对，现在就去问一次视频模型。 */
+export function CheckProgressButton({ briefId }: { briefId: string }) {
+  const router = useRouter();
+  const { locale } = useTranslation();
+  const copy = getFilmPageCopy(locale).waiting;
+  const [busy, setBusy] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function check() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const response = await fetch(`/api/briefs/${briefId}/render-status`, { method: "POST" });
+      if (!response.ok) setProblem(copy.checkFailed);
+      else startTransition(() => router.refresh());
+    } catch (error) {
+      setProblem(customerExceptionText(error, locale, copy.checkFailed));
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {showRefresh ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={refreshing || pending}
-          onClick={() => void post("refresh")}
-        >
-          {refreshing ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <RefreshCw aria-hidden />}
-          {t("shell.videoActions.refresh")}
-        </Button>
-      ) : null}
-      {canRetry ? (
-        <Button
-          type="button"
-          variant="destructive"
-          size="sm"
-          disabled={retrying || pending}
-          onClick={() => void post("retry")}
-        >
-          {retrying ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <RotateCcw aria-hidden />}
-          {t("shell.videoActions.retryFailed")}
-          {failedSceneCount > 0 ? <span className="font-mono text-meta">({failedSceneCount})</span> : null}
-        </Button>
-      ) : null}
-      {feedback ? <span role="status" className="text-meta text-muted-foreground">{feedback}</span> : null}
-      {quotaExhausted ? <QuotaNextSteps locale={locale} contactEmail={contactEmail} className="basis-full" /> : null}
+      <Button type="button" variant="ghost" size="sm" disabled={busy || pending} onClick={() => void check()}>
+        {busy || pending ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <RefreshCw aria-hidden />}
+        {copy.checkProgress}
+      </Button>
+      {problem ? <p role="alert" className="text-meta text-danger">{problem}</p> : null}
     </div>
   );
 }

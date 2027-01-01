@@ -1,0 +1,282 @@
+/**
+ * 成片页的每一种状态（2026-12-31）：在做、没做成、取消了、做好了发出去。
+ * 守的是三件事：说的话对得上系统真做了的事；服务端会拒绝的动作不摆出来；每种界面语言各说各的话。
+ */
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { I18nProvider } from "@/i18n/I18nProvider";
+import { LOCALES, type Locale } from "@/i18n/config";
+import { filmContactHref, filmCreditText, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
+import { getPlatformCopy } from "@/i18n/platform-copy";
+import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
+import { FilmWaiting } from "@/components/library/film-waiting";
+import { PostVideoPanel } from "@/components/library/post-video-panel";
+import { FILM_FAILURE_CAUSES, FILM_RETRY_BLOCKS } from "@/lib/library/film-failure";
+import { buildFilmPost } from "@/lib/library/post-text";
+
+const ID = "cmfilm0001";
+const EMAIL = "hello@example.com";
+const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+
+function render(locale: Locale, element: React.ReactElement): string {
+  return renderToStaticMarkup(
+    React.createElement(
+      AppRouterContext.Provider,
+      { value: router as never },
+      React.createElement(I18nProvider, { initialLocale: locale } as React.ComponentProps<typeof I18nProvider>, element),
+    ),
+  )
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&amp;", "&");
+}
+
+const problem = (locale: Locale, over: Partial<React.ComponentProps<typeof FilmProblem>> = {}) =>
+  render(
+    locale,
+    React.createElement(FilmProblem, {
+      videoId: ID,
+      briefId: "brief-1",
+      cause: "video_model",
+      retryBlocked: null,
+      creditReturned: true,
+      at: new Date(),
+      contactEmail: EMAIL,
+      locale,
+      ...over,
+    }),
+  );
+
+const waiting = (locale: Locale, over: Partial<React.ComponentProps<typeof FilmWaiting>> = {}) =>
+  render(
+    locale,
+    React.createElement(FilmWaiting, {
+      stage: "generating",
+      title: "Soy candle",
+      progress: 42,
+      elapsedMinutes: 6,
+      waitingMinutes: null,
+      concurrent: null,
+      followState: null,
+      emailed: false,
+      locale,
+      ...over,
+    }),
+  );
+
+const buttonOf = (html: string, testId: string) =>
+  html.match(new RegExp(`<(?:a|button)[^>]*data-testid="${testId}"[^>]*>`, "u"))?.[0] ?? null;
+const isPrimary = (tag: string | null) => /\bbg-primary\b/u.test(tag ?? "");
+
+test("没做成：一句发生了什么、额度退回、主按钮是照原脚本再试，旁边是改描述重来，编号已经写进联系邮件", () => {
+  for (const locale of LOCALES) {
+    const copy = getFilmPageCopy(locale).problem;
+    const html = problem(locale);
+    for (const text of [copy.happened.video_model, copy.creditReturned, copy.retry, copy.change, copy.contact, ID]) {
+      assert.ok(html.includes(text), `${locale} 少了「${text}」`);
+    }
+    assert.ok(isPrimary(buttonOf(html, "film-retry")), "主按钮是再试一次");
+    assert.ok(!isPrimary(buttonOf(html, "film-start-over")), "一屏一个主按钮");
+    assert.match(buttonOf(html, "film-start-over") ?? "", new RegExp(`href="/app/create\\?retry=${ID}"`, "u"));
+    const mail = html.match(/href="(mailto:[^"]+)"/u)?.[1] ?? "";
+    assert.ok(mail.startsWith(`mailto:${EMAIL}?subject=`));
+    assert.equal(mail.split(ID).length - 1, 2, "标题和正文里都有编号");
+    assert.equal(mail, filmContactHref(locale, EMAIL, ID));
+  }
+});
+
+test("没过安全检查、照片读不出来：原样再试多半还是一样，主按钮换成改描述重来", () => {
+  for (const [cause, label] of [["content_check", "change"], ["photo_missing", "changePhotos"]] as const) {
+    const html = problem("en-US", { cause });
+    assert.ok(html.includes(getFilmPageCopy("en-US").problem[label]), "说的是要改的那一样");
+    assert.ok(isPrimary(buttonOf(html, "film-start-over")), cause);
+    assert.ok(buttonOf(html, "film-retry"), "还想原样再试的，按钮仍在");
+    assert.ok(!isPrimary(buttonOf(html, "film-retry")), cause);
+  }
+});
+
+test("服务端会拒绝再试的：不摆「再试一次」，改成用同样的照片再做一条", () => {
+  for (const locale of LOCALES) {
+    for (const retryBlocked of FILM_RETRY_BLOCKS) {
+      const html = problem(locale, { retryBlocked });
+      assert.equal(buttonOf(html, "film-retry"), null, `${locale} ${retryBlocked}`);
+      assert.ok(html.includes(getPlatformCopy(locale).library.makeAnother));
+      assert.ok(isPrimary(buttonOf(html, "film-start-over")));
+      assert.ok(html.includes(getFilmPageCopy(locale).problem.contact), "还能联系我们");
+    }
+    /// 样片、没有成片记录的：没有重试的对象
+    assert.equal(buttonOf(problem(locale, { briefId: null }), "film-retry"), null);
+  }
+});
+
+test("额度只说真话：退了说退了；刚没成说几分钟内退；一小时还没退就说还没退、找我们；隔了一天没有标记的老片不提", () => {
+  const now = new Date("2026-12-31T12:00:00Z");
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
+  for (const locale of LOCALES) {
+    const copy = getFilmPageCopy(locale).problem;
+    assert.equal(filmCreditText(locale, { creditReturned: true, at: ago(60 * 24 * 30) }, now), copy.creditReturned);
+    assert.equal(filmCreditText(locale, { creditReturned: false, at: ago(3) }, now), copy.creditOnItsWay);
+    assert.equal(filmCreditText(locale, { creditReturned: false, at: ago(61) }, now), copy.creditLate);
+    assert.equal(filmCreditText(locale, { creditReturned: false, at: ago(60 * 24 + 1) }, now), null);
+    const html = problem(locale, { creditReturned: false, at: new Date("2026-01-01T00:00:00Z") });
+    assert.ok(!html.includes(copy.creditReturned) && !html.includes(copy.creditOnItsWay));
+  }
+});
+
+test("写了「请联系我们」的地方，旁边就有联系的入口：成品库那一行、取消了的片也一样", () => {
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60_000);
+  for (const locale of LOCALES) {
+    const copy = getFilmPageCopy(locale).problem;
+    const row = (over: Partial<Parameters<typeof filmProblemText>[1]>) =>
+      filmProblemText(locale, { cause: "finishing", retryBlocked: null, creditReturned: false, at: hoursAgo(2), ...over });
+    assert.deepEqual([row({}).credit, row({}).contactUs], [copy.creditLate, true]);
+    assert.equal(row({ creditReturned: true }).contactUs, false, "退了、也能再试：不用找我们");
+    assert.equal(row({ creditReturned: true, retryBlocked: "retired_route" }).contactUs, true);
+
+    const cancelled = (creditReturned: boolean) =>
+      render(locale, React.createElement(FilmCancelled, { videoId: ID, creditReturned, at: hoursAgo(2), contactEmail: EMAIL, locale }));
+    assert.ok(cancelled(false).includes(copy.creditLate) && cancelled(false).includes(`mailto:${EMAIL}`));
+    assert.ok(!cancelled(true).includes("mailto:"), "额度退了就不用摆");
+  }
+});
+
+test("从头再来的按钮说清要改什么：照片读不出来是换照片，服务端不让再试是再做一条，其余是改描述；两页同一份", () => {
+  for (const locale of LOCALES) {
+    const copy = getFilmPageCopy(locale).problem;
+    const label = (over: Partial<Parameters<typeof filmProblemText>[1]>) =>
+      filmProblemText(locale, { cause: "video_model", retryBlocked: null, creditReturned: true, at: new Date(), ...over }).startOver;
+    assert.equal(label({}), copy.change);
+    assert.equal(label({ cause: "photo_missing" }), copy.changePhotos);
+    assert.equal(label({ cause: "photo_missing", retryBlocked: "retired_route" }), copy.changePhotos, "照片的问题，再做一条也得先换");
+    assert.equal(label({ retryBlocked: "retired_route" }), getPlatformCopy(locale).library.makeAnother);
+  }
+});
+
+test("取消了：额度、照片描述都还在、重新开始的入口；不摆「再试一次」", () => {
+  for (const locale of LOCALES) {
+    const copy = getFilmPageCopy(locale);
+    const html = render(
+      locale,
+      React.createElement(FilmCancelled, { videoId: ID, creditReturned: true, at: new Date(), contactEmail: EMAIL, locale }),
+    );
+    for (const text of [copy.cancelled.title, copy.cancelled.kept, copy.cancelled.restart, copy.problem.creditReturned]) {
+      assert.ok(html.includes(text), `${locale} 少了「${text}」`);
+    }
+    assert.match(html, new RegExp(`href="/app/create\\?retry=${ID}"`, "u"));
+    assert.equal(buttonOf(html, "film-retry"), null);
+  }
+});
+
+test("在做：现在哪一步、已等多久和一般多久、能不能离开；邮件真会发才说会发邮件", () => {
+  for (const locale of LOCALES) {
+    const copy = getFilmPageCopy(locale).waiting;
+    const library = getPlatformCopy(locale).library;
+    const html = waiting(locale);
+    for (const text of [copy.making, library.waitingGenerating, library.waitingElapsed.replace("{n}", "6"), copy.leave, "42%"]) {
+      assert.ok(html.includes(text), `${locale} 少了「${text}」`);
+    }
+    assert.ok(!html.includes(copy.leaveWithEmail));
+    assert.ok(waiting(locale, { emailed: true }).includes(copy.leaveWithEmail));
+    assert.match(copy.leaveWithEmail, /邮件|email/u);
+    assert.doesNotMatch(copy.leave, /邮件|email/iu);
+
+    /// 现在这一步标出来：在拍 = 第 2 步，在收尾 = 第 3 步
+    const currentStep = (markup: string) => markup.match(/<li aria-current="step"[\s\S]*?<\/li>/u)?.[0] ?? "";
+    assert.ok(currentStep(html).includes(copy.steps.filming));
+    assert.ok(currentStep(waiting(locale, { stage: "assembling", progress: 90 })).includes(copy.steps.finishing));
+
+    /// 还在排队：没有进度可言，不画一根假的进度条
+    const queued = waiting(locale, { stage: "planning", progress: 0, elapsedMinutes: null });
+    assert.ok(queued.includes(copy.queued) && !queued.includes("0%"));
+  }
+});
+
+test("在做但有事：查不到进度、在确认、自动重来过，都照实说；等久了说等了多久、可以怎么办", () => {
+  for (const locale of LOCALES) {
+    for (const followState of ["progress_unreachable", "failure_unconfirmed", "restarted"] as const) {
+      const html = waiting(locale, { followState, waitingMinutes: 70 });
+      assert.match(html, /data-testid="library-waiting-follow"/u);
+      assert.doesNotMatch(html, /data-testid="library-waiting-long"/u, "一次只说一件事");
+    }
+    const long = waiting(locale, { waitingMinutes: 70, elapsedMinutes: 70 });
+    assert.match(long, /data-testid="library-waiting-long"[^>]*>[^<]*70/u);
+    assert.doesNotMatch(long, /data-testid="library-waiting-elapsed"/u, "已等多久不说两遍");
+  }
+});
+
+test("发布这条片：文案和话题可整段复制，各平台的 AI 标识各一行、都带官方页面；没有文案时只剩 AI 标识", () => {
+  const post = buildFilmPost({
+    language: "en-CA",
+    lines: ["Tired of candles that smell like nothing?", "Poured by hand in small batches.", "Light one tonight."],
+    brandName: "Maple & Clay",
+    cta: "Shop online",
+    productName: "Lavender soy candle",
+    description: "",
+  });
+  for (const locale of LOCALES) {
+    const copy = getFilmPageCopy(locale).post;
+    const html = render(locale, React.createElement(PostVideoPanel, { post, language: "en-CA", copy }));
+    assert.match(html, /<p lang="en-CA"[^>]*data-testid="post-text"/u, "文案标着自己的语言，读屏和输入法才对");
+    assert.ok(html.includes("Maple & Clay · Shop online"));
+    assert.ok(html.includes("#MapleClay"));
+    assert.ok(html.includes(copy.copy));
+    assert.deepEqual(copy.labels.map((label) => label.platform.replace(/、| and /u, "+")), ["TikTok", "Instagram+Facebook", "YouTube Shorts"]);
+    for (const label of copy.labels) assert.match(label.source, /^https:\/\/(?:ads\.tiktok|transparency\.meta|support\.google)\.com\//u);
+
+    const empty = render(locale, React.createElement(PostVideoPanel, { post: null, language: "en-CA", copy }));
+    assert.doesNotMatch(empty, /data-testid="post-text"/u);
+    assert.ok(!empty.includes(copy.copy));
+    assert.ok(empty.includes(copy.labelTitle));
+  }
+});
+
+test("英文页面上没有中文；两种语言都不提供应商的名字", () => {
+  const post = buildFilmPost({ language: "en-CA", lines: ["Hello there."], brandName: null, cta: null, productName: null, description: "" });
+  const pages = (locale: Locale) => [
+    ...FILM_FAILURE_CAUSES.flatMap((cause) => [null, ...FILM_RETRY_BLOCKS].map((retryBlocked) => problem(locale, { cause, retryBlocked }))),
+    ...(["planning", "generating", "assembling"] as const).flatMap((stage) => [waiting(locale, { stage, concurrent: 3 }), waiting(locale, { stage, emailed: true, waitingMinutes: 50 })]),
+    render(locale, React.createElement(FilmCancelled, { videoId: ID, creditReturned: false, at: new Date(), contactEmail: EMAIL, locale })),
+    render(locale, React.createElement(PostVideoPanel, { post, language: "en-CA", copy: getFilmPageCopy(locale).post })),
+  ];
+  for (const html of pages("en-US")) assert.doesNotMatch(html, /\p{Script=Han}/u);
+  for (const locale of LOCALES) for (const html of pages(locale)) assert.doesNotMatch(html, /shuyu|runway|byteplus|volcengine|resend/iu);
+  /// 整本文案也过一遍：组件里没画出来的那几句同样不许
+  assert.doesNotMatch(JSON.stringify(getFilmPageCopy("en-US")), /\p{Script=Han}/u);
+});
+
+test("接线：成片页按状态分块、动作按 retryBlocked / 语言来；手机上就地播放，分享和下载跟在成片后面", () => {
+  const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  assert.match(page, /retryBlocked=\{item\.retryBlocked\}/u);
+  assert.match(page, /await filmEmailsEnabledFor\(/u, "邮件开没开由发邮件的那一份说了算");
+  assert.match(page, /<video[\s\S]{0,120}playsInline/u);
+  assert.ok(page.indexOf('data-testid="library-player"') < page.indexOf("<ShareVideoButton"));
+  /// 重拍在途和重新合成一样：说明放在播放器外面，页面自己刷新，做好了自己换片
+  assert.match(page, /\) : canAct && item\.redoInFlight \? \(\s*<div className="w-full max-w-sm" data-testid="refilming-notice">\s*<ProcessingRefresher \/>/u);
+  assert.ok(page.indexOf('data-testid="refilming-notice"') < page.indexOf('data-testid="library-player"'));
+  /// 抖音发布包只给中文片、或者当初就是给抖音做的片
+  assert.match(page, /canPost && \(madeForDouyin \|\| item\.speech\.language === "zh-CN"\)/u);
+  assert.match(page, /canPost && !madeForDouyin \? <PostVideoPanel/u);
+
+  const srt = readFileSync("src/components/library/subtitle-download-link.tsx", "utf8");
+  assert.match(srt, /href=\{getDownloadUrl\(subtitleFileUrl\)\}/u, "字幕按附件下载，手机上不会打开一整页文字");
+  const share = readFileSync("src/components/library/share-video-button.tsx", "utf8");
+  assert.match(share, /navigator\.canShare\(\{ files:/u, "支持分享文件才摆出来");
+  assert.match(share, /if \(!supported\) return downloadInstead;/u, "不支持就是原来的下载");
+});
+
+test("成品库的组件不把接口原文直接显示出来：那是中文的，也可能带内部说法", () => {
+  const files = ["src/components/library", "src/components/products", "src/components/exchange"].flatMap((dir) =>
+    readdirSync(dir).filter((name) => name.endsWith(".tsx") || name.endsWith(".ts")).map((name) => `${dir}/${name}`),
+  );
+  assert.ok(files.length > 20);
+  for (const file of files) {
+    assert.doesNotMatch(
+      readFileSync(file, "utf8"),
+      /\b(?:payload|body|json|result|data|response)\??\.(?:error|message)\b|\berror\.message\b|\breason\.message\b/u,
+      file,
+    );
+  }
+});

@@ -9,6 +9,11 @@ const CUSTOMER_FILES = [
   "src/app/(platform)/app/library/page.tsx",
   "src/app/(platform)/app/library/[id]/page.tsx",
   "src/components/library/video-actions.tsx",
+  "src/components/library/film-problem.tsx",
+  "src/components/library/film-waiting.tsx",
+  "src/components/library/post-video-panel.tsx",
+  "src/components/library/share-video-button.tsx",
+  "src/i18n/film-page-copy.ts",
   "src/components/platform/platform-shell.tsx",
   "src/components/video-generation/streamlined-video-studio.tsx",
 ];
@@ -49,16 +54,15 @@ test("统一成品页包含失败重试、支持提示与可行动空状态", as
   const source = await readFile(path.join(ROOT, "src/app/(platform)/app/library/page.tsx"), "utf8");
   const copy = await readFile(path.join(ROOT, "src/i18n/platform-copy.ts"), "utf8");
   assert.match(source, /row\.status === "failed"/);
-  assert.match(source, /copy\.regenerate/);
-  assert.match(source, /copy\.failed/);
+  /// 2026-12-31：失败的行用成片页同一组说法和按钮（film-page-copy.ts），不再另有一套「重新生成 / 联系支持」
+  assert.match(source, /<RetryVideoButton/);
+  assert.match(source, /filmContactHref\(locale, supportEmail, item\.rowId\)/);
   assert.match(source, /copy\.empty/);
-  assert.match(copy, /重新生成/);
-  assert.match(copy, /联系支持/);
   assert.match(copy, /还没有成片/);
   assert.doesNotMatch(source, /\{\s*row\.status\s*\}/);
 });
 
-test("统一详情复用 owner-scoped service 与安全 VideoActions", async () => {
+test("统一详情复用 owner-scoped service 与安全的重试按钮", async () => {
   const page = await readFile(path.join(ROOT, "src/app/(platform)/app/library/[id]/page.tsx"), "utf8");
   const actions = await readFile(path.join(ROOT, "src/components/library/video-actions.tsx"), "utf8");
   assert.match(page, /getUnifiedLibraryItem\(session\.user\.id, id\)/);

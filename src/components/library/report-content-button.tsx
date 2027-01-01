@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Flag, Loader2 } from "lucide-react";
+import { useContactEmail } from "@/components/providers/contact-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { Locale } from "@/i18n/config";
@@ -24,7 +25,7 @@ const COPY: Record<Locale, {
   "zh-CN": {
     open: "举报内容",
     title: "举报这支视频",
-    hint: "请选择原因。紧急风险可由内部团队一键下架，原始审计记录不会被删除。",
+    hint: "请选择原因。举报会交给我们的团队，核实后可以下架这支视频；举报记录会保留。",
     reason: "原因",
     reasons: {
       QUALITY_FAILURE: "严重质量问题",
@@ -36,13 +37,13 @@ const COPY: Record<Locale, {
     },
     details: "说明（可选）",
     submit: "提交举报",
-    submitted: "已提交。内部团队会保留审计记录并处理。",
+    submitted: "已经交给我们的团队。事情紧急的话，请直接写信到 {contact}。",
     failed: "提交失败，请稍后再试。",
   },
   "en-US": {
     open: "Report content",
     title: "Report this video",
-    hint: "Choose a reason. Our team can take a video down right away if it's urgent; the report itself is kept.",
+    hint: "Choose a reason. The report goes to our team, who can take the video down. The report itself is kept.",
     reason: "Reason",
     reasons: {
       QUALITY_FAILURE: "Something is badly wrong with it",
@@ -54,13 +55,13 @@ const COPY: Record<Locale, {
     },
     details: "Details (optional)",
     submit: "Send report",
-    submitted: "Report sent. Our team will look at it.",
+    submitted: "Report sent to our team. If it's urgent, write to {contact}.",
     failed: "That didn't send. Try again.",
   },
   "fr-CA": {
     open: "Signaler un contenu",
     title: "Signaler cette vidéo",
-    hint: "Choisissez une raison. En cas d'urgence, notre équipe peut retirer une vidéo sur-le-champ; le signalement, lui, est conservé.",
+    hint: "Choisissez une raison. Le signalement est transmis à notre équipe, qui peut retirer la vidéo. Le signalement, lui, est conservé.",
     reason: "Raison",
     reasons: {
       QUALITY_FAILURE: "Problème grave dans la vidéo",
@@ -72,7 +73,7 @@ const COPY: Record<Locale, {
     },
     details: "Précisions (facultatif)",
     submit: "Envoyer le signalement",
-    submitted: "Signalement envoyé. Notre équipe va l'examiner.",
+    submitted: "Signalement transmis à notre équipe. Si c'est urgent, écrivez à {contact}.",
     failed: "Le signalement n'a pas été envoyé. Réessayez.",
   },
 };
@@ -82,6 +83,7 @@ const FIELD_CLASS = "w-full rounded-(--radius-sm) border border-border bg-second
 export function ReportContentButton({ briefId }: { briefId: string }) {
   const { locale } = useTranslation();
   const copy = COPY[locale];
+  const contact = useContactEmail();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function ReportContentButton({ briefId }: { briefId: string }) {
       body: JSON.stringify({ briefId, reason: formData.get("reason"), details: formData.get("details") }),
     }).catch(() => null);
     setBusy(false);
-    setMessage(response?.ok ? copy.submitted : copy.failed);
+    setMessage(response?.ok ? copy.submitted.replace("{contact}", contact) : copy.failed);
   }
 
   return (

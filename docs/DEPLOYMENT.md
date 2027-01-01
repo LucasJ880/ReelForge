@@ -65,7 +65,7 @@ curl -s -H "Authorization: Bearer $CRON_SECRET" https://<域名>/api/health
 | `/api/cron/poll-videos` | 每分钟 | 向供应商查进度、存成片、清理卡住的任务、退回没做成的额度、提交对账 |
 | `/api/cron/stitch-dispatch` | 每分钟 | 合成：字幕、角标、落款、配乐 |
 | `/api/cron/machine-video-auto` | 每分钟 | 机器接口建的任务自动往下走 |
-| `/api/cron/video-notifications` | 每分钟 | 片子做好 / 没做成的邮件（没配发信、或 `VIDEO_EMAIL_NOTIFICATIONS=off` 时不发）；顺带巡检：供应商成批失败、片子堵着、定时任务停了就告警 |
+| `/api/cron/video-notifications` | 每分钟 | 片子做好 / 没做成的邮件（没配发信、或 `VIDEO_EMAIL_NOTIFICATIONS=off` 时不发）；顺带巡检：供应商成批失败、片子堵着、定时任务停了、有视频举报没处理就告警 |
 | `/api/cron/capability-probe` | 每小时 | 核对供应商的价目表和余额；每天第一次顺带清理没传完的上传和 31 天没动的限流计数 |
 
 Vercel 调用时自带 `Authorization: Bearer <CRON_SECRET>`；没配 `CRON_SECRET` 的话每个任务都回 503，片子会一直停在「生成中」。

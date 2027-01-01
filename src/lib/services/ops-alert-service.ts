@@ -42,6 +42,8 @@ export const OPS_ALERT_KINDS = [
   "dispatch_interrupted",
   /// 2027-01-01：所有试用账号一天合用的开场画面用完了（storyboard-limits）
   "trial_frames_used_up",
+  /// 2027-01-01：客户举报了一支视频（ops-monitor-service），处理办法见 docs/ops/content-reports.md
+  "content_report",
 ] as const;
 export type OpsAlertKind = (typeof OPS_ALERT_KINDS)[number];
 

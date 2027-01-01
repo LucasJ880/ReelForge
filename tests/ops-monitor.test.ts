@@ -17,6 +17,7 @@ import { checkFilmPipeline, supplierFailureAlert, type SubmissionOutcome } from 
 
 /**
  * 巡检：供应商成批判失败、片子堵着出不来、定时任务停摆，都要有人知道——以前是付费客户先发现的。
+ * 客户的举报也在这里报：以前只存进库，没有人会看到。
  */
 
 const NOW = new Date("2026-12-31T18:00:00.000Z");
@@ -57,6 +58,7 @@ type Fixture = {
   attempts?: Array<{ endedAt: Date }> | Error;
   oldestMinutes?: number | Error;
   ages?: Record<string, number>;
+  reports?: Array<{ id: string; reason: string }>;
 };
 
 function pipeline(t: TestContext, fixture: Fixture) {
@@ -77,6 +79,12 @@ function pipeline(t: TestContext, fixture: Fixture) {
   patch(t, db.capabilityStatus, {
     findMany: () =>
       give(Object.entries(fixture.ages ?? {}).map(([name, minutes]) => ({ key: `cron:${name}`, checkedAt: minutesAgo(minutes) }))),
+  });
+  patch(t, db.contentReport, {
+    findMany: ({ where }: { where: { status: string } }) => {
+      assert.equal(where.status, "OPEN", "处理过的不再提醒");
+      return give(fixture.reports ?? []);
+    },
   });
   const sent: OpsAlert[] = [];
   const send = async (alert: OpsAlert) => {
@@ -121,7 +129,16 @@ test("定时任务停摆：说清是哪一个、停了多久；刚上线还没�
   assert.deepEqual((await pipeline(t, { ages: { "poll-videos": 1, "stitch-dispatch": 4 } }).run()).alerts, []);
 });
 
-test("一项查不了不影响另外两项", async (t) => {
+test("客户举报了视频：马上报，按最新那条去重，每天提醒到有人处理为止；客户写的说明不进告警", async (t) => {
+  const { sent, run } = pipeline(t, { reports: [{ id: "report-2", reason: "PRIVACY" }, { id: "report-1", reason: "OTHER" }] });
+  assert.deepEqual((await run()).alerts, ["content_report"]);
+  assert.match(sent[0].title, /2 条/);
+  assert.match(sent[0].lines?.[0] ?? "", /隐私，举报编号 report-2/);
+  assert.deepEqual([sent[0].dedupeKey, sent[0].window], ["content-report:report-2", "day"]);
+  assert.deepEqual((await pipeline(t, { reports: [] }).run()).alerts, []);
+});
+
+test("一项查不了不影响别的", async (t) => {
   const { run } = pipeline(t, { oldestMinutes: new Error("database hiccup"), ages: { "poll-videos": 30, "stitch-dispatch": 1 } });
   assert.deepEqual(await run(), { alerts: ["scheduler_stalled"], failedChecks: 1 });
 });

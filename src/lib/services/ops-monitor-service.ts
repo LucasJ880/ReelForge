@@ -1,4 +1,4 @@
-import { VideoJobStatus } from "@prisma/client";
+import { ContentReportStatus, VideoJobStatus, type ContentReportReason } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isMissingTableError } from "@/lib/prisma-errors";
 import {
@@ -12,7 +12,8 @@ import { SUPPLIER_FAILED_STATUSES } from "@/lib/video-generation/refund-auto-ret
 
 /**
  * 出片流水线的巡检（2026-12-31）：供应商成批判失败、片子堵着出不来、定时任务停摆——
- * 以前这三件都是付费客户先发现的。挂在 /api/cron/video-notifications 里每分钟看一眼，只发告警，不改业务数据。
+ * 以前这三件都是付费客户先发现的。客户举报的视频也在这里报：举报只存进库，没有哪个页面会让团队看到。
+ * 挂在 /api/cron/video-notifications 里每分钟看一眼，只发告警，不改业务数据。
  * 平台上的定时任务全停了它也就停了：那种情况靠站外监控盯 /api/health?check=scheduler。
  */
 
@@ -117,7 +118,38 @@ async function schedulerAlert(now: Date): Promise<OpsAlert | null> {
   };
 }
 
-/** 三项各查各的：一项查不了不影响另外两项。返回报了哪几类。 */
+const REPORT_REASONS: Record<ContentReportReason, string> = {
+  UNSAFE_CONTENT: "不安全内容",
+  IP_OR_BRAND: "知识产权或品牌",
+  PRIVACY: "隐私",
+  MISLEADING: "误导",
+  QUALITY_FAILURE: "严重质量问题",
+  OTHER: "其他",
+};
+
+/** 还没人处理的举报：来了新的马上报一次，一直没处理每天提醒一次。客户写的说明不进告警。 */
+async function contentReportAlert(): Promise<OpsAlert | null> {
+  const open = await db.contentReport.findMany({
+    where: { status: ContentReportStatus.OPEN },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { id: true, reason: true },
+  });
+  const [newest] = open;
+  if (!newest) return null;
+  return {
+    kind: "content_report",
+    dedupeKey: `content-report:${newest.id}`,
+    window: "day",
+    title: `有 ${open.length} 条视频举报还没处理`,
+    lines: [
+      `最新一条：${REPORT_REASONS[newest.reason]}，举报编号 ${newest.id}`,
+      "涉及隐私、侵权的先下架再核实。怎么看明细、怎么下架：docs/ops/content-reports.md",
+    ],
+  };
+}
+
+/** 各查各的：一项查不了不影响别的。返回报了哪几类。 */
 export async function checkFilmPipeline(
   options: { now?: Date; send?: typeof sendOpsAlert } = {},
 ): Promise<{ alerts: string[]; failedChecks: number }> {
@@ -127,6 +159,7 @@ export async function checkFilmPipeline(
     loadSubmissionOutcomes(now).then((outcomes) => supplierFailureAlert(outcomes, now)),
     backlogAlert(now),
     schedulerAlert(now),
+    contentReportAlert(),
   ]);
   const alerts: string[] = [];
   let failedChecks = 0;

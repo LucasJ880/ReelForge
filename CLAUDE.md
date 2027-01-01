@@ -133,7 +133,7 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | 合成断线自动再来（30 秒、4 分钟后各一次，共 3 次；都不行才算失败、退一次额度；供应商给的原片存一份到自己的存储） | `settleUnfinishedStitches`（`stitch-service.ts`）、`src/lib/media/clip-download.ts`、`clip-archive-service.ts`、`stitch-failure.ts` |
 | 片子没做成时给人看的话（原因 + 额度退没退 + 下一步） | `src/lib/library/film-failure.ts`（`retryBlocked` 要和「重试」接口的规则一致）、`src/i18n/film-page-copy.ts` |
 | 成片邮件（做好了 / 没做成；退订页 `/privacy/film-emails`） | `video-notification-service.ts`、`src/i18n/film-email-copy.ts`，定时任务 `/api/cron/video-notifications`；表 `VideoNotification`、`AccountSetting`；日志搜 `[film-email]` |
-| 流水线巡检（供应商成批失败、有片子跑了一小时没出来、定时任务停摆；片子比订的短一秒以上也告警，`stitch-service.ts` 的 `clip_too_short`） | `ops-monitor-service.ts`；站外监控盯 `/api/health?check=scheduler`（轮询和合成 5 分钟内都跑过才回 200），明细带 `Authorization: Bearer $CRON_SECRET` |
+| 流水线巡检（供应商成批失败、有片子跑了一小时没出来、定时任务停摆；片子比订的短一秒以上也告警，`stitch-service.ts` 的 `clip_too_short`；客户举报了视频没人处理也告警，处理办法 `docs/ops/content-reports.md`） | `ops-monitor-service.ts`；站外监控盯 `/api/health?check=scheduler`（轮询和合成 5 分钟内都跑过才回 200），明细带 `Authorization: Bearer $CRON_SECRET` |
 | 发布这条视频（文案、话题、提醒打开平台的 AI 标签、系统分享） | `src/components/library/post-video-panel.tsx`、`src/lib/library/post-text.ts`（只从脚本里取字，不现编） |
 | 登录试密码限速、换密码后别的设备一分钟内退出 | `sign-in-throttle-service.ts`、`session-cutoff-service.ts` |
 | 上传的照片去掉拍摄地点等信息（不重新压缩） | `src/lib/upload/strip-image-metadata.ts` |

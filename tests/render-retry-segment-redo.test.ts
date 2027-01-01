@@ -838,6 +838,20 @@ test("画面还只在供应商那边：再试一次照常先问；问不到就�
   assert.deepEqual([job(take).status, prompts.length, segments()], [VideoJobStatus.FAILED, 1, 0]);
 });
 
+test("退回来的那次重拍：成片已经换了更新的版本，旧页面上再点「再试一次」会被拒绝，一段也不扣", async (t) => {
+  const { take, prompts, again } = await takeBeingComposed(t);
+  await rollbackRestitch(FV, "ffmpeg exit 1");
+  const newer = await commitSegmentRedo(prepared(), { session: CUSTOMER });
+  await assert.rejects(again(), { code: "INVALID_STATE" }, "另一次重拍还在做：也不收");
+  assert.deepEqual([job(take).status, prompts.length, segments()], [VideoJobStatus.FAILED, 2, 1]);
+
+  Object.assign(job(newer.id), { status: VideoJobStatus.SUCCEEDED, outputVideoUrl: SEG1_URL, finishedAt: new Date() });
+  assert.equal((await commitSegmentRedoRestitch(newer.id)).adopted, true);
+  Object.assign(meterStore.finalVideos[0], { status: FinalVideoStatus.READY, previousStitchedVideoUrl: null });
+  await assert.rejects(again(), { code: "INVALID_STATE" }, "成片上已经是更新的那一版");
+  assert.deepEqual([job(take).status, inFilm(0), prompts.length, segments()], [VideoJobStatus.FAILED, [newer.id], 2, 1]);
+});
+
 test("重拍的画面本身不能用：再试一次是重新拍，不把坏的那份接回来", async (t) => {
   const { take, prompts, again } = await takeBeingComposed(t);
   await rollbackRestitch(FV, "VOICEOVER_TRACK_MISSING: clip 1 has no audio stream");

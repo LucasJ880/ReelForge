@@ -187,8 +187,17 @@ export async function POST(
       for (const job of failed) {
         await retryFailedVideoJob(job.id, { charge });
       }
+      /// 已经换成别的版本、或者另有一段正在重拍：这条重拍不用再试。别的已经重新开始了就不为它报错
+      let started = failed.length;
+      let refused: SegmentRedoRejectedError | null = null;
       for (const job of candidates) {
-        await retryRedoCandidate(job.id);
+        try {
+          await retryRedoCandidate(job.id);
+          started += 1;
+        } catch (error) {
+          if (!(error instanceof SegmentRedoRejectedError)) throw error;
+          refused ??= error;
+        }
       }
 
       /// 合成失败续跑：段全部成功但 FinalVideo FAILED（含 sweep 超时失败化的）
@@ -221,8 +230,10 @@ export async function POST(
         ) {
           const { retryStitch } = await import("@/lib/services/stitch-service");
           await retryStitch(brief.finalVideoId, { charge });
+          started += 1;
         }
       }
+      if (refused && started === 0) throw refused;
     } else if (typeof body.jobId === "string") {
       const job = await db.videoJob.findUnique({
         where: { id: body.jobId },

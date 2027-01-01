@@ -267,6 +267,21 @@ for (const [reply, expected] of [
   });
 }
 
+/// 退额度的事务还开着时补扣看不见它：片子先写回「在做」，那笔事务才会撞上、重来、不再退
+test("the film is marked as being made again before the credit is charged a second time", async (t) => {
+  for (const reply of [
+    { status: "failed" as const, rawProviderStatus: "refunded" },
+    { status: "completed" as const, rawProviderStatus: "completed", videoUrl: "https://assets.example.test/film.mp4" },
+  ]) {
+    const film = setup(t, filmInProgress({ job: FAILED, brief: { status: "RENDER_FAILED" } }));
+    videoTest.__setStatusFetcherForTests(async (id) => ({ jobId: id, ...reply }));
+    videoTest.__setSubmitterForTests(async () => ({ jobId: "task-2" }));
+    const seen: string[] = [];
+    await retryFailedVideoJob("job-1", { charge: async () => { seen.push(film.brief.status); } });
+    assert.deepEqual(seen, ["RENDER_FAILED", "RENDERING"], reply.status);
+  }
+});
+
 test("retry when the supplier says the first attempt is still rendering: it is followed again with a fresh deadline", async (t) => {
   const film = setup(t, filmInProgress({
     job: { ...FAILED, timeoutAt: new Date(Date.now() - 60 * 60_000) },

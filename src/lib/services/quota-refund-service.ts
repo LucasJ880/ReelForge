@@ -1013,9 +1013,23 @@ export async function rechargeRefundedBriefForSession(
 /**
  * 重试认领到手之后再补扣一次。按下重试的那一刻，每分钟的清扫可能正好把额度退了，动手之前那次补扣还看不见；
  * 认领之后这一条不再是失败，不会再退，补过这一次账就平了。补不上只记日志：片子已经重新开始，不为这一瞬间停下来。
+ *
+ * film = 重来的是成片本身（不是重拍的一段）：补扣之前先把片子写回「在做」。退额度的那笔事务改的也是这一行——
+ * 要么它先提交，补扣就看得见；要么它撞上这次改动、重来一遍，看到片子已经重新开始就不退了。不写这一下，
+ * 正好没提交完的那笔两边都看不见，这条片就白送了。重拍的那一段不用：它的退额标记就在认领的那一行上。
  */
-export async function chargeReturnedCredit(charge: (() => Promise<unknown>) | undefined, id: string): Promise<void> {
+export async function chargeReturnedCredit(
+  charge: (() => Promise<unknown>) | undefined,
+  id: string,
+  film?: { id: string } | { finalVideoId: string },
+): Promise<void> {
   try {
+    if (film) {
+      await db.videoBrief.updateMany({
+        where: { ...film, status: VideoBriefStatus.RENDER_FAILED },
+        data: { status: VideoBriefStatus.RENDERING },
+      });
+    }
     await charge?.();
   } catch (error) {
     console.error("[quota-refund] retry started but the credit returned meanwhile could not be taken back", {

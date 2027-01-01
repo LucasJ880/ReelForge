@@ -259,12 +259,28 @@ test("按下重试的那一刻额度正好退回：照样只算一条；在合�
     assert.equal(chargedAmount(handle.store), 0, "清扫抢先了一步");
   };
   await retryStitch("final-1", { charge: chargeAgain(t) });
-  assert.equal(handle.brief().status, "RENDER_FAILED", "页面刷新时才改回「出片中」");
+  assert.equal(handle.brief().status, "RENDERING");
   assert.equal(chargedAmount(handle.store), 2);
 
   for (const row of handle.store.usageLog) row.createdAt = new Date(row.createdAt.getTime() - 10 * minute);
   assert.equal(await refundFailedBrief("brief-1"), "skipped");
   assert.equal(chargedAmount(handle.store), 2);
+});
+
+/// 退额度的事务还没提交时，补扣看不见它；片子先写回「在做」，它撞上这次改动就会重来一遍、不退了。
+/// 内存库是一笔一笔做的，演不出那一瞬间，这里守住先后；真库上的两边同时做见提交说明
+test("重试认领之后先把片子写回「在做」，再补扣", async (t) => {
+  const handle = footageDone(t, failedNotRefunded);
+  handle.brief().status = "RENDER_FAILED";
+  const charge = chargeAgain(t);
+  const seen: string[] = [];
+  await retryStitch("final-1", {
+    charge: async () => {
+      seen.push(`${handle.film().status}/${handle.brief().status}`);
+      await charge();
+    },
+  });
+  assert.deepEqual(seen, ["FAILED/RENDER_FAILED", "PENDING/RENDERING"]);
 });
 
 test("上线之前就没合成好、额度一直没退的老片：补退一次，再早的不碰", async (t) => {

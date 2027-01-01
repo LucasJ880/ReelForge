@@ -1741,6 +1741,11 @@ export async function retryFailedVideoJob(
     throw new SubmissionReconciliationRequiredError();
   }
   const routeSnapshot = requiredJobVideoRouteSnapshot(job);
+  /// 重拍的那一段还用不用得上，先看一眼再去问供应商、扣额度：成片已经换了更新的版本，或者另有一段正在重拍，
+  /// 这一段再做出来也放不进去，等于白收一次
+  const videoBriefId = job.videoBriefId;
+  const isRedo = job.replacesJobId != null && job.segmentIndex != null;
+  if (isRedo) await assertRedoCandidateRetryable(job, videoBriefId);
 
   let endedRawStatus = job.lastProviderStatus;
   /// 供应商那边是做完了，可产物不能用：重拍回来的画面有损坏、合成不了；或者（读旧记录）当年被画面质检拦下的段。
@@ -1776,7 +1781,7 @@ export async function retryFailedVideoJob(
     }
   }
 
-  const resubmission = await prepareResubmission(job, job.videoBriefId, routeSnapshot);
+  const resubmission = await prepareResubmission(job, videoBriefId, routeSnapshot);
   /// 计划 / 提示词不合法要在认领之前抛：认领后再抛会把行卡在 SUBMITTING
   resubmission.build("preflight");
   await options.charge?.();
@@ -1796,7 +1801,7 @@ export async function retryFailedVideoJob(
     });
   }
   const { submittedAt, providerRequestKey } = await claimFailedJobForRetry(job, endedRawStatus);
-  await chargeReturnedCredit(options.charge, job.id);
+  await chargeReturnedCredit(options.charge, job.id, isRedo ? undefined : { id: videoBriefId });
   return submitClaimedJob({
     jobId: job.id,
     providerRequestKey,

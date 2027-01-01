@@ -1115,7 +1115,7 @@ export async function retryStitch(finalVideoId: string, options: { charge?: () =
   if (reset.count !== 1) {
     throw new RestitchRejectedError("INVALID_STATE", "这条片已经在重新合成了，请刷新看最新进度。");
   }
-  await chargeReturnedCredit(options.charge, finalVideoId);
+  await chargeReturnedCredit(options.charge, finalVideoId, { finalVideoId });
   return stitchFinalVideo(finalVideoId);
 }
 

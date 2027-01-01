@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Copy, Link2Off, Loader2 } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -45,7 +45,7 @@ export function TrackedLinksPanel({
 }) {
   const growth = getGrowthCopy(locale);
   const copy = growth.leads;
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [label, setLabel] = useState("");
   const [channel, setChannel] = useState<TrackedLinkChannel>("ig_bio");
   const [destination, setDestination] = useState("");
@@ -82,7 +82,7 @@ export function TrackedLinksPanel({
     setLabel("");
     setDestination("");
     setNotice({ tone: "info", text: copy.linkCreated });
-    router.refresh();
+    refreshPage();
   }
 
   async function archive(linkId: string) {
@@ -91,7 +91,7 @@ export function TrackedLinksPanel({
     setDisableBusy(false);
     setDisableOpen(false);
     if (!result.ok) setNotice({ tone: "error", text: copy.actionFailed });
-    router.refresh();
+    refreshPage();
   }
 
   async function copyLink(link: TrackedLinkRow) {
@@ -182,7 +182,7 @@ export function TrackedLinksPanel({
           </Field>
           {notice ? <FormAlert tone={notice.tone}>{notice.text}</FormAlert> : null}
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="outline" disabled={busy}>
+            <Button type="submit" variant="outline" busy={busy}>
               {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {copy.linkCreate}
             </Button>

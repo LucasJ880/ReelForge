@@ -265,15 +265,19 @@ export const pilotApplicationInputSchema = z
 
 export type PilotApplicationInput = z.infer<typeof pilotApplicationInputSchema>;
 
+const FIELD_REASONS = ["email_invalid", "phone_invalid", "whatsapp_invalid", "wechat_invalid"] as const;
+
 /** zod 问题 → 公开端点可本地化的错误 key（客户端按 key 取文案）。 */
-export function publicValidationReason(error: z.ZodError): "contact_required" | "consent_required" | "phone_invalid" | "invalid" {
+export function publicValidationReason(
+  error: z.ZodError,
+): "contact_required" | "consent_required" | (typeof FIELD_REASONS)[number] | "invalid" {
   const messages = new Set(error.issues.map((issue) => issue.message));
   if (messages.has("contact_required")) return "contact_required";
   if (messages.has("consent_required") || error.issues.some((issue) => issue.path[0] === "consentVersion")) {
     return "consent_required";
   }
-  if (messages.has("phone_invalid")) return "phone_invalid";
-  return "invalid";
+  /// 是哪一栏不对就说哪一栏：表单把光标送过去
+  return FIELD_REASONS.find((reason) => messages.has(reason)) ?? "invalid";
 }
 
 // ─────────────────────────────────────────────────────────────

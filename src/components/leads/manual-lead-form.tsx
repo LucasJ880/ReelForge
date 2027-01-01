@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +18,7 @@ const EMPTY = { name: "", phone: "", email: "", serviceInterest: "", selfReporte
 export function ManualLeadForm({ locale }: { locale: Locale }) {
   const growth = getGrowthCopy(locale);
   const copy = growth.leads;
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "info"; text: string } | null>(null);
@@ -44,7 +44,7 @@ export function ManualLeadForm({ locale }: { locale: Locale }) {
     }
     setForm(EMPTY);
     setNotice({ tone: "info", text: result.data.deduped ? copy.manualDeduped : copy.manualCreated });
-    router.refresh();
+    refreshPage();
   }
 
   return (
@@ -78,7 +78,7 @@ export function ManualLeadForm({ locale }: { locale: Locale }) {
         <Textarea id="manual-message" value={form.message} onChange={set("message")} maxLength={1000} className="min-h-16" />
       </Field>
       {notice ? <FormAlert tone={notice.tone}>{notice.text}</FormAlert> : null}
-      <Button type="submit" variant="outline" disabled={busy}>
+      <Button type="submit" variant="outline" busy={busy}>
         {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {copy.manualSubmit}
       </Button>

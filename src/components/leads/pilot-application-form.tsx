@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { reveal } from "@/components/ui/reveal";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
 import type { Locale } from "@/i18n/config";
@@ -32,6 +33,16 @@ const EMPTY = {
 };
 
 type FormState = typeof EMPTY;
+type ContactField = "email" | "phone" | "whatsapp" | "wechat";
+
+/// 服务端说的原因 → 表单里的哪一栏
+const FIELD_OF: Record<string, ContactField | undefined> = {
+  contact_required: "email",
+  email_invalid: "email",
+  phone_invalid: "phone",
+  whatsapp_invalid: "whatsapp",
+  wechat_invalid: "wechat",
+};
 
 /**
  * 公开首页「申请 30 天试点」：至少一种联系方式 + 同意（带版本号）。
@@ -52,10 +63,13 @@ export function PilotApplicationForm({
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [state, setState] = useState<"idle" | "submitting" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
+  /// 说得出是哪一栏的，写在那一栏下面；别的写在按钮上方
+  const [error, setError] = useState<{ text: string; field: ContactField | null } | null>(null);
 
-  const set = (key: keyof FormState) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+  const set = (key: keyof FormState) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setForm((current) => ({ ...current, [key]: event.target.value }));
+    setError((current) => (current?.field ? null : current));
+  };
 
   const hasContact = [form.email, form.phone, form.whatsapp, form.wechat].some((value) => value.trim());
 
@@ -66,16 +80,35 @@ export function PilotApplicationForm({
     };
     if (reason === "contact_required") return copy.contactRequired;
     if (reason === "consent_required") return copy.consentRequired;
-    if (reason === "invalid" || reason === "phone_invalid") return copy.invalid;
+    const field = FIELD_OF[reason];
+    if (field) return copy.fieldInvalid[field];
+    if (reason === "invalid") return copy.invalid;
     if (reason === "rate_limited") return withContact(copy.rateLimited);
     return withContact(copy.genericError);
   }
 
+  /** 写清楚为什么没提交，并把光标送到要改的那一栏。 */
+  function refuse(reason: string, email?: string) {
+    const field = FIELD_OF[reason] ?? null;
+    setError({ text: messageFor(reason, email), field });
+    const target = field ?? (reason === "consent_required" ? "consent" : null);
+    if (target) reveal(`pilot-${target}`, { focus: true, block: "center" });
+  }
+
+  const problemOf = (field: ContactField) => (error?.field === field ? error.text : null);
+  const contactInput = (field: ContactField) => ({
+    id: `pilot-${field}`,
+    value: form[field],
+    onChange: set(field),
+    "aria-invalid": error?.field === field,
+    "aria-describedby": error?.field === field ? `pilot-${field}-problem` : undefined,
+  });
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (!hasContact) return setError(copy.contactRequired);
-    if (!consent) return setError(copy.consentRequired);
+    if (!hasContact) return refuse("contact_required");
+    if (!consent) return refuse("consent_required");
     setState("submitting");
     const result = await sendJson("/api/public/pilot-applications", "POST", {
       ...compact(form),
@@ -90,7 +123,7 @@ export function PilotApplicationForm({
       return;
     }
     setState("idle");
-    setError(messageFor(result.reason, result.fallbackEmail));
+    refuse(result.reason, result.fallbackEmail);
   }
 
   if (state === "done") {
@@ -122,19 +155,19 @@ export function PilotApplicationForm({
       <fieldset className="space-y-3 rounded-(--radius-md) border border-border p-4">
         <legend className="px-1 text-meta font-medium text-foreground">{copy.contactGroup}</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="pilot-email" label={copy.email}>
-            <Input id="pilot-email" type="email" value={form.email} onChange={set("email")} autoComplete="email" maxLength={254} aria-invalid={Boolean(error) && !hasContact} />
+          <Field id="pilot-email" label={copy.email} problem={problemOf("email")}>
+            <Input {...contactInput("email")} type="email" autoComplete="email" maxLength={254} />
           </Field>
-          <Field id="pilot-phone" label={copy.phone}>
-            <Input id="pilot-phone" type="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" maxLength={PHONE_MAX_LENGTH} aria-invalid={Boolean(error) && !hasContact} />
+          <Field id="pilot-phone" label={copy.phone} problem={problemOf("phone")}>
+            <Input {...contactInput("phone")} type="tel" autoComplete="tel" maxLength={PHONE_MAX_LENGTH} />
           </Field>
-          <Field id="pilot-whatsapp" label={copy.whatsapp}>
-            <Input id="pilot-whatsapp" type="tel" value={form.whatsapp} onChange={set("whatsapp")} maxLength={32} />
+          <Field id="pilot-whatsapp" label={copy.whatsapp} problem={problemOf("whatsapp")}>
+            <Input {...contactInput("whatsapp")} type="tel" maxLength={32} />
           </Field>
           {/* 微信只问看中文页的人：英文、法文页的商家多半没有，多一格只会让人犹豫 */}
           {locale === "zh-CN" ? (
-            <Field id="pilot-wechat" label={copy.wechat}>
-              <Input id="pilot-wechat" value={form.wechat} onChange={set("wechat")} maxLength={40} />
+            <Field id="pilot-wechat" label={copy.wechat} problem={problemOf("wechat")}>
+              <Input {...contactInput("wechat")} maxLength={40} />
             </Field>
           ) : null}
         </div>
@@ -165,10 +198,10 @@ export function PilotApplicationForm({
         {copy.consent}
       </ConsentCheckbox>
 
-      {error ? <FormAlert tone="error">{error}</FormAlert> : null}
+      {error && !error.field ? <FormAlert tone="error">{error.text}</FormAlert> : null}
 
       {/* 一页一枚实心主钮：首页的实心钮是英雄区的「免费试做」，陪跑申请是第二条路，提交用描边 */}
-      <Button type="submit" variant="outline" disabled={state === "submitting"} className="w-full">
+      <Button type="submit" variant="outline" busy={state === "submitting"} className="w-full">
         {state === "submitting" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {state === "submitting" ? copy.submitting : copy.submit}
       </Button>

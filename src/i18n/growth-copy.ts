@@ -137,6 +137,8 @@ interface GrowthCopy {
     successBody: string;
     contactRequired: string;
     consentRequired: string;
+    /** 哪一栏不对就写在哪一栏下面 */
+    fieldInvalid: Record<"email" | "phone" | "whatsapp" | "wechat", string>;
     invalid: string;
     rateLimited: string;
     rateLimitedContact: string;
@@ -410,6 +412,12 @@ const ZH: GrowthCopy = {
     successBody: "我们会用你留下的联系方式和你约时间。",
     contactRequired: "请至少留一种联系方式：邮箱、电话、WhatsApp 或微信。",
     consentRequired: "请先勾选同意，我们才能联系你。",
+    fieldInvalid: {
+      email: "邮箱地址不太对，请检查一下。",
+      phone: "电话号码不太对，要写成 416-555-0199 这样。",
+      whatsapp: "WhatsApp 号码不太对，要写成 +1 416-555-0199 这样。",
+      wechat: "微信号不太对：只有字母、数字、下划线和减号。",
+    },
     invalid: "有一项填得不太对，请检查后再提交。",
     rateLimited: "提交太频繁了，请过一会儿再试。",
     rateLimitedContact: "也可以直接写信到 {email}。",
@@ -747,6 +755,12 @@ const EN: GrowthCopy = {
     successBody: "We'll reach out using the contact you left to book a time.",
     contactRequired: "Please leave an email or a phone number.",
     consentRequired: "Please tick the consent box so we can contact you.",
+    fieldInvalid: {
+      email: "Check the email address.",
+      phone: "Check the phone number. It should look like 416-555-0199.",
+      whatsapp: "Check the WhatsApp number. It should look like +1 416-555-0199.",
+      wechat: "Check the WeChat ID. It has only letters, numbers, underscores and hyphens.",
+    },
     invalid: "Something doesn't look right. Check the form and try again.",
     rateLimited: "Too many submissions. Try again in a little while.",
     rateLimitedContact: "You can also email {email}.",
@@ -1089,6 +1103,12 @@ const FR: Omit<GrowthCopy, "admin"> = {
     successBody: "Nous vous joindrons aux coordonnées que vous avez laissées pour fixer un appel.",
     contactRequired: "Laissez-nous une adresse courriel ou un numéro de téléphone.",
     consentRequired: "Cochez la case de consentement pour que nous puissions vous joindre.",
+    fieldInvalid: {
+      email: "Vérifiez l'adresse courriel.",
+      phone: "Vérifiez le numéro de téléphone. Il devrait ressembler à 514\u00a0555-0199.",
+      whatsapp: "Vérifiez le numéro WhatsApp. Il devrait ressembler à +1\u00a0514\u00a0555-0199.",
+      wechat: "Vérifiez l'identifiant WeChat. Il contient seulement des lettres, des chiffres, des traits de soulignement et des traits d'union.",
+    },
     invalid: "Un champ semble incorrect. Vérifiez le formulaire, puis réessayez.",
     rateLimited: "Trop de demandes en peu de temps. Réessayez un peu plus tard.",
     rateLimitedContact: "Vous pouvez aussi nous écrire à {email}.",

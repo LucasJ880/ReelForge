@@ -227,6 +227,16 @@ test("商品页组件：客户端文件不引服务端模块；归档要先确�
   assert.match(ui, /href=\{`\/app\/create\?product=\$\{encodeURIComponent\(product\.id\)\}`\}/);
 });
 
+test("商品编辑框：填过东西的，手指蹭到外面先问一句；留下来接着填，光标回到刚才那一格", () => {
+  const ui = readFileSync("src/components/products/product-library.tsx", "utf8");
+  const editor = ui.slice(ui.indexOf("function ProductEditor("));
+  assert.match(editor, /if \(unsaved\) setLeaving\(true\);\s*else onClose\(\);/);
+  assert.match(editor, /if \(!next && !saving\) close\(\);/, "点遮罩、Esc、右上角的叉都走这里");
+  const ask = editor.slice(editor.indexOf("<ConfirmDialog"));
+  assert.match(ask, /testId="product-unsaved"[\s\S]*returnFocus=\{\(\) => lastField\.current\}[\s\S]*onConfirm=\{onClose\}/);
+  assert.match(readFileSync("src/components/ui/confirm-dialog.tsx", "utf8"), /finalFocus=\{returnFocus\}/);
+});
+
 test("创作页：?product= 带入商品图和那段话；「接着拍」先放存好的商品", () => {
   const page = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   /// 只按登录的人读：userId 就是 session.user.id

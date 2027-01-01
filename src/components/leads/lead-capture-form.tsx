@@ -99,8 +99,7 @@ export function LeadCaptureForm({
     setState("idle");
     if (result.reason === "phone_invalid") return setProblem({ key: "phoneInvalid" });
     if (result.reason === "consent_required") return setProblem({ key: "consentRequired" });
-    /// 别的格子都有长度上限，写不出错的来：剩下能不合格的只有邮箱
-    if (result.reason === "invalid") return setProblem({ key: "emailInvalid" });
+    if (result.reason === "email_invalid") return setProblem({ key: "emailInvalid" });
     if (result.reason === "rate_limited") return setProblem({ key: "rateLimited", callInstead: result.fallbackPhone ?? phone });
     setProblem({ key: "genericError", callInstead: phone });
   }
@@ -209,7 +208,7 @@ export function LeadCaptureForm({
         </FormAlert>
       ) : null}
 
-      <Button type="submit" disabled={state === "submitting"} className="w-full">
+      <Button type="submit" busy={state === "submitting"} className="w-full">
         {state === "submitting" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {state === "submitting" ? copy.submitting : copy.submit}
       </Button>

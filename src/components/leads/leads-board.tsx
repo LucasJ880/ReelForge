@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Archive, BadgeCheck, Mail, Phone } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalTime } from "@/components/exchange/local-time";
@@ -51,7 +51,7 @@ const ROW_GRID = "xl:grid-cols-[9.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.
 export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[] }) {
   const growth = getGrowthCopy(locale);
   const copy = growth.leads;
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   /// 待确认归档的那一条；确认框关着时保留上一条的称呼，关闭动画里标题不闪成空
@@ -64,7 +64,7 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
     const result = await sendJson(`/api/leads/${encodeURIComponent(leadId)}`, "PATCH", body);
     setBusyId(null);
     if (!result.ok) setError(result.reason === "conflict" ? copy.conflict : copy.actionFailed);
-    router.refresh();
+    refreshPage();
   }
 
   if (leads.length === 0) {
@@ -180,7 +180,7 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={busy}
+                      busy={busy}
                       className="h-8"
                       onClick={() => void patch(lead.id, { verified: !lead.verifiedAt })}
                     >

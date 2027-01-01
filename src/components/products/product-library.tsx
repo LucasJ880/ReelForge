@@ -348,6 +348,9 @@ function ProductEditor({
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  /// 商家最后在填的那一格：问完「要不要关掉」，光标回到这里
+  const lastField = useRef<HTMLElement | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploads = useRef<AbortController | null>(null);
 
@@ -416,15 +419,35 @@ function ProductEditor({
   }
 
   const busy = saving || uploading !== null;
+  const photoIds = (list: readonly ProductProfileImage[]) => list.map((image) => image.assetId).join();
+  const unsaved =
+    uploading !== null
+    || name !== (product?.name ?? "")
+    || points !== (product?.sellingPoints ?? "")
+    || size !== (product?.size ?? "")
+    || photoIds(images) !== photoIds(product?.images ?? []);
+
+  /// 手机上手指蹭到窗口外面就会关：填过东西的先问一句，不当场丢掉
+  function close() {
+    if (unsaved) setLeaving(true);
+    else onClose();
+  }
 
   return (
     <Dialog
       open
       onOpenChange={(next) => {
-        if (!next && !saving) onClose();
+        if (!next && !saving) close();
       }}
     >
-      <DialogContent className="max-h-[min(90dvh,46rem)] overflow-y-auto sm:max-w-lg" data-testid="product-editor">
+      <DialogContent
+        className="max-h-[min(90dvh,46rem)] overflow-y-auto sm:max-w-lg"
+        data-testid="product-editor"
+        onFocus={(event) => {
+          /// 叠在上面的确认框里的焦点也会冒到这里：不是这个窗口里的不记
+          if (!leaving && event.currentTarget.contains(event.target)) lastField.current = event.target;
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="leading-snug">{product ? copy.dialogEdit : copy.dialogNew}</DialogTitle>
           <DialogDescription>{copy.dialogHint}</DialogDescription>
@@ -515,7 +538,8 @@ function ProductEditor({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={busy || images.length >= PRODUCT_IMAGES_MAX}
+                disabled={images.length >= PRODUCT_IMAGES_MAX}
+                busy={busy}
                 onClick={() => fileInput.current?.click()}
               >
                 {uploading ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <ImagePlus aria-hidden />}
@@ -538,14 +562,27 @@ function ProductEditor({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+          <Button type="button" variant="outline" disabled={saving} onClick={close}>
             {copy.cancel}
           </Button>
-          <Button type="button" disabled={busy} onClick={() => void save()} data-testid="product-save">
+          <Button type="button" busy={busy} onClick={() => void save()} data-testid="product-save">
             {saving ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
             {saving ? copy.saving : copy.save}
           </Button>
         </DialogFooter>
+
+        <ConfirmDialog
+          open={leaving}
+          onOpenChange={setLeaving}
+          testId="product-unsaved"
+          title={copy.leaveTitle}
+          description={copy.leaveHint}
+          confirmLabel={copy.leaveConfirm}
+          cancelLabel={copy.leaveKeep}
+          tone="danger"
+          returnFocus={() => lastField.current}
+          onConfirm={onClose}
+        />
       </DialogContent>
     </Dialog>
   );

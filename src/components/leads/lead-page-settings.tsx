@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ExternalLink, Loader2 } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,7 +45,7 @@ export function LeadPageSettings({
 }) {
   const growth = getGrowthCopy(locale);
   const copy = growth.leads;
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [form, setForm] = useState({ ...display, services: display.services.join("\n") });
   const [busy, setBusy] = useState(false);
   const [requesting, setRequesting] = useState(false);
@@ -77,7 +77,7 @@ export function LeadPageSettings({
       return setNotice({ tone: "error", text: result.reason === "phone_invalid" ? growth.leadForm.phoneInvalid : copy.actionFailed });
     }
     setNotice({ tone: "info", text: copy.pageSaved });
-    router.refresh();
+    refreshPage();
   }
 
   async function requestActivation() {
@@ -86,7 +86,7 @@ export function LeadPageSettings({
     const result = await sendJson("/api/leads/page/activation-request", "POST", {});
     setRequesting(false);
     if (!result.ok) return setNotice({ tone: "error", text: copy.actionFailed });
-    router.refresh();
+    refreshPage();
   }
 
   return (
@@ -123,7 +123,7 @@ export function LeadPageSettings({
         {enabled ? null : requestedAt ? (
           <span className="text-meta text-foreground">{copy.pageRequested}</span>
         ) : (
-          <Button type="button" variant="outline" disabled={requesting} onClick={() => void requestActivation()}>
+          <Button type="button" variant="outline" busy={requesting} onClick={() => void requestActivation()}>
             {requesting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
             {requesting ? copy.pageRequesting : copy.pageRequest}
           </Button>
@@ -164,7 +164,7 @@ export function LeadPageSettings({
           </Field>
         </div>
         {notice ? <FormAlert tone={notice.tone}>{notice.text}</FormAlert> : null}
-        <Button type="submit" variant="outline" disabled={busy}>
+        <Button type="submit" variant="outline" busy={busy}>
           {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           {busy ? copy.saving : copy.pageSave}
         </Button>

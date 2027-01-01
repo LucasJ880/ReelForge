@@ -8,12 +8,15 @@ export function Field({
   id,
   label,
   hint,
+  problem,
   children,
   className,
 }: {
   id: string;
   label: React.ReactNode;
   hint?: React.ReactNode;
+  /** 这一栏哪里不对；控件上配 `aria-describedby={`${id}-problem`}` */
+  problem?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -24,6 +27,7 @@ export function Field({
       </label>
       {children}
       {hint ? <p className="text-meta text-muted-foreground">{hint}</p> : null}
+      {problem ? <p id={`${id}-problem`} role="alert" className="text-pretty text-meta text-danger">{problem}</p> : null}
     </div>
   );
 }

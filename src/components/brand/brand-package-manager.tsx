@@ -11,6 +11,7 @@ import { uploadFilesToAssets } from "@/components/personal/upload-assets";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { reveal } from "@/components/ui/reveal";
 import { Textarea } from "@/components/ui/textarea";
 import type { WorkspaceBrandPackageView } from "@/lib/services/workspace-brand-package-service";
 import type { Locale } from "@/i18n/config";
@@ -48,10 +49,13 @@ interface BrandPackageCopy {
   uploadFailed: string;
   save: string;
   cancel: string;
-  required: string;
+  problems: Record<DraftProblem, string>;
   saved: string;
   failed: string;
 }
+
+/** 存不了的原因，各对应表单里的一栏 */
+type DraftProblem = "brandName" | "contactLines" | "logo";
 
 const COPY: Record<Locale, BrandPackageCopy> = {
   "en-US": {
@@ -65,11 +69,11 @@ const COPY: Record<Locale, BrandPackageCopy> = {
     default: "Default",
     empty: "No brand package yet. Save your first one, and your videos can carry your logo and your name.",
     formLabel: "Brand package details",
-    packageName: "Package name",
+    packageName: "Package name (optional)",
     brandName: "Brand name",
     slogan: "Slogan",
     cta: "What to do next",
-    contactLines: "Contact details (one per line)",
+    contactLines: "Contact details (one per line, up to 3)",
     website: "Website",
     logo: "Logo",
     closingImage: "Closing image (optional)",
@@ -90,7 +94,11 @@ const COPY: Record<Locale, BrandPackageCopy> = {
     uploadFailed: "The image didn't upload. Try again.",
     save: "Save brand package",
     cancel: "Cancel",
-    required: "Add a package name, a brand name and a logo first.",
+    problems: {
+      brandName: "Enter your brand name.",
+      contactLines: "There is room for 3 lines. Remove the extra ones.",
+      logo: "Upload your logo.",
+    },
     saved: "Brand package saved.",
     failed: "That didn't save. Try again.",
   },
@@ -105,11 +113,11 @@ const COPY: Record<Locale, BrandPackageCopy> = {
     default: "Par défaut",
     empty: "Aucune trousse de marque pour l'instant. Enregistrez-en une, et vos vidéos pourront afficher votre logo et votre nom.",
     formLabel: "Contenu de la trousse de marque",
-    packageName: "Nom de la trousse",
+    packageName: "Nom de la trousse (facultatif)",
     brandName: "Nom de la marque",
     slogan: "Slogan",
     cta: "Phrase de fin",
-    contactLines: "Coordonnées (une par ligne)",
+    contactLines: "Coordonnées (une par ligne, 3 au maximum)",
     website: "Site Web",
     logo: "Logo",
     closingImage: "Image de fin (facultatif)",
@@ -130,7 +138,11 @@ const COPY: Record<Locale, BrandPackageCopy> = {
     uploadFailed: "L'image n'a pas été téléversée. Réessayez.",
     save: "Enregistrer la trousse",
     cancel: "Annuler",
-    required: "Ajoutez d'abord un nom de trousse, un nom de marque et un logo.",
+    problems: {
+      brandName: "Entrez le nom de votre marque.",
+      contactLines: "Il y a de la place pour 3\u00a0lignes. Retirez celles de trop.",
+      logo: "Téléversez votre logo.",
+    },
     saved: "Votre trousse de marque est enregistrée.",
     failed: "L'enregistrement n'a pas fonctionné. Réessayez.",
   },
@@ -145,11 +157,11 @@ const COPY: Record<Locale, BrandPackageCopy> = {
     default: "默认",
     empty: "还没有品牌包。先存一个，做视频时就能带上你的 Logo 和品牌名。",
     formLabel: "品牌包内容",
-    packageName: "品牌包名称",
+    packageName: "品牌包名称（可不填）",
     brandName: "品牌名称",
     slogan: "品牌口号",
     cta: "行动指引",
-    contactLines: "联系方式（每行一项）",
+    contactLines: "联系方式（每行一项，最多 3 行）",
     website: "网站",
     logo: "Logo",
     closingImage: "尾卡（可选）",
@@ -170,7 +182,11 @@ const COPY: Record<Locale, BrandPackageCopy> = {
     uploadFailed: "图片没传上去，请再试一次。",
     save: "保存品牌包",
     cancel: "取消",
-    required: "请填写品牌包名称、品牌名称并上传 Logo。",
+    problems: {
+      brandName: "请填写品牌名称。",
+      contactLines: "最多放 3 行，请删掉多出来的。",
+      logo: "请上传 Logo。",
+    },
     saved: "品牌包已保存。",
     failed: "品牌包保存失败。",
   },
@@ -189,6 +205,28 @@ type Draft = {
   endCardAssetId: string;
   endCardUrl: string;
   isDefault: boolean;
+};
+
+const CONTACT_LINES_MAX = 3;
+
+function contactLinesOf(draft: Pick<Draft, "contactLines">): string[] {
+  return draft.contactLines.split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+/** 现在还存不了的几栏，照表单从上到下的顺序。 */
+export function draftProblems(draft: Pick<Draft, "brandName" | "contactLines" | "logoAssetId">): DraftProblem[] {
+  const problems: Array<DraftProblem | false> = [
+    !draft.brandName.trim() && "brandName",
+    contactLinesOf(draft).length > CONTACT_LINES_MAX && "contactLines",
+    !draft.logoAssetId && "logo",
+  ];
+  return problems.filter((problem) => problem !== false);
+}
+
+const FIELD_ID: Record<DraftProblem, string> = {
+  brandName: "brand-package-brand-name",
+  contactLines: "brand-package-contact-lines",
+  logo: "brand-package-logo",
 };
 
 const EMPTY_DRAFT: Draft = {
@@ -260,6 +298,8 @@ export function BrandPackageManager({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<"logo" | "end-card" | "save" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  /// 点过一次「保存」之后，才在各栏下面写缺什么；填上了就自己消失
+  const [checked, setChecked] = useState(false);
   const channel = useContext(BrandPackageDraftContext);
   const formRef = useRef<HTMLElement | null>(null);
   const handledRequest = useRef(channel?.newRequest ?? 0);
@@ -273,6 +313,7 @@ export function BrandPackageManager({
     if (newRequest === handledRequest.current) return;
     handledRequest.current = newRequest;
     setMessage(null);
+    setChecked(false);
     setDraft({ ...EMPTY_DRAFT });
   }, [newRequest]);
 
@@ -284,6 +325,7 @@ export function BrandPackageManager({
 
   function startNew() {
     setMessage(null);
+    setChecked(false);
     setDraft({ ...EMPTY_DRAFT });
   }
   const globalPackages = useMemo(
@@ -298,6 +340,7 @@ export function BrandPackageManager({
   function editPackage(item: WorkspaceBrandPackageView) {
     if (!item.canEdit) return;
     setMessage(null);
+    setChecked(false);
     setDraft({
       id: item.id,
       name: item.name,
@@ -360,8 +403,12 @@ export function BrandPackageManager({
   }
 
   async function save() {
-    if (!draft?.name.trim() || !draft.brandName.trim() || !draft.logoAssetId) {
-      setMessage(copy.required);
+    if (!draft) return;
+    setChecked(true);
+    const [first] = draftProblems(draft);
+    if (first) {
+      setMessage(null);
+      reveal(FIELD_ID[first], { focus: true, block: "center" });
       return;
     }
     setBusy("save");
@@ -372,15 +419,12 @@ export function BrandPackageManager({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           id: draft.id,
-          name: draft.name.trim(),
+          /// 没给品牌包起名字就用品牌名
+          name: draft.name.trim() || draft.brandName.trim().slice(0, 80),
           brandName: draft.brandName.trim(),
           slogan: draft.slogan.trim() || null,
           cta: draft.cta.trim() || null,
-          contactLines: draft.contactLines
-            .split("\n")
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .slice(0, 3),
+          contactLines: contactLinesOf(draft),
           website: draft.website.trim() || null,
           logoAssetId: draft.logoAssetId,
           endCardAssetId: draft.endCardAssetId || null,
@@ -405,6 +449,18 @@ export function BrandPackageManager({
       setBusy(null);
     }
   }
+
+  /// 品牌名、联系方式、Logo 这三栏：缺什么就写在那一栏下面
+  const problems = checked && draft ? draftProblems(draft) : [];
+  const problemField = (field: DraftProblem) => ({
+    id: FIELD_ID[field],
+    "aria-invalid": problems.includes(field),
+    "aria-describedby": problems.includes(field) ? `${FIELD_ID[field]}-problem` : undefined,
+  });
+  const problemNote = (field: DraftProblem) =>
+    problems.includes(field) ? (
+      <span id={`${FIELD_ID[field]}-problem`} role="alert" className="block text-pretty text-meta text-danger">{copy.problems[field]}</span>
+    ) : null;
 
   return (
     <div className="min-w-0 space-y-10">
@@ -433,22 +489,24 @@ export function BrandPackageManager({
           <div className="min-w-0 flex-1">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label={copy.packageName}>
-              <Input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+              <Input value={draft.name} maxLength={80} placeholder={draft.brandName} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </Field>
             <Field label={copy.brandName}>
-              <Input value={draft.brandName} onChange={(event) => setDraft({ ...draft, brandName: event.target.value })} />
+              <Input {...problemField("brandName")} value={draft.brandName} maxLength={120} onChange={(event) => setDraft({ ...draft, brandName: event.target.value })} />
+              {problemNote("brandName")}
             </Field>
             <Field label={copy.slogan}>
-              <Input value={draft.slogan} onChange={(event) => setDraft({ ...draft, slogan: event.target.value })} />
+              <Input value={draft.slogan} maxLength={160} onChange={(event) => setDraft({ ...draft, slogan: event.target.value })} />
             </Field>
             <Field label={copy.cta}>
-              <Input value={draft.cta} onChange={(event) => setDraft({ ...draft, cta: event.target.value })} />
+              <Input value={draft.cta} maxLength={160} onChange={(event) => setDraft({ ...draft, cta: event.target.value })} />
             </Field>
             <Field label={copy.contactLines}>
-              <Textarea rows={3} value={draft.contactLines} onChange={(event) => setDraft({ ...draft, contactLines: event.target.value })} />
+              <Textarea {...problemField("contactLines")} rows={3} value={draft.contactLines} onChange={(event) => setDraft({ ...draft, contactLines: event.target.value })} />
+              {problemNote("contactLines")}
             </Field>
             <Field label={copy.website}>
-              <Input value={draft.website} onChange={(event) => setDraft({ ...draft, website: event.target.value })} />
+              <Input value={draft.website} maxLength={160} onChange={(event) => setDraft({ ...draft, website: event.target.value })} />
             </Field>
           </div>
 
@@ -460,6 +518,8 @@ export function BrandPackageManager({
               busy={busy === "logo"}
               uploadLabel={copy.upload}
               onFile={(file) => void uploadOwnedAsset(file, "logo")}
+              input={problemField("logo")}
+              problem={problemNote("logo")}
             >
               {logoProjectId ? (
                 <LogoGeneratorDialog
@@ -496,7 +556,7 @@ export function BrandPackageManager({
           {message ? <p role="status" className="mt-4 text-meta text-muted-foreground">{message}</p> : null}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setDraft(null)} disabled={busy !== null}>{copy.cancel}</Button>
-            <Button type="button" onClick={() => void save()} disabled={busy !== null}>
+            <Button type="button" onClick={() => void save()} busy={busy !== null}>
               {busy === "save" ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
               {copy.save}
             </Button>
@@ -619,6 +679,8 @@ function AssetPicker({
   busy,
   uploadLabel,
   onFile,
+  input,
+  problem = null,
   children,
 }: {
   label: string;
@@ -628,6 +690,10 @@ function AssetPicker({
   busy: boolean;
   uploadLabel: string;
   onFile: (file: File) => void;
+  /** 选文件那个输入框上的 id、错误态 */
+  input?: React.ComponentProps<"input">;
+  /** 缺这张图时写在下面的那句 */
+  problem?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
@@ -638,12 +704,14 @@ function AssetPicker({
           {url ? <Image src={url} alt="" fill unoptimized className="object-contain p-1.5" /> : null}
         </div>
         <div className="min-w-0 space-y-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-(--radius-md) border border-border bg-card px-3 py-2 text-meta font-medium">
+          {/* 真正的选文件框藏在里面：键盘走到它时，焦点环画在看得见的这颗按钮上 */}
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-(--radius-md) border border-border bg-card px-3 py-2 text-meta font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
             {uploadLabel}
-            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) onFile(file); event.currentTarget.value = ""; }} />
+            <input {...input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) onFile(file); event.currentTarget.value = ""; }} />
           </label>
           {children}
+          {problem}
         </div>
       </div>
     </div>

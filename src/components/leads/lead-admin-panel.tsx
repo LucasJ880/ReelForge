@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +31,7 @@ type ListedWorkspace = AdminWorkspaceRow & { requestedOn: string | null };
 export function LeadAdminPanel({ locale, active }: { locale: Locale; active: ListedWorkspace[] }) {
   const copy = getGrowthCopy(locale).admin;
   const leads = getGrowthCopy(locale).leads;
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [email, setEmail] = useState("");
   const [target, setTarget] = useState<AdminWorkspaceRow | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -99,7 +99,7 @@ export function LeadAdminPanel({ locale, active }: { locale: Locale; active: Lis
       return setNotice({ tone: "error", text });
     }
     setNotice({ tone: "info", text: copy.saved });
-    router.refresh();
+    refreshPage();
   }
 
   return (

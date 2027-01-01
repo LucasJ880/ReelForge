@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ImagePlus, Loader2 } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,13 +56,13 @@ export function OnboardingExit({ mode, locale, solid = false }: { mode: "skip" |
   }
   if (mode === "skip") {
     return (
-      <Button variant="ghost" onClick={() => void exit()} disabled={busy}>
+      <Button variant="ghost" onClick={() => void exit()} busy={busy}>
         {busy ? copy.finishing : copy.skip}
       </Button>
     );
   }
   return (
-    <Button variant={solid ? "default" : "outline"} size="lg" onClick={() => void exit()} disabled={busy}>
+    <Button variant={solid ? "default" : "outline"} size="lg" onClick={() => void exit()} busy={busy}>
       {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
       {busy ? copy.finishing : copy.finish}
       {busy ? null : <ArrowRight aria-hidden />}
@@ -72,10 +73,10 @@ export function OnboardingExit({ mode, locale, solid = false }: { mode: "skip" |
 /**
  * 上手步骤按 ONBOARDING_STEP_ORDER（现在是：生意 → 第一条视频；品牌、询盘页两步的组件保留未展示）。
  * 默认展开第一个没做完的一步；它的主按钮是这一页唯一的实心钮（都做完了，实心钮交给「完成上手」）。
- * 保存后 router.refresh()：行情头读数与每一步的状态都从服务端真实数据重读。
+ * 保存后重读这一页：行情头读数与每一步的状态都从服务端真实数据重读。
  */
 export function WelcomeSteps({ state, locale }: { state: OnboardingState; locale: Locale }) {
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const copy = getOnboardingCopy(locale);
   const active = firstOpenStep(state.steps);
   const [open, setOpen] = useState<StepKey | null>(active);
@@ -83,7 +84,7 @@ export function WelcomeSteps({ state, locale }: { state: OnboardingState; locale
   function advance(from: StepKey) {
     const next = STEP_ORDER.slice(STEP_ORDER.indexOf(from) + 1).find((key) => state.steps[key] !== "done") ?? null;
     setOpen(next);
-    router.refresh();
+    refreshPage();
   }
 
   const industryLabel = state.profile.industry ? copy.industries[state.profile.industry] : null;
@@ -232,7 +233,7 @@ function BusinessStep({
         </Field>
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <Button type="submit" variant={primary ? "default" : "outline"} disabled={busy}>
+      <Button type="submit" variant={primary ? "default" : "outline"} busy={busy}>
         {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {t.save}
       </Button>
@@ -349,7 +350,7 @@ function BrandStep({
           </Field>
         </div>
         {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-        <Button type="submit" variant={primary ? "default" : "outline"} disabled={busy !== null}>
+        <Button type="submit" variant={primary ? "default" : "outline"} busy={busy !== null}>
           {busy === "save" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           {t.save}
         </Button>
@@ -498,7 +499,7 @@ function LeadPageStep({
           {state.leadPage.enabled || state.leadPage.requestedAt ? (
             <span className="text-body">{state.leadPage.enabled ? t.live : t.requested}</span>
           ) : (
-            <Button variant={primary ? "default" : "outline"} disabled={busy} onClick={() => void request()}>
+            <Button variant={primary ? "default" : "outline"} busy={busy} onClick={() => void request()}>
               {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {busy ? t.requesting : t.request}
             </Button>

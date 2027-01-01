@@ -15,7 +15,10 @@ export const HONEYPOT_FIELD = "faxNumber";
 export type PublicReason =
   | "contact_required"
   | "consent_required"
+  | "email_invalid"
   | "phone_invalid"
+  | "whatsapp_invalid"
+  | "wechat_invalid"
   | "invalid"
   | "rate_limited"
   | "not_found"

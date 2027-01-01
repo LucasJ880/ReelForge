@@ -200,6 +200,9 @@ test("公开询盘输入：必须同意且版本对；电话要像电话；非�
   const badPhone = publicLeadInputSchema.safeParse({ ...validPublicLead, phone: "call me" });
   assert.equal(badPhone.success, false);
   if (!badPhone.success) assert.equal(publicValidationReason(badPhone.error), "phone_invalid");
+  const badEmail = publicLeadInputSchema.safeParse({ ...validPublicLead, email: "pat@" });
+  assert.equal(badEmail.success, false);
+  if (!badEmail.success) assert.equal(publicValidationReason(badEmail.error), "email_invalid");
   /// 2027-01：带分机的公司电话改成收（以前「ext. 12」会被退回），三种语言的写法都认
   for (const phone of [
     "(416) 555-0199",
@@ -244,7 +247,12 @@ test("试点申请输入：至少一种联系方式（只留微信也行），�
   if (!none.success) assert.equal(publicValidationReason(none.error), "contact_required");
   assert.equal(pilotApplicationInputSchema.safeParse({ ...base, wechat: "sunny_shutter" }).success, true);
   assert.equal(pilotApplicationInputSchema.safeParse({ ...base, email: "Owner@Example.com" }).success, true);
-  assert.equal(pilotApplicationInputSchema.safeParse({ ...base, email: "not-an-email" }).success, false);
+  /// 哪一栏不对就说哪一栏：表单把话写在那一栏下面、把光标送过去
+  for (const [field, value] of [["email", "not-an-email"], ["phone", "later"], ["whatsapp", "same"], ["wechat", "微信同号"]] as const) {
+    const wrong = pilotApplicationInputSchema.safeParse({ ...base, [field]: value });
+    assert.equal(wrong.success, false, field);
+    if (!wrong.success) assert.equal(publicValidationReason(wrong.error), `${field}_invalid`);
+  }
   assert.equal(pilotApplicationInputSchema.safeParse({ email: "a@b.co" }).success, false, "consent is mandatory");
 });
 

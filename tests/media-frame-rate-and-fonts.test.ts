@@ -2,7 +2,8 @@
  * 4.5 拼接保留源帧率 + 4.2 中文字体 / fontconfig 的纯逻辑回归。
  */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -120,4 +121,30 @@ test("[media-fonts] 生成的 fonts.conf 带上粗体的目录：字幕、落款
   const conf = readFileSync(ensureMediaFonts().fontconfigFile!, "utf8");
   const dirs = [...conf.matchAll(/<dir>([^<]+)<\/dir>/g)].map(([, dir]) => dir);
   assert.ok(dirs.some((dir) => existsSync(path.join(dir, "NotoSansSC_700Bold.ttf"))), conf);
+});
+
+test("[media-fonts] 同一台机器上两份代码各用各的字体配置，后写的盖不掉先写的（字幕忽粗忽细的来历）", (t) => {
+  if (!useBundledCjkFont(t)) return t.skip("bundled CJK font package not installed");
+  const previous = process.env.FONTCONFIG_FILE;
+  const elsewhere = mkdtempSync(path.join(os.tmpdir(), "other-checkout-"));
+  t.after(() => {
+    if (previous === undefined) delete process.env.FONTCONFIG_FILE;
+    else process.env.FONTCONFIG_FILE = previous;
+    rmSync(elsewhere, { recursive: true, force: true });
+  });
+  const setup = (fontFile?: string) => {
+    fontsTest.resetCache();
+    delete process.env.FONTCONFIG_FILE;
+    if (fontFile) process.env.MEDIA_CJK_FONT_FILE = fontFile;
+    return ensureMediaFonts().fontconfigFile!;
+  };
+  const ours = setup();
+  const written = readFileSync(ours, "utf8");
+  const otherFont = path.join(elsewhere, "NotoSansSC_400Regular.ttf");
+  writeFileSync(otherFont, "");
+  const theirs = setup(otherFont);
+
+  assert.notEqual(theirs, ours);
+  assert.ok(readFileSync(theirs, "utf8").includes(elsewhere));
+  assert.equal(readFileSync(ours, "utf8"), written);
 });

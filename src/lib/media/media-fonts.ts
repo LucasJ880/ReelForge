@@ -20,7 +20,8 @@
  * 运维已经自己设置 FONTCONFIG_FILE 时尊重它，不覆盖。
  */
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -156,17 +157,18 @@ export function ensureMediaFonts(): MediaFontSetup {
     const root = path.join(os.tmpdir(), "aivora-fontconfig");
     const cacheDir = path.join(root, "cache");
     mkdirSync(cacheDir, { recursive: true });
-    const confPath = path.join(root, "fonts.conf");
-    writeFileSync(
-      confPath,
-      buildFontconfigXml({
-        /// 不存在的目录 fontconfig 自动忽略；/usr/share/fonts 存在时（Docker / GH runner）
-        /// 给拉丁字形多一层兜底。
-        fontDirs: [fontDir, path.join(/*turbopackIgnore: true*/ fontDir, BOLD_FONT_DIR), "/usr/share/fonts"],
-        cacheDir,
-      }),
-      "utf8",
-    );
+    const xml = buildFontconfigXml({
+      /// 不存在的目录 fontconfig 自动忽略；/usr/share/fonts 存在时（Docker / GH runner）
+      /// 给拉丁字形多一层兜底。
+      fontDirs: [fontDir, path.join(/*turbopackIgnore: true*/ fontDir, BOLD_FONT_DIR), "/usr/share/fonts"],
+      cacheDir,
+    });
+    /// 文件名跟着内容走、写好了再换上：以前大家写同一个 fonts.conf，同一台机器上另一份代码（老版本、别的 worktree）
+    /// 一写，正在做的片子就换了字体，字幕忽粗忽细
+    const confPath = path.join(root, `fonts-${createHash("sha256").update(xml).digest("hex").slice(0, 12)}.conf`);
+    const draft = `${confPath}.${process.pid}`;
+    writeFileSync(draft, xml, "utf8");
+    renameSync(draft, confPath);
     process.env.FONTCONFIG_FILE = confPath;
     cachedSetup = {
       fontFile,

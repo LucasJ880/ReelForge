@@ -34,7 +34,7 @@ const DESCRIPTION = "Muslin baby bibs, three in a pack.";
 const filled = (options: Partial<CreateOptions> = {}, prompt = DESCRIPTION) => ({
   initial: { prompt, photos: [PHOTO], options: { ...DEFAULT_CREATE_OPTIONS, ...options } },
 });
-const READINGS = { generating: 1, filled24h: 2, quotaUsed: 1, quotaLimit: 3, successRate7d: 90 };
+const READINGS = { generating: 1, filled24h: 2, quotaUsed: 1, quotaLimit: 3, filmingUsedUp: false, successRate7d: 90 };
 const SOURCE = { id: "order:1", href: "/app/create?retry=1", title: "Bibs", thumbnailUrl: PHOTO.url, imageCount: 1 };
 
 /** 按出现的先后排好，缺一个就报哪一个不在。 */

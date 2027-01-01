@@ -410,7 +410,6 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                   rewrite: copy.redoRewrite,
                   contact: copy.redoContact,
                   inFlightHint: copy.redoInFlightHint,
-                  quotaExceeded: copy.redoQuotaExceeded,
                   submitFailed: copy.redoSubmitFailed,
                 }}
               />

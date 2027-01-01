@@ -107,13 +107,18 @@ test("接线：邮箱只在服务端页面取、以 props 传下去；额度用�
   }
   /// 额度已用完时提交前就给下一步：打开创作页就看得到，不等写完脚本、挑好画面才撞墙
   for (const locale of LOCALES) {
-    const page = (quotaUsed: number) =>
-      renderCreatePage(locale, { readings: { generating: 0, filled24h: 0, quotaUsed, quotaLimit: 3, successRate7d: null } });
+    const page = (quotaUsed: number, filmingUsedUp = false) =>
+      renderCreatePage(locale, { readings: { generating: 0, filled24h: 0, quotaUsed, quotaLimit: 3, filmingUsedUp, successRate7d: null } });
     const usedUp = page(3);
     assert.match(usedUp, /data-testid="quota-exhausted-notice"/);
     assert.match(usedUp, /href="\/\?pilot=1#pilot-apply"/);
     assert.match(usedUp, /href="mailto:hello@example\.com/);
     assert.doesNotMatch(page(2), /data-testid="quota-exhausted-notice"/);
+    /// 重拍把能拍的总量用完了、条数还有剩：也要提前说，说的是总量，不说「条数用完了」
+    const filmingLimit = CUSTOMER_ERROR_COPY[locale].FILMING_LIMIT_REACHED;
+    assert.match(page(2, true), /data-testid="quota-exhausted-notice"/);
+    assert.ok(page(2, true).includes(filmingLimit), locale);
+    assert.ok(!page(3, true).includes(filmingLimit), "两样都用完时说条数，和页面上的数对得上");
   }
   assert.match(actions, /body\?\.code === "QUOTA_EXCEEDED"/);
 });

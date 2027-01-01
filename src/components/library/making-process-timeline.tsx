@@ -68,7 +68,7 @@ const COPY: Record<Locale, {
     steps: {
       brief: "Description and photos",
       storyboard: "Script and opening frame",
-      generation: "Filming",
+      generation: "Footage",
       "post-production": "Captions and final cut",
     },
     summaries: {
@@ -79,9 +79,9 @@ const COPY: Record<Locale, {
       storyboard_generating: "Drawing the opening frame",
       storyboard_waiting: "Waiting for you to pick an opening frame",
       storyboard_not_recorded: "No record for this older video",
-      generation_completed: "All the footage is done",
-      generation_running: "Filming now",
-      generation_failed: "The footage wasn't finished",
+      generation_completed: "All of it is done",
+      generation_running: "Being made now",
+      generation_failed: "It wasn't finished",
       generation_cancelled: "Cancelled",
       generation_pending: "It didn't get this far",
       post_ready: "Captions added, video put together",

@@ -143,6 +143,7 @@ function normalizeDispatchRecoveryAction(
  */
 export const dispatchFailureReasons = [
   "DISPATCH_INTERRUPTED",
+  "FILMING_LIMIT_REACHED",
   "FILM_NOT_ACCEPTED",
   "REQUEST_IN_PROGRESS",
   "SCRIPT_RESTART_NEEDED",

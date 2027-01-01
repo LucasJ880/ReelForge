@@ -148,6 +148,18 @@ test("no videos left: nothing is kept, and the same press goes through once ther
   assert.deepEqual([film.submits.length, films(film), month().amount], [1, 1, 30]);
 });
 
+test("videos left, but re-shoots used up what can be filmed this month: the answer says that, not \"no videos left\"", async (t) => {
+  const film = installDispatch(t);
+  film.store.userUsagePeriod.push(
+    { id: "month-1", userId: "owner-1", periodKey: currentUsagePeriodKey(), resource: "VIDEO_DISPATCH", amount: 2 },
+    { id: "month-2", userId: "owner-1", periodKey: currentUsagePeriodKey(), resource: "SEEDANCE_SEGMENT", amount: 60 },
+  );
+  const refused = await film.press("press-1");
+  assert.deepEqual([refused.status, refused.body.code, refused.body.reason], [429, "QUOTA_EXCEEDED", "FILMING_LIMIT_REACHED"]);
+  assert.equal(film.store.userUsagePeriod[0].amount, 2, "条数没有被扣掉");
+  assert.equal(films(film), 0);
+});
+
 test("the same script sent from two tabs at once: one film, one charge", async (t) => {
   const film = installDispatch(t);
   const answers = await Promise.all([film.press("tab-1"), film.press("tab-2")]);

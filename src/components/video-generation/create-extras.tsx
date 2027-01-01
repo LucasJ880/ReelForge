@@ -150,6 +150,8 @@ export type StudioReadings = {
   /** 本月（UTC）已用视频额度与生效上限（试用 3 条）。 */
   quotaUsed: number;
   quotaLimit: number;
+  /** 能拍的总量先用完了（重拍也算在里面）：条数还有剩也开不了拍。 */
+  filmingUsedUp: boolean;
   /** 0–100；近 7 天没有样本时为 null，界面写「—」。 */
   successRate7d: number | null;
 };

@@ -21,6 +21,8 @@ const zhCN = {
   RATE_LIMITED: "操作太频繁了，请过一会儿再试。",
   SIGN_IN_THROTTLED: "输错太多次了。请过 15 分钟再试，或者用「忘记密码」换个新密码，马上就能登录。",
   QUOTA_EXCEEDED: "这个月的视频条数用完了。",
+  /// 重拍不占条数，但和新片一起算在这个总量里：页面上还写着「2 / 3」时撞到的是它
+  FILMING_LIMIT_REACHED: "这个月能拍的总量用完了（重拍也算在里面），下个月自动恢复。",
   QUOTA_CHECK_UNAVAILABLE: "暂时查不到剩余条数，没有扣额度，请稍后再试。",
   STORAGE_UNAVAILABLE: "文件存储暂时不可用，请稍后再试。",
   SERVICE_UNAVAILABLE: "服务暂时繁忙，没有扣额度，请过几分钟再试。",
@@ -44,7 +46,7 @@ const zhCN = {
   FRAME_REGENERATION_LIMIT:
     "这张已经重画 3 次了，再画多半也不会更好。换张更清楚的商品照片，或者把描述写具体些，再开新的一轮。",
   BILLING_STATE_UNCONFIRMED: "这张没画成，也不能单独重画。请用另一张，或者重新开始一轮；没有扣额度。",
-  SUBMISSION_ACK_UNKNOWN: "这条片有没有开始做，我们还在核对，不会重复扣额度。先不要再提交；急用请联系我们。",
+  SUBMISSION_ACK_UNKNOWN: "视频模型没有回音，不知道这条片有没有开始做，所以没有再交第二次。它在成品库里，几分钟内额度会自动退回。",
   PROVIDER_ERROR: "这条片没做成，额度会退回。请再试一次。",
   PROVIDER_TIMEOUT: "这条片做得太久，我们停掉了，额度会退回。请再试一次。",
   QUALITY_BLOCKED: "描述还差一点内容，补上再提交就行。",
@@ -90,6 +92,7 @@ const enUS: ErrorCopy = {
   SIGN_IN_THROTTLED:
     "Too many tries. Wait 15 minutes, or use “Forgot password?” to set a new password and sign in right away.",
   QUOTA_EXCEEDED: "You've used all your videos for this month.",
+  FILMING_LIMIT_REACHED: "You've reached this month's limit on making videos, remakes included. It resets next month.",
   QUOTA_CHECK_UNAVAILABLE: "We couldn't check how many videos you have left, so nothing was started. Try again shortly.",
   STORAGE_UNAVAILABLE: "File storage is unavailable right now. Try again shortly.",
   SERVICE_UNAVAILABLE: "We're very busy right now. This doesn't count toward your monthly videos. Try again in a few minutes.",
@@ -118,7 +121,7 @@ const enUS: ErrorCopy = {
   BILLING_STATE_UNCONFIRMED:
     "This frame didn't come out and can't be redrawn on its own. Use the other one, or start a new script. It doesn't count toward your monthly videos.",
   SUBMISSION_ACK_UNKNOWN:
-    "We're still checking whether this video was started. It won't count twice toward your monthly videos. Please don't submit it again; contact us if it's urgent.",
+    "The video model didn't answer, so we can't tell whether this video was started, and we haven't sent it a second time. It's in your library. Within a few minutes it stops counting toward your monthly videos.",
   PROVIDER_ERROR: "This video didn't come out. It won't count toward your monthly videos. Please try again.",
   PROVIDER_TIMEOUT: "This video took too long, so we stopped it. It won't count toward your monthly videos. Please try again.",
   QUALITY_BLOCKED: "Your description needs a little more detail. Add it and submit again.",
@@ -142,10 +145,10 @@ const enUS: ErrorCopy = {
   FILE_TOO_LARGE: "That file is too big. Try a smaller version.",
   FILE_TYPE_NOT_SUPPORTED: "We can't use that format. Choose a JPG, PNG or WebP photo.",
   FILE_HEIC:
-    "This is an iPhone HEIC photo, which we can't read. Take a screenshot of it and upload that, or export it as JPG. To shoot JPG from now on: Settings, Camera, Formats, Most Compatible.",
+    "This is an iPhone HEIC photo, which we can't read. Take a screenshot of it and upload that, or export it as JPG. To take JPG photos from now on: Settings, Camera, Formats, Most Compatible.",
   UPLOAD_QUOTA_EXCEEDED: "You've used this month's upload space. You can go on with the photos already here; contact us if you need more.",
   REDO_NOT_AVAILABLE:
-    "This video can't be filmed again, but you can still watch and download it. For a new version, make another one with the same photos.",
+    "This video can't be remade, but you can still watch and download it. For a new version, make another one with the same photos.",
   REDO_NOTE_TOO_LONG: "What you wrote is too long to fit. Shorten it and try again.",
 };
 
@@ -163,6 +166,7 @@ const frCA: ErrorCopy = {
   IDEMPOTENCY_CONFLICT: "Cette demande ne correspond pas à la précédente. Actualisez la page, puis réessayez.",
   RATE_LIMITED: "Ça fait beaucoup de demandes en peu de temps. Attendez un peu, puis réessayez.",
   QUOTA_EXCEEDED: "Vous avez utilisé toutes vos vidéos du mois.",
+  FILMING_LIMIT_REACHED: "Vous avez atteint la limite de création du mois; les vidéos refaites comptent aussi. Elle repart à zéro le mois prochain.",
   QUOTA_CHECK_UNAVAILABLE: "Impossible de vérifier combien de vidéos il vous reste; rien n'a donc été lancé. Réessayez dans un instant.",
   STORAGE_UNAVAILABLE: "Le stockage de fichiers n'est pas disponible pour l'instant. Réessayez dans un moment.",
   SERVICE_UNAVAILABLE: "Le service est très sollicité en ce moment. Ça ne compte pas dans vos vidéos du mois. Réessayez dans quelques minutes.",
@@ -206,7 +210,7 @@ const frCA: ErrorCopy = {
   BILLING_STATE_UNCONFIRMED:
     "Cette image n'a pas pu être créée et ne peut pas être refaite seule. Prenez l'autre, ou commencez un nouveau scénario. Ça ne compte pas dans vos vidéos du mois.",
   SUBMISSION_ACK_UNKNOWN:
-    "Nous vérifions encore si cette vidéo a été lancée. Elle ne comptera pas deux fois dans vos vidéos du mois. Ne l'envoyez pas de nouveau; écrivez-nous si c'est urgent.",
+    "Le modèle vidéo n'a pas répondu. Nous ne savons pas si cette vidéo a été lancée, et nous ne l'avons pas envoyée une deuxième fois. Elle est dans votre bibliothèque; d'ici quelques minutes, elle ne comptera plus dans vos vidéos du mois.",
   PROVIDER_ERROR: "Cette vidéo n'a pas pu être créée. Elle ne comptera pas dans vos vidéos du mois. Réessayez.",
   PROVIDER_TIMEOUT: "Cette vidéo prenait trop de temps; nous avons arrêté cet essai. Elle ne comptera pas dans vos vidéos du mois. Réessayez.",
   QUALITY_BLOCKED: "Il manque quelques détails dans votre description. Ajoutez-les, puis envoyez-la de nouveau.",

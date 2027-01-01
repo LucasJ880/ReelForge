@@ -5,24 +5,25 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { QuotaNextSteps } from "@/components/quota/quota-next-steps";
 import type { Locale } from "@/i18n/config";
+import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import type { CreateNotice } from "@/lib/create/create-notice";
 import { sessionExpiredLoginUrl } from "@/lib/exchange/pulse";
 
-const COPY: Record<Locale, { quotaUsedUp: string; signIn: string; library: string; contact: string }> = {
+const COPY: Record<Locale, { videosUsedUp: string; signIn: string; library: string; contact: string }> = {
   "zh-CN": {
-    quotaUsedUp: "这个月的视频条数用完了。",
+    videosUsedUp: "这个月的视频条数用完了。",
     signIn: "重新登录",
     library: "去成品库看",
     contact: "写信给我们",
   },
   "en-US": {
-    quotaUsedUp: "You have no videos left this month.",
+    videosUsedUp: "You have no videos left this month.",
     signIn: "Sign in again",
     library: "Open your library",
     contact: "Email us",
   },
   "fr-CA": {
-    quotaUsedUp: "Il ne vous reste aucune vidéo ce mois-ci.",
+    videosUsedUp: "Il ne vous reste aucune vidéo ce mois-ci.",
     signIn: "Se reconnecter",
     library: "Ouvrir votre bibliothèque",
     contact: "Nous écrire",
@@ -32,15 +33,16 @@ const COPY: Record<Locale, { quotaUsedUp: string; signIn: string; library: strin
 const LINK_CLASS =
   "-my-2 inline-flex min-h-11 shrink-0 items-center rounded-(--radius-sm) font-medium text-foreground underline underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9";
 
-/** 大按钮旁边的提醒：刚才没成的是什么、能去哪里；本月条数用完时把真实的下一步摆出来。 */
+/** 大按钮旁边的提醒：刚才没成的是什么、能去哪里；这个月不能再开拍时把真实的下一步摆出来。 */
 export function CreateNotices({
   notice,
-  quotaUsedUp,
+  usedUp,
   locale,
   contactEmail,
 }: {
   notice: CreateNotice | null;
-  quotaUsedUp: boolean;
+  /** 这个月先用完的是哪一样：视频条数，还是能拍的总量（重拍也算） */
+  usedUp: "videos" | "filming" | null;
   locale: Locale;
   contactEmail: string | null;
 }) {
@@ -60,9 +62,11 @@ export function CreateNotices({
         </div>
       ) : null}
       {/* 提交前就把真实下一步摆出来，不让人写完脚本、挑好画面才在提交时撞墙（审计 A7） */}
-      {quotaUsedUp && notice?.help !== "plan" ? (
+      {usedUp && notice?.help !== "plan" ? (
         <div className="space-y-2 rounded-(--radius-md) border border-border bg-gold-soft px-3 py-2" data-testid="quota-exhausted-notice">
-          <p className="text-meta font-medium text-gold">{copy.quotaUsedUp}</p>
+          <p className="text-meta font-medium text-gold">
+            {usedUp === "videos" ? copy.videosUsedUp : CUSTOMER_ERROR_COPY[locale].FILMING_LIMIT_REACHED}
+          </p>
           <QuotaNextSteps locale={locale} contactEmail={contactEmail} />
         </div>
       ) : null}

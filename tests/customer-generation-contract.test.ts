@@ -137,6 +137,8 @@ test("Phase 2 contract: quota exhaustion is fail-closed with a customer recovery
   assert.deepEqual(json, {
     ok: false,
     code: "QUOTA_EXCEEDED",
+    /// 用完的是能拍的总量（重拍也算），不是条数：页面上还写着「2 / 3」，不能说成「条数用完了」
+    reason: "FILMING_LIMIT_REACHED",
     /// 审计 A7：额度用完给真实下一步（试点 / 联系邮箱），不再只写「下月再试」
     error: userMessageForQuota("SEEDANCE_SEGMENT"),
     resource: "VIDEO_GENERATION",

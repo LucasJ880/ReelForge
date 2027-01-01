@@ -19,6 +19,8 @@ export function quotaErrorResponse(err: unknown): NextResponse | null {
           retryable: false,
           action: "view_usage",
         }),
+        /// 条数还有剩、能拍的总量先用完了（重拍也算进总量）：说成「条数用完了」会和页面上的「2 / 3」对不上
+        ...(err.resource === "SEEDANCE_SEGMENT" ? { reason: "FILMING_LIMIT_REACHED" } : {}),
         resource: customerResource,
         used: err.used,
         limit: err.limit,

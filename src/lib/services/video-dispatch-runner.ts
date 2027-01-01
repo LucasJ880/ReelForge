@@ -741,6 +741,7 @@ export async function executeVideoDispatch({
     if (quotaRes) {
       const quotaBody = (await quotaRes.clone().json()) as {
         code?: unknown;
+        reason?: unknown;
         error?: unknown;
         resource?: unknown;
         used?: unknown;
@@ -769,6 +770,7 @@ export async function executeVideoDispatch({
                 : "当前视频生成额度已用尽。",
             retryable: false,
             action: "view_usage",
+            reason: dispatchFailureReason(quotaBody.reason),
             ...metadata,
           }),
           quotaRes.status,

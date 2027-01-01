@@ -175,6 +175,7 @@ async function loadCreateReadings(userId: string): Promise<StudioReadings> {
     filled24h: activity.filled24h,
     quotaUsed: quota.used,
     quotaLimit: quota.limit,
+    filmingUsedUp: quota.filmingUsedUp,
     successRate7d: activity.successRate7d,
   };
 }

@@ -125,7 +125,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "5. Pick a frame and make the video",
-            body: "On the frame where your product looks right, choose “Use this one”. Read the spoken lines too; “Edit line” lets you change one. Then choose “Use this frame and make the video”, and the whole video is filmed in one go. Most videos take 10 to 15 minutes; a few take over half an hour.",
+            body: "On the frame where your product looks right, choose “Use this one”. Read the spoken lines too; “Edit line” lets you change one. Then choose “Use this frame and make the video”, and the whole video is made in one go. Most videos take 10 to 15 minutes; a few take over half an hour.",
             tip: "You can close the page. It tells you how you'll hear from us: by email, or the next time you open Aivora.",
           },
           {
@@ -238,7 +238,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Come back to it later",
-            body: "You don't have to make the video today. Choose “Start another video”, and this script waits in your library under “Not filmed yet”. Finished opening frames are kept for 14 days. If you leave before you have a script, this device remembers your photos, text and settings for 14 days.",
+            body: "You don't have to make the video today. Choose “Start another video”, and this script waits in your library under “Not made yet”. Finished opening frames are kept for 14 days. If you leave before you have a script, this device remembers your photos, text and settings for 14 days.",
           },
         ],
         cta: "Create a video",
@@ -393,7 +393,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "片尾落款",
             steps: [
-              "创作时在「更多设置」里打开「片尾落款」；已经做好的片，在成片详情的「换字幕 / 片尾落款」里加",
+              "创作时在「更多设置」里打开「片尾落款」；已经做好的片，在成片详情的「换字幕 / Logo / 片尾落款」里加",
               "填品牌名；还可以加一句行动指引（比如「主页看更多」），在品牌名上方带上 Logo",
               "已经做好的片再点「更新成片」，一般不到一分钟",
             ],
@@ -422,7 +422,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "End card",
             steps: [
-              "When you create a video, turn on “End card” under “More options”. For a finished video, open it and go to “Change captions or end card”",
+              "When you create a video, turn on “End card” under “More options”. For a finished video, open it and go to “Change captions, logo or end card”",
               "Enter your brand name. You can also add a short line, such as “See more on our profile”, and show your logo above the name",
               "On a finished video, choose “Update the video”. It usually takes under a minute",
             ],
@@ -451,7 +451,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "La carte de fin",
             steps: [
-              "Au moment de créer une vidéo, activez «\u00a0Carte de fin\u00a0» dans «\u00a0Plus d'options\u00a0». Si la vidéo est déjà terminée, ouvrez-la et allez à «\u00a0Changer les sous-titres ou la carte de fin\u00a0»",
+              "Au moment de créer une vidéo, activez «\u00a0Carte de fin\u00a0» dans «\u00a0Plus d'options\u00a0». Si la vidéo est déjà terminée, ouvrez-la et allez à «\u00a0Changer les sous-titres, le logo ou la carte de fin\u00a0»",
               "Entrez le nom de votre marque. Vous pouvez aussi ajouter une courte phrase, comme «\u00a0Voyez-en plus sur notre profil\u00a0», et afficher votre logo au-dessus du nom",
               "Si la vidéo est déjà terminée, choisissez «\u00a0Mettre la vidéo à jour\u00a0». Ça prend habituellement moins d'une minute",
             ],
@@ -486,8 +486,8 @@ const ARTICLES: readonly ArticleSource[] = [
             body: "「发布这条片」里有写好的文案和话题，只用片里说的话和你填过的名字，复制后可以再改；下面写着各个平台的 AI 标识在哪里打开。",
           },
           {
-            heading: "换字幕或片尾落款",
-            body: "「换字幕 / 片尾落款」里可以开关字幕、换样式和位置，加上或去掉右上角 Logo 和片尾落款，再点「更新成片」，一般不到一分钟。只重新合成、不重新拍，不扣额度；没成功会自动回到旧成片。配音和配乐是随片子一起拍出来的，这里不能单独换。",
+            heading: "换字幕、Logo 或片尾落款",
+            body: "「换字幕 / Logo / 片尾落款」里可以开关字幕、换样式和位置，加上或去掉右上角 Logo 和片尾落款，再点「更新成片」，一般不到一分钟。只重新合成、不重新拍，不扣额度；没成功会自动回到旧成片。配音和配乐是随片子一起拍出来的，这里不能单独换。",
           },
           {
             heading: "画面不满意：整条重拍",
@@ -507,7 +507,7 @@ const ARTICLES: readonly ArticleSource[] = [
       },
       "en-US": {
         title: "Library: download, post, make changes",
-        summary: "Every video you make is here. Change the captions or the end card, film a video again, or make another one.",
+        summary: "Every video you make is here. Change the captions or the end card, remake a video, or make another one.",
         features: ["Download", "Post", "Captions", "Make another"],
         sections: [
           {
@@ -519,13 +519,13 @@ const ARTICLES: readonly ArticleSource[] = [
             body: "“Post this video” gives you a caption and hashtags ready to copy. They only use what the video says and the names you gave us, so change what you like. Below them, you'll see where to turn on the AI label in each app.",
           },
           {
-            heading: "Change the captions or the end card",
-            body: "Under “Change captions or end card”, turn the captions on or off, change their style and position, and add or remove the corner logo or the end card. Then choose “Update the video”; it usually takes under a minute. Nothing is filmed again, and it doesn't count as another video. The voice and the music are made together with the picture, so they can't be changed here.",
+            heading: "Change the captions, the logo or the end card",
+            body: "Under “Change captions, logo or end card”, turn the captions on or off, change their style and position, and add or remove the corner logo or the end card. Then choose “Update the video”; it usually takes under a minute. The footage stays the same, and it doesn't count as another video. The voice and the music are made together with the picture, so they can't be changed here.",
           },
           {
-            heading: "The picture isn't right: film it again",
-            steps: ["On the video's page, choose “Film it again”", "Say what should change, if you like", "Choose “Start filming”. The whole video is filmed once more from the same script"],
-            tip: "It isn't counted as a new video, though there is a monthly limit on how much we can film. The video you have stays until the new one is ready; if that doesn't work, nothing changes.",
+            heading: "The picture isn't right: remake the video",
+            steps: ["On the video's page, choose “Remake the video”", "Say what should change, if you like", "Choose “Start the remake”. The whole video is made once more from the same script"],
+            tip: "It isn't counted as a new video, though there is a monthly limit on how much we can make. The video you have stays until the new one is ready; if that doesn't work, nothing changes.",
           },
           {
             heading: "Make another one",
@@ -552,8 +552,8 @@ const ARTICLES: readonly ArticleSource[] = [
             body: "«\u00a0Publier cette vidéo\u00a0» vous donne un texte et des mots-clics prêts à copier. Ils reprennent seulement ce que dit la vidéo et les noms que vous nous avez donnés; modifiez-les à votre goût. Plus bas, vous voyez où activer la mention IA dans chaque application.",
           },
           {
-            heading: "Changer les sous-titres ou la carte de fin",
-            body: "Sous «\u00a0Changer les sous-titres ou la carte de fin\u00a0», affichez ou masquez les sous-titres, changez leur style et leur position, ajoutez ou retirez le logo en coin ou la carte de fin. Choisissez ensuite «\u00a0Mettre la vidéo à jour\u00a0»; ça prend habituellement moins d'une minute. Les images ne changent pas, et ça ne compte pas comme une vidéo de plus. La voix et la musique sont créées en même temps que l'image; on ne peut donc pas les changer ici.",
+            heading: "Changer les sous-titres, le logo ou la carte de fin",
+            body: "Sous «\u00a0Changer les sous-titres, le logo ou la carte de fin\u00a0», affichez ou masquez les sous-titres, changez leur style et leur position, ajoutez ou retirez le logo en coin ou la carte de fin. Choisissez ensuite «\u00a0Mettre la vidéo à jour\u00a0»; ça prend habituellement moins d'une minute. Les images ne changent pas, et ça ne compte pas comme une vidéo de plus. La voix et la musique sont créées en même temps que l'image; on ne peut donc pas les changer ici.",
           },
           {
             heading: "L'image ne convient pas\u00a0: refaire la vidéo",
@@ -616,7 +616,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "What counts",
             body: "A video counts once you choose “Use this frame and make the video”. The Create page shows how many you've used, and the count starts over on the 1st of each month. Writing a script, redrawing a frame, and changing the captions or the end card don't count.",
-            tip: "Scripts, and filming a video again, have monthly limits of their own. If you reach one, the page tells you.",
+            tip: "Scripts, and remaking a video, have monthly limits of their own. If you reach one, the page tells you.",
           },
           {
             heading: "While a video is being made",

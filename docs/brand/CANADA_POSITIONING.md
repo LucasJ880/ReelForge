@@ -87,8 +87,8 @@ AI 标签：加拿大没有一条在施行的法律要求所有 AI 广告都标�
 >
 > Hi [name],
 > I came across [shop name] and liked [something true and specific].
-> We make a tool in Canada that turns product photos into 15 or 30 second video ads, in English or French. You see the script and the opening frame before the film is made, and a film that fails costs nothing.
-> If you send me two photos of one product, I'll make one and you can judge it.
+> We make a tool in Canada that turns product photos into 15 or 30 second video ads, in English or French. You see the script and the opening frame before the video is made, and a video that fails costs nothing.
+> If you send me two photos of one product, I'll make a video from them and you can judge it.
 > [your name], Aivora
 > [mailing address] · Reply "no thanks" and I won't write again.
 
@@ -97,7 +97,7 @@ AI 标签：加拿大没有一条在施行的法律要求所有 AI 广告都标�
 > Bonjour [nom],
 > J'ai découvert [nom du commerce] et j'ai aimé [un détail vrai et précis].
 > Nous développons au Canada un outil qui transforme des photos de produits en vidéos publicitaires de 15 ou 30 secondes, en français ou en anglais. Vous voyez le scénario et l'image d'ouverture avant la création, et une vidéo qui échoue ne coûte rien.
-> Envoyez-moi deux photos d'un produit : j'en ferai une et vous jugerez par vous-même.
+> Envoyez-moi deux photos d'un produit : j'en ferai une vidéo, et vous jugerez par vous-même.
 > [votre nom], Aivora
 > [adresse postale] · Répondez « non merci » et je ne vous écrirai plus.
 

@@ -716,9 +716,8 @@ export function StreamlinedVideoStudio({
   );
 
   const usage = readings.quotaLimit > 0 ? { used: readings.quotaUsed, limit: readings.quotaLimit } : null;
-  const notices = (
-    <CreateNotices notice={notice} quotaUsedUp={usage !== null && usage.used >= usage.limit} locale={locale} contactEmail={contactEmail} />
-  );
+  const usedUp = usage !== null && usage.used >= usage.limit ? "videos" : readings.filmingUsedUp ? "filming" : null;
+  const notices = <CreateNotices notice={notice} usedUp={usedUp} locale={locale} contactEmail={contactEmail} />;
   const actionBar = (
     <CreateActionBar
       step={step}

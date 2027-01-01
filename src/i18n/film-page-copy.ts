@@ -73,7 +73,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
       leave: "这页可以关掉。下次打开 Aivora 会告诉你结果，成片在成品库里。",
       follow: {
         progress_unreachable: "暂时查不到视频模型那边的进度。你的片子还在排队，我们每分钟都会再查一次。",
-        failure_unconfirmed: "视频模型报告出了问题。我们正在确认，之后会退回额度，或者重新开始这条片。",
+        failure_unconfirmed: "视频模型报告出了问题，我们正在确认。真做不成，额度会自动退回。",
         restarted: "第一次生成在视频模型那边失败了，我们已自动重新开始，不额外扣额度，通常还需 10–20 分钟。",
       },
       checkProgress: "现在查一次进度",
@@ -138,14 +138,14 @@ const COPY: Record<Locale, FilmPageCopy> = {
       finishing: "Almost there",
       queued: "Your video is in line",
       stepsLabel: "Where it is now",
-      steps: { script: "Script and opening frame", filming: "Filming", finishing: "Captions and final cut" },
+      steps: { script: "Script and opening frame", filming: "Making the footage", finishing: "Captions and final cut" },
       stepDone: "Done",
       leaveWithEmail: "You can close this page. We'll email you when it's ready, or if something goes wrong.",
       leave: "You can close this page. The next time you open Aivora we'll tell you how it went, and the video will be in your library.",
       follow: {
         progress_unreachable: "We can't get an update from the video model right now. Your video is still in line, and we check again every minute.",
         failure_unconfirmed:
-          "The video model reported a problem, and we're confirming it. After that, we either start this video again or stop counting it toward your videos this month.",
+          "The video model reported a problem, and we're confirming it. If this video can't be made, it won't count toward your videos this month.",
         restarted:
           "The first attempt failed on the video model's side. We've started it again for you, and it still counts as one video. This usually takes another 10 to 20 minutes.",
       },
@@ -160,7 +160,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
         photo_missing: "One of your product photos couldn't be read.",
         finishing: "Your footage is done, but the last step (captions and final cut) didn't work.",
         unusable_footage: "The footage came back damaged or incomplete, so this one couldn't be finished.",
-        never_started: "This one stopped before filming started.",
+        never_started: "This one stopped before we started making it.",
         unconfirmed: "We couldn't confirm that the video model received this one, so we haven't sent it a second time.",
       },
       retiredRoute: "This one was made with an older video model we no longer use, so it can't be made again as it was.",
@@ -218,7 +218,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
       follow: {
         progress_unreachable: "Le modèle vidéo ne répond pas pour l'instant. Votre vidéo est toujours dans la file d'attente, et nous vérifions de nouveau chaque minute.",
         failure_unconfirmed:
-          "Le modèle vidéo signale un problème, et nous sommes en train de le confirmer. Ensuite, soit nous relancerons la création, soit cette vidéo ne comptera plus dans vos vidéos du mois.",
+          "Le modèle vidéo signale un problème, et nous sommes en train de le confirmer. Si cette vidéo ne peut pas être créée, elle ne comptera pas dans vos vidéos du mois.",
         restarted:
           "Le premier essai a échoué du côté du modèle vidéo. Nous avons relancé la création pour vous, et ça compte toujours comme une seule vidéo. Il faut habituellement encore de 10 à 20\u00a0minutes.",
       },

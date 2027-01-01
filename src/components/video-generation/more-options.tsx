@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoThumb } from "@/components/brand/logo-thumb";
+import { UnshownText } from "@/components/brand/unshown-text";
 import { AudioCaptionControls } from "@/components/video-generation/audio-caption-controls";
 import { PostTargetField } from "@/components/video-generation/create-choices";
 import { SelectField, TextField, ToggleField, type FieldOption } from "@/components/video-generation/create-fields";
@@ -303,25 +304,31 @@ function SignoffFields({ options, locale, disabled, logoUrl, brandNameMissing, o
       {options.signoffEnabled ? (
         <>
           <div className="grid gap-4 md:grid-cols-2">
-            <TextField
-              id={SIGNOFF_BRAND_ID}
-              label={copy.brandLabel}
-              value={options.signoffBrand}
-              placeholder={copy.brandPlaceholder}
-              disabled={disabled}
-              hint={problem === "brand_missing" ? copy.brandRequired : undefined}
-              error={problem === "brand_too_long" ? copy.brandTooLong : brandNameMissing ? copy.brandRequired : null}
-              onChange={(signoffBrand) => onChange({ signoffBrand })}
-            />
-            <TextField
-              id={SIGNOFF_CTA_ID}
-              label={copy.ctaLabel}
-              value={options.signoffCta}
-              placeholder={copy.ctaPlaceholder}
-              disabled={disabled}
-              error={problem === "cta_too_long" ? copy.ctaTooLong : null}
-              onChange={(signoffCta) => onChange({ signoffCta })}
-            />
+            <div className="min-w-0">
+              <TextField
+                id={SIGNOFF_BRAND_ID}
+                label={copy.brandLabel}
+                value={options.signoffBrand}
+                placeholder={copy.brandPlaceholder}
+                disabled={disabled}
+                hint={problem === "brand_missing" ? copy.brandRequired : undefined}
+                error={problem === "brand_too_long" ? copy.brandTooLong : brandNameMissing ? copy.brandRequired : null}
+                onChange={(signoffBrand) => onChange({ signoffBrand })}
+              />
+              <UnshownText text={options.signoffBrand} locale={locale} />
+            </div>
+            <div className="min-w-0">
+              <TextField
+                id={SIGNOFF_CTA_ID}
+                label={copy.ctaLabel}
+                value={options.signoffCta}
+                placeholder={copy.ctaPlaceholder}
+                disabled={disabled}
+                error={problem === "cta_too_long" ? copy.ctaTooLong : null}
+                onChange={(signoffCta) => onChange({ signoffCta })}
+              />
+              <UnshownText text={options.signoffCta} locale={locale} />
+            </div>
           </div>
           {logoUrl ? (
             <ToggleField

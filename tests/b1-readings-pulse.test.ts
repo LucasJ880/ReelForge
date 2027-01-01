@@ -40,7 +40,7 @@ function stub(t: TestContext, calls: Calls, model: string, method: string, impl:
 const NOW = new Date("2026-10-25T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
-function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; trial?: boolean; used?: number } = {}) {
+function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; trial?: boolean; used?: number; filmed?: number } = {}) {
   const calls: Calls = {};
   stub(t, calls, "workspace", "findUnique", (args) => {
     const select = (args as { select?: Record<string, unknown> }).select ?? {};
@@ -62,7 +62,10 @@ function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; tri
     contentAngle: { round: { deliveryOrder: { id: "order-ready-1", title: "保温杯通勤广告" } } },
   }));
   stub(t, calls, "lead", "count", () => 6);
-  stub(t, calls, "userUsagePeriod", "findMany", () => [{ resource: "VIDEO_DISPATCH", amount: options.used ?? 2 }]);
+  stub(t, calls, "userUsagePeriod", "findMany", () => [
+    { resource: "VIDEO_DISPATCH", amount: options.used ?? 2 },
+    { resource: "SEEDANCE_SEGMENT", amount: options.filmed ?? 2 },
+  ]);
   stub(t, calls, "batchJob", "findMany", () => [{
     id: "batch-abcde",
     productName: null,
@@ -113,13 +116,18 @@ test("需要处理：近 7 天、在「看过了」之后——徽标从 ack 那
 
 test("额度格读真实用量，试用账号的上限是 3 条（不是 PlanEntitlement 的 30）", async (t) => {
   installPulseStubs(t, { trial: true, used: 2 });
-  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial" });
+  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", filmingUsedUp: false });
+});
+
+test("试用两条片重拍了四次：条数还剩一条，能拍的总量先用完了", async (t) => {
+  installPulseStubs(t, { trial: true, used: 2, filmed: 6 });
+  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", filmingUsedUp: true });
 });
 
 test("额度格：入门版按 quota-tiers 的 30 条；用满时上金色", async (t) => {
   installPulseStubs(t, { trial: false, used: 30 });
   const quota = await loadVideoQuota("user-1");
-  assert.deepEqual(quota, { used: 30, limit: 30, plan: "starter" });
+  assert.deepEqual(quota, { used: 30, limit: 30, plan: "starter", filmingUsedUp: false });
   assert.equal(quotaStat(quota.used, quota.limit, "zh-CN").tone, "winner");
   assert.equal(quotaStat(1, 30, "zh-CN").value, "1 / 30");
   assert.equal(quotaStat(1, 30, "zh-CN").tone, "neutral");

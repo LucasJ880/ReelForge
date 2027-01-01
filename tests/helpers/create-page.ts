@@ -77,7 +77,7 @@ export function renderCreatePage(locale: Locale, over: Partial<StudioProps> = {}
     forceOnboarding: false,
     returningUser: false,
     capabilities: capabilities([]),
-    readings: { generating: 0, filled24h: 0, quotaUsed: 1, quotaLimit: 3, successRate7d: null },
+    readings: { generating: 0, filled24h: 0, quotaUsed: 1, quotaLimit: 3, filmingUsedUp: false, successRate7d: null },
     contactEmail: "hello@example.com",
     ...over,
   };

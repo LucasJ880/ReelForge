@@ -183,11 +183,20 @@ function pulsePlan(plan: string): PulsePlan {
   return "starter";
 }
 
-/** 本月视频额度：读 UserUsagePeriod（UTC 自然月），上限按生效档（试用 3 条，不是 PlanEntitlement 的 30）。 */
-export async function loadVideoQuota(userId: string): Promise<ExchangePulse["quota"]> {
-  const summary = await getUsageSummary(userId);
-  const meter = summary.meters.find((item) => item.resource === "VIDEO_DISPATCH");
-  return { used: meter?.used ?? 0, limit: meter?.limit ?? 0, plan: pulsePlan(summary.plan) };
+/**
+ * 本月视频额度：读 UserUsagePeriod（UTC 自然月），上限按生效档（试用 3 条，不是 PlanEntitlement 的 30）。
+ * filmingUsedUp：能拍的总量先用完了（重拍也算在里面）。这时条数还有剩，却一条也开不了拍。
+ */
+export async function loadVideoQuota(userId: string): Promise<ExchangePulse["quota"] & { filmingUsedUp: boolean }> {
+  const { plan, meters } = await getUsageSummary(userId);
+  const videos = meters.find((item) => item.resource === "VIDEO_DISPATCH");
+  const filming = meters.find((item) => item.resource === "SEEDANCE_SEGMENT");
+  return {
+    used: videos?.used ?? 0,
+    limit: videos?.limit ?? 0,
+    plan: pulsePlan(plan),
+    filmingUsedUp: filming !== undefined && filming.remaining < 1,
+  };
 }
 
 /** 「需要处理」条数（与导轨徽标、成品库「需要处理」区同一个 where）。 */

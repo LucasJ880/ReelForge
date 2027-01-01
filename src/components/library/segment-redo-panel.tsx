@@ -54,7 +54,6 @@ export function SegmentRedoPanel({
     rewrite: string;
     contact: string;
     inFlightHint: string;
-    quotaExceeded: string;
     submitFailed: string;
   };
 }) {
@@ -79,13 +78,9 @@ export function SegmentRedoPanel({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      const payload = (await response.json().catch(() => null)) as { code?: string; redo?: { status?: string } } | null;
+      const payload = (await response.json().catch(() => null)) as { redo?: { status?: string } } | null;
       if (!response.ok) {
-        setFeedback({
-          tone: "fault",
-          /// 这里用完的是重拍次数，不是视频条数：不能借「视频条数用完了」那句
-          text: payload?.code === "QUOTA_EXCEEDED" ? copy.quotaExceeded : customerErrorText(payload, locale, copy.submitFailed),
-        });
+        setFeedback({ tone: "fault", text: customerErrorText(payload, locale, copy.submitFailed) });
         return;
       }
       /// 视频模型当场没收：刷新之后这一段自己会写没成的原因，这里就不说「已经开始」

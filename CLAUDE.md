@@ -8,8 +8,8 @@
 
 ## 1. 找代码：先查索引，别扫 repo
 
-约 430 个 src 文件、62 个 API route、29 个 npm scripts（2026-11-17 锁定导演线路之后的实数：src 下 418 个文件 / 415 个 .ts·tsx，
-`src/app/api` 下 59 个 `route.ts`，package.json 29 个 scripts；11-30 机器开拍 / 上传素材加 3 个，现为 62 个；11-16 瘦身前是 608 / 109 / 71）。全 repo grep 是本项目最大的 token 漏斗。
+约 530 个 src 文件、64 个 API route、32 个 npm scripts（2027-01-01 实数：src 下 527 个文件 / 523 个 .ts·tsx，
+`src/app/api` 下 64 个 `route.ts`，package.json 32 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
 
 ```bash
 npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + 阅读顺序
@@ -23,11 +23,11 @@ npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + �
 
 | 位置 | 内容 |
 |---|---|
-| `src/app/(platform)/` | 客户自助面 —— 新定位的主战场 |
+| `src/app/(platform)/` | 客户自助面 —— 新定位的主战场。要登录的页面都放在 `/app` 下面：登录守卫、不让搜索引擎收录都按这个前缀认 |
 | `src/app/page.tsx` · `(public)/` · `(auth)/` | 公开首页「展厅」/ 隐私政策、条款、成片邮件的退订页 / 登录、注册、找回密码。前三页各有固定的语言地址（`/en`、`/fr`、`/zh`，见 `src/i18n/public-address.ts`）|
 | `src/app/l/[slug]` · `src/app/t/[code]` | 商家询盘页（匿名可访问）/ 追踪链接跳转（`route.ts`） |
 | `src/app/api/` | 路由只做鉴权 + 参数校验，业务委托 `src/lib/services/` |
-| `src/lib/services/` | 业务层（40 多个 service），Provider 层封装外部 API |
+| `src/lib/services/` | 业务层（60 多个文件），Provider 层封装外部 API |
 | `src/lib/contracts/` | 对外契约（`customer-api` / `videos-api` / …） |
 | `src/i18n/` | 三种语言的文案与语言规则（`config.ts`、`format.ts`）。页面的文案写在组件旁边的也算；缺译文一律退回英文 |
 
@@ -44,7 +44,7 @@ npm run context:find -- "..."
 npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库是公开的）
 ```
 
-推上去之后 GitHub 的 `CI`（类型、lint、测试分三份、密钥扫描；每个 PR 和 `main`）要绿。它不用任何仓库密钥，也不连数据库。
+推上去之后 GitHub 上的 `types` / `lint` / `tests 1–3` / `secrets` 要绿（`.github/workflows/ci.yml`，每个 PR 和 `main`）。它不用任何仓库密钥，也不连数据库。
 
 ## 4. 铁律（违反会打穿生产，不是风格问题）
 
@@ -87,7 +87,8 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | `VIDEO_EMAIL_NOTIFICATIONS=off` | 未配 = 发信配好就发 | 成片邮件的总闸，别的邮件照常 |
 | `AIVORA_CONTACT_EMAIL` | 未配 = 代码里的缺省邮箱 | 页面、邮件、隐私政策里写的联系邮箱（`src/lib/config/contact.ts`） |
 | `PARTNER_SYNC_TOKEN` | 未配 = 沿用 `CRON_SECRET` | 合作方调 `/api/videos`、`/api/performance` 的专用凭证（至少 16 位）；填了两把都认，对方换好之后再把 `CRON_SECRET` 换掉 |
-| `STORYBOARD_MONTHLY_LIMIT_TRIAL` / `_STARTER` / `_STUDIO`、`TRIAL_OPENING_FRAMES_PER_DAY` | 10 / 90 / 600；120 | 每个账号每月能开几轮脚本和开场画面；所有试用账号一天合起来能画几张（0 = 先停）。这一步不占成片额度，但花供应商的点数（`storyboard-limits.ts`） |
+| `STORYBOARD_MONTHLY_LIMIT_TRIAL` / `_STARTER` / `_STUDIO`、`TRIAL_OPENING_FRAMES_PER_DAY` | 10 / 90 / 600；120 | 每个账号每月能开几轮脚本和开场画面；所有试用账号一天合起来能画几张（0 = 先停；用到四分之三、用完了各告警一次），其中每个账号最多 20 张。这一步不占成片额度，但花供应商的点数（`storyboard-limits.ts`） |
+| `UPLOAD_TICKET_RATE_LIMIT_PER_HOUR` 等每小时上限 | 见 `.env.example` | 每个账号每小时能点几次：要上传票据、AI 帮写描述、品牌封装、重拍、重新合成、抖音发布包 |
 | `STITCH_INPROCESS_MAX_CONCURRENT` | 2 | 同时合成几条：一条约吃 0.7 GB 内存，2 GB 的函数放不下第三条 |
 
 | 功能 | 从哪看起 |
@@ -97,8 +98,11 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | 成片评价（满意 / 不满意 + 原因） | `src/lib/contracts/video-feedback.ts`，表 `VideoFeedback`，`npm run report:feedback` |
 | 换个开头（同一商品换一种开场；单独一项 `openingAngle` 交给写手，不再写进描述。旧描述末尾带着的那句还认得出来，所以表里的句子不能改） | `src/lib/create/hook-angles.ts`，写手那边的要求 `DIRECTOR_OPENING_BRIEFS` |
 | 用同样的素材再做一条 | 成片详情 → `/app/create?retry=<订单 id>` |
-| 片尾落款（品牌名 + 行动指引 + 可选 Logo；代码里叫 signoff） | `src/lib/video-generation/brand-signoff.ts`；存在后期快照的 `signoff` 键；Logo 由 `stitch-composer` 按成片主人取。最后一句台词说完才出现，卡片上来字幕就停 |
+| 片尾落款（品牌名 + 行动指引 + 可选 Logo；代码里叫 signoff） | `src/lib/video-generation/brand-signoff.ts`；存在后期快照的 `signoff` 键；Logo 由 `stitch-composer` 按成片主人取。最后一句台词说完才出现，卡片上来字幕就停。Logo 底板看像素挑：透明底又多半是白的垫深色，别的垫白的（`signoffLogoPlate`，页面上的小方块 `use-logo-plate.ts` 同一条）；片子不到 6 秒不带 |
 | 不满意之后的下一步（按原因指到重拼 / 重做一段 / 再做一条） | `src/lib/library/feedback-next-steps.ts`、`video-feedback-panel.tsx`；详情页锚点 `#captions-music` / `#segment-redo` |
+| 换成另一种官方语言再做一条（英语片给法语、法语片给英语、中文片两种都给；多用一条额度） | `src/lib/library/other-languages.ts` → `/app/create?retry=<订单 id>&lang=<en-CA 或 fr-CA>` |
+| 没开拍的脚本（成品库「还没开拍」那一组，点开接着做） | `src/components/library/unfinished-rounds.tsx` → `/app/create?resume=<故事板 id>` |
+| 抖音发布包、「已登记发布」读数 | 只在中文界面出现；英语、法语打开发布包的地址会回到成片页 |
 | 换个开头再做一条（详情页直达） | 成片详情 → `/app/create?retry=<订单 id>&hook=<开头 id>` |
 | 商品档案（侧栏「商品」：名字、卖点、尺寸、商品图存一次；独立新表 `ProductProfile`，没有外键，归档不删除） | 契约 `src/lib/contracts/product-profile.ts`，服务 `product-profile-service.ts`，页面 `/app/products`，接口 `/api/products`；创作页 `/app/create?product=<id>` |
 | 接着拍这些商品（空白创作页那一行：存好的商品在前，不够四格用最近拍过、还没存的补） | `loadCreateShortcutsOrNone`（`product-profile-service.ts`）、`listRecentCreateSources`（`create-retry-prefill-service.ts`） |
@@ -117,6 +121,8 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | 提交确认未知的对账（余额差判定 + 同键重投，开关见上表；提交前采样余额、超时的行记下当时发出去的套餐与点数；视频提交的确认上限 11-30 起是 90 秒，机器开拍驱动器至少留 150 秒才开始派发；机器任务开着对账时 `failed`+`SUBMISSION_ACK_UNKNOWN` 的回调先压到窗口过了才发） | 编排 `reconcileAckUnknownSubmissions`（`ack-reconcile-service.ts`）、纯规则 `ack-reconcile-policy.ts`、改任务行的几步 `claimAckUnknownForSameKeyResubmit` / `resubmitClaimedAckUnknownJob` / `rejectAckUnknownByBalanceVerdict`（`video-service.ts`，重建请求 `rebuildFirstDispatchSegmentOptions` 与首派共用 `firstDispatchSegmentOptions`）、采样 `provider-balance-sample-service.ts`；排查 `scripts/ops/inspect-machine-task.ts`；日志搜 `[ack-reconcile]`。坑：拿 `providerPlanId` 为空的旧行（11-30 之前失败的）不重投——拼不出同一份请求体 |
 | 只重新合成（换字幕 / BGM / 落款，不扣额度） | `src/lib/video-generation/restitch-patch.ts`、`stitch-service` 的 `prepareRestitch` / `commitRestitch` |
 | 界面语言（英 `en-US`、法 `fr-CA`、中 `zh-CN`；缺译文退英文） | `src/i18n/config.ts`（`LOCALES`、`pickLocale`、`PUBLISHED_LOCALES`）、`format.ts`（复数、引号、日期、列举）。判断语言写 `locale === "zh-CN"`，不写 `locale === "en-US"`：后一种会让法语用户看到中文 |
+| 账号的界面语言（邮件用哪种语言写就看它；一封信只写一种语言，没存过就用英文） | 表 `AccountSetting.locale`，接口 `PUT /api/account/locale`，`account-locale-service.ts`；注册、切语言、登录后第一次打开页面时记下 |
+| 商家询盘页的语言（网址 `?lang=` → 店铺设置 → 访客浏览器） | `src/app/l/[slug]/page.tsx`、`src/i18n/growth-copy.ts`；改了同意那句话要跟着改 `LEAD_CONSENT_VERSION` |
 | 口播语言（和界面语言是两回事：`en-CA` / `fr-CA` / `zh-CN`，写脚本、出片、字幕、发布文案都跟着它走） | `src/lib/video-generation/spoken-language.ts`；普通话的出片提示词锁定不动（`keepsApprovedWording`，`director-plan.ts`，有逐字比对的测试） |
 | 客户看到的报错（服务端只回 `code` / `reason`，页面按自己的语言说话） | `src/i18n/error-copy.ts`、`src/lib/api/customer-error-text.ts`；加一个错误码要三种语言都写 |
 | 创作页：一颗大按钮告诉人下一步；写脚本时能取消；出片前能改台词；关掉页面 14 天内能接着做 | 下一步 `src/lib/create/next-step.ts`；取消 `DELETE /api/video-generation/storyboards`（带 `Idempotency-Key`）；改台词 `PATCH /api/video-generation/storyboards/[id]`（`{ lines }`）；接着做 `/app/create?resume=<故事板 id>` |
@@ -155,7 +161,7 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 
 改完代码，**先自己验证再报完成**：`npm run typecheck` + `npm run lint` + 相关 test 全绿，
 把命令输出贴出来。失败就说失败，不要用「应该没问题」代替证据。
-`next.config.ts`、合成或字体有改动时再跑一次 `npm run build`，看合成那个函数打包多大（上限 250 MB，量法见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)）。
+`next.config.ts`、合成或字体有改动时再跑一次 `npm run build`，看合成那个函数打包多大（上限 250 MB；`node scripts/check-function-packages.mjs` 会量，也查出图要用的库有没有漏带，见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)）。
 
 ## 6. 界面：纯黑工作台 + 展厅首页（2026-11-10 对着代码核过）
 
@@ -178,7 +184,7 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
   不写「Shuyu」「合作方」「视频通道」这类说法（有门禁测试）；唯一的例外是隐私政策里披露数据处理方的那一段。客户页面上也不摆线路卡和模型清单。
 - 眉题/kicker 一律禁止；页面标题自己承重。
 - 文字用蓝色时用 `text-accent`；`text-primary` 在黑底上对比度只有 2.7:1，禁用（有门禁测试）。手机上能点的东西至少 44px、输入框 16px：`globals.css` 里一条全站规矩，组件里不用再写。
-- 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发、落款」这类内部叫法。
+- 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发」这类内部叫法。
 - 要用户再点一次确认的事用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`），按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。工作区正文 14px。
 - `.x-wall` 名字是 10-24 的，样子早换了：现在是有间距的卡片网格，现行材质可以用。`.x-beam`（生成中的边框光束）与 `.x-hatch`（已取消的斜纹）只表示状态，不当装饰。`.x-frame` 已删。
 - 方向契约在 `src/app/layout.tsx` 的代码注释里（grep `aivora-abyss-exchange`），`<body>` 上有同名的 `data-design-contract`。

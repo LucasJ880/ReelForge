@@ -32,7 +32,7 @@
   --surface-raised: #1b1e23;
   --surface-sunken: #0b0c0e;
   --surface-active: #2c3037;
-  /* 品牌 Logo / 尾卡预览底：甲板色，不用纯白方块（DESIGN.md colors.brand-tile） */
+  /* 白 Logo 的底板与尾卡预览底。深色 Logo 用浅底：页面上由 useLogoTile 挑（DESIGN.md「Logo 的底」） */
   --brand-tile: var(--surface-raised);
   --border: rgb(255 255 255 / 0.08);
   --border-strong: rgb(255 255 255 / 0.14);

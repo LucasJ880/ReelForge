@@ -54,7 +54,7 @@ colors:
   shadow-ink: "rgb(0 0 0 / 0.85)"
   well-shadow: "rgb(0 0 0 / 0.5)"
   mask-ink: "#000000"
-  brand-tile: "#0d1729"
+  brand-tile: "#1b1e23"
 typography:
   display:
     fontFamily: "Archivo, Noto Sans SC, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, system-ui, sans-serif"
@@ -213,6 +213,8 @@ components:
 > - **三种语言（2027-01-01）**：界面英语、法语、中文，法语最长、比中文宽一倍多：按钮和芯片不写死宽度，长词能换行，360px 宽的手机上三种语言都不横向滚动。
 >   文字颜色用 `text-accent`，不用 `text-primary`（黑底对比度只有 2.7:1，有门禁测试）。手机和平板上按钮、下拉、输入框 44px 高，输入框 16px 字（再小 iPhone 会把整页放大）：
 >   `globals.css` 里一条全站规矩，组件用 `--control-height` 和 `text-body` 就跟着走，不在组件里另写（有门禁测试）。
+> - **Logo 的底**：商家的 Logo 有深有浅，底板跟着它走（`useLogoTile`，和片尾同一条规则）：透明底又多半是白的垫深色（`--brand-tile`），
+>   别的垫浅色（`bg-foreground`）。不要写死一种：写死深色，深色 Logo 在黑场上看不见；写死浅色，白 Logo 看不见。
 > - **确认**：要用户再点一次才做的事，用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`）：标题写要做的事，正文写后果，
 >   确认按钮写动作本身（「归档」「停用」），不写「确定」。`window.confirm` / `alert` / `prompt` 禁用，有门禁测试守着。
 > - **仍然有效**：token 唯一来源 `src/styles/tokens.css`；不做毛玻璃（`.on-media` 例外）、不铺光晕；不加眉题；数字 tabular-nums；
@@ -230,7 +232,7 @@ components:
 > - **信号色**：实时 / 当前 / 链接 / 焦点从信号青换成长春花蓝 `--accent #7497fc`（黑底 7.6:1）。成片绿、赢家金、失败玫红、AI 鸢尾紫语义不变。亮色实底（如失败玫红）上的字用 `--background`。
 > - **圆角**：控件 6 / 8 / 12，卡片 20，主创作卡 `--radius-prompt` 24。
 > - 未做：浅色模式（Runway 跟随系统明暗；我们仍只有深色，`color-scheme: dark`）。
-> - **创作页对话框优先**（上线审核 §4，学 Runway 首页）：不用 `QuoteHeader`，开场是一句轻问句（`.create-hero-title`，400 字重）
+> - **创作页对话框优先**（上线审核 §4，学 Runway 首页；布局 2026-12-31 已重排，以最上面那条为准）：不用 `QuoteHeader`，开场是一句轻问句（`.create-hero-title`，400 字重）
 >   + 一行紧凑读数（同一读数注册表与色调表 `QUOTE_TONE_CLASS`）+ 一张 24px 圆角提示卡（素材缩略 · 描述 · 帮我写 · 唯一主按钮）；
 >   时长 / 画幅 / 模板是卡下 12px 圆角芯片，口播字幕、参考方式、线路收进「更多设置」。其余工作区页面仍按下文用 `WorkspacePage` 开场。
 
@@ -330,6 +332,8 @@ hull，以 1px 冷蓝接缝拼成行情墙。**颜色只来自数据与媒体**�
 **The Bilingual Parity Rule（双语等价）.** 中英文案同权重排版；中文永远吃到 Noto Sans SC。
 
 ## Layout
+
+> 这一节是 2026-10-24 原文：行情条、生产带、编号导轨、状态栏和大屏 `/wall` 都已退役，壳层与页面开场以顶部「现行规矩速览」为准；内容宽度、断点、横向滚动、标题这几条仍然有效。
 
 - **壳层（/app）**: 顶部 sticky 行情条（48px：▲ 标记、AIVORA 字标、工作区芯片、搜索、市场状态、大屏、帮助、账户）
   + 实时生产带（32px，本工作区最近 12 笔批次，悬停暂停）；左侧 224px 编号导轨（文档流里 sticky，与顶栏共用 `--shell-top`，矮屏内部滚动）（1–7 是真快捷键：焦点不在输入框、

@@ -22,7 +22,11 @@
 
 功能开关（机器开拍、提交对账、失败自动重投、成片邮件……）和各自的代价写在 [CLAUDE.md §4.5](../CLAUDE.md)。**环境变量只在部署那一刻读入，改完要重新部署才生效。**
 
-缺了哪一项，`GET /api/health` 会直接列出来。
+缺了哪一项，带着机器密钥打开健康检查就会列出来（不带密钥只回六项，不说缺什么）：
+
+```bash
+curl -s -H "Authorization: Bearer $CRON_SECRET" https://<域名>/api/health
+```
 
 ## 3. 发布顺序
 
@@ -35,7 +39,9 @@
 
    不要用 `prisma db push` 或 `prisma migrate dev` 碰生产。数据库只加表、加列，不删。
 2. 合并到 `main`，等 Vercel 部署完成。
-3. 打开 `/api/health`，`status` 应为 `ok`，`missing` 为空。
+3. 打开 `/api/health`：`ok` 应为 `true`，`schema` 应为 `in_sync`（`behind` = 有迁移还没跑），`release` 应是刚合并的那个提交。
+   几分钟后 `scheduler` 应为 `ok`（轮询与合成两个定时任务 5 分钟内都正常跑完过）。
+   站外的拨测服务请盯 `/api/health?check=scheduler`：定时任务停了就回 503，只看状态码即可。
 4. GitHub Actions 的 `prod-smoke` 会自动对生产跑一遍（登录、上传、创作页能打开；不点生成、不花额度）。
 
 ## 4. 定时任务（`vercel.json`）
@@ -45,7 +51,7 @@
 | `/api/cron/poll-videos` | 每分钟 | 向供应商查进度、存成片、清理卡住的任务、退回没做成的额度、提交对账 |
 | `/api/cron/stitch-dispatch` | 每分钟 | 合成：字幕、角标、落款、配乐 |
 | `/api/cron/machine-video-auto` | 每分钟 | 机器接口建的任务自动往下走 |
-| `/api/cron/video-notifications` | 每分钟 | 成片与失败的邮件；没开开关时什么都不发 |
+| `/api/cron/video-notifications` | 每分钟 | 片子做好 / 没做成的邮件（没配发信、或 `VIDEO_EMAIL_NOTIFICATIONS=off` 时不发）；顺带巡检：供应商成批失败、片子堵着、定时任务停了就告警 |
 | `/api/cron/capability-probe` | 每小时 | 核对供应商的价目表和余额 |
 
 Vercel 调用时自带 `Authorization: Bearer <CRON_SECRET>`；没配 `CRON_SECRET` 的话每个任务都回 503，片子会一直停在「生成中」。
@@ -65,5 +71,5 @@ Vercel 项目 → Deployments → 找到上一个好的部署 → Promote to Pro
 |---|---|
 | 迁移报 `42501 must be owner of table` | 用了普通连接串。改用 `npm run db:migrate:deploy`；之前的失败记录先 `prisma migrate resolve --rolled-back <迁移名>` |
 | 迁移报 `P1002` 超时 | 锁泄漏在连接池里。迁移本身可重复执行时用 `npm run db:migrate:deploy:unlock`，不要去杀生产连接 |
-| 片子一直停在「生成中」 | 看 `/api/health` 里定时任务的最近一次运行时间；再搜日志 `[poll-videos]` |
-| 出片全部失败 | `/api/health` 的余额与价目表；供应商把型号下架也会这样（见 `.env.example` 的 `OPENING_FRAME_IMAGE_MODELS`） |
+| 片子一直停在「生成中」 | `/api/health` 的 `scheduler`；带密钥再看 `oldestRunningMinutes`（在跑的里面最久的一条跑了多少分钟）；然后搜日志 `[poll-videos]` |
+| 出片全部失败 | 带密钥看 `/api/health` 的供应商配置；搜日志 `[ops-alert]`（余额见底、价目表变了都会报）；供应商把型号下架也会这样（见 `.env.example` 的 `OPENING_FRAME_IMAGE_MODELS`） |

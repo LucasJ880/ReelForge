@@ -235,6 +235,46 @@ test("integration · legacy 分支：AI 段语音安全裁尾 + 成片缩略图�
   assert.ok(probe.durationSec && probe.durationSec < 13 - 0.6, `trimmed total ${probe.durationSec}`);
 });
 
+/// 2027-01-01：以前悄悄照交，没有人知道
+test("integration · 视频模型交回来的片子比订的短：成片照交，告诉团队；差几帧的不算", async (t) => {
+  if (!(await ffmpegUsable())) return t.skip("ffmpeg not installed");
+  withEnv(t, { STITCH_AI_TAIL_TRIM_SEC: undefined });
+  const dir = mkdtempSync(path.join(tmpdir(), "composer-short-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  installMemoryStorage(t, dir);
+  const alerts: string[] = [];
+  for (const level of ["log", "warn", "error"] as const) {
+    const original = console[level];
+    console[level] = (...args: unknown[]) => void (String(args[0]).startsWith("[ops-alert]") && alerts.push(String(args[0])));
+    t.after(() => { console[level] = original; });
+  }
+  const clip = await makeClip(path.join(dir, "clip.mp4"), { durationSec: 4, audio: { kind: "tone", hz: 440, speechSec: 4 } });
+  const film = (id: string, orderedSec: number) => {
+    installFakeDb(t, {
+      id,
+      status: FinalVideoStatus.STITCHING,
+      stitchAttemptToken: "tok",
+      stitchAttempts: 0,
+      segmentCount: 1,
+      targetDurationSec: orderedSec,
+      thumbnailUrl: null,
+      postProduction: BGM_ONLY,
+      brief: { id: `brief_${id}`, aspectRatio: "9:16", videoGenerationPlan: null, contentAngle: null },
+      segments: [segment(0, fileUrl(clip), { segmentDurationSec: orderedSec })],
+    });
+    return composeFinalVideoForStitch({ finalVideoId: id });
+  };
+  assert.ok((await film("fv_whole", 4.5)).stitchedVideoUrl);
+  assert.deepEqual(alerts, [], "4 秒对 4.5 秒：不吵人");
+
+  const short = await film("fv_short", 15);
+  assert.ok(short.stitchedVideoUrl, "成片照交");
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /clip_too_short/);
+  assert.match(alerts[0], /fv_short/);
+  assert.match(alerts[0], /订的 15 秒，交回来 4\.0 秒/);
+});
+
 test("integration · assembly 分支：客户上传片段 + 客户选的品牌尾卡都进成片，尾卡不背字幕，缩略图写回", async (t) => {
   if (!(await ffmpegUsable())) return t.skip("ffmpeg not installed");
   withEnv(t, { STITCH_RUNTIME: "inprocess", STITCH_AI_TAIL_TRIM_SEC: undefined });

@@ -607,6 +607,39 @@ export async function alertStitchFailed(finalVideoId: string, failure: string): 
   }
 }
 
+/// 15 秒的片子正常交回来是 15.0 秒上下；短过这么多就是少拍了一截
+const CLIP_SHORTFALL_SEC = 1;
+
+/**
+ * 视频模型交回来的片子比订的短 → 告诉团队（按成片一天一条）。成片照交：有总比没有好，要不要重拍由人定。
+ * 订的是多长看 VideoJob.segmentDurationSec；任何失败只记日志。
+ */
+async function alertShortClips(
+  finalVideoId: string,
+  clips: ReadonlyArray<{ orderedSec: number | null | undefined; deliveredSec: number | null }>,
+): Promise<void> {
+  const short = clips.filter(
+    ({ orderedSec, deliveredSec }) => orderedSec && deliveredSec && deliveredSec < orderedSec - CLIP_SHORTFALL_SEC,
+  );
+  if (short.length === 0) return;
+  try {
+    const { sendOpsAlert } = await import("./ops-alert-service");
+    await sendOpsAlert({
+      kind: "clip_too_short",
+      dedupeKey: `clip-too-short:${finalVideoId}`,
+      window: "day",
+      title: "视频模型交回来的片子比订的短",
+      lines: [
+        `成片 ${finalVideoId}`,
+        ...short.map(({ orderedSec, deliveredSec }) => `订的 ${orderedSec} 秒，交回来 ${deliveredSec?.toFixed(1)} 秒`),
+        "成片已经照常交给商家。最后几句台词可能没说完，请看一眼；要重拍，商家可以在成片页点「重拍整条」，不占条数",
+      ],
+    });
+  } catch (err) {
+    console.warn(`[stitch] 片子偏短的告警未发出（已忽略）:`, (err as Error).message);
+  }
+}
+
 /**
  * 唯一的成功写入点（外部 runner 回调与进程内 / 本地合成共用）：
  *   - 成功：写 stitchedVideoUrl + thumbnailUrl + subtitleFileUrl + status=READY
@@ -1844,6 +1877,13 @@ export async function composeAndPersistTimeline(params: {
     });
     /// 合成得出来，片段就是完整的：这时才存原片，和上传成片同时进行
     archive();
+    await alertShortClips(
+      params.finalVideoId,
+      composed.clips.map((clip, index) => ({
+        orderedSec: localClips[index].plannedDurationSec,
+        deliveredSec: clip.sourceDurationSec,
+      })),
+    );
 
     await params.checkpoint?.();
     /// 右上角 Logo：合成之后再叠一道（合成器里的 Logo 位只管片尾落款）。任何一步失败都只是不带角标

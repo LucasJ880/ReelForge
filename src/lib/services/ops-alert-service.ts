@@ -27,6 +27,8 @@ export const OPS_ALERT_KINDS = [
   "capability_recovered",
   "job_kept_alive",
   "stitch_failed",
+  /// 2027-01-01：视频模型交回来的片子比订的短（成片照交，告诉团队）
+  "clip_too_short",
   "submit_ack_unknown",
   "cron_overrun",
   "provider_low_balance",

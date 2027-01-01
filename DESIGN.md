@@ -217,6 +217,9 @@ components:
 >   别的垫浅色（`bg-foreground`）。不要写死一种：写死深色，深色 Logo 在黑场上看不见；写死浅色，白 Logo 看不见。
 > - **确认**：要用户再点一次才做的事，用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`）：标题写要做的事，正文写后果，
 >   确认按钮写动作本身（「归档」「停用」），不写「确定」。`window.confirm` / `alert` / `prompt` 禁用，有门禁测试守着。
+> - **按下去要有回话（2027-01-01）**：等结果的按钮用 `<Button busy>`，不用 `disabled`——`disabled` 会让键盘焦点掉到页面开头。
+>   结果写在按钮旁边：开始了写「正在做」，做完写「换好了」，没成写原因；表单留在原处，不在商家手底下消失。
+>   填错的话写在那一格下面，焦点带过去、滚到看得见的地方（`reveal()`，`src/components/ui/reveal.ts`）；填过字的窗口，关之前先用 `ConfirmDialog` 问一句。
 > - **仍然有效**：token 唯一来源 `src/styles/tokens.css`；不做毛玻璃（`.on-media` 例外）、不铺光晕；不加眉题；数字 tabular-nums；
 >   状态用 `StatusTick`（`FillBar` 与 `ExchangeTape` 2026-11-17 随批量生产删除）；状态词只从 `state-vocab` 取；读数口径只从读数注册表与 `exchange-readings` 取。
 > - **10-24 留下的几个类名（2026-11-10 对着 CSS 核过，此前这里写的「旧材质残留约 15 个组件」不准）**：

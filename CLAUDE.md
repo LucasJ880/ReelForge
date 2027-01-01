@@ -8,7 +8,7 @@
 
 ## 1. 找代码：先查索引，别扫 repo
 
-约 530 个 src 文件、64 个 API route、32 个 npm scripts（2027-01-01 实数：src 下 529 个文件 / 525 个 .ts·tsx，
+约 530 个 src 文件、64 个 API route、32 个 npm scripts（2027-01-01 实数：src 下 533 个文件 / 529 个 .ts·tsx，
 `src/app/api` 下 64 个 `route.ts`，package.json 32 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
 
 ```bash
@@ -94,6 +94,8 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | 功能 | 从哪看起 |
 |---|---|
 | 等待体验（进度估算、预计时间、做好了和没做成都提示，人不在这一页时下次打开再提示） | `src/lib/video-generation/business-status.ts`、`src/components/exchange/use-ready-announcement.ts` |
+| 点了之后页面要跟上（取消、重拍、更新、改设置） | 动作成功后用 `usePageRefresh`（`src/components/exchange/use-page-refresh.ts`），别直接调 `router.refresh()`。根布局里的 `StuckPageNudge`（`src/components/providers/`）每秒轻推一下：Next 16.2 自带的 React 会漏掉一次重画（facebook/react#35821），实测 60 次刷新有 9 次停在旧样子十几秒。**Next 升到 16.3 以上就把它删掉** |
+| 重拍面板写明这个月还能做几条 | `loadTightFilmingAllowance`（`exchange-readings.ts`）：重拍和新片共用一份总量，剩下的不比没用的条数多时才写，宽裕时不说 |
 | 登录失效后自动回登录页 | `src/components/exchange/use-pulse.ts`（脉搏接口回 401 就整页跳转） |
 | 成片评价（满意 / 不满意 + 原因） | `src/lib/contracts/video-feedback.ts`，表 `VideoFeedback`，`npm run report:feedback` |
 | 换个开头（同一商品换一种开场；单独一项 `openingAngle` 交给写手，不再写进描述。旧描述末尾带着的那句还认得出来，所以表里的句子不能改） | `src/lib/create/hook-angles.ts`，写手那边的要求 `DIRECTOR_OPENING_BRIEFS` |
@@ -186,5 +188,6 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 - 文字用蓝色时用 `text-accent`；`text-primary` 在黑底上对比度只有 2.7:1，禁用（有门禁测试）。手机上能点的东西至少 44px、输入框 16px：`globals.css` 里一条全站规矩，组件里不用再写。
 - 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发」这类内部叫法。
 - 要用户再点一次确认的事用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`），按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。工作区正文 14px。
+- 等结果的按钮用 `<Button busy>`，不用 `disabled`（键盘焦点会掉到页面开头）；错误写在出错的那一格下面，焦点跟过去（`reveal()`，`src/components/ui/reveal.ts`）；填过字的窗口，关之前先问一句。
 - `.x-wall` 名字是 10-24 的，样子早换了：现在是有间距的卡片网格，现行材质可以用。`.x-beam`（生成中的边框光束）与 `.x-hatch`（已取消的斜纹）只表示状态，不当装饰。`.x-frame` 已删。
 - 方向契约在 `src/app/layout.tsx` 的代码注释里（grep `aivora-abyss-exchange`），`<body>` 上有同名的 `data-design-contract`。

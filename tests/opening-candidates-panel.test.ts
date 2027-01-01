@@ -95,7 +95,7 @@ test("选定之后只剩一张：留下的是第 2 张候选（序号 1）也照
   assert.match(html, /https:\/\/blob\.example\/opening-1\.png/);
   assert.doesNotMatch(html, /正在绘制此分镜|正在画这一张|排队中/);
   assert.equal(count(html, 'data-testid="opening-candidate"'), 0, "选定之后不再是挑选状态");
-  assert.match(html, /故事板已确认/);
+  assert.match(html, /脚本已确认/);
   assert.match(html, /1\/1/);
 });
 

@@ -24,13 +24,13 @@ export type LibraryNoteKind = "filmed" | "closed";
 const COPY: Localized<ResumeCopy> = {
   "zh-CN": {
     offer: {
-      GENERATING: "你有一轮故事板还在出画面。",
-      AWAITING_APPROVAL: "你有一轮故事板画好了，等你确认。",
-      APPROVED: "你有一轮故事板已经确认，还没开始生成视频。",
-      FAILED: "你有一轮故事板没做完：有画面没画成，已画好的都保留着。",
+      GENERATING: "你有一份写好的脚本，开场画面还在画。",
+      AWAITING_APPROVAL: "你有一份写好的脚本，等你挑开场画面。",
+      APPROVED: "你有一份脚本已经挑好开场画面，还没开始生成视频。",
+      FAILED: "你有一份没做完的脚本：有一张画面没画成，别的都留着。",
     },
-    offerHint: "接着处理会把那一轮的商品图和描述带回来，替换现在填的内容。",
-    apply: "接着处理那一轮",
+    offerHint: "接着做会把那一次的照片和描述带回来，替换现在填的内容。",
+    apply: "接着做那一份",
     dismiss: "不用了",
     restored: "上次没做完的内容已经带回来了。",
     startOver: "重新开始",

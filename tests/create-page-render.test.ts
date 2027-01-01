@@ -244,7 +244,7 @@ test("改台词：打字时就说这一镜里说不说得完；换行和直双�
 
 test("大按钮和它旁边那句话：每一步写的都是按下去真会发生的事", () => {
   const bar = (over: Parameters<typeof renderActionBar>[0]) => textOf(renderActionBar({ locale: "en-US", ...over }));
-  assert.match(bar({ step: { kind: "missing", item: "photos" } }), /Generate AI storyboard$/);
+  assert.match(bar({ step: { kind: "missing", item: "photos" } }), /Write the script$/);
   assert.match(bar({ step: { kind: "film", frameId: "f0" }, round: "open" }), /Use this frame and make the video$/);
   /// 画面选定之后提交没成：按钮只剩提交这一步
   assert.match(bar({ step: { kind: "submit" }, round: "approved" }), /Generate video$/);

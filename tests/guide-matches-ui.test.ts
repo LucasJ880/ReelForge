@@ -10,8 +10,8 @@ import { guideArticle } from "@/lib/guide/guide-articles";
 /** 创作页 2026-12-31 拆成了几块；指南里点名的按钮，每一个都要在这几块里有原文。 */
 const CREATE_PAGE = ["streamlined-video-studio", "description-field", "more-options", "audio-caption-controls", "create-action-bar", "storyboard-workflow-panel", "script-card"];
 const CREATE_NAMES = {
-  "zh-CN": ["帮我写", "生成 AI 故事板", "更多设置", "创意模板", "换个开头", "用这一张", "重做这一帧", "改台词", "放弃这份脚本", "用这一张，生成视频", "全程在右上角挂上 Logo"],
-  "en-US": ["Write it for me", "Generate AI storyboard", "More options", "Creative template", "Change the opening", "Use this one", "Redraw", "Edit line", "Discard this script", "Use this frame and make the video", "Keep your logo in the top-right corner"],
+  "zh-CN": ["帮我写", "生成脚本", "更多设置", "创意模板", "换个开头", "用这一张", "重做这一帧", "改台词", "放弃这份脚本", "用这一张，生成视频", "全程在右上角挂上 Logo"],
+  "en-US": ["Write it for me", "Write the script", "More options", "Creative template", "Change the opening", "Use this one", "Redraw", "Edit line", "Discard this script", "Use this frame and make the video", "Keep your logo in the top-right corner"],
 } as const;
 /// 这一栏的全名后面带着「可不填」，指南里只写前半截
 const SCRIPT_FIELD = { "zh-CN": "想让 AI 照着念的口播稿", "en-US": "Your own voiceover script" } as const;

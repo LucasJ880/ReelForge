@@ -2,7 +2,7 @@
  * 客户使用指南（2026-10-28，CEO 要的 user guide；版式学 LibTV「学院」：一张上手主卡 + 教程卡片墙）。
  *
  * 纯数据、无服务端依赖：服务端页面与客户端组件都能引用。用词与界面按钮逐字一致
- *（「生成 AI 故事板」「生成视频」「重拍整条」「换字幕 / 片尾落款」「下载成片」
+ *（「生成脚本」「生成视频」「重拍整条」「换字幕 / 片尾落款」「下载成片」
  * 「换个开头」「用同样的素材再做一条」），
  * 界面改名时同步改这里。封面是我们自己的测试片（毛毯）的画面拼的三联：商品图、开场画面、成片镜头，在 public/guide/；不放客户素材。
  */
@@ -49,11 +49,11 @@ const ARTICLES: readonly ArticleSource[] = [
       "zh-CN": {
         title: "做出第一条视频",
         summary: "从一张商品实拍图到一条能直接发的成片：上传、写一句话、确认开场画面和镜头脚本、生成、下载。",
-        features: ["上传产品图", "生成 AI 故事板", "生成视频", "成品库"],
+        features: ["上传产品图", "生成脚本", "生成视频", "成品库"],
         sections: [
           {
             heading: "1. 上传商品实拍图",
-            body: "在「创作」页放 1–9 张真实的商品照片（整件、细节、包装各来一张最好）。片子里的商品是照着这些图拍的，所以必须先有图。",
+            body: "在「创作」页放 1–9 张真实的商品照片（整件、细节、包装各来一张最好）。片子里的商品是照着这些图拍的，所以必须先有图；超过 6 张时只用最前面的 6 张。",
             tip: "照片越清楚、角度越多，成片里的商品越像真的。拍法见「拍好商品图」那一篇。",
           },
           {
@@ -62,9 +62,9 @@ const ARTICLES: readonly ArticleSource[] = [
             tip: "时长选 15 秒或 30 秒，其余的都替你选好了。想自己定，就打开「更多设置」：「创意模板」选风格，「换个开头」选开场（痛点开场、结果前置、细节特写开场、前后对比开场）。拿不准就不动，AI 导演会按商品来定。",
           },
           {
-            heading: "3. 点「生成 AI 故事板」",
+            heading: "3. 点「生成脚本」",
             body: "AI 导演会看你的商品图，写好一份镜头脚本（每个镜头拍什么、说哪句话），再出两张开场画面让你挑一张。写脚本约 1–3 分钟。",
-            tip: "这一步不扣视频额度。两张都不满意可以单独重出某一张，脚本不对路就改描述重来一轮。",
+            tip: "这一步不扣视频额度。两张都不满意就重做其中一张，脚本不对路就改描述再写一份。",
           },
           {
             heading: "4. 挑好画面，点「用这一张，生成视频」",
@@ -80,11 +80,11 @@ const ARTICLES: readonly ArticleSource[] = [
       "en-US": {
         title: "Make your first video",
         summary: "From one real product photo to a video you can post: upload, write one sentence, approve the opening frame and shot script, generate, download.",
-        features: ["Upload product photos", "Generate AI storyboard", "Generate video", "Library"],
+        features: ["Upload product photos", "Write the script", "Generate video", "Library"],
         sections: [
           {
             heading: "1. Upload real product photos",
-            body: "On the Create page, add 1–9 real photos of your product (the whole item, a detail, the packaging). The product in the video is filmed from these, so photos come first.",
+            body: "On the Create page, add 1–9 real photos of your product (the whole item, a detail, the packaging). The product in the video is filmed from these, so photos come first. With more than 6, only the first 6 are used.",
             tip: "Clearer photos and more angles make the product look more like the real thing. See the product photo guide.",
           },
           {
@@ -93,9 +93,9 @@ const ARTICLES: readonly ArticleSource[] = [
             tip: "Choose 15 or 30 seconds; the rest is already set for you. To decide more yourself, open More options: Creative template sets the style, and Change the opening sets how it starts (Open on the problem, Result first, Open on a detail, Before and after). If unsure, leave them and the AI director decides from your product.",
           },
           {
-            heading: "3. Choose Generate AI storyboard",
+            heading: "3. Choose Write the script",
             body: "The AI director looks at your photos, writes a shot script (what each shot shows and which line is spoken) and renders two opening frames for you to pick from. Usually 1–3 minutes.",
-            tip: "This step doesn't use a video credit. If neither frame works you can redo one on its own, or change the description and start a new round.",
+            tip: "This step doesn't use a video credit. If neither frame works, redraw one of them, or change the description and write a new script.",
           },
           {
             heading: "4. Pick a frame, then choose Use this frame and make the video",
@@ -117,12 +117,12 @@ const ARTICLES: readonly ArticleSource[] = [
     href: "/app/create",
     copy: {
       "zh-CN": {
-        title: "看懂故事板：挑一张开场画面 + 一份镜头脚本",
+        title: "看懂脚本：挑开场画面，看镜头清单",
         summary: "开拍之前最省钱的修改机会：先看 AI 打算怎么拍，不对就在这一步改，不扣视频额度。",
-        features: ["生成 AI 故事板", "镜头脚本", "挑一张开场画面"],
+        features: ["生成脚本", "镜头脚本", "挑一张开场画面"],
         sections: [
           {
-            heading: "故事板里有什么",
+            heading: "写好之后你会看到什么",
             body: "两张开场画面（挑一张，片子从它开始演），和一份镜头清单：每个镜头几秒、拍什么、说哪句话。成片就是照这份脚本一次拍完的。哪张先画好都可以直接点「用这一张」，不用等另一张。",
           },
           {
@@ -142,12 +142,12 @@ const ARTICLES: readonly ArticleSource[] = [
         cta: "去创作",
       },
       "en-US": {
-        title: "Reading the storyboard: pick an opening frame, check the shot script",
+        title: "Reading your script: pick an opening frame, check the shots",
         summary: "The cheapest moment to change things: see how the AI plans to film it and fix it here, before a video credit is used.",
-        features: ["Generate AI storyboard", "Shot script", "Pick your opening frame"],
+        features: ["Write the script", "Shot script", "Pick your opening frame"],
         sections: [
           {
-            heading: "What's in it",
+            heading: "What you get",
             body: "Two opening frames (pick one; the video starts from it) and a shot list: how long each shot is, what it shows and which line is spoken. The video is filmed from this script in one go. You can choose Use this one on whichever frame is ready first, without waiting for the other.",
           },
           {
@@ -333,7 +333,7 @@ const ARTICLES: readonly ArticleSource[] = [
         summary: "什么时候扣额度、失败怎么退、取消要不要钱——一页说清。",
         features: ["本月额度", "失败退回", "取消"],
         sections: [
-          { heading: "什么时候扣额度", body: "点「用这一张，生成视频」开拍时预留一条额度；生成故事板、重画开场画面、换字幕和片尾落款都不扣视频额度。整条重拍不算新的一条，但每个月能拍的总量有上限。" },
+          { heading: "什么时候扣额度", body: "点「用这一张，生成视频」开拍时预留一条额度；生成脚本、重画开场画面、换字幕和片尾落款都不扣视频额度。整条重拍不算新的一条，但每个月能拍的总量有上限。" },
           { heading: "失败自动退回", body: "生成失败（包括视频模型那边出错）会自动把额度退回本月，不需要找客服。" },
           { heading: "取消永远免费", body: "片子做好之前随时可以取消，额度马上退回。照片、描述和开场画面都留着，改一改就能重新开始。" },
           { heading: "AI 生成标注", body: "成片画面由 AI 生成，发布时请按平台要求保留或添加 AI 生成标注。" },

@@ -104,7 +104,7 @@ test("创作页：服务端读好能力状态传给创作台；实拍图库线�
 test("创作页：写作暂停时写明现在写不了脚本；正常时不摆这一行，也没有「质检暂停」的说明", () => {
   const notice = /data-testid="create-capability-notice">([^<]+)</;
   const paused = view([{ key: "text", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() }]);
-  assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了镜头脚本.*恢复后自动启用/);
+  assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了脚本.*恢复后自动启用/);
   assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /scripts can't be written right now/);
   for (const locale of ["zh-CN", "en-US"] as const) {
     assert.doesNotMatch(renderCreatePage(locale, { capabilities: view([]) }), notice, locale);
@@ -181,7 +181,7 @@ test("状态页：六项能力各一格；看图那一格照常显示、但没�
   /// 其余各格的「影响」照列
   assert.match(cell("text"), /影响[\s\S]*镜头脚本/);
   assert.doesNotMatch(html, /口播稿起草|按模板/, "口播稿起草已删；写不成没有模板退路，不许再这么说");
-  assert.match(cell("image"), /影响[\s\S]*故事板/);
+  assert.match(cell("image"), /影响[\s\S]*开场画面/);
   assert.match(cell("video"), /影响[\s\S]*视频生成/);
   assert.match(cell("graphics"), /影响[\s\S]*Logo 生成/);
 });
@@ -201,7 +201,7 @@ test("状态页：行情头读数（零就写零）+ 每个能力一格（Status
   /// 读数：「正常」永远在，其余是零就不占格（2026-11-17）
   assert.match(html, />正常</);
   assert.match(html, /data-state="unavailable"/);
-  assert.match(html, /AI 写作暂停：现在写不了镜头脚本，故事板先生成不了；恢复后自动启用。/);
+  assert.match(html, /AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。/);
   assert.match(html, /影响/);
   assert.match(html, /镜头脚本/);
   assert.doesNotMatch(html, /实拍图库|AI 配音|图库素材|链接抓取|产品抠图/, "已删的线路不再出现在状态页");

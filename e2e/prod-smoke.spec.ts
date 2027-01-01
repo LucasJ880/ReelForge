@@ -259,7 +259,8 @@ test.describe("已登录（专用 QA 账号）", () => {
   test("创意模板等原生下拉：每个选项底色不透明、字底对比度 ≥ 4.5:1", async () => {
     const page = await context.newPage();
     await page.goto("/app/create");
-    const template = page.locator("label").filter({ hasText: "创意模板" }).locator("select");
+    /// 收在「更多设置」里，没展开也在页面上；计算样式不受收起影响
+    const template = page.getByLabel("创意模板", { exact: true });
     await expect(template, "创作页上找不到「创意模板」下拉").toHaveCount(1);
     expect((await readOptionColors(template)).length, "创意模板下拉没有可选项").toBeGreaterThan(1);
 
@@ -267,7 +268,7 @@ test.describe("已登录（专用 QA 账号）", () => {
     const problems: string[] = [];
     for (const select of await page.locator("main select").all()) {
       const name = await select.evaluate((element) =>
-        element.closest("label")?.querySelector("span")?.textContent?.trim()
+        (element as HTMLSelectElement).labels?.[0]?.textContent?.trim()
           || element.getAttribute("aria-label")
           || "未命名下拉");
       for (const option of await readOptionColors(select)) {

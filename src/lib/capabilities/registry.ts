@@ -146,8 +146,8 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
         "AI writing is unstable: the shot script may be slow or occasionally fail. A failed attempt uses no credit; just try again.",
       ),
       unavailable: b(
-        "AI 写作暂停：现在写不了镜头脚本，故事板先生成不了；恢复后自动启用。",
-        "AI writing is paused: the shot script can't be written right now, so storyboards can't be generated; it resumes automatically.",
+        "AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。",
+        "AI writing is paused: shot scripts can't be written right now. It resumes automatically.",
       ),
       not_configured: b(
         "AI 写作尚未开通：还写不了镜头脚本。",
@@ -169,8 +169,8 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
         "AI vision is unstable: sometimes your product photos can't be looked at and the shot script may fail. A failed attempt uses no credit; just try again.",
       ),
       unavailable: b(
-        "AI 看图暂停：写镜头脚本要先看商品图，故事板先生成不了；恢复后自动启用，已经做好的成片不受影响。",
-        "AI vision is paused: the shot script is written from your product photos, so storyboards can't be generated right now. It resumes automatically, and finished videos are unaffected.",
+        "AI 看图暂停：写镜头脚本要先看商品图，现在写不了；恢复后自动启用，已经做好的成片不受影响。",
+        "AI vision is paused: shot scripts are written from your product photos, so they can't be written right now. It resumes automatically, and finished videos are unaffected.",
       ),
       not_configured: b(
         "AI 看图未开通：写镜头脚本要先看商品图，现在还写不了。",
@@ -181,16 +181,16 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
   image: {
     label: b("开场画面出图（GPT Image 2）", "Opening frame (GPT Image 2)"),
     messages: {
-      available: b("开场画面出图正常。", "Storyboard images are rendering normally."),
+      available: b("开场画面出图正常。", "Opening frames are being drawn normally."),
       degraded: b(
         "开场画面出图不稳定：可能变慢或个别失败，失败的那一帧可以单独重出。",
-        "Storyboard images are unstable: they may be slow or occasionally fail, and a failed frame can be redone on its own.",
+        "Opening frames are unstable: they may be slow or occasionally fail, and a failed frame can be redrawn on its own.",
       ),
       unavailable: b(
         "开场画面出图暂停：已出的帧都保留，恢复后自动启用。",
-        "Storyboard images are paused: frames already made are kept, and rendering resumes once it recovers.",
+        "Opening frames are paused: frames already made are kept, and drawing resumes by itself.",
       ),
-      not_configured: b("开场画面出图未开通。", "Storyboard images aren't set up."),
+      not_configured: b("开场画面出图未开通。", "Opening frames aren't set up."),
     },
   },
   graphics: {
@@ -202,8 +202,8 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
         "Logo generation is unstable: it may be slow; finished logos are kept.",
       ),
       unavailable: b(
-        "Logo 生成暂停：可以先在品牌页上传现有 Logo；已出的 Logo 都保留，恢复后自动启用。故事板与视频不受影响。",
-        "Logo generation is paused: upload an existing logo on the Brands page for now. Finished logos are kept, and it resumes once it recovers. Storyboards and videos are unaffected.",
+        "Logo 生成暂停：可以先在品牌页上传现有 Logo；已出的 Logo 都保留，恢复后自动启用。脚本、开场画面和视频不受影响。",
+        "Logo generation is paused: upload an existing logo on the Brands page for now. Finished logos are kept, and it resumes once it recovers. Scripts and videos are unaffected.",
       ),
       not_configured: b(
         "Logo 生成未开通：可以在品牌页上传现有 Logo。",
@@ -279,15 +279,15 @@ type FeatureSpec = {
  * 周计划撰写、图文配图、产品图三项随页面一起删了（2026-11-16），状态页「影响哪些功能」不再列它们。
  */
 export const FEATURES: Record<FeatureKey, FeatureSpec> = {
-  /// 2026-11-17：导演线路是唯一的出片方式，镜头脚本只能由 AI 写——写不了就生成不了故事板，没有「按模板规划」这条退路了。
+  /// 2026-11-17：导演线路是唯一的出片方式，镜头脚本只能由 AI 写——写不了就没法往下走，没有「按模板规划」这条退路了。
   /// 「口播稿起草」这一项随功能一起删了（台词写在镜头脚本里）。
   scriptWriting: {
     /// 写脚本是一次「看图 + 写作」的调用：两样缺一样都写不成
     needs: ["text", "vision"],
     label: b("镜头脚本", "Shot script"),
     whenBlocked: b(
-      "暂时生成不了新的故事板；恢复后自动启用，已经做好的成片不受影响。",
-      "New storyboards can't be generated right now; this resumes automatically, and finished videos are unaffected.",
+      "暂时写不了新的脚本；恢复后自动启用，已经做好的成片不受影响。",
+      "New scripts can't be written right now; this resumes automatically, and finished videos are unaffected.",
     ),
   },
   logo: {
@@ -300,10 +300,10 @@ export const FEATURES: Record<FeatureKey, FeatureSpec> = {
   },
   storyboardFrames: {
     needs: ["image"],
-    label: b("故事板", "Storyboards"),
+    label: b("开场画面", "Opening frames"),
     whenBlocked: b(
-      "故事板暂时出不了图；已出的帧都保留，恢复后可以单帧重出。",
-      "Storyboard frames can't render right now. Finished frames are kept and can be redone one by one after it recovers.",
+      "开场画面暂时画不了；已经画好的都保留，恢复后可以单张重画。",
+      "Opening frames can't be drawn right now. Finished frames are kept and can be redrawn one by one once it recovers.",
     ),
   },
   videoGeneration: {

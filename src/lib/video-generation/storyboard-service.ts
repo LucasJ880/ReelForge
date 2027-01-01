@@ -683,7 +683,7 @@ async function replayStoryboardRun(
 function scriptNotWritten(): StoryboardRequestError {
   /// 写不成就明说、可以再点一次：不再退回老的分帧故事板（那条线路的出品不是我们认可的水平）
   return new StoryboardRequestError(
-    "AI 这次没能写出镜头脚本，没有扣任何额度。请再点一次「生成 AI 故事板」；连续几次都不行，请稍后再试。",
+    "AI 这次没能写出镜头脚本，没有扣任何额度。请再点一次「生成脚本」；连续几次都不行，请稍后再试。",
     "DIRECTOR_SCRIPT_FAILED",
     503,
   );

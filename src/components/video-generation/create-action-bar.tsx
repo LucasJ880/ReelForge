@@ -19,7 +19,7 @@ export type WritingProgress = "writing" | "lost" | "finding";
 export type RoundPhase = "none" | "open" | "approved";
 
 interface ActionCopy {
-  createStoryboard: string;
+  write: string;
   drawing: string;
   choose: string;
   redraw: string;
@@ -41,22 +41,22 @@ interface ActionCopy {
 
 const COPY: Localized<ActionCopy> = {
   "zh-CN": {
-    createStoryboard: "生成 AI 故事板",
+    write: "生成脚本",
     drawing: "正在画开场画面…",
     choose: "挑一张开场画面",
     redraw: "重做这一帧",
     restart: "重新写一份脚本",
     film: "用这一张，生成视频",
     generate: "生成视频",
-    busy: { description: "正在写描述…", storyboard: "正在生成故事板…", dispatch: "正在提交…" },
+    busy: { description: "正在写描述…", storyboard: "正在写脚本…", dispatch: "正在提交…" },
     writeCost: "这一步不占额度：先给你看脚本和开场画面，满意了再生成视频。",
     usage: "本月已用 {used} / {limit} 条。",
     quotaHint: "提交时预占 1 条额度，失败与取消自动返还：本月已用 {used} / {limit} 条。",
     quotaUnknown: "提交时预占 1 条额度，失败与取消自动返还。",
     redrawCost: "重做不占视频额度。",
     restartCost: "重新开始不占视频额度，照片和描述都留着。",
-    stagesLabel: "生成故事板的进度",
-    /// 「生成 AI 故事板」一个按钮背后是两段等待：写明现在在哪一段、哪一段最久
+    stagesLabel: "写脚本的进度",
+    /// 「生成脚本」一个按钮背后是两段等待：写明现在在哪一段、哪一段最久
     directorStages: ["写镜头脚本（约 1–3 分钟）", "出开场画面"],
     writing: {
       writing: "AI 导演正在看你的商品图、写镜头脚本和台词，一般一到三分钟。请先别关这一页，写好会直接给你看。",
@@ -66,7 +66,7 @@ const COPY: Localized<ActionCopy> = {
     cancelWriting: "取消",
   },
   "en-US": {
-    createStoryboard: "Generate AI storyboard",
+    write: "Write the script",
     drawing: "Drawing your opening frames…",
     choose: "Choose an opening frame",
     redraw: "Redraw this frame",
@@ -80,7 +80,7 @@ const COPY: Localized<ActionCopy> = {
     quotaUnknown: "This uses 1 of your videos this month. You get it back if it fails or you cancel.",
     redrawCost: "Redrawing doesn't use a video.",
     restartCost: "Starting again doesn't use a video. Your photos and description stay.",
-    stagesLabel: "Storyboard progress",
+    stagesLabel: "Script progress",
     directorStages: ["Write the shot script (about 1–3 min)", "Draw the opening frames"],
     writing: {
       writing: "The AI director is studying your photos and writing the script. This usually takes 1 to 3 minutes. Please keep this page open.",
@@ -108,13 +108,13 @@ function primaryLabel(step: NextStep, round: RoundPhase, copy: ActionCopy): stri
     case "restart":
       return copy.restart;
     case "write":
-      return copy.createStoryboard;
+      return copy.write;
     case "film":
       return copy.film;
     case "submit":
       return copy.generate;
     case "missing":
-      return round === "none" ? copy.createStoryboard : round === "open" ? copy.film : copy.generate;
+      return round === "none" ? copy.write : round === "open" ? copy.film : copy.generate;
   }
 }
 

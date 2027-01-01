@@ -360,7 +360,7 @@ export async function executeVideoDispatch({
   if (!storyboardRunId.success) {
     return dispatchErrorResponse(422, {
       code: "VALIDATION_FAILED",
-      message: "请先生成并确认 AI 故事板，再生成视频。",
+      message: "请先生成脚本、选好开场画面，再生成视频。",
       retryable: false,
       action: "fix_request",
     });

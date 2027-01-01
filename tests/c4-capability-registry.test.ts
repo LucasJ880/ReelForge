@@ -176,7 +176,7 @@ test("每个能力 × 每种状态都有中英一句人话：中文有中文、�
 });
 
 test("写作暂停：如实说现在写不了镜头脚本、故事板先生成不了，恢复后自动启用（2026-11-17 起没有模板退路）", () => {
-  assert.equal(CAPABILITY_COPY.text.messages.unavailable["zh-CN"], "AI 写作暂停：现在写不了镜头脚本，故事板先生成不了；恢复后自动启用。");
+  assert.equal(CAPABILITY_COPY.text.messages.unavailable["zh-CN"], "AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。");
   assert.match(CAPABILITY_COPY.text.messages.unavailable["en-US"], /resumes automatically/);
   for (const status of ["degraded", "unavailable", "not_configured"] as const) {
     assert.doesNotMatch(CAPABILITY_COPY.text.messages[status]["zh-CN"], /模板/, `${status}：写不成没有模板退路，不许再这么说`);
@@ -199,7 +199,7 @@ test("写作暂停：如实说现在写不了镜头脚本、故事板先生成�
   assert.equal(CAPABILITY_COPY.video.label["zh-CN"], "视频生成（Seedance 2.5）");
   assert.equal(CAPABILITY_COPY.graphics.label["zh-CN"], "Logo");
   // 看图暂停：如实说故事板先生成不了，做好的成片不受影响
-  assert.match(CAPABILITY_COPY.vision.messages.unavailable["zh-CN"], /故事板先生成不了.*已经做好的成片不受影响/);
+  assert.match(CAPABILITY_COPY.vision.messages.unavailable["zh-CN"], /现在写不了.*已经做好的成片不受影响/);
 });
 
 test("看图文案只写现在真在用的事：出方案时看商品图；成片画面质检已删（2026-11-16），不再承诺", () => {
@@ -424,7 +424,7 @@ test("闸门：依赖暂停即被挡，原因写清楚是哪一项、改用什�
   assert.equal(gate.status, "blocked");
   /// 写作和看图用同一个账户：写作因额度暂停时看图跟着暂停，两项都列出来
   assert.deepEqual(gate.blockedBy, ["text", "vision"]);
-  assert.match(gate.message?.["zh-CN"] ?? "", /^镜头脚本暂停：AI 写作、AI 看图暂不可用。暂时生成不了新的故事板；恢复后自动启用，已经做好的成片不受影响。$/);
+  assert.match(gate.message?.["zh-CN"] ?? "", /^镜头脚本暂停：AI 写作、AI 看图暂不可用。暂时写不了新的脚本；恢复后自动启用，已经做好的成片不受影响。$/);
   assert.match(gate.message?.["en-US"] ?? "", /^Shot script paused \(unavailable: AI writing, AI vision\)\./);
   assert.equal(featureGate(view, "storyboardFrames").status, "available", "故事板出图走另一家供应商，不受影响");
 });
@@ -449,8 +449,8 @@ test("闸门：未开通与暂停分开说；不稳定只提示可能变慢、�
   const frames = featureGate(unstable, "storyboardFrames");
   assert.equal(frames.status, "degraded");
   assert.deepEqual(frames.degradedBy, ["image"]);
-  assert.equal(frames.message?.["zh-CN"], "故事板可能变慢：开场画面出图（GPT Image 2）不稳定。");
-  assert.equal(frames.message?.["en-US"], "Storyboards may be slow (unstable: Opening frame (GPT Image 2)).");
+  assert.equal(frames.message?.["zh-CN"], "开场画面可能变慢：开场画面出图（GPT Image 2）不稳定。");
+  assert.equal(frames.message?.["en-US"], "Opening frames may be slow (unstable: Opening frame (GPT Image 2)).");
   /// 看图不稳定：镜头脚本跟着标成可能变慢（写脚本要看商品图），别的功能不受牵连
   assert.equal(featureGate(unstable, "scriptWriting").status, "degraded");
   assert.deepEqual(featureGate(unstable, "scriptWriting").degradedBy, ["vision"]);

@@ -32,9 +32,9 @@ test("single video creation exposes the full Aivora workflow and four-frame appr
   assert.match(html, /data-testid="storyboard-frame-grid"/);
   assert.match(html, /grid-cols-2/);
   assert.match(html, /object-contain/);
-  // 故事板标签是「AI 故事板」；模型名可以写（2026-11-17 用户定），供应商名和「合作方」不写
+  // 模型名可以写（2026-11-17 用户定），供应商名和「合作方」不写；「故事板」是内部叫法，客户看到的是脚本和开场画面
   assert.doesNotMatch(panel, /Shuyu|合作方/);
-  assert.match(html, /AI 故事板/);
+  assert.match(html, /确认脚本和画面/);
   /// 2026-11-17：客户的「线路」卡收掉了（只有一条线路，供应商名和模型清单不给客户看）
   assert.doesNotMatch(studio, /CustomerRoutePicker/);
 

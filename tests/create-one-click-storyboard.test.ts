@@ -5,7 +5,7 @@ import { nextCreateStep } from "../src/lib/create/next-step";
 
 /**
  * 2026-10-28 闭环轮修复（真机 E2E #6 / #7 + 每轮可取消）：
- * - 一键出故事板：快速、高级模式都不再单独「核对规格」，方案在「生成 AI 故事板」里一并出（学 LibTV 一键出分镜）；
+ * - 一键出故事板：快速、高级模式都不再单独「核对规格」，方案在「生成脚本」里一并出（学 LibTV 一键出分镜）；
  * - 刷新恢复的故事板只按故事板状态走：派发时服务端会重出方案并把关，本页不再先等一遍方案；
  * - 出方案（40–60 秒）期间可以取消；出方案里「创意简报」和「看图分析」并行跑。
  */
@@ -23,7 +23,7 @@ function functionBody(source: string, name: string): string {
   return source.slice(start, end);
 }
 
-test("一键出故事板：没有单独的「核对规格」一步，主按钮直接「生成 AI 故事板」", async () => {
+test("一键出故事板：没有单独的「核对规格」一步，主按钮直接「生成脚本」", async () => {
   const [studio, requests] = await Promise.all([readFile(STUDIO, "utf8"), readFile(REQUESTS, "utf8")]);
   assert.doesNotMatch(studio + requests, /quickNeedsReview|reviewSpecs/);
   /// 2026-11-17：出方案预览那一步随老线路删了——点一下直接建故事板（AI 导演在那一步写好镜头脚本）

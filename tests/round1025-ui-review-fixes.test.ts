@@ -158,9 +158,9 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   /// 2027-01-01：大按钮那一条是 create-action-bar.tsx，直接看渲染出来的字
   const usage = { used: 12, limit: 30 };
   const film = { kind: "film", frameId: "f0" } as const;
-  /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成 AI 故事板」（方案在里面一并出）
-  assert.match(textOf(renderActionBar({ usage })), /不占额度.*本月已用 12 \/ 30 条。 生成 AI 故事板$/);
-  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't use a video.*You've used 12 of 30 videos this month\. Generate AI storyboard$/);
+  /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成脚本」（方案在里面一并出）
+  assert.match(textOf(renderActionBar({ usage })), /不占额度.*本月已用 12 \/ 30 条。 生成脚本$/);
+  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't use a video.*You've used 12 of 30 videos this month\. Write the script$/);
   assert.match(textOf(renderActionBar({ usage, step: film, round: "open" })), /^提交时预占 1 条额度，失败与取消自动返还：本月已用 12 \/ 30 条。 用这一张，生成视频$/);
   assert.match(
     textOf(renderActionBar({ usage, step: film, round: "open", locale: "en-US" })),

@@ -113,7 +113,7 @@ test("创作页接线：恢复按请求回来那一刻的表单现状判断；�
   const nothing = () => undefined;
   const offer = renderApp("zh-CN", React.createElement(ResumeOffer, { status: "AWAITING_APPROVAL", description: "手工陶瓷马克杯，枫叶釉面。拍一个慢悠悠的早晨。", locale: "zh-CN", disabled: false, onApply: nothing, onDismiss: nothing }));
   assert.match(offer, /data-testid="storyboard-resume-offer"/);
-  assert.match(textOf(offer), /等你确认。 ?手工陶瓷马克杯，枫叶釉面 ?接着处理会把那一轮的商品图和描述带回来，替换现在填的内容。 接着处理那一轮 不用了/);
+  assert.match(textOf(offer), /等你挑开场画面。 ?手工陶瓷马克杯，枫叶釉面 ?接着做会把那一次的照片和描述带回来，替换现在填的内容。 接着做那一份 不用了/);
   const page = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   assert.match(page, /resume=\{machinePrefill\?\.storyboardRunId \?\? \(resume === "1" \? "latest" : resume \|\| null\)\}/);
   /// 2026-12-31：成品库把没开拍的几轮都摆出来，点哪一轮就带哪一轮的编号回来

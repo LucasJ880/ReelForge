@@ -149,8 +149,8 @@ const COPY: Localized<PanelCopy> = {
     pickTitle: "挑一张开场画面",
     checkTitle: "确认开场画面和镜头脚本",
     lockedTitle: "开场画面已经定了",
-    boardTitle: "确认 AI 故事板",
-    approved: "故事板已确认",
+    boardTitle: "确认脚本和画面",
+    approved: "脚本已确认",
     drawingTwo: "镜头脚本已经写好，两张开场画面正在画、供你挑一张，一般一两分钟出来；可以先离开这页，回到「创作」会自动接上这一轮。",
     drawingOne: "镜头脚本已经写好，开场画面正在画，一般一两分钟出来；可以先离开这页，回到「创作」会自动接上这一轮。",
     drawingBoard: "关键帧已完成 {ready}/{total}。几帧同时在画，一般两三分钟出齐；可以先离开这页，回到「创作」会自动接上这一轮。",
@@ -164,7 +164,7 @@ const COPY: Localized<PanelCopy> = {
     lockedHint: "成片从这一帧开始，按列出的镜头一次拍完。",
     slow: "这次比平时慢，已经等了 {n} 分钟：出图的人多，正在排队。可以继续等，离开这页也行；也可以放弃这份脚本、稍后再来，取消不扣额度。",
     candidate: "开场画面 · 候选 {n}",
-    frame: "故事板第 {n} 帧",
+    frame: "第 {n} 张画面",
     pick: "用这一张",
     picked: "已选这一张",
     queued: "排队中，马上开始",
@@ -190,8 +190,8 @@ const COPY: Localized<PanelCopy> = {
     pickTitle: "Pick your opening frame",
     checkTitle: "Check your opening frame and script",
     lockedTitle: "Your opening frame is set",
-    boardTitle: "Check your AI storyboard",
-    approved: "Storyboard approved",
+    boardTitle: "Check your script and frames",
+    approved: "Script approved",
     drawingTwo: "Your script is ready. Two opening frames are being drawn for you to pick from, usually in a minute or two. You can leave this page; Create brings you back to this script.",
     drawingOne: "Your script is ready. The opening frame is being drawn, usually in a minute or two. You can leave this page; Create brings you back to this script.",
     drawingBoard: "{ready} of {total} frames are ready. They are drawn at the same time, usually in 2 to 3 minutes. You can leave this page; Create brings you back to this script.",
@@ -205,7 +205,7 @@ const COPY: Localized<PanelCopy> = {
     lockedHint: "Your video starts on this frame and follows the listed shots in one go.",
     slow: "This is slower than usual: {n} minutes so far, because many pictures are being drawn right now. You can keep waiting, even with this page closed. Or discard this script and come back later. That doesn't use a video.",
     candidate: "Opening frame, option {n}",
-    frame: "Storyboard frame {n}",
+    frame: "Frame {n}",
     pick: "Use this one",
     picked: "Using this one",
     queued: "In line, starting soon",
@@ -353,9 +353,9 @@ export function StoryboardWorkflowPanel({
           "x-wall scroll-mt-24 outline-none",
           director
             ? total > 1
-              /// 两张候选并排（手机上各占半宽，一眼能比），脚本在下面 / 右边
-              ? "grid-cols-2 md:grid-cols-[minmax(0,13rem)_minmax(0,13rem)_minmax(0,1fr)]"
-              : "grid-cols-1 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
+              /// 两张候选并排（手机上各占半宽，一眼能比），脚本在下面 / 右边；各自多高就多高，画面不跟着长脚本拉长
+              ? "grid-cols-2 items-start md:grid-cols-[minmax(0,13rem)_minmax(0,13rem)_minmax(0,1fr)]"
+              : "grid-cols-1 items-start md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
             : cn("grid-cols-2", total === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"),
         )}
         data-testid="storyboard-frame-grid"

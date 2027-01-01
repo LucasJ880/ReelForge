@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
@@ -49,4 +49,28 @@ test("成品库第三格是真实读数（已登记发布），不再恒为「�
   for (const locale of LOCALES) {
     assert.doesNotMatch(readingFormula("publishRegistered", locale), /品牌封装|branded/i);
   }
+});
+
+test("页面、指南、能力状态里不说「故事板」：那是内部叫法，客户看到的是脚本和开场画面", async () => {
+  const ts = (await import("typescript")).default;
+  const folders = ["src/components", "src/i18n", "src/app/(platform)"];
+  const listed = await Promise.all(folders.map(async (folder) => (await readdir(folder, { recursive: true })).map((name) => `${folder}/${name}`)));
+  const sources = listed.flat().filter((file) => /\.tsx?$/.test(file));
+  assert.ok(sources.length > 100, "文件清单没读到");
+  const offenders: string[] = [];
+  for (const file of [...sources, "src/lib/guide/guide-articles.ts", "src/lib/capabilities/registry.ts"]) {
+    const text = await readFile(file, "utf8");
+    if (!/故事板|storyboards?\b/i.test(text)) continue;
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const visit = (node: import("typescript").Node): void => {
+      if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) {
+        /// 一个词的是标识（data-testid、网址、状态名），带空格的才是给人看的句子
+        const sentence = node.text.trim();
+        if (/故事板/.test(sentence) || (/\bstoryboards?\b/i.test(sentence) && /[A-Za-z] [A-Za-z]/.test(sentence))) offenders.push(`${file}: ${sentence.slice(0, 80)}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  assert.deepEqual(offenders, []);
 });

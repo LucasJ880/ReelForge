@@ -8,8 +8,7 @@ import type {
  * R2 · 表现回流落库（PRD §4 / M2）。
  *
  * 核心约束：**配方是从我方 subject 上读的，不接受回流方传**。
- * 青砚传什么我们都不该信它对配方的判断 —— 配方是我们生成时确定的事实，
- * 让外部系统能覆盖它，等于给赛马开了一个可以被写脏的口子。
+ * 青砚传什么我们都不该信它对配方的判断 —— 配方是我们生成时确定的事实。
  */
 
 /// 青砚拿到的 id 带来源前缀（batch- / brief-）。回流时可能原样传回来。
@@ -57,7 +56,7 @@ export async function ingestPerformanceSamples(
   ]);
 
   /// 五个分组维度一并快照下来（PRD §4.3 R3）。
-  /// 图文帖没有时长与画幅，那两维对它就是未知 —— 未知不参与该维度的比较。
+  /// 图文帖没有时长与画幅，那两维对它就是未知。
   const videoDims = new Map(
     videos.map((v) => [
       v.id,
@@ -77,7 +76,7 @@ export async function ingestPerformanceSamples(
       {
         recipeId: p.recipeId,
         hookType: p.hookType,
-        /// 图文帖的「模板」就是它的形态：赛马问「轮播是不是比单图强」时用这一维。
+        /// 图文帖的「模板」就是它的形态（轮播 / 单图）。
         templateId: p.format,
         aspectRatio: null as string | null,
         brandPlacement: null as string | null,
@@ -151,49 +150,4 @@ export async function ingestPerformanceSamples(
   }
 
   return { accepted, unmatched, withoutRecipe };
-}
-
-/**
- * 取某用户名下所有内容的表现行，喂给 judgeRecipes。
- *
- * 按窗口过滤：混着 12h 和 48h 的数据比较配方，等于拿不同成熟度的样本比大小。
- */
-export async function loadPerformanceRows(args: {
-  userId: string;
-  windowHours: number;
-}) {
-  const [posts, videos] = await Promise.all([
-    db.contentPost.findMany({
-      where: { plan: { userId: args.userId } },
-      select: { id: true },
-    }),
-    db.videoJob.findMany({
-      where: { batchJob: { is: { userId: args.userId } } },
-      select: { id: true },
-    }),
-  ]);
-
-  const ids = [...posts.map((p) => p.id), ...videos.map((v) => v.id)];
-  if (ids.length === 0) return [];
-
-  return db.contentPerformance.findMany({
-    where: { subjectId: { in: ids }, windowHours: args.windowHours },
-    select: {
-      recipeId: true,
-      hookType: true,
-      templateId: true,
-      durationSec: true,
-      aspectRatio: true,
-      brandPlacement: true,
-      subjectId: true,
-      impressions: true,
-      views: true,
-      likes: true,
-      comments: true,
-      shares: true,
-      saves: true,
-      clicks: true,
-      conversions: true,
-    },
-  });
 }

@@ -117,7 +117,6 @@ async function requireWorkspace(userId: string) {
 
 /**
  * 第 3 步给新人看的风格：创作页「创意模板」里最常用的几种（同一张表，director-line-policy.ts；全部 20 来种在创作页选）。
- * 老的按行业推荐、带样片的 34 个模板 2026-11-17 随模板库下线。
  */
 export function onboardingStyles(locale: Locale): OnboardingTemplate[] {
   /// 向导里只摆几种最常用的，其余在创作页「创意模板」里选
@@ -254,17 +253,13 @@ export async function requestLeadPageActivation(userId: string, now: Date = new 
 /** 询盘页开通申请 → 创始人。没配 Resend 只记日志；任何失败都不抛（在响应之后跑）。 */
 export async function notifyLeadPageActivationRequest(
   userId: string,
-  deps: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch } = {},
-): Promise<"sent" | "not_configured" | "no_recipient" | "send_failed"> {
-  const env = deps.env ?? process.env;
+): Promise<"sent" | "not_configured" | "send_failed"> {
   try {
-    const config = emailConfig(env);
+    const config = emailConfig();
     if (!config) {
       console.info("[notify] 未配置 RESEND_API_KEY / EMAIL_FROM，跳过询盘页开通申请邮件", { userId });
       return "not_configured";
     }
-    const founder = founderEmail(env);
-    if (!founder) return "no_recipient";
     const [user, workspace] = await Promise.all([
       db.adminUser.findUnique({ where: { id: userId }, select: { email: true, name: true } }),
       requireWorkspace(userId),
@@ -284,9 +279,8 @@ export async function notifyLeadPageActivationRequest(
       .filter((line, index, all) => line !== "" || all[index - 1] !== "")
       .join("\n");
     const ok = await sendEmail(
-      { to: [founder], subject: safeSubject(`询盘页开通申请 Activation request: ${workspace.name}`), text },
+      { to: [founderEmail()], subject: safeSubject(`询盘页开通申请 Activation request: ${workspace.name}`), text },
       config,
-      deps.fetchImpl,
     );
     return ok ? "sent" : "send_failed";
   } catch (error) {

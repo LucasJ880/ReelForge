@@ -123,7 +123,6 @@ test("短视频帖是「待生产」，不是成片", () => {
     plan: { id: "plan-1", theme: "主题" },
   } as never)!;
   assert.equal(row.status, "planning");
-  assert.equal(row.postFormat, "VIDEO");
 });
 
 test("配乐署名随交付：批量读批次后期快照，单条读 FinalVideo.postProduction", () => {

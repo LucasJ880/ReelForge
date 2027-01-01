@@ -64,8 +64,8 @@ export function firstSentence(title: string): string {
 }
 
 /** 第一句，过长在词的边界截断。整段描述由调用处放在 title 属性里。 */
-export function libraryDisplayTitle(title: string, maxWidth = TITLE_MAX_WIDTH): string {
-  return truncateAtWord(firstSentence(title), maxWidth);
+export function libraryDisplayTitle(title: string): string {
+  return truncateAtWord(firstSentence(title), TITLE_MAX_WIDTH);
 }
 
 /** 第一句里的第一小句（到第一个逗号 / 冒号为止）：通常就是商品名，或这条片在讲什么。 */

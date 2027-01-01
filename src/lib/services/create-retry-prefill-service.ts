@@ -192,20 +192,6 @@ export async function listRecentCreateSources(userId: string, limit = 4): Promis
     }));
 }
 
-/**
- * 给创作页用的可选装饰：读不到就当没有，并留一行日志——页面照常能创作。
- * 页面加载器不许把服务失败吞成空数据（RF-012：那会让「坏了」看起来像「你什么都没有」）；
- * 这一条不显示任何「你还没有…」的空态，读不到只是这一行不出现，所以在服务层兜住、把原因记下来。
- */
-export async function loadRecentCreateSourcesOrNone(userId: string, limit = 4): Promise<RecentCreateSource[]> {
-  try {
-    return await listRecentCreateSources(userId, limit);
-  } catch (error) {
-    console.warn("[create] recent sources unavailable:", error instanceof Error ? error.message : String(error));
-    return [];
-  }
-}
-
 function rawPromptFrom(productInput: unknown): string | null {
   if (!productInput || typeof productInput !== "object" || Array.isArray(productInput)) {
     return null;

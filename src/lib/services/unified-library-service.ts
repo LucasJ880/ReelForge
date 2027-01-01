@@ -468,7 +468,6 @@ export function toUnifiedLibraryRow(
     briefId: brief?.id ?? null,
     source: "order",
     videoJobId: null,
-    batchId: null,
     isShowcase,
     brandedVideoUrl: customerSafeFinalVideoUrl(brief?.brandedVideoUrl ?? null),
     bgmAttribution: bgmAttributionFor(finalVideo?.postProduction ?? null),
@@ -477,7 +476,6 @@ export function toUnifiedLibraryRow(
     hook: firstSpokenLine(finalVideo?.postProduction ?? null),
     updatedAt: order.updatedAt,
     status,
-    label: derived.label,
     /// 排队与暂停不显示进度（之前暂停写「0%」被读成卡死）。
     progress: status === "ready" ? 100 : active ? Math.round(derived.progressHint * 100) : 0,
     videoUrl: customerSafeFinalVideoUrl(
@@ -657,8 +655,7 @@ function toUnifiedLibraryDetail(
   };
 }
 
-/// 批量生产的 VideoJob → 成品库行。成品库文案承诺「单条与批量都汇总在这里」，
-/// 因此批量视频与订单行合并展示；品牌封装按 videoJobId 粒度操作。
+/// 以前批量生产的 VideoJob → 成品库行（批量生产 2026-11-17 下线，旧片照样列出来）；品牌封装按 videoJobId 粒度操作。
 /// 暂停是暂停、取消是取消：之前 PAUSED 归「生成中」、CANCELLED 归「失败」（1025 · B1.4）。
 export function batchJobStatusToLibraryStatus(status: VideoJobStatus): UnifiedLibraryStatus {
   switch (status) {
@@ -694,7 +691,6 @@ const batchLibraryJobSelect = {
   updatedAt: true,
   batchJob: {
     select: {
-      id: true,
       productName: true,
       template: { select: { nameZh: true, name: true } },
     },
@@ -703,7 +699,7 @@ const batchLibraryJobSelect = {
 
 /**
  * 模板在客户界面上的名字：英文界面用 name，中文界面用 nameZh。
- * 成品库行、需要处理、大屏与生产带的标题都从这里取——标题拼在服务端、来自数据库，
+ * 批量成片的标题从这里取——标题拼在服务端、来自数据库，
  * 文案门禁扫不到，之前英文界面就一直挂着「价值感证明」这类中文模板名（B2.5）。
  */
 export function templateDisplayName(
@@ -730,7 +726,6 @@ export function toBatchLibraryRow(
     briefId: null,
     source: "batch",
     videoJobId: job.id,
-    batchId: job.batchJob.id,
     isShowcase,
     brandedVideoUrl: customerSafeFinalVideoUrl(job.brandedVideoUrl),
     bgmAttribution: bgmAttributionFor(readBatchPostProductionFromSnapshot(job.templateSnapshot)),
@@ -738,7 +733,6 @@ export function toBatchLibraryRow(
     title: `${job.batchJob.productName ?? templateName} #${index} · ${templateName}`,
     updatedAt: job.updatedAt,
     status,
-    label: status,
     progress:
       status === "ready" ? 100 : status === "generating" ? batchRunningProgress(job.lastProgress, job.submittedAt) : 0,
     videoUrl: customerSafeFinalVideoUrl(job.outputVideoUrl),
@@ -762,13 +756,11 @@ export function toBatchLibraryRow(
  */
 const contentPostLibrarySelect = {
   id: true,
-  key: true,
   format: true,
   status: true,
   copyHook: true,
   renderedImageUrls: true,
   updatedAt: true,
-  plan: { select: { id: true, theme: true } },
 } satisfies Prisma.ContentPostSelect;
 
 type ContentPostLibraryRow = Prisma.ContentPostGetPayload<{
@@ -796,17 +788,13 @@ export function toContentPostLibraryRow(
     briefId: null,
     source: "post",
     videoJobId: null,
-    batchId: null,
-    planId: post.plan.id,
-    postFormat: post.format,
     isShowcase,
     brandedVideoUrl: null,
     /// 标题用帖子自己的钩子文案：同一计划的多个帖子若都叫「主题 · 形态」，
-    /// 在成品库里看起来就是一堆重复行（0802 Lucas 实测反馈）。形态在 postFormat 里，不拼进标题：那是要翻译的字
+    /// 在成品库里看起来就是一堆重复行（0802 Lucas 实测反馈）。形态不拼进标题：那是要翻译的字
     title: post.copyHook,
     updatedAt: post.updatedAt,
     status,
-    label: status,
     progress: status === "ready" ? 100 : 0,
     /// 图文帖没有视频；配图走 imageUrls，UI 据此渲染图而不是播放器。
     videoUrl: null,
@@ -815,7 +803,7 @@ export function toContentPostLibraryRow(
     durationSec: null,
     aspectRatio: needsImage ? "2:3" : null,
     failedSceneCount: 0,
-    canRetry: needsImage && !hasImages,
+    canRetry: false,
     canRestitch: false,
   });
 }
@@ -870,7 +858,6 @@ function mapRows(
 
 async function loadRowsForOwner(
   ownerId: string,
-  isShowcase: boolean,
   locale: Locale,
 ): Promise<{ rows: UnifiedLibraryRow[]; truncated: boolean }> {
   /// 多取一行用来判断是否截断。
@@ -902,16 +889,12 @@ async function loadRowsForOwner(
     orders.slice(0, LIBRARY_ROWS_PER_SOURCE),
     batchJobs.slice(0, LIBRARY_ROWS_PER_SOURCE),
     contentPosts.slice(0, LIBRARY_ROWS_PER_SOURCE),
-    isShowcase,
+    false,
     locale,
     productsByPhoto,
   );
 
-  // 样片只暴露已完成成片，避免把半成品/失败的 demo 内容展示给其他用户。
-  return {
-    rows: isShowcase ? rows.filter((row) => row.status === "ready") : filterCustomerLibraryRows(rows),
-    truncated,
-  };
+  return { rows: filterCustomerLibraryRows(rows), truncated };
 }
 
 /**
@@ -988,7 +971,7 @@ export async function loadUnifiedLibrary(
 ): Promise<UnifiedLibraryResult> {
   const showcase = await resolveShowcaseFor(userId, showcaseSamples);
   const [own, samples] = await Promise.all([
-    loadRowsForOwner(userId, false, locale),
+    loadRowsForOwner(userId, locale),
     showcase
       ? loadShowcaseRows(showcase.ownerId, showcase.allow, locale)
       : Promise.resolve([] as UnifiedLibraryRow[]),
@@ -1002,37 +985,28 @@ export async function loadUnifiedLibrary(
 }
 
 /**
- * 大屏用的「最近几条视频」：只读本人、只取最近 take 条（单条 + 批量，不含图文帖），
- * 不扫整个成品库。readyWithMedia = 只要可播放的成片。
+ * 最近几条视频（新手引导看做到哪一步了）：只读本人、只取最近 take 条（单条 + 批量，不含图文帖），
+ * 不扫整个成品库。
  */
 export async function loadRecentVideoRows(
   userId: string,
-  {
-    take,
-    readyWithMedia = false,
-    locale = "zh-CN",
-  }: { take: number; readyWithMedia?: boolean; locale?: Locale },
+  { take, locale }: { take: number; locale: Locale },
 ): Promise<UnifiedLibraryRow[]> {
   const [orders, batchJobs] = await Promise.all([
     db.deliveryOrder.findMany({
       where: { createdById: userId, productCategory: "unified_input" },
       orderBy: { updatedAt: "desc" },
-      /// 订单的派生状态在内存里算；成片墙多取几行再筛。
-      take: readyWithMedia ? take * 3 : take,
+      take,
       select: unifiedLibraryOrderSelect,
     }),
     db.videoJob.findMany({
-      where: {
-        batchJob: { userId },
-        ...(readyWithMedia ? { status: "SUCCEEDED" as const, outputVideoUrl: { not: null } } : {}),
-      },
+      where: { batchJob: { userId } },
       orderBy: { updatedAt: "desc" },
       take,
       select: batchLibraryJobSelect,
     }),
   ]);
-  const rows = filterCustomerLibraryRows(mapRows(orders, batchJobs, [], false, locale));
-  return (readyWithMedia ? rows.filter((row) => row.status === "ready" && row.videoUrl) : rows).slice(0, take);
+  return filterCustomerLibraryRows(mapRows(orders, batchJobs, [], false, locale)).slice(0, take);
 }
 
 export async function getUnifiedLibraryItem(

@@ -49,12 +49,6 @@ export const unifiedLibraryRowSchema = z.object({
   source: z.enum(["order", "batch", "post"]).default("order"),
   /// batch 行的 VideoJob id（品牌封装用）；order 行为 null。
   videoJobId: z.string().min(1).nullable().default(null),
-  /// batch 行所属批次 id（详情跳转用）；order 行为 null。
-  batchId: z.string().min(1).nullable().default(null),
-  /// post 行所属内容计划 id（跳回本周内容用）；其他来源为 null。
-  planId: z.string().min(1).nullable().default(null),
-  /// post 行的形态：短视频帖（VIDEO）是「待生产」，不是成片，也不走出图。
-  postFormat: z.enum(["TEXT", "SINGLE_IMAGE", "CAROUSEL", "VIDEO"]).nullable().default(null),
   /// 图文帖的全部配图（轮播是多张）；视频行为空数组。
   imageUrls: z.array(z.string().url()).default([]),
   /// 品牌封装成片（logo + 尾卡）。null = 未封装。
@@ -70,7 +64,6 @@ export const unifiedLibraryRowSchema = z.object({
   hook: z.string().min(1).nullable().default(null),
   updatedAt: z.date(),
   status: unifiedLibraryStatusSchema,
-  label: z.string().min(1),
   progress: z.number().min(0).max(100),
   videoUrl: z.string().url().nullable(),
   thumbnailUrl: z.string().url().nullable(),

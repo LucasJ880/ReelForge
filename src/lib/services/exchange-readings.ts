@@ -1,6 +1,5 @@
 import type { Prisma, VideoBriefStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import type { Locale } from "@/i18n/config";
 import type { ExchangePulse, PulsePlan } from "@/lib/exchange/pulse";
 import {
   FILM_FAILURE_JOB_SELECT,
@@ -13,21 +12,17 @@ import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
 import { countNewLeads } from "@/lib/services/lead-service";
 import { getUsageSummary, type UsageMeterSnapshot } from "@/lib/services/quota-service";
 import { CUSTOMER_CANCELLED_CLASS } from "@/lib/services/single-video-cancel-service";
-import {
-  loadRecentVideoRows,
-  type UnifiedLibraryRow,
-} from "@/lib/services/unified-library-service";
 
 /**
- * 交易台读数的唯一口径（1025 · B1.1 / B1.2）：壳层、创作台、批量页、新建批次、成品库、
- * 模板库、大屏共用。名字与口径写在 src/lib/exchange/readings-registry.ts，数值只从这里来。
+ * 交易台读数的唯一口径（1025 · B1.1 / B1.2）：壳层、创作页、成品库共用。
+ * 名字与口径写在 src/lib/exchange/readings-registry.ts，数值只从这里来。
  *
  * 规则：
  *  - 一律 DB count / groupBy，不再扫成品库列表（之前每个来源只取 100 行，重度账号的
  *    成片数被截断、成功率被系统性压低）。
  *  - 只数访问者本人的数据（成品库样片一律不计）；零就是零。
  *  - 「生成中」只指供应商侧真有活跃任务的视频（不含排队、暂停与图文帖）；
- *    「进行中批次」不含暂停；「成片」只数视频，图文帖与短视频帖不算。
+ *    「成片」只数视频，图文帖与短视频帖不算。
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -46,7 +41,7 @@ const READY_BRIEF_STATUSES: VideoBriefStatus[] = [
   "ARCHIVED",
 ];
 
-type Range = { gte: Date; lt?: Date };
+type Range = { gte: Date };
 
 /* ── 共用的 where 片段：计数与「需要处理」列表必须用同一份，才能同名必同值 ── */
 
@@ -227,7 +222,7 @@ export async function loadProductionCounts(userId: string): Promise<ProductionCo
 }
 
 /**
- * 脉搏：壳层市场状态、导轨徽标、生产带、月度额度。全部是 DB count / groupBy，
+ * 脉搏：壳层市场状态、导轨徽标、月度额度。全部是 DB count / groupBy，
  * 30 秒拉一次也不扫成品库。
  */
 export async function loadPulse(
@@ -317,21 +312,15 @@ export type NeedsAttentionItem = {
 
 export const NEEDS_ATTENTION_LIST_LIMIT = 50;
 
-export async function loadNeedsAttention(
-  userId: string,
-  {
-    now = new Date(),
-    take = NEEDS_ATTENTION_LIST_LIMIT,
-  }: { now?: Date; take?: number } = {},
-): Promise<{ items: NeedsAttentionItem[]; total: number; since: Date }> {
+export async function loadNeedsAttention(userId: string): Promise<{ items: NeedsAttentionItem[]; total: number }> {
   const workspace = await db.workspace.findUnique({ where: { ownerId: userId }, select: { failuresAckedAt: true } });
-  const since = needsAttentionSince(now, workspace?.failuresAckedAt);
+  const since = needsAttentionSince(new Date(), workspace?.failuresAckedAt);
   const range = { gte: since };
   const [briefs, total] = await Promise.all([
     db.videoBrief.findMany({
       where: orderFailureWhere(userId, range),
       orderBy: { updatedAt: "desc" },
-      take,
+      take: NEEDS_ATTENTION_LIST_LIMIT,
       select: {
         id: true,
         updatedAt: true,
@@ -365,10 +354,9 @@ export async function loadNeedsAttention(
         at: filmFailedAt(brief) ?? brief.updatedAt,
       };
     })
-    .sort((a, b) => b.at.getTime() - a.at.getTime())
-    .slice(0, take);
+    .sort((a, b) => b.at.getTime() - a.at.getTime());
 
-  return { items, total, since };
+  return { items, total };
 }
 
 /** 「看过了」：把这一刻之前的失败从徽标与「需要处理」里清掉（记录本身不动）。 */
@@ -381,18 +369,8 @@ export async function acknowledgeFailures(userId: string, now = new Date()): Pro
 
 export type ExchangeReadings = {
   filled24h: number;
-  filled7d: number;
-  filled30d: number;
-  /** 近 7 天失败条数（单条 + 批量），取消不算失败。 */
-  failed7d: number;
   /** 近 7 天成片率 = 成片 ÷ (成片 + 失败)，0–100；没有样本时为 null，界面写「—」。 */
   successRate7d: number | null;
-  /** 上一个同长窗口（24–48 小时前 / 7–14 天前）的同口径读数，用来画涨跌方向。 */
-  previous: { filled24h: number; filled7d: number; failed7d: number };
-  /** 最近成片（可播放的真实媒体），按更新时间倒序。 */
-  media: UnifiedLibraryRow[];
-  /** 生产回报：最近有动静的视频行，按更新时间倒序；默认不取。 */
-  recent: UnifiedLibraryRow[];
 };
 
 async function countReady(userId: string, range?: Range): Promise<number> {
@@ -438,37 +416,16 @@ export async function countFinished(userId: string): Promise<number> {
   return videos + posts;
 }
 
-export async function loadExchangeReadings(
-  userId: string,
-  {
-    now = new Date(),
-    mediaLimit = 0,
-    recentLimit = 0,
-    locale = "zh-CN",
-  }: { now?: Date; mediaLimit?: number; recentLimit?: number; locale?: Locale } = {},
-): Promise<ExchangeReadings> {
-  const at = now.getTime();
+export async function loadExchangeReadings(userId: string): Promise<ExchangeReadings> {
+  const at = Date.now();
   const ago = (days: number) => new Date(at - days * DAY_MS);
-  const [filled24h, filledPrev24h, filled7d, filledPrev7d, filled30d, failed7d, failedPrev7d, media, recent] =
-    await Promise.all([
-      countReady(userId, { gte: ago(1) }),
-      countReady(userId, { gte: ago(2), lt: ago(1) }),
-      countReady(userId, { gte: ago(7) }),
-      countReady(userId, { gte: ago(14), lt: ago(7) }),
-      countReady(userId, { gte: ago(30) }),
-      countFailed(userId, { gte: ago(7) }),
-      countFailed(userId, { gte: ago(14), lt: ago(7) }),
-      mediaLimit > 0 ? loadRecentVideoRows(userId, { take: mediaLimit, readyWithMedia: true, locale }) : Promise.resolve([]),
-      recentLimit > 0 ? loadRecentVideoRows(userId, { take: recentLimit, locale }) : Promise.resolve([]),
-    ]);
+  const [filled24h, filled7d, failed7d] = await Promise.all([
+    countReady(userId, { gte: ago(1) }),
+    countReady(userId, { gte: ago(7) }),
+    countFailed(userId, { gte: ago(7) }),
+  ]);
   return {
     filled24h,
-    filled7d,
-    filled30d,
-    failed7d,
     successRate7d: filled7d + failed7d > 0 ? Math.round((filled7d / (filled7d + failed7d)) * 100) : null,
-    previous: { filled24h: filledPrev24h, filled7d: filledPrev7d, failed7d: failedPrev7d },
-    media,
-    recent,
   };
 }

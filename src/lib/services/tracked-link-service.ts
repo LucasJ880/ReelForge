@@ -7,7 +7,7 @@ import {
   hashVisitorNetwork,
   hourlyWindowKey,
 } from "@/lib/services/rate-limit-service";
-import { TRACKED_LINK_CHANNELS, type TrackedLinkChannel } from "@/i18n/growth-copy";
+import type { TrackedLinkChannel } from "@/i18n/growth-copy";
 
 /**
  * 追踪链接 /t/[code]（计划 6.3 / D4）。
@@ -41,10 +41,6 @@ export function generateTrackedLinkCode(random: (size: number) => Buffer = rando
     code += CODE_ALPHABET[bytes[index] % CODE_ALPHABET.length];
   }
   return code;
-}
-
-export function isTrackedLinkChannel(value: unknown): value is TrackedLinkChannel {
-  return typeof value === "string" && (TRACKED_LINK_CHANNELS as readonly string[]).includes(value);
 }
 
 /**

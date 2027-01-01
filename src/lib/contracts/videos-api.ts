@@ -97,7 +97,7 @@ export const videosApiItemSchema = z.object({
   /// 青砚用它做幂等键（其 VideoAsset 有 @@unique([source, externalId])）。
   /// 必须跨轮次稳定，绝不可复用给另一条成片。
   id: z.string().min(1),
-  /// 已做品牌封装的成片。未封装的成片不进这个接口，见 videos-service 的说明。
+  /// 已做品牌封装的成片。未封装的成片不进这个接口，见 videos-sync-service 的说明。
   video_url: z.string().url(),
   title: z.string().min(1),
   cover_url: z.string().url().nullable(),
@@ -109,7 +109,7 @@ export const videosApiItemSchema = z.object({
 
   /// —— PRD §9.4 创意配方字段 ——
   /// 全部可空。null 表示**未知**，不是「没有配方」：历史成片（2026-07-31 加列之前）
-  /// 一律为 null，赛马必须把它们排除出配方维度统计，而不是归到某个默认桶里。
+  /// 一律为 null，按配方统计时必须把它们排除，而不是归到某个默认桶里。
   recipe_id: z.string().min(1).nullable(),
   hook_type: z.enum(HOOK_TYPES).nullable(),
   template_id: z.string().min(1).nullable(),

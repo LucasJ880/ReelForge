@@ -36,7 +36,6 @@ function memoryStore() {
             accountLabel: data.accountLabel,
             status: data.status,
             publishUrl: data.publishUrl,
-            externalPostId: data.externalPostId,
             operatorNote: data.operatorNote,
             publishedAt: data.publishedAt,
             createdAt: new Date(2026, 10, 9, 12, rows.length),

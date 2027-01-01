@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
-import { listRecentCreateSources, loadRecentCreateSourcesOrNone } from "../src/lib/services/create-retry-prefill-service";
+import { listRecentCreateSources } from "../src/lib/services/create-retry-prefill-service";
+import { loadCreateShortcutsOrNone } from "../src/lib/services/product-profile-service";
 import { applyProductSize, detectProductSize, PRODUCT_SIZE_MAX, stripProductSize } from "../src/lib/create/product-size";
 import { detectHookAngle, stripHookAngle } from "../src/lib/create/hook-angles";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
@@ -95,6 +96,7 @@ test("最近拍过的商品：查询出错时创作页照常能用——当作�
       throw new Error("connection reset");
     },
   });
+  patch(t, db.productProfile as unknown as Record<string, unknown>, { findMany: async () => [] });
   const warnings: string[] = [];
   const original = console.warn;
   console.warn = (...args: unknown[]) => warnings.push(args.join(" "));
@@ -102,7 +104,7 @@ test("最近拍过的商品：查询出错时创作页照常能用——当作�
     console.warn = original;
   });
   await assert.rejects(listRecentCreateSources("owner-1"), /connection reset/, "底层函数照常抛");
-  assert.deepEqual(await loadRecentCreateSourcesOrNone("owner-1"), []);
+  assert.deepEqual(await loadCreateShortcutsOrNone("owner-1"), []);
   assert.ok(warnings.some((line) => line.includes("[create] recent sources unavailable") && line.includes("connection reset")));
 });
 

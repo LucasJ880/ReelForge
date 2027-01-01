@@ -7,22 +7,18 @@ function decide(overrides: Partial<Parameters<typeof decideBriefAccess>[0]> = {}
     callerUserId: "user-1",
     callerRole: "CUSTOMER",
     ownerUserId: "user-1",
-    ownerPersona: "PERSONAL",
-    briefId: "brief-x",
     ...overrides,
   });
 }
 
-test("CUSTOMER owner 可访问自己的 brief，plan/persona 不参与授权", () => {
-  for (const ownerPersona of ["PERSONAL", "BUSINESS", null] as const) {
-    const result = decide({ ownerPersona });
-    assert.equal(result.allowed, true);
-    assert.equal(result.reason, "owner");
-  }
+test("CUSTOMER owner 可访问自己的 brief", () => {
+  const result = decide();
+  assert.equal(result.allowed, true);
+  assert.equal(result.reason, "owner");
 });
 
 test("CUSTOMER 访问其他 workspace/owner 的 brief：forbidden", () => {
-  const result = decide({ ownerUserId: "user-2", ownerPersona: "BUSINESS" });
+  const result = decide({ ownerUserId: "user-2" });
   assert.equal(result.allowed, false);
   assert.equal(result.reason, "forbidden");
 });
@@ -42,7 +38,7 @@ test("REVIEWER 不获得 ownership bypass", () => {
 });
 
 test("brief 不存在对客户返回 not-found", () => {
-  const result = decide({ ownerUserId: null, ownerPersona: null });
+  const result = decide({ ownerUserId: null });
   assert.equal(result.allowed, false);
   assert.equal(result.reason, "not-found");
 });

@@ -6,7 +6,6 @@ import { PHONE_MAX_LENGTH, isPlausiblePhone, splitPhone } from "@/lib/leads/phon
 import { findAccountByEmail } from "@/lib/services/account-lookup-service";
 import {
   LEAD_CONSENT_VERSION,
-  LEAD_STATUSES,
   MONTHLY_LEAD_SPEND,
   PILOT_CONSENT_VERSION,
   getGrowthCopy,
@@ -116,7 +115,7 @@ export type PublicLeadPage = {
 };
 
 /// 公开面查工作区时一并取 owner 的停用状态：账号停用 = 询盘页、追踪链接、公开提交一起下线。
-/// 不去改 leadPageEnabled，恢复账号（enableAccount）后自动重新开放。
+/// 不去改 leadPageEnabled，恢复账号后自动重新开放。
 const PUBLIC_WORKSPACE_SELECT = {
   id: true,
   name: true,
@@ -520,10 +519,6 @@ export async function createManualLead(
   return { leadId: result.leadId, deduped: result.deduped };
 }
 
-export function isLeadStatus(value: unknown): value is LeadStatus {
-  return typeof value === "string" && (LEAD_STATUSES as readonly string[]).includes(value);
-}
-
 /**
  * 状态流转写哪些时间戳：只补空的，不覆盖、不清空（改回去也保留历史时间）。
  * 已联系 / 已预约 / 已成交都意味着联系过；已预约补 bookedAt；已成交补 wonAt。
@@ -609,8 +604,6 @@ export function pickTopSource(
   }
   return top && total > 0 ? { ...top, total } : null;
 }
-
-export type LeadsDashboard = Awaited<ReturnType<typeof loadLeadsDashboard>>;
 
 export async function loadLeadsDashboard(workspaceId: string, now = new Date()) {
   const since7 = new Date(now.getTime() - 7 * DAY_MS);

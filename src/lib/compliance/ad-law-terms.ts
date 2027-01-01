@@ -13,13 +13,6 @@
 
 export type AdLawCategory = "superlative" | "ranking" | "authority" | "absolute";
 
-export const AD_LAW_CATEGORY_LABELS: Record<AdLawCategory, string> = {
-  superlative: "最高级用语",
-  ranking: "排名 / 唯一性用语",
-  authority: "级别 / 权威背书用语",
-  absolute: "绝对化承诺",
-};
-
 interface AdLawRule {
   /** 展示给运营的规范写法 */
   term: string;

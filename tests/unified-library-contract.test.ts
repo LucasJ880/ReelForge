@@ -55,7 +55,6 @@ test("RF-029: list and detail share one runtime-validated SSR DTO mapper", () =>
   assert.deepEqual(unifiedLibraryRowSchema.parse(row), row);
   assert.deepEqual(Object.keys(row).sort(), [
     "aspectRatio",
-    "batchId",
     /// 1025 · B1：CC BY 配乐署名随交付（单条读 FinalVideo.postProduction）。
     "bgmAttribution",
     "brandedVideoUrl",
@@ -74,13 +73,9 @@ test("RF-029: list and detail share one runtime-validated SSR DTO mapper", () =>
     /// 2026-11-17：这条片开头说的那句话，成品库按商品分栏后用它区分同一件商品的几条片。
     "hook",
     "id",
-    /// PRD §4.3：素材库要收纳图文帖与轮播，因此多了 imageUrls 与 planId。
+    /// PRD §4.3：素材库要收纳图文帖与轮播，因此多了 imageUrls。
     "imageUrls",
     "isShowcase",
-    "label",
-    "planId",
-    /// 1025 · B1：短视频帖是「待生产」，按形态分区。
-    "postFormat",
     /// 2026-12-31：这条片拍的是哪件存好的商品；成品库认它归栏，不拿标题的头几个字当键。
     "product",
     "progress",

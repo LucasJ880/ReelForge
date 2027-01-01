@@ -241,7 +241,8 @@ export function unsavedSources(recent: RecentCreateSource[], products: ProductPr
 
 /**
  * 创作页那一行「接着拍」：存好的商品在前，不够四格再用最近拍过、还没存的补上。
- * 可选装饰：读不到就当没有并留一行日志，创作页照常能用（同 loadRecentCreateSourcesOrNone 的理由）。
+ * 可选装饰：读不到就当没有并留一行日志，创作页照常能用。页面加载器不许把服务失败吞成空数据
+ *（RF-012：那会让「坏了」看起来像「你什么都没有」）；这一行不显示任何「你还没有…」的空态，所以在服务层兜住。
  */
 export interface CreateShortcut {
   kind: "product" | "order";

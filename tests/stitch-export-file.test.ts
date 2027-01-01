@@ -12,6 +12,7 @@ import { aiBadgeGeometry } from "@/lib/compliance/ai-generated-badge";
 import { runFfmpeg } from "@/lib/media/ffmpeg-bin";
 import { composeTimeline, stitchKeyframeArgs, StitchCompositionError } from "@/lib/media/stitch-pipeline";
 import { ambientLoudnessFilter } from "@/lib/video-generation/audio-post-production";
+import { signoffGeometry, signoffLogoGeometry } from "@/lib/video-generation/brand-signoff";
 import { cornerLogoGeometry } from "@/lib/video-generation/director-plan";
 import type { PostProductionPlan } from "@/types/video-generation";
 import { ffmpegHasLibass, ffmpegUsable, toneMeanVolumeDb, useBundledCjkFont } from "./helpers/synthetic-media";
@@ -58,6 +59,45 @@ test("片段的文件断了一截：按坏片段报错，不把画面停住的�
   }
   const whole = await compose(intact, "intact");
   assert.ok(Math.abs(whole.durationSec - 6) < 0.1);
+});
+
+test("片尾的 Logo：白色的透明底 Logo 底下是深色，字看得见；深色的 Logo 底下是白色", async (t) => {
+  if (!(await ffmpegUsable()) || !(await ffmpegHasLibass())) return t.skip("ffmpeg with libass not installed");
+  if (!useBundledCjkFont(t)) return t.skip("bundled CJK font package not installed");
+  const dir = workspace(t, "export-logo-plate");
+  const clip = path.join(dir, "clip.mp4");
+  await runFfmpeg(
+    [...QUIET_FFMPEG, "-f", "lavfi", "-i", "color=c=0xc8c8c8:s=360x640:r=24:d=6", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000", "-t", "6", ...ENCODE, clip],
+    { timeoutMs: 60_000 },
+  );
+  /// 一半透明、中间一块实心的标
+  const endCard = async (name: string, ink: number) => {
+    const mark = await sharp({ create: { width: 60, height: 60, channels: 4, background: { r: ink, g: ink, b: ink, alpha: 1 } } }).png().toBuffer();
+    const signoffLogoPath = path.join(dir, `${name}.png`);
+    await sharp({ create: { width: 200, height: 100, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: mark, left: 70, top: 20 }])
+      .png()
+      .toFile(signoffLogoPath);
+    const film = await composeTimeline({
+      clips: [{ path: clip, intendedDurationSec: 6, trimToFit: true, role: "ai_generated" }],
+      aspectRatio: "9:16",
+      postProduction: { ...SILENT_FILM, signoff: { enabled: true, brandName: "Norda", logo: true } },
+      signoffLogoPath,
+      workDir: path.join(dir, name),
+    });
+    const frame = path.join(dir, `${name}-end.png`);
+    await runFfmpeg([...QUIET_FFMPEG, "-ss", "5.6", "-i", film.videoPath, "-frames:v", "1", frame], { timeoutMs: 30_000 });
+    const { width, height } = await sharp(frame).metadata();
+    const geometry = signoffLogoGeometry({ width, height, text: signoffGeometry({ width, height, brandName: "Norda" }) });
+    const centreY = Math.round(geometry.bottomY - geometry.pad - geometry.maxHeight / 2);
+    const level = async (x: number) =>
+      (await sharp(frame).extract({ left: x, top: centreY, width: 2, height: 2 }).greyscale().raw().toBuffer())[0]!;
+    return { mark: await level(geometry.centreX - 1), plate: await level(Math.round(geometry.centreX - geometry.maxHeight * 0.8)) };
+  };
+  const white = await endCard("white", 255);
+  assert.ok(white.mark > 220 && white.plate < 120, `白标 ${white.mark}，底板 ${white.plate}`);
+  const black = await endCard("black", 0);
+  assert.ok(black.mark < 40 && black.plate > 220, `黑标 ${black.mark}，底板 ${black.plate}`);
 });
 
 test("没有口播的片：环境声整体抬到 / 压到正常响度，不冒尖；只有底噪或空音轨就不抬", async (t) => {

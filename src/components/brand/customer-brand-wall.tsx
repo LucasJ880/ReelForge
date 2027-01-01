@@ -62,7 +62,7 @@ export function CustomerBrandWall({
             <BrandLogo
               src={entry.logoUrl}
               brandName={entry.brandName}
-              className="size-12 shrink-0 rounded-(--radius-sm) bg-(--brand-tile)"
+              className="size-12 shrink-0 rounded-(--radius-sm)"
               imageClassName="p-1"
             />
             <span className="min-w-0 truncate text-subhead font-medium">

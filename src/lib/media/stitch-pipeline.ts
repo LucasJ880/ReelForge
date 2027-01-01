@@ -20,7 +20,7 @@
  * 300s）。预算不够开始下一步 → StitchBudgetExceededError，由调用方把任务放回 PENDING。
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { PostProductionPlan } from "@/types/video-generation";
 import {
@@ -44,8 +44,10 @@ import {
   signoffAfterSpeech,
   signoffGeometry,
   signoffLogoGeometry,
+  signoffLogoPlate,
   signoffWindow,
   type SignoffLogoGeometry,
+  type SignoffLogoPlate,
 } from "@/lib/video-generation/brand-signoff";
 import { cornerLogoGeometry } from "@/lib/video-generation/director-plan";
 import { probeMedia, runFfmpeg, type MediaProbe } from "./ffmpeg-bin";
@@ -294,6 +296,34 @@ export async function probeClip(
   return probeMedia(filePath, { timeoutMs });
 }
 
+/** 落款上的品牌 Logo：第几路输入、摆在哪、底下垫深色还是白色、从第几秒出来。 */
+interface SignoffLogoLayer {
+  inputIndex: number;
+  geometry: SignoffLogoGeometry;
+  plate?: SignoffLogoPlate;
+  startSec: number;
+}
+
+/** 看一眼 Logo 是深是浅，好挑底板。看不成就照老样子垫白色：这一步不能让成片失败。 */
+async function readLogoPlate(logoPath: string, workDir: string, budget?: MediaBudget): Promise<SignoffLogoPlate> {
+  const pixels = path.join(workDir, "signoff-logo.rgba");
+  try {
+    await runStitchStep(
+      [
+        "-y", "-loglevel", "error", "-i", logoPath,
+        "-vf", "format=rgba,scale=256:256:force_original_aspect_ratio=decrease:flags=area",
+        "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", pixels,
+      ],
+      { step: "probe", label: "sign-off logo", mediaSec: 1, budget },
+    );
+    return signoffLogoPlate(await readFile(pixels));
+  } catch (error) {
+    if (error instanceof StitchBudgetExceededError) throw error;
+    console.warn("[stitch] sign-off logo not readable; using the light plate", error instanceof Error ? error.message : error);
+    return "light";
+  }
+}
+
 /**
  * 纯函数：保留时长。null = 用原长。
  *   - trimToFit：截到期望时长（下限 1s，与改造前一致）
@@ -401,7 +431,7 @@ export function buildTimelineFilterGraph(args: {
   /** 片尾落款（品牌名 + 行动指引，只在主片段最后两秒）；null / 不传 = 不烧，滤镜串与之前逐字节一致 */
   signoffAss?: { path: string; fontsDir: string } | null;
   /** 落款上方的品牌 Logo（一路循环静帧输入）；null / 不传 = 不叠 */
-  signoffLogo?: { inputIndex: number; geometry: SignoffLogoGeometry; startSec: number } | null;
+  signoffLogo?: SignoffLogoLayer | null;
   /** buildAudioFilterPlan / ambientLoudnessFilter 的滤镜串（以 [acat] 为原生音轨）；null = 直接用 [acat] */
   audioPlanFilter: string | null;
   audioPlanOutput: string | null;
@@ -443,6 +473,7 @@ export function buildTimelineFilterGraph(args: {
         sourceLabel: videoLabel,
         outputLabel: "[vsignlogo]",
         geometry: args.signoffLogo.geometry,
+        plate: args.signoffLogo.plate,
         startSec: args.signoffLogo.startSec,
       }),
     );
@@ -1039,10 +1070,15 @@ export async function composeTimeline(
   });
 
   /// 落款 Logo：一张静帧循环成与成片等长的一路输入（必须排在 BGM 之前——BGM 约定是最后一个输入）
-  let signoffLogo: { inputIndex: number; geometry: SignoffLogoGeometry; startSec: number } | null = null;
+  let signoffLogo: SignoffLogoLayer | null = null;
   if (signoffLogoBox && signoffSpan && signoff?.logo && input.signoffLogoPath) {
     inputArgs.push("-loop", "1", "-framerate", fps, "-t", totalSec.toFixed(3), "-i", input.signoffLogoPath);
-    signoffLogo = { inputIndex: nextInput++, geometry: signoffLogoBox, startSec: signoffSpan.startSec };
+    signoffLogo = {
+      inputIndex: nextInput++,
+      geometry: signoffLogoBox,
+      plate: await readLogoPlate(input.signoffLogoPath, input.workDir, input.budget),
+      startSec: signoffSpan.startSec,
+    };
   }
 
   const loudnessOf = (clips: PlannedTimelineClip[]) =>

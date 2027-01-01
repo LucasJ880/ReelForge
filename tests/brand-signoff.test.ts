@@ -18,6 +18,7 @@ import {
   signoffAfterSpeech,
   signoffGeometry,
   signoffLogoGeometry,
+  signoffLogoPlate,
   signoffSettingsSchema,
   signoffTextLimit,
   signoffTextProblem,
@@ -290,6 +291,29 @@ test("创作页：落款默认不带、预填只取自己工作区的品牌包�
   /// 派发时落库的是服务端按请求重建的方案（不是客户端传来的那份）
   const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.match(dispatch, /videoGenerationPlan: plan as unknown as object,/);
+});
+
+test("Logo 的底板：白色、浅色的透明底 Logo 垫深色（垫白色就是一块空白方块）；别的都垫白色", async () => {
+  const clear = [0, 0, 0, 0];
+  const image = (...areas: Array<[pixel: number[], count: number]>) => areas.flatMap(([pixel, count]) => Array<number[]>(count).fill(pixel).flat());
+  const white = [255, 255, 255, 255];
+  const orange = [255, 122, 0, 255];
+  const ink = [17, 17, 17, 255];
+  const green = [12, 92, 59, 255];
+  assert.equal(signoffLogoPlate(image([clear, 80], [white, 20])), "dark");
+  assert.equal(signoffLogoPlate(image([clear, 80], [[255, 212, 0, 255], 20])), "dark", "亮黄在白底上一样看不清");
+  assert.equal(signoffLogoPlate(image([clear, 70], [orange, 15], [white, 15])), "dark", "彩色图标配白字：白字要看得见");
+  assert.equal(signoffLogoPlate(image([clear, 80], [ink, 20])), "light");
+  assert.equal(signoffLogoPlate(image([clear, 70], [orange, 15], [ink, 15])), "light");
+  assert.equal(signoffLogoPlate(image([clear, 40], [green, 48], [white, 12])), "light", "深色徽章里的白字靠徽章自己托着");
+  assert.equal(signoffLogoPlate(image([white, 80], [ink, 20])), "light", "自己带白底的图不换");
+  assert.equal(signoffLogoPlate([]), "light");
+
+  const { buildSignoffLogoFilter } = await import("@/lib/video-generation/brand-signoff");
+  const text = signoffGeometry({ ...PORTRAIT, brandName: "NORDA" });
+  const layer = { inputIndex: 2, sourceLabel: "[v]", outputLabel: "[o]", geometry: signoffLogoGeometry({ ...PORTRAIT, text }), startSec: 3 };
+  assert.match(buildSignoffLogoFilter({ ...layer, plate: "dark" }), /drawbox=[^;]*color=black@0\.56:t=fill:replace=1/);
+  assert.equal(buildSignoffLogoFilter({ ...layer, plate: "light" }), buildSignoffLogoFilter(layer));
 });
 
 test("落款带 Logo：只是一个开关，图片由服务端按成片主人取自己工作区的品牌包；取不到就不带", async () => {

@@ -162,7 +162,7 @@ export interface SignoffLogoGeometry {
   /// Logo 缩进这个框里（保持比例）
   maxWidth: number;
   maxHeight: number;
-  /// 白色底板的内边距（品牌 Logo 多半是给浅色背景设计的，直接压在画面上常常看不清）
+  /// 底板的内边距（Logo 直接压在画面上常常看不清，底下垫一块）
   pad: number;
   /// 底板的中线与底边（在落款文字块上方留一条缝）
   centreX: number;
@@ -182,15 +182,41 @@ export function signoffLogoGeometry(args: { width: number; height: number; text:
   };
 }
 
+export type SignoffLogoPlate = "light" | "dark";
+
+/**
+ * Logo 底下垫哪种底板，看它自己的像素定（RGBA，一格四个数）。多半的 Logo 是给浅色背景设计的，垫白色；
+ * 透明底、看得见的部分以白色和很浅的颜色为主的，垫白色就成了一块空白方块，改垫和落款文字一样的深色。
+ * 自己带着不透明底的图（JPEG）不分深浅，照旧白色。合成器和品牌页预览共用。
+ */
+export function signoffLogoPlate(rgba: ArrayLike<number>): SignoffLogoPlate {
+  let visible = 0;
+  let pale = 0;
+  let dark = 0;
+  for (let at = 0; at + 3 < rgba.length; at += 4) {
+    if (rgba[at + 3]! < 128) continue;
+    visible += 1;
+    const luma = 0.2126 * rgba[at]! + 0.7152 * rgba[at + 1]! + 0.0722 * rgba[at + 2]!;
+    if (luma > 200) pale += 1;
+    else if (luma < 90) dark += 1;
+  }
+  const transparentGround = visible < (rgba.length / 4) * 0.95;
+  return transparentGround && pale > visible * 0.3 && pale > dark ? "dark" : "light";
+}
+
+/// 深色和落款文字的底板同一种黑（见 renderSignoffAss 的 BackColour）
+const LOGO_PLATE_COLOR: Record<SignoffLogoPlate, string> = { light: "white@0.94", dark: "black@0.56" };
+
 /**
  * 把 Logo 叠到画面上的滤镜串（纯函数）。Logo 输入是一张循环成与成片等长的静帧：
- * 缩进框里 → 垫一整块白色底板 → 透明度从落款开始那一刻淡入（之前全透明）→ 叠在文字块上方居中。
+ * 缩进框里 → 垫一整块底板 → 透明度从落款开始那一刻淡入（之前全透明）→ 叠在文字块上方居中。
  */
 export function buildSignoffLogoFilter(args: {
   inputIndex: number;
   sourceLabel: string;
   outputLabel: string;
   geometry: SignoffLogoGeometry;
+  plate?: SignoffLogoPlate;
   startSec: number;
 }): string {
   const { geometry } = args;
@@ -199,8 +225,8 @@ export function buildSignoffLogoFilter(args: {
   return (
     `[${args.inputIndex}:v:0]scale=w=${geometry.maxWidth}:h=${geometry.maxHeight}:force_original_aspect_ratio=decrease:flags=lanczos,` +
     `format=rgba,pad=iw+${geometry.pad * 2}:ih+${geometry.pad * 2}:${geometry.pad}:${geometry.pad}:color=white@0,split[signfg][signbase];` +
-    /// 整块白底板（连 Logo 自己的透明处也垫上）：pad 只给四周加边，透明底的 Logo 中间还是透的
-    `[signbase]drawbox=x=0:y=0:w=iw:h=ih:color=white@0.94:t=fill:replace=1[signplate];` +
+    /// 整块底板（连 Logo 自己的透明处也垫上）：pad 只给四周加边，透明底的 Logo 中间还是透的
+    `[signbase]drawbox=x=0:y=0:w=iw:h=ih:color=${LOGO_PLATE_COLOR[args.plate ?? "light"]}:t=fill:replace=1[signplate];` +
     `[signplate][signfg]overlay=format=auto,fade=t=in:st=${start}:d=${fade}:alpha=1[signlogo];` +
     `${args.sourceLabel}[signlogo]overlay=x=${geometry.centreX}-w/2:y=${geometry.bottomY}-h:enable='gte(t,${start})':eof_action=repeat${args.outputLabel}`
   );

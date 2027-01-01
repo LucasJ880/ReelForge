@@ -6,28 +6,21 @@ import {
   PLANNING_DEGRADED_LOG_PREFIX,
   PLANNING_FALLBACK_BY_STAGE,
   PLANNING_STAGES,
-  createPlanningDegradationLog,
   mergePlanningDegradation,
   logPlanningDegradations,
   planningDegradation,
   planningDegradationReason,
   readPlanningDegradations,
 } from "../src/lib/video-generation/planning-degradation";
-import {
-  planningDegradationIssueCode,
-  planningDegradationNotice,
-} from "../src/lib/video-generation/planning-degradation-notice";
-import { buildQualityReview } from "../src/lib/video-generation/quality-reviewer";
+import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { storyboardRunView } from "../src/lib/video-generation/storyboard-service";
 import { videoGenerationPlanSchema } from "../src/lib/schemas/unified-input";
 import { renderStoryboardPanel } from "./helpers/create-page";
 
 /**
- * 2026-10-29 · 出方案阶段 AI 调用失败后退回启发式 / 模板，要在方案上看得到：
- * 哪一步（stage）、为什么（reason，直接用错误信息）、退回了什么（fallback）。
- * 镜头卡在建故事板时调，同一形状记到 StoryboardRun.planningDegradations。成功路径不变、不多调一次。
- * 看得到的出口：质量评审 warning（方案卡「请注意」，商家话）、故事板面板一行同色提示、一行结构化运维日志。
- * 这里只打假的 chat.completions.create，真接口验证见交付说明。
+ * 2026-10-29 · AI 没用上、退回兜底时要看得到：哪一步（stage）、为什么（reason，直接用错误信息）、
+ * 退回了什么（fallback），记在 StoryboardRun.planningDegradations。
+ * 看得到的出口：故事板面板一行提示（商家话）、一行结构化运维日志。
  */
 
 /* ── 形状与工具 ─────────────────────────────────────────────────────── */
@@ -78,19 +71,6 @@ test("每一步对应一个兜底；记录形状 = 阶段 / 原因 / 兜底", ()
   });
 });
 
-test("收集器按流水线顺序给出（并行的两步谁先失败都一样），同一步保持记录先后", () => {
-  const log = createPlanningDegradationLog();
-  assert.deepEqual(log.list(), []);
-  log.record(planningDegradation("segment_prompts", "b"));
-  log.record(planningDegradation("visual_reference", "a"));
-  log.record(planningDegradation("creative_brief", "c"));
-  log.record(planningDegradation("segment_prompts", "d"));
-  assert.deepEqual(
-    log.list().map((entry) => `${entry.stage}:${entry.reason}`),
-    ["creative_brief:c", "visual_reference:a", "segment_prompts:b", "segment_prompts:d"],
-  );
-});
-
 test("读库里的 JSON：认得出的留下（兜底按阶段补齐），null / 旧数据 / 坏条目跳过", () => {
   assert.deepEqual(readPlanningDegradations(null), []);
   assert.deepEqual(readPlanningDegradations({ stage: "shot_cards" }), []);
@@ -112,7 +92,7 @@ test("读库里的 JSON：认得出的留下（兜底按阶段补齐），null /
 test("运维日志：有降级打一行「前缀 + JSON」（带原因原文），没有不打", (t) => {
   const warn = mock.method(console, "warn", () => undefined);
   t.after(() => warn.mock.restore());
-  logPlanningDegradations({ source: "plan", planId: "plan-1" }, []);
+  logPlanningDegradations({ source: "storyboard", runId: "run-1" }, []);
   assert.equal(warn.mock.callCount(), 0);
   const degradations = [planningDegradation("visual_reference", new Error("400 Unable to download content"))];
   logPlanningDegradations({ source: "storyboard", runId: "run-1" }, degradations);
@@ -134,7 +114,7 @@ const NOTICE_START: Record<Locale, RegExp> = {
   "zh-CN": /^这次 AI /,
 };
 
-test("商家提示：每一步每种界面语言都有一句人话，不带内部术语；质量评审 code 一步一个", () => {
+test("商家提示：每一步每种界面语言都有一句人话，不带内部术语", () => {
   for (const stage of PLANNING_STAGES) {
     for (const locale of LOCALES) {
       const copy = planningDegradationNotice(stage, locale);
@@ -143,74 +123,7 @@ test("商家提示：每一步每种界面语言都有一句人话，不带内�
       assert.equal(containsBannedCustomerTerm(copy), false, copy);
       assert.doesNotMatch(copy, /segment|prompt|provider|seedance|director|bible|llm|openai|gpt|fallback|heuristic|token/i, copy);
     }
-    assert.equal(planningDegradationIssueCode(stage), `planning_degraded_${stage}`);
   }
-});
-
-test("质量评审：每个降级的步骤一条 warning（同一步只一条），英文原句、每条扣 5 分，不拦派发", () => {
-  const base = {
-    classification: {
-      userType: "business",
-      generationMode: "text_to_video_ad",
-      videoGoal: "product_ad",
-      targetPlatform: "tiktok",
-      needsCTA: true,
-      needsBrandPackaging: false,
-      needsUserClipInsertion: false,
-      confidence: 0.9,
-      missingFields: [],
-      warnings: [],
-    },
-    classifiedAssets: [],
-    brandPackaging: {
-      mode: "none",
-      logoAssetId: null,
-      endCardDurationSeconds: 0,
-      cta: null,
-      brandName: null,
-      slogan: null,
-      website: null,
-      renderStrategy: "none",
-      warnings: [],
-    },
-    segments: [],
-    creativeBrief: {
-      hook: "h",
-      narrative: "n",
-      targetAudience: "a",
-      corePainPoint: "p",
-      emotionalAngle: "e",
-      keySellingPoints: ["k"],
-      cta: null,
-      platformFit: "f",
-      recommendedDurationReason: "r",
-      angleVariants: [],
-    },
-  } as unknown as Parameters<typeof buildQualityReview>[0];
-  const clean = buildQualityReview(base);
-  const degraded = buildQualityReview({
-    ...base,
-    planningDegradations: [
-      planningDegradation("visual_reference", "x"),
-      planningDegradation("consistency_bible", "y"),
-      planningDegradation("consistency_bible", "z"),
-    ],
-  });
-  assert.deepEqual(clean.warnings, []);
-  assert.deepEqual(degraded.warnings, [
-    {
-      severity: "warning",
-      code: "planning_degraded_visual_reference",
-      message: planningDegradationNotice("visual_reference", "en-US"),
-    },
-    {
-      severity: "warning",
-      code: "planning_degraded_consistency_bible",
-      message: planningDegradationNotice("consistency_bible", "en-US"),
-    },
-  ]);
-  assert.equal(degraded.score, clean.score - 10);
-  assert.equal(degraded.canDispatch, true);
 });
 
 test("方案 zod：带 planningDegradations 的方案能过校验；旧方案没有这个字段也能过", () => {
@@ -223,7 +136,7 @@ test("方案 zod：带 planningDegradations 的方案能过校验；旧方案没
   assert.equal(shape.safeParse([{ stage: "nope", reason: "x", fallback: "template_beats" }]).success, false);
 });
 
-/* ── 看得到：故事板视图 / 面板、方案卡 ────────────────────────────── */
+/* ── 看得到：故事板视图 / 面板 ─────────────────────────────────────── */
 
 function viewOf(planningDegradations: unknown, status = "AWAITING_APPROVAL") {
   return storyboardRunView({

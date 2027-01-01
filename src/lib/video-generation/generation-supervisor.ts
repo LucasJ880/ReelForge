@@ -1,30 +1,22 @@
 /**
  * Phase 5 — Generation Supervisor.
  *
- * 唯一对外入口：buildPlan(request) → VideoGenerationPlan
+ * 唯一对外入口：buildPlan(request, { director }) → VideoGenerationPlan
  *
  * 编排（按顺序）：
- *   1. classifyInput        → InputClassification
- *   2. classifyAssets       → 把 attachments 跑一遍 asset-classifier 拿 inferredRole（若 UI 已分类则跳过）
- *   3. buildCreativeBrief ‖ analyzeVisualReferences → CreativeBrief + 看商品图（出方案只有这两步调模型，并行）
- *   4. buildBrandPackaging  → BrandPackagingPlan
- *   5. buildClipPlacement   → ClipPlacementPlan
- *   6. planUnifiedSegments  → UnifiedSegmentSlot[]
- *   6.5 heuristicBible      → ConsistencyBible（确定性，不调模型）
- *   7. buildVideoSegments   → VideoSegment[]（模板镜头表 + 固定负面提示词，不调模型）
- *   8. buildAssemblyPlan    → AssemblyPlan
- *   9. buildQualityReview   → QualityReview
- *   10. buildPlanPreview    → PlanPreview
+ *   1. ensureClassified     → 把 attachments 跑一遍 asset-classifier 拿 inferredRole（若 UI 已分类则跳过）
+ *   2. classifyInput        → InputClassification；heuristicBrief → CreativeBrief（按商家原话抽）
+ *   3. buildBrandPackaging  → BrandPackagingPlan
+ *   4. buildClipPlacement   → ClipPlacementPlan
+ *   5. planUnifiedSegments  → UnifiedSegmentSlot[]
+ *   5.5 heuristicBible      → ConsistencyBible
+ *   6. buildVideoSegments   → VideoSegment[]；AI 段的提示词整段换成导演脚本拼出来的那一份
+ *   7. buildAssemblyPlan    → AssemblyPlan
+ *   8. buildQualityReview   → QualityReview
+ *   9. buildPlanPreview     → PlanPreview
  *
- * 无副作用：不写 DB，不调 Seedance。dispatch 阶段在 API 路由层完成。
- *
- * 各步 AI 调用失败都有兜底，方案照常出；哪几步退回了兜底记在 plan.planningDegradations（2026-10-29），
- * 同时进质量评审的 warning（商家看得到）并打一行运维日志。
- *
- * 一致性设定与段提示词不调模型（2026-11-09 起；退回四次调用的开关 PLANNING_FULL_LLM 已在瘦身第 4 批删除）：
- * 单条视频派发时提示词会按已确认的故事板改写（storyboard-beats 的 ground* 函数），剧情与镜头来自商家原话 + 镜头卡，
- * 方案里的段提示词只留下 PRODUCT / CHARACTER / 各类 LOCK / Audio / Spoken dialogue 这几行模板行——
- * 为它们调模型写出来的镜头表与人物场景设定本来就整段被丢弃。
+ * 无副作用：不写 DB，不调任何模型。片子怎么拍在写故事板那一步已经由导演写手写完了，
+ * 这里只把它和商家的设置拼成方案记录（派发、合成、成品库都在读）。dispatch 阶段在 API 路由层完成。
  */
 
 import { signoffActive } from "@/lib/video-generation/brand-signoff";
@@ -36,7 +28,6 @@ import { directorCaptionScript, directorVideoPrompt } from "@/lib/video-generati
 import { directorSpokenLanguage, type DirectorJob } from "@/lib/video-generation/director-plan";
 import { heuristicBible } from "@/lib/video-generation/consistency-bible";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
-import type { ConsistencyLock } from "@/lib/video-generation/style-templates";
 import { buildBrandPackagingPlan } from "@/lib/video-generation/brand-packaging";
 import { buildClipPlacementPlan } from "@/lib/video-generation/clip-placement-planner";
 import { planUnifiedSegments } from "@/lib/video-generation/segment-planner-adapter";
@@ -45,10 +36,6 @@ import { buildAssemblyPlan } from "@/lib/video-generation/video-assembly-plan";
 import { buildQualityReview } from "@/lib/video-generation/quality-reviewer";
 import { buildPlanPreview } from "@/lib/video-generation/plan-preview";
 import { resolveClientLockProfile } from "@/lib/video-generation/client-lock-profiles";
-import {
-  createPlanningDegradationLog,
-  logPlanningDegradations,
-} from "@/lib/video-generation/planning-degradation";
 import {
   type UnifiedVideoGenerationRequest,
   type VideoGenerationPlan,
@@ -128,16 +115,12 @@ export async function buildPlan(
   const classifiedAssets = ensureClassified(request.attachments ?? []);
 
   const classification = classifyInput({ ...request, attachments: classifiedAssets });
-  const degradations = createPlanningDegradationLog();
 
   /// 2. 简报按商家原话抽（只用来给订单起标题、过质量把关），不调模型、不看图——片子怎么拍脚本已经写完了
   const creativeBrief = heuristicBrief({
     request: { ...request, attachments: classifiedAssets },
     classification,
-    classifiedAssets,
-    onDegraded: degradations.record,
   });
-  const visualRefs = null;
 
   /// 3. Brand packaging
   const brandPackagingPlan = buildBrandPackagingPlan({
@@ -162,23 +145,15 @@ export async function buildPlan(
     targetDurationSec: request.selectedDuration,
     clipPlacement: clipPlacementPlan,
     brandPackaging: brandPackagingPlan,
-    singleAiSegment: true,
   });
 
-  /// 5.4 老的风格模版与一致性锁 2026-11-17 下线：风格由风格卡交给导演写手（director-line-policy.ts），已经写进脚本里
-  const styleTemplate = null;
-  const consistencyLocks: ConsistencyLock[] = [];
-
-  /// 5.5 Consistency bible（跨镜头一致性锚：角色/场景/产品/光线弧，一次生成逐段复用）。确定性，不调模型。
+  /// 5.5 Consistency bible（跨镜头一致性锚：角色/场景/产品/光线弧）。确定性，不调模型。
   const aiSlotCount = segmentSlots.filter((s) => s.source === "ai").length;
   const consistencyBible = heuristicBible({
     creativeBrief,
-    classification,
     classifiedAssets,
     aiSegmentCount: Math.max(1, aiSlotCount),
     language: spokenLanguage,
-    styleTemplate,
-    visualRefs,
   });
 
   /// 6. Per-segment prompts → VideoSegment[]（模板镜头表，不调模型）
@@ -186,13 +161,9 @@ export async function buildPlan(
     creativeBrief,
     segmentSlots,
     classifiedAssets,
-    classification,
     aspectRatio: request.selectedAspectRatio,
     consistencyBible,
     language: spokenLanguage,
-    styleTemplate,
-    consistencyLocks,
-    visualRefs,
     voiceover: postProduction.audio.voiceover,
   });
   /// AI 段的提示词整段换成脚本拼出来的那一份（全程用正面描述，不带负面提示词）
@@ -211,10 +182,6 @@ export async function buildPlan(
   });
 
   /// 8. Quality review (SunnyShutter locks only when brand/client matches)
-  /// 到这里会调 AI 的几步都跑完了：降级记录定稿，进质量评审（商家可见）并打一行运维日志。
-  const planId = randomUUID();
-  const planningDegradations = degradations.list();
-  logPlanningDegradations({ source: "plan", planId }, planningDegradations);
   const clientLockProfileId = resolveClientLockProfile({
     brandName: brandPackagingPlan.brandName ?? request.brandKit?.brandName,
   });
@@ -225,7 +192,6 @@ export async function buildPlan(
     segments,
     creativeBrief,
     clientLockProfileId,
-    planningDegradations,
   });
 
   /// 9. Plan preview
@@ -250,7 +216,7 @@ export async function buildPlan(
     }));
 
   return {
-    id: planId,
+    id: randomUUID(),
     inputClassification: classification,
     classifiedAssets,
     creativeBrief,
@@ -263,7 +229,8 @@ export async function buildPlan(
     postProduction,
     qualityReview,
     planPreview,
-    planningDegradations,
+    /// 方案不调模型，没有哪一步会退回兜底；这一项留着是方案记录的格式
+    planningDegradations: [],
     createdAt: new Date().toISOString(),
   };
 }

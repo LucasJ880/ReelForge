@@ -8,11 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildVideoSegments } from "../src/lib/video-generation/prompt-intelligence";
 import { planUnifiedSegments } from "../src/lib/video-generation/segment-planner-adapter";
-import type {
-  CreativeBrief,
-  InputClassification,
-  UploadedAsset,
-} from "../src/types/video-generation";
+import type { CreativeBrief, UploadedAsset } from "../src/types/video-generation";
 
 const brief: CreativeBrief = {
   hook: "A glass bottle glistens under morning sunlight",
@@ -27,19 +23,6 @@ const brief: CreativeBrief = {
   angleVariants: [],
 };
 
-const classification: InputClassification = {
-  userType: "business",
-  generationMode: "text_to_video_ad",
-  videoGoal: "product_ad",
-  targetPlatform: "tiktok",
-  needsCTA: true,
-  needsBrandPackaging: true,
-  needsUserClipInsertion: false,
-  confidence: 0.9,
-  missingFields: [],
-  warnings: [],
-};
-
 test("[unified-prompt-intelligence] heuristic segments include orientation hint + brand guard", async () => {
   const slots = planUnifiedSegments({
     targetDurationSec: 30,
@@ -50,7 +33,6 @@ test("[unified-prompt-intelligence] heuristic segments include orientation hint 
     creativeBrief: brief,
     segmentSlots: slots,
     classifiedAssets: [],
-    classification,
     aspectRatio: "9:16",
   });
 
@@ -74,7 +56,6 @@ test("[unified-prompt-intelligence] heuristic prompts NEVER mention literal bran
     creativeBrief: brief,
     segmentSlots: slots,
     classifiedAssets: [],
-    classification,
     aspectRatio: "9:16",
   });
 
@@ -90,11 +71,11 @@ test("[unified-prompt-intelligence] uploaded clip slot produces uploaded_clip se
   const upload: UploadedAsset = {
     id: "v1",
     type: "VIDEO",
-    inferredRole: "ad_clip",
+    inferredRole: "intro_clip",
     roleConfidence: 0.7,
     url: "https://example.com/x.mp4",
     mimeType: "video/mp4",
-    fileName: "ad.mp4",
+    fileName: "intro.mp4",
     durationSeconds: 8,
   };
 
@@ -104,9 +85,9 @@ test("[unified-prompt-intelligence] uploaded clip slot produces uploaded_clip se
       decisions: [
         {
           uploadedAssetId: "v1",
-          role: "ad_clip",
-          position: "middle",
-          targetSegmentOrder: 1,
+          role: "intro_clip",
+          position: "beginning",
+          targetSegmentOrder: 0,
           replacesAISegment: true,
         },
       ],
@@ -118,7 +99,6 @@ test("[unified-prompt-intelligence] uploaded clip slot produces uploaded_clip se
     creativeBrief: brief,
     segmentSlots: slots,
     classifiedAssets: [upload],
-    classification,
     aspectRatio: "9:16",
   });
 
@@ -149,7 +129,6 @@ test("[unified-prompt-intelligence] brand_end_card slot produces brand_end_card 
     creativeBrief: brief,
     segmentSlots: slots,
     classifiedAssets: [],
-    classification,
     aspectRatio: "9:16",
   });
 

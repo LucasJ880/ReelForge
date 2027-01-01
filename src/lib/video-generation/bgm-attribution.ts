@@ -34,7 +34,7 @@ function record(value: unknown): Record<string, unknown> | null {
 /**
  * 从成片的后期快照读出需要随交付附上的配乐署名。
  *
- * 入参就是落库的快照 JSON：单条走 `FinalVideo.postProduction`，批量走
+ * 入参就是落库的快照 JSON：单条走 `FinalVideo.postProduction`，以前的批量成片走
  * `VideoJob.templateSnapshot` 里的批次后期（形状同为 `{ audio: { bgm: { trackId, volume } } }`）。
  * 只有曲目需要署名且音量 > 0 才算真的混进了成片——与 stitch-service 的 bgmEnabled
  * 同口径；读不懂的快照一律返回 null，不猜。

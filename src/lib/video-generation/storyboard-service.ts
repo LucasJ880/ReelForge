@@ -154,7 +154,7 @@ export interface CreateStoryboardRunInput {
   /// 已定的口播稿（2026-10-29）：只交给导演写手参考，不入库、不进幂等哈希——
   /// 改了口播稿再点出故事板，同一提交标识照旧回放，不会冲突，也不会悄悄重出一套付费故事板。
   voiceoverScript?: string | null;
-  /// 创作页选的风格模板（null = 自动匹配）。只用来决定走不走导演线路、片种定不定成快销；不入库、不进幂等哈希。
+  /// 创作页选的风格（null = 自动匹配）：交给导演写手，随脚本记一份；不进幂等哈希。
   styleTemplateId?: string | null;
   /// 台词用哪种语言念；不传 = 按描述猜
   spokenLanguage?: SpokenLanguage;

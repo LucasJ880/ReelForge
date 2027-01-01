@@ -210,9 +210,9 @@ export interface UnifiedVideoGenerationRequest {
   brandKit?: BrandKit | null;
   /// 可选：language hint，例如 "zh-CN" / "en-US"；默认走 platform 推断
   language?: string | null;
-  /// 风格模版 ID（style-templates.ts；skill 模式，后端注入视觉/镜头/台词风格）
+  /// 风格卡 ID（director-line-policy.ts 的 DIRECTOR_STYLES）；null = 自动匹配。出片时不读：风格已经写进镜头脚本里
   styleTemplateId?: string | null;
-  /// 一致性锁 ID 列表（可叠加追加 prompt 约束）
+  /// 一致性锁 ID 列表：一致性锁已下线，没有代码再读，只是请求格式里还有这一项
   consistencyLockIds?: string[] | null;
   /// Seedance 原生口播与授权背景音乐；缺省时均关闭。
   audio?: AudioSettings;
@@ -493,9 +493,8 @@ export interface PlanPreview {
 
 // ---------- Planning degradations ----------
 
-/// 出方案要调 AI 的几步（按流水线顺序）；shot_cards 在建故事板时调，记在 StoryboardRun 上。
-/// 2026-11-09 补三步此前只打一行 console.warn 的：story_english（建故事板时把商家原话译成英文）、
-/// presenter_reference / frame_prompt（出某一帧时主播照片没取到、提示词超上限被截短）。
+/// 会退回兜底的几步（按流水线顺序）。现在还会写的只有 presenter_reference / frame_prompt
+///（出某一帧时主播照片没取到、提示词超上限被截短），记在 StoryboardRun 上；其余几步只在旧故事板、旧方案里有。
 export type PlanningStage =
   | "creative_brief"
   | "visual_reference"
@@ -556,7 +555,7 @@ export interface VideoGenerationPlan {
   postProduction?: PostProductionPlan | null;
   qualityReview: QualityReview;
   planPreview: PlanPreview;
-  /// 本次出方案哪几步 AI 没用上、退回了兜底（2026-10-29）。[] = 都用上了；旧 plan 缺省 = 不知道。
+  /// 本次出方案哪几步 AI 没用上、退回了兜底（2026-10-29）。现在出方案不调模型，恒为 []；旧 plan 缺省 = 不知道。
   planningDegradations?: PlanningDegradation[];
   /// supervisor 生成时间
   createdAt: string;

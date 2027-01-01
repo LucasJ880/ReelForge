@@ -1,11 +1,8 @@
 /**
  * Phase 5 — Segment planner adapter.
  *
- * 薄包装 src/lib/duration/segment-planner.ts，唯一不同：
- * - 输入除了 duration，还接收 ClipPlacementPlan，会把上传 clip 替换 / 插入到合适 segment 位置。
- * - 输出仍是 SegmentSlot 但每个 slot 多一个 source: "ai" | "uploaded" | "brand_end_card"。
- *
- * 注意：本模块**不重写**时长 → 段数映射的规则；这条规则只在 segment-planner.ts 维护。
+ * 把一条片排成段：一个 AI 段 + 商家上传的片段（按 ClipPlacementPlan 替换 / 插入）+ 品牌尾卡。
+ * 每个 slot 带一个 source: "ai" | "uploaded" | "brand_end_card"。
  */
 
 import {
@@ -25,15 +22,13 @@ export interface PlanUnifiedSegmentsArgs {
   targetDurationSec: SupportedDurationSec;
   clipPlacement?: ClipPlacementPlan | null;
   brandPackaging?: BrandPackagingPlan | null;
-  /// 导演线路：整条片一次生成（15 / 30 秒都是一个 AI 段），不按 15 秒切
-  singleAiSegment?: boolean;
 }
 
 /**
  * 输出最终段序列（AI 段 + 上传 clip 段 + brand end card 段）。
  *
  * 规则：
- * 1. 先用 segment-planner 拿到基础 AI 段。
+ * 1. 整条片一次生成：15 / 30 秒都是一个 AI 段，不按 15 秒切。
  * 2. 对 clipPlacement.decisions 按位置插入或替换。
  * 3. 末尾追加 brand end card（如果 brandPackaging.endCardDurationSeconds > 0）。
  *
@@ -44,12 +39,10 @@ export function planUnifiedSegments(
 ): UnifiedSegmentSlot[] {
   const { targetDurationSec, clipPlacement, brandPackaging } = args;
 
-  const aiSlots: UnifiedSegmentSlot[] = args.singleAiSegment
-    ? [{ segmentIndex: 0, durationSec: targetDurationSec, role: "hook", source: "ai" }]
-    : planRawSegments(targetDurationSec).map((s) => ({ ...s, source: "ai" }));
-
   /// Apply clip placement: replace 或 insert
-  const slots = [...aiSlots];
+  const slots: UnifiedSegmentSlot[] = [
+    { segmentIndex: 0, durationSec: targetDurationSec, role: "hook", source: "ai" },
+  ];
   const decisions = clipPlacement?.decisions ?? [];
 
   // 先处理 "replacesAISegment=true" — 用上传 clip 直接换掉某个 AI 段

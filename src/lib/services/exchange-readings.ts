@@ -235,8 +235,8 @@ export async function loadPulse(
 const LATEST_READY_WINDOW_MS = NEEDS_ATTENTION_WINDOW_DAYS * DAY_MS;
 
 /**
- * 最近做好的一条单条成片（近 7 天）。壳层拿它判断「有新成片做好了」并提示商家；
- * 一次带索引的 findFirst，不扫成品库。
+ * 最近做好的一条单条成片（近 7 天）。壳层拿它判断「有新成片做好了」并提示商家。
+ * 按主人找要经过订单、轮次几张表，没有现成的索引可用：四千单时 30 毫秒上下，到了几万单再改成先取他最近的订单、再看成片。
  */
 async function loadLatestReady(userId: string, now: Date): Promise<ExchangePulse["latestReady"]> {
   const brief = await db.videoBrief.findFirst({

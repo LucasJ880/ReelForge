@@ -381,7 +381,6 @@ model DeliveryOrder {
   @@index([productCategory])
   @@index([selectedCreativeCardId])
   @@index([createdAt(sort: Desc)])
-  @@index([createdById, createdAt(sort: Desc)])
 }
 
 // =========================================================

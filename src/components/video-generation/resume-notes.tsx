@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { libraryHeadline } from "@/lib/library/display-title";
 
 interface ResumeCopy {
@@ -21,7 +21,7 @@ interface ResumeCopy {
 /** 上次那条片已经在做了 / 想接着做的那份脚本已经不在了 */
 export type LibraryNoteKind = "filmed" | "closed";
 
-const COPY: Record<Locale, ResumeCopy> = {
+const COPY: Localized<ResumeCopy> = {
   "zh-CN": {
     offer: {
       GENERATING: "你有一轮故事板还在出画面。",
@@ -86,7 +86,7 @@ export function ResumeOffer({
   onApply: () => void;
   onDismiss: () => void;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <Note
       testId="storyboard-resume-offer"
@@ -106,7 +106,7 @@ export function ResumeOffer({
 
 /** 打开页面时说的一句话，摆在表单最上面：手机上大按钮在一屏以外，写在它旁边没人看见。 */
 export function LibraryNote({ kind, locale }: { kind: LibraryNoteKind; locale: Locale }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <Note
       testId="library-note"
@@ -119,7 +119,7 @@ export function LibraryNote({ kind, locale }: { kind: LibraryNoteKind; locale: L
 
 /** 草稿接回来了：说一声，旁边就是「重新开始」。 */
 export function DraftRestoredNote({ locale, disabled, onStartOver }: { locale: Locale; disabled: boolean; onStartOver: () => void }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <Note
       testId="draft-restored"

@@ -971,7 +971,7 @@ export async function assertAuthenticatedActionRateLimit(params: {
 /**
  * 额度用完给客户的话（2026-10-25 审计 A7）：必须带真能走的下一步。
  * 之前写「去『用量与账单』查看额度，或下月再试」——那个页面早就没了（重定向到创作页）、
- * 结账接口也没有界面，试用账号只剩「下月再试」。现在一律给：申请陪跑试点（/#pilot-apply）
+ * 结账接口也没有界面，试用账号只剩「下月再试」。现在一律给：申请陪跑试点
  * 与联系我们（对外联系邮箱，contactEmail()）。方案预览本来就有「直接生成」这条路，保持原样。
  */
 export function userMessageForQuota(

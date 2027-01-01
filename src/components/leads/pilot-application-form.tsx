@@ -36,10 +36,18 @@ type FormState = typeof EMPTY;
  * 公开首页「申请 30 天试点」：至少一种联系方式 + 同意（带版本号）。
  * 蜜罐字段 faxNumber 由服务端识别；限流与故障时给出备用邮箱（有配置才给）。
  */
-export function PilotApplicationForm({ locale, fallbackEmail }: { locale: Locale; fallbackEmail: string | null }) {
+export function PilotApplicationForm({
+  locale,
+  fallbackEmail,
+  accountEmail = null,
+}: {
+  locale: Locale;
+  fallbackEmail: string | null;
+  accountEmail?: string | null;
+}) {
   const copy = getGrowthCopy(locale).pilotForm;
   const spendCopy = getGrowthCopy(locale).spend;
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<FormState>({ ...EMPTY, email: accountEmail ?? "" });
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [state, setState] = useState<"idle" | "submitting" | "done">("idle");
@@ -122,9 +130,12 @@ export function PilotApplicationForm({ locale, fallbackEmail }: { locale: Locale
           <Field id="pilot-whatsapp" label={copy.whatsapp}>
             <Input id="pilot-whatsapp" type="tel" value={form.whatsapp} onChange={set("whatsapp")} maxLength={32} />
           </Field>
-          <Field id="pilot-wechat" label={copy.wechat}>
-            <Input id="pilot-wechat" value={form.wechat} onChange={set("wechat")} maxLength={40} />
-          </Field>
+          {/* 微信只问看中文页的人：英文、法文页的商家多半没有，多一格只会让人犹豫 */}
+          {locale === "zh-CN" ? (
+            <Field id="pilot-wechat" label={copy.wechat}>
+              <Input id="pilot-wechat" value={form.wechat} onChange={set("wechat")} maxLength={40} />
+            </Field>
+          ) : null}
         </div>
       </fieldset>
 

@@ -7,6 +7,7 @@ import { db } from "../src/lib/db";
 import { hashVisitorNetwork, visitorNetworkKey } from "../src/lib/services/rate-limit-service";
 import { POST as postLead } from "../src/app/api/public/leads/route";
 import { POST as postPilot } from "../src/app/api/public/pilot-applications/route";
+import { LOCALES } from "../src/i18n/config";
 import { LEAD_CONSENT_VERSION, PILOT_CONSENT_VERSION, getGrowthCopy } from "../src/i18n/growth-copy";
 
 /**
@@ -212,7 +213,7 @@ test("首页：未登录渲染展厅首页、已登录仍按身份直达工作�
   const page = readFileSync("src/app/page.tsx", "utf8");
   /// 2026-10-28：首页换成「展厅」（学 Seedance 2.5 官网）——首屏只有视频、一句标题、一句话和三个胶囊，
   /// 不再读模板库计数（Taste DNA：The hero speaks once, at the bottom），也就不再查库。
-  assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} \/>/);
+  assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} accountEmail=\{session\?\.user\.email \?\? null\} \/>/);
   assert.doesNotMatch(page, /listActiveStyleTemplates|PilotLanding/);
   for (const target of ['redirect("/business")', 'redirect("/personal")', 'redirect("/app")']) {
     assert.ok(page.includes(target), target);
@@ -224,7 +225,7 @@ test("首页：未登录渲染展厅首页、已登录仍按身份直达工作�
 
 /** 公开首页不写价格与效果主张（计划 6.1：数字待拍板，按试点单独约定）。 */
 test("首页文案：不出现价格与效果数字", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const landing = JSON.stringify(getGrowthCopy(locale).landing);
     assert.doesNotMatch(landing, /\$|CAD|加元|US\$|\d+\s*%|\d{3,}/, `${locale} landing copy must not state prices or outcome numbers`);
   }
@@ -238,13 +239,41 @@ function keyPaths(value: unknown, prefix = ""): string[] {
   return [prefix];
 }
 
-test("growth-copy：中英结构一致；英文界面不出现中文（切换语言按钮除外）", () => {
-  const zh = getGrowthCopy("zh-CN");
-  const en = getGrowthCopy("en-US");
-  assert.deepEqual(keyPaths(en), keyPaths(zh));
-  const english = JSON.stringify({ ...en, leadPage: { ...en.leadPage, switchLocale: "" } });
-  assert.doesNotMatch(english, /[㐀-鿿]/);
-  assert.doesNotMatch(JSON.stringify(en), /workspace|青砚|Image 2/i, "no internal terms in customer copy");
+function strings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  return value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
+}
+
+test("growth-copy：每种语言结构一致、没有空的；英文和法文界面不出现中文（切换语言按钮除外）", () => {
+  const paths = keyPaths(getGrowthCopy("zh-CN")).sort();
+  for (const locale of LOCALES) {
+    const copy = getGrowthCopy(locale);
+    assert.deepEqual(keyPaths(copy).sort(), paths, locale);
+    for (const text of strings(copy)) assert.ok(text.trim(), locale);
+    /// 这里原来还不许写「Image 2」。2026-11-17 用户定：对客户写明实际用的模型；不能写的是供应商的名字
+    assert.doesNotMatch(JSON.stringify(copy), /workspace|青砚|Shuyu/i, `${locale}: no internal terms in customer copy`);
+    if (locale === "zh-CN") continue;
+    const own = JSON.stringify({ ...copy, leadPage: { ...copy.leadPage, switchLocale: "" } });
+    assert.doesNotMatch(own, /[㐀-鿿]/, locale);
+  }
+});
+
+test("没有根据的话不写：加拿大制造、数据留在加拿大、合规、包效果", () => {
+  const banned =
+    /made in Canada|product of Canada|fabriqué au Canada|produit du Canada|加拿大制造|stays? in Canada|restent? au Canada|留在加拿大|complian|conforme|合规|100\s?%|guarantee|garanti|保证/i;
+  for (const locale of LOCALES) {
+    for (const text of strings(getGrowthCopy(locale))) assert.doesNotMatch(text, banned, `${locale} ${text}`);
+  }
+});
+
+test("法文的排版：! ? ; 前不空格，: % $ 前和 « » 里面用不换行空格", () => {
+  const copy = getGrowthCopy("fr-CA");
+  /// 管理员面板只有我们自己看，显示的是英文
+  for (const text of strings({ ...copy, admin: null })) {
+    assert.doesNotMatch(text, /\s[!?;]/, text);
+    assert.doesNotMatch(text, /[^\u00a0][:%$]/, text);
+    assert.doesNotMatch(text, /«[^\u00a0]|[^\u00a0]»/, text);
+  }
 });
 
 test("询盘页 /l/[slug] 不放在带 loading.tsx 的路由组里：notFound() 才是真正的 HTTP 404", () => {

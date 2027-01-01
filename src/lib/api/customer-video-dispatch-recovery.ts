@@ -28,7 +28,7 @@ export function batchCreateErrorMessage(
   locale: "zh-CN" | "en-US",
   serverMessage?: string,
 ): string {
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   const chineseFallback = serverMessage?.trim();
   const localized = (englishCopy: string, chineseCopy: string) =>
     english ? englishCopy : chineseFallback || chineseCopy;

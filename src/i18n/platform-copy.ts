@@ -1,5 +1,5 @@
-import type { Locale } from "@/i18n/config";
-import type { PluralForms } from "@/i18n/plural";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { PluralForms } from "@/i18n/format";
 import {
   libraryStatusWords,
 } from "@/lib/exchange/state-vocab";
@@ -851,8 +851,8 @@ const en: CopyShape<typeof zh> = {
 
 export type PlatformCopy = CopyShape<typeof zh>;
 
-const COPY: Record<Locale, PlatformCopy> = { "zh-CN": zh, "en-US": en };
+const COPY: Localized<PlatformCopy> = { "zh-CN": zh, "en-US": en };
 
 export function getPlatformCopy(locale: Locale): PlatformCopy {
-  return COPY[locale];
+  return pickLocale(COPY, locale);
 }

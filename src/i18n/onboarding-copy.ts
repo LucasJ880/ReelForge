@@ -1,4 +1,4 @@
-import type { Locale } from "./config";
+import { pickLocale, type Locale, type Localized } from "./config";
 import type { BusinessIndustry } from "@/lib/onboarding/industries";
 
 /**
@@ -8,7 +8,7 @@ import type { BusinessIndustry } from "@/lib/onboarding/industries";
 
 /// 注册时同意的条款版本，存进注册记录：日期就是 public-copy 里两份文本的生效日期，
 /// 改文本就得一起改（tests/onboarding-c1.test.ts 守着两边是同一天）。
-export const TERMS_VERSION = "terms-2026-11-17";
+export const TERMS_VERSION = "terms-2027-01-01";
 
 export type RegisterErrorCode =
   | "INVALID_EMAIL"
@@ -419,8 +419,8 @@ const EN: OnboardingCopy = {
   },
 };
 
-const ONBOARDING_COPY: Record<Locale, OnboardingCopy> = { "zh-CN": ZH, "en-US": EN };
+const ONBOARDING_COPY: Localized<OnboardingCopy> = { "zh-CN": ZH, "en-US": EN };
 
 export function getOnboardingCopy(locale: Locale): OnboardingCopy {
-  return ONBOARDING_COPY[locale];
+  return pickLocale(ONBOARDING_COPY, locale);
 }

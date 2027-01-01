@@ -1,3 +1,4 @@
+import { pickLocale } from "@/i18n/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** 使用指南单篇：分节步骤 + 小贴士 + 直达对应页面的主行动 + 下一篇。 */
 export default async function GuideArticlePage({ params }: Params) {
   const locale = await getServerLocale();
-  const copy = GUIDE_PAGE_COPY[locale];
+  const copy = pickLocale(GUIDE_PAGE_COPY, locale);
   const { slug } = await params;
   const article = guideArticle(slug, locale);
   if (!article) notFound();

@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import {
   AUTO_RETRY_SCHEDULED_CLASS,
   AUTO_RETRY_SUBMITTED_CLASS,
@@ -33,7 +33,7 @@ export function filmFollowState(job: {
   return null;
 }
 
-const FILM_FOLLOW_TEXT: Record<Locale, Record<FilmFollowState, string>> = {
+const FILM_FOLLOW_TEXT: Localized<Record<FilmFollowState, string>> = {
   "zh-CN": {
     progress_unreachable: "暂时查不到视频模型那边的进度。你的片子还在排队，我们每分钟都会再查一次。",
     failure_unconfirmed: "视频模型报告出了问题。我们正在确认，之后会退回额度，或者重新开始这条片。",
@@ -41,14 +41,14 @@ const FILM_FOLLOW_TEXT: Record<Locale, Record<FilmFollowState, string>> = {
   },
   "en-US": {
     progress_unreachable:
-      "We can't reach the video model for progress right now. Your film is still in the queue and we check every minute.",
+      "We can't reach the video model for progress right now. Your video is still in the queue and we check every minute.",
     failure_unconfirmed:
-      "The video model reported a problem. We're confirming it now and will return your credit or restart the film.",
+      "The video model reported a problem. We're confirming it now and will return your credit or restart the video.",
     restarted:
       "The first attempt failed on the video model's side. We've restarted it automatically at no extra cost. This usually takes another 10 to 20 minutes.",
   },
 };
 
 export function filmFollowText(state: FilmFollowState, locale: Locale): string {
-  return FILM_FOLLOW_TEXT[locale][state];
+  return pickLocale(FILM_FOLLOW_TEXT, locale)[state];
 }

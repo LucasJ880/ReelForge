@@ -1,6 +1,8 @@
 # Aivora — AI agent 工作须知
 
-小商家的内容获客与增长操作系统（Next.js 16 App Router + Prisma/Neon + Vercel Blob）。
+小商家的内容获客与增长操作系统（Next.js 16 App Router + Prisma/Neon + Vercel Blob）。在加拿大设计开发，先服务加拿大的小商家：
+界面英语、法语、中文三种，第一次打开按浏览器语言；片子的口播也是这三种（加拿大英语、魁北克法语、普通话）。
+怎么讲「加拿大」、哪些话不能说：[CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)。
 当前实施依据：[PRD v3.3](docs/roadmap/2026-07-29-ecommerce-workflow-prd.md)，从 **M0** 起做。
 
 
@@ -22,11 +24,12 @@ npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + �
 | 位置 | 内容 |
 |---|---|
 | `src/app/(platform)/` | 客户自助面 —— 新定位的主战场 |
-| `src/app/page.tsx` · `(public)/` · `(auth)/` | 公开首页「展厅」/ 法务页（/persona、/showcase 2026-10-28 已删）/ 登录注册（行情大屏 `/wall` 2026-11-17 随批量生产删除） |
+| `src/app/page.tsx` · `(public)/` · `(auth)/` | 公开首页「展厅」/ 隐私政策、条款、成片邮件的退订页 / 登录、注册、找回密码。前三页各有固定的语言地址（`/en`、`/fr`、`/zh`，见 `src/i18n/public-address.ts`）|
 | `src/app/l/[slug]` · `src/app/t/[code]` | 商家询盘页（匿名可访问）/ 追踪链接跳转（`route.ts`） |
 | `src/app/api/` | 路由只做鉴权 + 参数校验，业务委托 `src/lib/services/` |
 | `src/lib/services/` | 业务层（40 多个 service），Provider 层封装外部 API |
 | `src/lib/contracts/` | 对外契约（`customer-api` / `videos-api` / …） |
+| `src/i18n/` | 三种语言的文案与语言规则（`config.ts`、`format.ts`）。页面的文案写在组件旁边的也算；缺译文一律退回英文 |
 
 ## 3. 常用命令
 
@@ -38,7 +41,10 @@ npm test               # node --test tests/*.test.ts；要 Node 22+（pretest �
 npm run db:migrate:deploy  # 迁移唯一正路（owner 直连生产，见 §4）
 # db:migrate / db:push / db:seed 有确认闸：CONFIRM_PRODUCTION_DB=<脚本名> 才放行
 npm run context:find -- "..."
+npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库是公开的）
 ```
+
+推上去之后 GitHub 的 `CI`（类型、lint、测试分三份、密钥扫描；每个 PR 和 `main`）要绿。它不用任何仓库密钥，也不连数据库。
 
 ## 4. 铁律（违反会打穿生产，不是风格问题）
 
@@ -50,6 +56,10 @@ npm run context:find -- "..."
      之后每次迁移都 `P1002` 超时。真遇到了用 `npm run db:migrate:deploy:unlock`
      绕过（仅当迁移本身幂等时），不要去 kill 生产连接。
 2. **数据库只加列 / 加表，不 DROP。** 业务数据只归档不物理删除（PRD §10.4 D 级）。
+   唯一的例外是用户自己要求删除账号：走 `npm run ops:erase-account`，步骤见 [privacy-requests.md](docs/ops/privacy-requests.md)。
+   给现有的表加列，合并之前没迁移就会打断线上（`prisma generate` 出来的查询会带上新列）；能用新表就用新表，
+   并让代码容忍表还没建（`src/lib/prisma-errors.ts` 的 `isMissingTableError`）。部署不会自动迁移：**先迁移再合并**。
+   新表要在 `src/lib/services/account-privacy-records.ts` 里登记导出 / 删除时怎么处理（有测试查）。
 3. **只走真实供应商。** 不做 mock 模拟测试来充当验收；`dev:mock` 只用于纯前端联调。
 4. **demo 账号不跑付费生成。**
 5. **`'use client'` 文件不得引用服务端 service 的模块级值**（曾导致整页 500，
@@ -64,30 +74,38 @@ npm run context:find -- "..."
 
 | 开关（Vercel 环境变量） | 缺省 | 作用 |
 |---|---|---|
-| `CAPTION_SPEECH_ALIGN=on` | 关 | 合成时把 AI 段人声交给 OpenAI `whisper-1` 识别，字幕跟着人声走。要求这把 `OPENAI_API_KEY` 有 whisper-1 权限（11-10 实查没有，需在 OpenAI 项目里开通）；识别不到就照旧按字数摊，不影响出片 |
-| `OPS_ALERT_WEBHOOK_URL` | 未配 | 运维告警的群机器人地址；没配只进日志（`[ops-alert]`） |
+| `CAPTION_SPEECH_ALIGN=on` | 关 | 合成时把 AI 段人声交给 OpenAI `whisper-1` 识别，字幕跟着人声走。要求这把 `OPENAI_API_KEY` 有 whisper-1 权限（11-10 实查没有，需在 OpenAI 项目里开通）；识别不到、或和脚本对不上，就用脚本里写的时间，不影响出片。**OpenAI 2027-02-26 停用 whisper-1**，之后要换型号，不换等于关着 |
+| `OPS_ALERT_WEBHOOK_URL` | 未配 | 运维告警的群机器人地址。没配、或机器人没收下：改发邮件给内部收件人；发信也没配就只进日志（`[ops-alert]`） |
 | `PROGRESS_SEGMENT_EXPECTED_MIN` | 10 | 进度条估算用的出片典型分钟数（实测中位数） |
 | `MACHINE_VIDEO_AUTO_START_WEEKLY_LIMIT` | 未配 = 关 | 机器视频任务的「机器开拍」（`autoStart`）每个绑定账号每周（UTC ISO 周）上限；未配 / 0 / 非法 = 不开放（403） |
 | `MACHINE_VIDEO_CALLBACK_URL` / `MACHINE_VIDEO_CALLBACK_SECRET` | 未配 = 不发 | 机器开拍任务到终态时的签名回调（https；密钥 ≥16 位且不同于 `CRON_SECRET` / `MACHINE_VIDEO_API_TOKEN`）；任一项不合格就不发 |
 | `MACHINE_ASSET_UPLOAD_RATE_LIMIT_PER_HOUR` | 60 | 机器上传素材（`POST /api/machine/assets`）每个绑定账号每小时新上传的上限 |
 | `SUBMIT_ACK_RECONCILE` | 未配 = off | 视频提交确认未知（`SUBMISSION_ACK_UNKNOWN`，只认传输层超时这一类、Shuyu 现役线路、首派的当前段、失败后 3–30 分钟）的对账，cron `poll-videos` 每分钟跑。三档：**off**（缺省 / 其他值）只按余额差判定、记日志与采样，任务一概不动；**`balance`** 只把判定「没扣点」的改成确认未建单（FAILED + REJECTED，商家照常重试），不调供应商；**`on`** 另外对「扣了点 / 判不出」的用**同一个 Idempotency-Key、逐字节相同的请求体**重投一次（一条任务一辈子一次）。供应商对超时请求认不认幂等键**还没有真机证据**，`on` 做错的代价 = 多扣一条视频的点数：先用一条真实任务验证（看 `resubmit charged_again=`）再长期打开。判定要表 `ProviderBalanceSample`（迁移 `20261130190000_provider_balance_sample`，**先迁移再合并**；表没建时采样是空操作、判定一律 inconclusive） |
+| `OPENING_FRAME_IMAGE_MODELS` | 未配 = 只用 GPT Image 2 | 开场画面（线上和命令行）按先后挑的出图型号，逗号分隔、照供应商价目表的写法；前一个没有能用的套餐才用后一个。**OpenAI 2027-02-10 停用 GPT Image 2**：之前先用后继型号（价目表里的 GPT Image 2.5 Flare / Sunburst，只收 6 张参考图，2K 高质量 56 / 64 点）真出一张比过再换，客户页面上「GPT Image 2」的字样跟着改。日志搜 `[opening-frame]` |
+| `AUTO_RETRY_REFUNDED_FAILURE=on` | 关 | 供应商判了失败、点数也退回了，系统自动再做一次：一条片一辈子一次，每分钟最多 2 条、全站每小时 20 条；内容被拒、已取消、已下架、超过 3 小时的不做。规则 `refund-auto-retry-policy.ts`，台账 `VideoJobAttempt`；日志搜 `[auto-retry]`。会多花供应商的点数，先看一周失败率再开 |
+| `RESEND_API_KEY` + `EMAIL_FROM` | 未配 = 不发 | 全部邮件：片子做好了 / 没做成、找回密码、新询盘、试点申请、团队告警。开通步骤 `docs/ops/resend-email-setup.md` |
+| `VIDEO_EMAIL_NOTIFICATIONS=off` | 未配 = 发信配好就发 | 成片邮件的总闸，别的邮件照常 |
+| `AIVORA_CONTACT_EMAIL` | 未配 = 代码里的缺省邮箱 | 页面、邮件、隐私政策里写的联系邮箱（`src/lib/config/contact.ts`） |
+| `PARTNER_SYNC_TOKEN` | 未配 = 沿用 `CRON_SECRET` | 合作方调 `/api/videos`、`/api/performance` 的专用凭证（至少 16 位）；填了两把都认，对方换好之后再把 `CRON_SECRET` 换掉 |
+| `STORYBOARD_MONTHLY_LIMIT_TRIAL` / `_STARTER` / `_STUDIO`、`TRIAL_OPENING_FRAMES_PER_DAY` | 10 / 90 / 600；120 | 每个账号每月能开几轮脚本和开场画面；所有试用账号一天合起来能画几张（0 = 先停）。这一步不占成片额度，但花供应商的点数（`storyboard-limits.ts`） |
+| `STITCH_INPROCESS_MAX_CONCURRENT` | 2 | 同时合成几条：一条约吃 0.7 GB 内存，2 GB 的函数放不下第三条 |
 
 | 功能 | 从哪看起 |
 |---|---|
-| 等待体验（进度估算、预计时间、做好了提示） | `src/lib/video-generation/business-status.ts`、`src/components/exchange/use-ready-announcement.ts` |
+| 等待体验（进度估算、预计时间、做好了和没做成都提示，人不在这一页时下次打开再提示） | `src/lib/video-generation/business-status.ts`、`src/components/exchange/use-ready-announcement.ts` |
 | 登录失效后自动回登录页 | `src/components/exchange/use-pulse.ts`（脉搏接口回 401 就整页跳转） |
 | 成片评价（满意 / 不满意 + 原因） | `src/lib/contracts/video-feedback.ts`，表 `VideoFeedback`，`npm run report:feedback` |
-| 换个开头（同一商品换一种开场） | `src/lib/create/hook-angles.ts` |
+| 换个开头（同一商品换一种开场；单独一项 `openingAngle` 交给写手，不再写进描述。旧描述末尾带着的那句还认得出来，所以表里的句子不能改） | `src/lib/create/hook-angles.ts`，写手那边的要求 `DIRECTOR_OPENING_BRIEFS` |
 | 用同样的素材再做一条 | 成片详情 → `/app/create?retry=<订单 id>` |
-| 片尾落款（品牌名 + 行动指引 + 可选 Logo） | `src/lib/video-generation/brand-signoff.ts`；存在后期快照的 `signoff` 键；Logo 由 `stitch-composer` 按成片主人取 |
+| 片尾落款（品牌名 + 行动指引 + 可选 Logo；代码里叫 signoff） | `src/lib/video-generation/brand-signoff.ts`；存在后期快照的 `signoff` 键；Logo 由 `stitch-composer` 按成片主人取。最后一句台词说完才出现，卡片上来字幕就停 |
 | 不满意之后的下一步（按原因指到重拼 / 重做一段 / 再做一条） | `src/lib/library/feedback-next-steps.ts`、`video-feedback-panel.tsx`；详情页锚点 `#captions-music` / `#segment-redo` |
-| 换个开头再做一条（详情页直达） | 成片详情 → `/app/create?retry=<订单 id>&hook=<开头 id>`，创作页用 `applyHookAngle` 换上 |
+| 换个开头再做一条（详情页直达） | 成片详情 → `/app/create?retry=<订单 id>&hook=<开头 id>` |
 | 商品档案（侧栏「商品」：名字、卖点、尺寸、商品图存一次；独立新表 `ProductProfile`，没有外键，归档不删除） | 契约 `src/lib/contracts/product-profile.ts`，服务 `product-profile-service.ts`，页面 `/app/products`，接口 `/api/products`；创作页 `/app/create?product=<id>` |
 | 接着拍这些商品（空白创作页那一行：存好的商品在前，不够四格用最近拍过、还没存的补） | `loadCreateShortcutsOrNone`（`product-profile-service.ts`）、`listRecentCreateSources`（`create-retry-prefill-service.ts`） |
 | 商品尺寸（描述末尾补一行「商品实际大小：…」） | `src/lib/create/product-size.ts` |
 | 品牌页的片尾落款预览（与合成同一套版式） | `src/components/brand/signoff-preview.tsx` |
 | 配乐曲库（8 首；7 首由 Runway 生成配乐接口一次性生成、随仓库带，出片不调接口。11-17 起只在成片详情「只重新合成」里给以前没有原生配乐的片用：导演线路的配乐随片子出，创作页不摆曲库） | 目录 `src/lib/video-generation/bgm-catalog.ts`，文件 `public/audio/bgm/`，选曲组件 `bgm-picker.tsx`；加曲子：放文件 + 目录加一行 |
-| 字幕跟着人声走（按语音识别对齐） | `alignCuesToSpeech`（`src/lib/video-generation/audio-post-production.ts`）、`src/lib/providers/openai-transcription.ts`；日志搜 `[captions]` |
+| 字幕（按脚本每句台词的时间；开了语音识别就按人声对齐。按整句断行，不在价格、单位、人名中间断；法语标点前后的空格照魁北克习惯） | 断句与字宽 `burned-text.ts`，位置 `platform-safe-zone.ts`（竖屏一律居中，避开 TikTok / Reels / Shorts 的按钮；抖音单独一套），对齐 `alignCuesToSpeech`（`audio-post-production.ts`）、`src/lib/providers/openai-transcription.ts`；日志搜 `[captions]` |
 | 上传卡住超时（直传存储一直没进展时中止并明说「上传卡住了」；存储客户端自己会不报错地重试十几分钟） | `src/lib/upload/stall-watchdog.ts`，接在 `uploadBlobWithProgress`（`blob-xhr.ts`）的直传那一步；日志搜 `[upload] direct upload stalled` |
 | 导演线路（Claude 写镜头脚本 → GPT Image 2 出故事板（11-17 起缺省走 Shuyu，`frames --provider openai` 可直连 OpenAI）→ Shuyu Seedance 2.5 · 720P 出片；不走创作台、不碰库） | skill `aivora-director`；`npm run director -- check\|frames\|select\|video\|review\|post\|status tmp/director/<任务名>`（`post` = 本地烧字幕 / 角标 Logo / 落款 / 切条，复用线上合成器，不花点数）；纯逻辑 `src/lib/video-generation/director-plan.ts`（scripts 下那份只是转出）；让模型写镜头脚本的「导演写手」在 `director-writer.ts`，`npm run director -- draft` 可试 |
 | 线上的导演线路（**11-17 起创作台唯一的出片方式**，和上一行用同一套规则、同一个提示词拼法：一份镜头脚本 → 一张开场帧 → 15 / 30 秒整条一次生成；字幕按每句台词的时间烧。要有商品实拍图；写手没写成就明说、让商家再点一次，不退回别的线路） | 判断（做不了的原因）与风格卡 `director-line-policy.ts`（客户端也用），写脚本 / 存脚本 / 参考图顺序 / 字幕时间 `director-line.ts`；脚本存在 `StoryboardRun.visualReference`（JSON，没加列），派发时抄进 `brief.directorPlan.directorLine`；接线在 `storyboard-service.ts`（`createStoryboardRun`、`expectedStoryboardFrameCount`）、`dispatch/route.ts`（没有脚本的旧故事板回 422）、`generation-supervisor.ts`（`buildPlan` 必须带脚本，不调模型）、`video-service.ts` 的 `dispatchVideoForBrief`、`stitch-composer.ts`；日志搜 `[director-line]` |
@@ -98,9 +116,27 @@ npm run context:find -- "..."
 | 机器上传素材（机器凭证把一张图片传进绑定账号的素材库：给链接由服务端下载，或 multipart 直接传（≤4.5MB）；只收图片，沿用大小 / 文件签名 / 上传额度检查；幂等登记在独立新表 `MachineAssetUpload`） | 契约 `src/lib/contracts/machine-asset-api.ts`，服务 `machine-asset-upload-service.ts`，防内网地址的下载器 `src/lib/upload/public-url-fetch.ts`，接口 `/api/machine/assets`，文档 `docs/machine-asset-api.md` |
 | 提交确认未知的对账（余额差判定 + 同键重投，开关见上表；提交前采样余额、超时的行记下当时发出去的套餐与点数；视频提交的确认上限 11-30 起是 90 秒，机器开拍驱动器至少留 150 秒才开始派发；机器任务开着对账时 `failed`+`SUBMISSION_ACK_UNKNOWN` 的回调先压到窗口过了才发） | 编排 `reconcileAckUnknownSubmissions`（`ack-reconcile-service.ts`）、纯规则 `ack-reconcile-policy.ts`、改任务行的几步 `claimAckUnknownForSameKeyResubmit` / `resubmitClaimedAckUnknownJob` / `rejectAckUnknownByBalanceVerdict`（`video-service.ts`，重建请求 `rebuildFirstDispatchSegmentOptions` 与首派共用 `firstDispatchSegmentOptions`）、采样 `provider-balance-sample-service.ts`；排查 `scripts/ops/inspect-machine-task.ts`；日志搜 `[ack-reconcile]`。坑：拿 `providerPlanId` 为空的旧行（11-30 之前失败的）不重投——拼不出同一份请求体 |
 | 只重新合成（换字幕 / BGM / 落款，不扣额度） | `src/lib/video-generation/restitch-patch.ts`、`stitch-service` 的 `prepareRestitch` / `commitRestitch` |
+| 界面语言（英 `en-US`、法 `fr-CA`、中 `zh-CN`；缺译文退英文） | `src/i18n/config.ts`（`LOCALES`、`pickLocale`、`PUBLISHED_LOCALES`）、`format.ts`（复数、引号、日期、列举）。判断语言写 `locale === "zh-CN"`，不写 `locale === "en-US"`：后一种会让法语用户看到中文 |
+| 口播语言（和界面语言是两回事：`en-CA` / `fr-CA` / `zh-CN`，写脚本、出片、字幕、发布文案都跟着它走） | `src/lib/video-generation/spoken-language.ts`；普通话的出片提示词锁定不动（`keepsApprovedWording`，`director-plan.ts`，有逐字比对的测试） |
+| 客户看到的报错（服务端只回 `code` / `reason`，页面按自己的语言说话） | `src/i18n/error-copy.ts`、`src/lib/api/customer-error-text.ts`；加一个错误码要三种语言都写 |
+| 创作页：一颗大按钮告诉人下一步；写脚本时能取消；出片前能改台词；关掉页面 14 天内能接着做 | 下一步 `src/lib/create/next-step.ts`；取消 `DELETE /api/video-generation/storyboards`（带 `Idempotency-Key`）；改台词 `PATCH /api/video-generation/storyboards/[id]`（`{ lines }`）；接着做 `/app/create?resume=<故事板 id>` |
+| 连点两下只做一条、只扣一条 | 同一把 `Idempotency-Key` 的第二次请求并进第一次；提交供应商只有一个口子 `submitClaimedJob`（`video-service.ts`） |
+| 「没问到」不等于「没做成」（查不到状态不判失败；放弃的片子继续找 72 小时；重试前先问供应商，做完了就直接用，不再付一次） | `recordStatusLookupFailure`、`rescueAbandonedJobs`、`adoptProviderOutcome`（`video-service.ts`）、`video-watchdog.ts`；以前被误判的老片用 `scripts/ops/recheck-abandoned-films.ts` 列出来（只读） |
+| 提交到一半断了（进程被杀、数据库断线）：关键写库隔着重试撑过 16 秒；真丢了的 15 分钟后收尾、退额度、告警，同一份脚本可以再提交 | `src/lib/services/retry-write.ts`、`dispatch-request-sweep.ts`、`sweepLostSubmissions`（`sweep-service.ts`） |
+| 取消（从排队到成片合成好之前都能取消，额度马上退一次，素材都留着；成片出来以后只能停掉重拍或重新合成） | 判据 `src/lib/video-generation/film-cancel.ts`（按钮和接口共用），`single-video-cancel-service.ts` |
+| 合成断线自动再来（30 秒、4 分钟后各一次，共 3 次；都不行才算失败、退一次额度；供应商给的原片存一份到自己的存储） | `settleUnfinishedStitches`（`stitch-service.ts`）、`src/lib/media/clip-download.ts`、`clip-archive-service.ts`、`stitch-failure.ts` |
+| 片子没做成时给人看的话（原因 + 额度退没退 + 下一步） | `src/lib/library/film-failure.ts`（`retryBlocked` 要和「重试」接口的规则一致）、`src/i18n/film-page-copy.ts` |
+| 成片邮件（做好了 / 没做成；退订页 `/privacy/film-emails`） | `video-notification-service.ts`、`src/i18n/film-email-copy.ts`，定时任务 `/api/cron/video-notifications`；表 `VideoNotification`、`AccountSetting`；日志搜 `[film-email]` |
+| 流水线巡检（供应商成批失败、有片子跑了一小时没出来、定时任务停摆） | `ops-monitor-service.ts`；站外监控盯 `/api/health?check=scheduler`（轮询和合成 5 分钟内都跑过才回 200），明细带 `Authorization: Bearer $CRON_SECRET` |
+| 发布这条视频（文案、话题、提醒打开平台的 AI 标签、系统分享） | `src/components/library/post-video-panel.tsx`、`src/lib/library/post-text.ts`（只从脚本里取字，不现编） |
+| 登录试密码限速、换密码后别的设备一分钟内退出 | `sign-in-throttle-service.ts`、`session-cutoff-service.ts` |
+| 上传的照片去掉拍摄地点等信息（不重新压缩） | `src/lib/upload/strip-image-metadata.ts` |
+| 每天清理一次（没传完的上传、31 天没动的限流计数） | `daily-cleanup-service.ts`，跟着 `/api/cron/capability-probe` 跑 |
+| 客户要自己的数据 / 要删除账号 | `docs/ops/privacy-requests.md`，`npm run ops:export-account`、`npm run ops:erase-account` |
 
 供应商现状（2026-11-17）：生产只留 Shuyu（出图、出片）、OpenAI（写镜头脚本、出方案这类文字与看图的调用；开关打开时另做字幕的语音识别）两把付费密钥。
 出图统一走 Shuyu 的 GPT Image 2（11-17 用户定：能统一用 Shuyu 就用 Shuyu）：导演线路的开场帧（线上和命令行）点名高质量档（`quality: "high"`，2K 约 48 点一张）。
+OpenAI 2027-02-10 停用 GPT Image 2，换型号只要改 `OPENING_FRAME_IMAGE_MODELS`（见上表）。
 **Runway 出片 11-16 由 CEO 决定彻底下线，出片与出图的代码当天已全部删除**（适配器、「高质量」选项、Shuyu 失败改交、灰度账号故事板出图、全员切换）。
 只留读旧记录用的部分：`video-route-registry.ts` 里的 `runway` 线路定义（`enabled: false`，建不出新快照、供应商调用一律拒绝），
 以及故事板帧旧 planId `runway:` 的守卫（`storyboard-service.ts`，不交给 Shuyu，提示重新生成这一帧）。
@@ -119,6 +155,7 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 
 改完代码，**先自己验证再报完成**：`npm run typecheck` + `npm run lint` + 相关 test 全绿，
 把命令输出贴出来。失败就说失败，不要用「应该没问题」代替证据。
+`next.config.ts`、合成或字体有改动时再跑一次 `npm run build`，看合成那个函数打包多大（上限 250 MB，量法见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)）。
 
 ## 6. 界面：纯黑工作台 + 展厅首页（2026-11-10 对着代码核过）
 
@@ -140,6 +177,8 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 - **对客户怎么称呼模型（2026-11-17 用户定）**：写明实际用的模型——出片是 Seedance 2.5，出开场画面是 GPT Image 2，写脚本是 AI 导演。
   不写「Shuyu」「合作方」「视频通道」这类说法（有门禁测试）；唯一的例外是隐私政策里披露数据处理方的那一段。客户页面上也不摆线路卡和模型清单。
 - 眉题/kicker 一律禁止；页面标题自己承重。
+- 文字用蓝色时用 `text-accent`；`text-primary` 在黑底上对比度只有 2.7:1，禁用（有门禁测试）。手机上能点的东西至少 44px、输入框 16px：`globals.css` 里一条全站规矩，组件里不用再写。
+- 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发、落款」这类内部叫法。
 - 要用户再点一次确认的事用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`），按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。工作区正文 14px。
 - `.x-wall` 名字是 10-24 的，样子早换了：现在是有间距的卡片网格，现行材质可以用。`.x-beam`（生成中的边框光束）与 `.x-hatch`（已取消的斜纹）只表示状态，不当装饰。`.x-frame` 已删。
-- 方向契约在 `src/app/layout.tsx` body 首子节点的 HTML 注释里（grep `aivora-abyss-exchange`）。
+- 方向契约在 `src/app/layout.tsx` 的代码注释里（grep `aivora-abyss-exchange`），`<body>` 上有同名的 `data-design-contract`。

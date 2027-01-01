@@ -5,7 +5,7 @@ import { LocalTime } from "@/components/exchange/local-time";
 import { SectionHead } from "@/components/exchange/section-head";
 import type { Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { plural } from "@/i18n/plural";
+import { plural } from "@/i18n/format";
 import { libraryHeadline } from "@/lib/library/display-title";
 import type { PendingStoryboardSummary } from "@/lib/video-generation/storyboard-service";
 

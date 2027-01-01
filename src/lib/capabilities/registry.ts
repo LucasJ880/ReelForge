@@ -6,7 +6,7 @@
  * 由每小时探测 + 生产调用实时回写（capability-status-service / capability-probe-service）维护，
  * 界面只从这里取词与判定。
  *
- * 纯数据 + 纯函数，不引任何服务端模块：'use client' 组件与服务端页面都能安全 import
+ * 纯数据 + 纯函数，不引任何服务端模块：'use client' 组件与服务端页面都能安全引用
  * （client-bundle-safety 与 capability-registry 测试守着这一点）。
  *
  * 能力键说明：
@@ -62,8 +62,10 @@ export type CapabilityReason = (typeof CAPABILITY_REASONS)[number];
 /** 这条状态从哪来：定时探测 / 生产调用回写 / 由其它能力推断 / 只看配置。 */
 export type CapabilitySource = "probe" | "runtime" | "derived" | "config";
 
-export type Bilingual = { "zh-CN": string; "en-US": string };
-type Lang = keyof Bilingual;
+import type { Localized } from "@/i18n/config";
+
+export type Bilingual = Localized<string>;
+type Lang = "zh-CN" | "en-US";
 
 /** 只给运维看的细节：不进客户视图，也不许放 key、请求体或完整报错。 */
 export type CapabilityDetail = {

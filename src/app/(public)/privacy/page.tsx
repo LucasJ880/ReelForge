@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { MonoTag } from "@/components/exchange/mono-tag";
+import { publicHref } from "@/i18n/public-address";
 import { getPublicPageCopy } from "@/i18n/public-copy";
-import { getServerLocale } from "@/i18n/server";
+import { getPublicAddress, getServerLocale } from "@/i18n/server";
 import { contactEmail } from "@/lib/config/contact";
+import { LEGAL_LINK, LegalSections } from "../legal-sections";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
@@ -12,65 +13,40 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PrivacyPage() {
-  const locale = await getServerLocale();
+  const [locale, address] = await Promise.all([getServerLocale(), getPublicAddress()]);
   const copy = getPublicPageCopy(locale).privacy;
-  const contact = contactEmail();
 
   return (
-    <main className="mx-auto max-w-3xl space-y-8 px-5 py-12 text-body sm:py-16">
+    <article className="mx-auto max-w-3xl space-y-8 px-5 py-12 text-body sm:py-16">
       <header className="space-y-3 border-b border-border pb-7">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-          <h1 className="x-display">{copy.title}</h1>
-          <LanguageSwitcher variant="inline" className="w-auto min-w-32 shrink-0" />
-        </div>
-        <MonoTag className="self-start">{copy.versionLabel}</MonoTag>
+        <h1 className="x-display">{copy.title}</h1>
+        <MonoTag className="px-2 text-meta normal-case">{copy.versionLabel}</MonoTag>
         <p className="text-muted-foreground">{copy.intro}</p>
       </header>
 
-      {[copy.information, copy.purpose, copy.processors].map((section) => (
-        <section key={section.title} className="space-y-3">
-          <h2 className="font-heading text-title font-semibold">{section.title}</h2>
-          <p>{section.body}</p>
-        </section>
-      ))}
+      <LegalSections
+        contact={contactEmail()}
+        sections={[
+          copy.information,
+          copy.purpose,
+          copy.processors,
+          copy.retention,
+          copy.security,
+          copy.rights,
+          copy.complaints,
+          copy.cookies,
+          copy.contact,
+        ]}
+      />
 
-      <section className="space-y-3">
-        <h2 className="font-heading text-title font-semibold">{copy.retention.title}</h2>
-        <p>
-          {copy.retention.beforeContact}{" "}
-          <a className="text-accent underline" href={`mailto:${contact}`}>
-            {contact}
-          </a>
-          {locale === "zh-CN" ? "，" : ". "}
-          {copy.retention.afterContact}
-        </p>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="font-heading text-title font-semibold">{copy.security.title}</h2>
-        <p>{copy.security.body}</p>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="font-heading text-title font-semibold">{copy.contactTitle}</h2>
-        <p>
-          {copy.contactLead}{" "}
-          <a className="text-accent underline" href={`mailto:${contact}`}>
-            {contact}
-          </a>
-          {locale === "zh-CN" ? "。" : "."}
-        </p>
-      </section>
-
-      <p className="border-t border-border pt-6 text-muted-foreground">
-        <Link href="/terms" className="text-accent underline">
+      <nav className="flex flex-wrap gap-x-6 border-t border-border pt-4">
+        <Link href={publicHref(address, "/terms")} className={`flex min-h-11 items-center ${LEGAL_LINK}`}>
           {copy.termsLink}
-        </Link>{" "}
-        ·{" "}
-        <Link href="/login" className="text-accent underline">
+        </Link>
+        <Link href="/login" className={`flex min-h-11 items-center ${LEGAL_LINK}`}>
           {copy.signInLink}
         </Link>
-      </p>
-    </main>
+      </nav>
+    </article>
   );
 }

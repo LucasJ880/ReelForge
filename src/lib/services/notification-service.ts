@@ -330,7 +330,7 @@ export function passwordResetEmailMessage(input: {
   expiresInMinutes: number;
   contact: string;
 }): { subject: string; text: string } {
-  const order: Locale[] = input.locale === "en-US" ? ["en-US", "zh-CN"] : ["zh-CN", "en-US"];
+  const order: Locale[] = input.locale !== "zh-CN" ? ["en-US", "zh-CN"] : ["zh-CN", "en-US"];
   const minutes = String(input.expiresInMinutes);
   const blocks = order.map((locale) => {
     const copy = getPasswordResetCopy(locale).email;

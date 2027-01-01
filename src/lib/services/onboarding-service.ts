@@ -123,8 +123,8 @@ export function onboardingStyles(locale: Locale): OnboardingTemplate[] {
   /// 向导里只摆几种最常用的，其余在创作页「创意模板」里选
   return DIRECTOR_STYLES.filter((style) => DIRECTOR_FEATURED_STYLE_IDS.includes(style.id)).map((style) => ({
     slug: style.id,
-    name: locale === "en-US" ? style.en : style.zh,
-    hint: locale === "en-US" ? style.hintEn : style.hintZh,
+    name: locale !== "zh-CN" ? style.en : style.zh,
+    hint: locale !== "zh-CN" ? style.hintEn : style.hintZh,
   }));
 }
 

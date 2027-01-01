@@ -7,12 +7,12 @@ import { PilotCta } from "@/components/auth/pilot-cta";
 import { LANDING_HERO_SCENES } from "@/lib/config/landing-media";
 import { getGrowthCopy } from "@/i18n/growth-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Localized } from "@/i18n/config";
 import { getServerLocale } from "@/i18n/server";
 import Link from "next/link";
 
 /// 口号分几段换行：用空格分词的语言，段与段之间留一个可断行的空格；中文直接相接
-const PHRASE_GAP: Record<Locale, string> = { "zh-CN": "", "en-US": " " };
+const PHRASE_GAP: Localized<string> = { "zh-CN": "", "en-US": " " };
 
 /**
  * 登录门（2026-10-28 与首页「展厅」同一语言，学 Seedance 2.5 官网 + LibTV）：
@@ -44,7 +44,7 @@ export default async function AuthLayout({
             <br />
             {copy.titleAccent.map((part, index) => (
               <span key={part}>
-                {index > 0 ? PHRASE_GAP[locale] : null}
+                {index > 0 ? pickLocale(PHRASE_GAP, locale) : null}
                 <span className="inline-block">{part}</span>
               </span>
             ))}

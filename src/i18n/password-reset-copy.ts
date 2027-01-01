@@ -1,4 +1,4 @@
-import type { Locale } from "./config";
+import { pickLocale, type Locale, type Localized } from "./config";
 
 /**
  * 密码找回（/forgot-password、/reset-password 与那封重置邮件）的文案（1025 整合轮）。
@@ -165,8 +165,8 @@ const EN: PasswordResetCopy = {
   },
 };
 
-export const PASSWORD_RESET_COPY: Record<Locale, PasswordResetCopy> = { "zh-CN": ZH, "en-US": EN };
+export const PASSWORD_RESET_COPY: Localized<PasswordResetCopy> = { "zh-CN": ZH, "en-US": EN };
 
 export function getPasswordResetCopy(locale: Locale): PasswordResetCopy {
-  return PASSWORD_RESET_COPY[locale];
+  return pickLocale(PASSWORD_RESET_COPY, locale);
 }

@@ -102,8 +102,8 @@ const enUS: ErrorCopy = {
   LINE_TOO_LONG: "That line is too long to say in this shot. Try something shorter.",
   LINE_TEXT_INVALID: "A line can't be empty, and it can't contain double quotes or line breaks.",
   STORYBOARD_CANCELLED: "This round was cancelled. Please start a new one.",
-  STORYBOARD_IN_DISPATCH: "This script is already being made into a film, so it can't be cancelled here. The film is in your library.",
-  STORYBOARD_IN_BATCH: "This script belongs to a group of films and can't be cancelled on its own.",
+  STORYBOARD_IN_DISPATCH: "This script is already being made into a video, so it can't be cancelled here. The video is in your library.",
+  STORYBOARD_IN_BATCH: "This script belongs to a group of videos and can't be cancelled on its own.",
   TRIAL_DAILY_LIMIT:
     "Trial accounts have reached their shared limit for today. This doesn't count against your videos. Try again tomorrow, or contact us if you need it sooner.",
   FRAME_TIMED_OUT: "This frame took too long, so we stopped it. Nothing was used. You can redraw it.",
@@ -113,22 +113,22 @@ const enUS: ErrorCopy = {
   BILLING_STATE_UNCONFIRMED:
     "This frame didn't come out and can't be redrawn on its own. Use the other one, or start a new round. Nothing was used.",
   SUBMISSION_ACK_UNKNOWN:
-    "We're still checking whether this film was started, and you won't be charged twice. Please don't submit it again; contact us if it's urgent.",
-  PROVIDER_ERROR: "This film didn't come out. You'll get the credit back. Please try again.",
-  PROVIDER_TIMEOUT: "This film took too long, so we stopped it. You'll get the credit back. Please try again.",
+    "We're still checking whether this video was started, and you won't be charged twice. Please don't submit it again; contact us if it's urgent.",
+  PROVIDER_ERROR: "This video didn't come out. You'll get the credit back. Please try again.",
+  PROVIDER_TIMEOUT: "This video took too long, so we stopped it. You'll get the credit back. Please try again.",
   QUALITY_BLOCKED: "Your description needs a little more detail. Add it and submit again.",
   EARLIER_ATTEMPT_UNCHECKED:
     "We can't check your earlier attempt right now, so we haven't started another one. Nothing was used. Try again in a few minutes.",
-  RESTITCH_FAILED: "That change didn't go through. Your film is still the way it was, and nothing was used. Try again in a few minutes.",
-  STORYBOARD_ALREADY_USED: "This script has already been used for a film. You'll find it in your library. To make another one, start a new script.",
+  RESTITCH_FAILED: "That change didn't go through. Your video is still the way it was, and nothing was used. Try again in a few minutes.",
+  STORYBOARD_ALREADY_USED: "This script has already been used for a video. You'll find it in your library. To make another one, start a new script.",
   DISPATCH_INTERRUPTED:
-    "Your film wasn't started. Any credit that was taken comes back by itself within 20 minutes; then press the button once more.",
+    "Your video wasn't started. Any credit that was taken comes back by itself within 20 minutes; then press the button once more.",
   FILM_NOT_ACCEPTED:
-    "Your film couldn't be started, and your credit comes back by itself. It's in your library: open it in a few minutes to try again.",
-  SCRIPT_RESTART_NEEDED: "Your film couldn't be started. Nothing was used. Please start a new script; contact us if it happens again.",
+    "Your video couldn't be started, and your credit comes back by itself. It's in your library: open it in a few minutes to try again.",
+  SCRIPT_RESTART_NEEDED: "Your video couldn't be started. Nothing was used. Please start a new script; contact us if it happens again.",
   PERSON_REFERENCE_NOT_SUPPORTED: "We work from product photos only for now. Remove the photo of the person and try again.",
-  NO_PRODUCT_PHOTO: "Add at least one real photo of your product. The film copies the product from your photo.",
-  DURATION_NOT_SUPPORTED: "Films are 15 or 30 seconds for now. Please pick one of those.",
+  NO_PRODUCT_PHOTO: "Add at least one real photo of your product. The video copies the product from your photo.",
+  DURATION_NOT_SUPPORTED: "Videos are 15 or 30 seconds for now. Please pick one of those.",
   STYLE_NOT_AVAILABLE: "That style is no longer available. Pick another one, or let us match it for you.",
   DESCRIPTION_TOO_SHORT: "Tell us a little more: what it is and what makes it good.",
   NETWORK_ERROR: "The connection dropped. Check your internet and try again.",
@@ -141,4 +141,83 @@ const enUS: ErrorCopy = {
   UPLOAD_QUOTA_EXCEEDED: "You've used this month's upload space. You can go on with the photos already here; contact us if you need more.",
 };
 
-export const CUSTOMER_ERROR_COPY: Record<Locale, ErrorCopy> = { "zh-CN": zhCN, "en-US": enUS };
+/// 魁北克法语：! ? ; 前面不空格，冒号前用不断行空格。上线前要请魁北克母语者过一遍
+const frCA: ErrorCopy = {
+  AUTH_REQUIRED: "Votre session est terminée. Connectez-vous de nouveau, puis réessayez.",
+  FORBIDDEN: "Ce compte ne permet pas de faire ça.",
+  VALIDATION_FAILED: "Il manque quelque chose ou une information n'est pas valide. Vérifiez vos entrées, puis réessayez.",
+  NOT_FOUND: "Ce contenu est introuvable. Actualisez la page.",
+  RESOURCE_NOT_FOUND: "Ce contenu est introuvable. Actualisez la page.",
+  INVALID_STATE: "Ça vient de changer. Actualisez la page pour voir où c'en est.",
+  STATE_CHANGED: "Ça vient de changer. Réessayez.",
+  REQUEST_IN_PROGRESS: "C'est déjà en cours. Pas besoin d'appuyer de nouveau.",
+  IDEMPOTENCY_KEY_REQUIRED: "Cette page n'est plus à jour. Actualisez-la, puis réessayez.",
+  IDEMPOTENCY_CONFLICT: "Cette demande ne correspond pas à la précédente. Actualisez la page, puis réessayez.",
+  RATE_LIMITED: "Ça fait beaucoup de demandes en peu de temps. Attendez un peu, puis réessayez.",
+  QUOTA_EXCEEDED: "Vous avez utilisé toutes vos vidéos du mois.",
+  QUOTA_CHECK_UNAVAILABLE: "Impossible de vérifier combien de vidéos il vous reste. Rien n'a été utilisé. Réessayez dans un instant.",
+  STORAGE_UNAVAILABLE: "Le stockage de fichiers n'est pas disponible pour l'instant. Réessayez bientôt.",
+  SERVICE_UNAVAILABLE: "Nous sommes très occupés en ce moment. Rien n'a été utilisé. Réessayez dans quelques minutes.",
+  UNAVAILABLE: "Nous sommes très occupés en ce moment. Réessayez dans quelques minutes.",
+  INTERNAL_ERROR: "Un problème est survenu de notre côté. Réessayez, et écrivez-nous si ça continue.",
+  ASSET_MISSING: "Une de vos photos n'est plus utilisable. Remplacez-la.",
+  DIRECTOR_SCRIPT_FAILED:
+    "Le réalisateur IA n'a pas pu terminer le scénario cette fois-ci. Rien n'a été utilisé. Réessayez; si ça continue, attendez quelques minutes.",
+  STORYBOARD_NOT_APPROVED: "Choisissez d'abord votre image d'ouverture.",
+  STORYBOARD_INCOMPLETE: "Votre image d'ouverture n'est pas encore prête. Un instant.",
+  STORYBOARD_LIMIT_REACHED:
+    "Vous avez utilisé tous vos scénarios du mois. Le compte repart à zéro le mois prochain; écrivez-nous s'il vous en faut plus d'ici là.",
+  FRAME_FAILED: "Cette image n'a pas fonctionné. Vous pouvez la refaire.",
+  LINE_TOO_LONG: "Cette réplique est trop longue pour ce plan. Essayez plus court.",
+  NO_PRODUCT_PHOTO: "Ajoutez au moins une vraie photo de votre produit. La vidéo reproduit le produit à partir de votre photo.",
+  DURATION_NOT_SUPPORTED: "Les vidéos durent 15 ou 30 secondes pour l'instant. Choisissez l'une des deux.",
+  STYLE_NOT_AVAILABLE: "Ce style n'est plus offert. Choisissez-en un autre ou laissez-nous trouver le bon.",
+  DESCRIPTION_TOO_SHORT: "Dites-en un peu plus\u00a0: ce que c'est et ce qui fait sa force.",
+  NETWORK_ERROR: "La connexion a été interrompue. Vérifiez votre accès Internet, puis réessayez.",
+  UPLOAD_FAILED: "Le fichier n'a pas été téléversé. Vérifiez votre accès Internet, puis réessayez.",
+  UPLOAD_STALLED: "Le téléversement est bloqué. Vérifiez votre accès Internet, puis réessayez.",
+  FILE_TOO_LARGE: "Ce fichier est trop gros. Essayez une version plus légère.",
+  FILE_TYPE_NOT_SUPPORTED: "Ce format ne fonctionne pas ici. Choisissez une photo JPG, PNG ou WebP.",
+  DEMO_BLOCKED: "Le compte de démonstration sert à regarder seulement. Créez votre propre compte pour faire ça.",
+  SIGN_IN_THROTTLED:
+    "Trop d'essais. Attendez 15 minutes, ou choisissez un nouveau mot de passe avec «\u00a0Mot de passe oublié?\u00a0» pour vous connecter tout de suite.",
+  LINE_TEXT_INVALID: "Une réplique ne peut pas être vide ni contenir de guillemets droits ou de saut de ligne.",
+  STORYBOARD_CANCELLED: "Cet essai a été annulé. Commencez-en un nouveau.",
+  STORYBOARD_IN_DISPATCH:
+    "La vidéo est déjà en cours de création à partir de ce scénario; on ne peut donc plus l'annuler ici. Vous la trouverez dans votre bibliothèque.",
+  STORYBOARD_IN_BATCH: "Ce scénario fait partie d'un groupe de vidéos et ne peut pas être annulé seul.",
+  TRIAL_DAILY_LIMIT:
+    "Les comptes d'essai ont atteint leur limite commune pour aujourd'hui. Ça ne compte pas dans vos vidéos. Réessayez demain, ou écrivez-nous si c'est pressant.",
+  FRAME_TIMED_OUT:
+    "Cette image prenait trop de temps, nous l'avons arrêtée. Rien n'a été utilisé. Vous pouvez la refaire.",
+  FRAME_CHECKING: "Nous vérifions encore où en est cette image. Rien à faire\u00a0: la page se met à jour toute seule.",
+  FRAME_REGENERATION_LIMIT:
+    "Cette image a déjà été refaite 3 fois, et une de plus aide rarement. Prenez une photo plus nette ou une description plus précise, puis commencez un nouvel essai.",
+  BILLING_STATE_UNCONFIRMED:
+    "Cette image n'a pas fonctionné et ne peut pas être refaite seule. Prenez l'autre, ou commencez un nouvel essai. Rien n'a été utilisé.",
+  SUBMISSION_ACK_UNKNOWN:
+    "Nous vérifions encore si cette vidéo a été lancée; vous ne paierez pas deux fois. Ne l'envoyez pas de nouveau; écrivez-nous si c'est urgent.",
+  PROVIDER_ERROR: "Cette vidéo n'a pas fonctionné. Vous récupérez votre crédit. Réessayez.",
+  PROVIDER_TIMEOUT: "Cette vidéo prenait trop de temps, nous l'avons arrêtée. Vous récupérez votre crédit. Réessayez.",
+  QUALITY_BLOCKED: "Il manque un peu de détails dans votre description. Ajoutez-les, puis envoyez de nouveau.",
+  EARLIER_ATTEMPT_UNCHECKED:
+    "Impossible de vérifier votre essai précédent pour l'instant; nous n'en avons donc pas lancé un autre. Rien n'a été utilisé. Réessayez dans quelques minutes.",
+  RESTITCH_FAILED:
+    "Ce changement n'a pas fonctionné. Votre vidéo est restée telle quelle et rien n'a été utilisé. Réessayez dans quelques minutes.",
+  STORYBOARD_ALREADY_USED:
+    "Ce scénario a déjà servi à une vidéo, que vous trouverez dans votre bibliothèque. Pour en faire une autre, commencez un nouveau scénario.",
+  DISPATCH_INTERRUPTED:
+    "Votre vidéo n'a pas été lancée. Si un crédit a été pris, il revient tout seul d'ici 20 minutes; appuyez alors de nouveau sur le bouton.",
+  FILM_NOT_ACCEPTED:
+    "Votre vidéo n'a pas pu être lancée, et votre crédit revient tout seul. Elle est dans votre bibliothèque\u00a0: ouvrez-la dans quelques minutes pour réessayer.",
+  SCRIPT_RESTART_NEEDED:
+    "Votre vidéo n'a pas pu être lancée. Rien n'a été utilisé. Commencez un nouveau scénario; écrivez-nous si ça se reproduit.",
+  PERSON_REFERENCE_NOT_SUPPORTED:
+    "Pour l'instant, nous travaillons seulement à partir de photos de produits. Retirez la photo de la personne, puis réessayez.",
+  FILE_HEIC:
+    "C'est une photo HEIC d'iPhone, que nous ne pouvons pas lire. Faites-en une capture d'écran et téléversez-la, ou exportez la photo en JPG. Pour photographier en JPG dorénavant\u00a0: Réglages, Appareil photo, Formats, Le plus compatible.",
+  UPLOAD_QUOTA_EXCEEDED:
+    "Vous avez utilisé tout votre espace de téléversement du mois. Vous pouvez continuer avec les photos déjà ici; écrivez-nous s'il vous en faut plus.",
+};
+
+export const CUSTOMER_ERROR_COPY: Record<Locale, ErrorCopy> = { "zh-CN": zhCN, "en-US": enUS, "fr-CA": frCA };

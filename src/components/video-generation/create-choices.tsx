@@ -1,7 +1,7 @@
 "use client";
 
 import { SelectField } from "@/components/video-generation/create-fields";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import type { CreateOptions } from "@/lib/create/create-draft";
 import { DIRECTOR_LINE_DURATIONS } from "@/lib/video-generation/director-line-policy";
 import { SPOKEN_LANGUAGES, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
@@ -28,7 +28,7 @@ interface ChoicesCopy {
   douyin: string;
 }
 
-const COPY: Record<Locale, ChoicesCopy> = {
+const COPY: Localized<ChoicesCopy> = {
   "zh-CN": {
     group: "视频规格",
     language: "台词语言",
@@ -55,7 +55,7 @@ const COPY: Record<Locale, ChoicesCopy> = {
 
 /** 一行话说清这条片的规格：「15 秒 · 9:16 竖屏 · 中文」。 */
 export function choicesSummary(options: CreateOptions, spokenLanguage: SpokenLanguage, locale: Locale): string {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return [
     copy.seconds.replace("{n}", String(options.durationSec)),
     copy.ratios[options.aspectRatio],
@@ -79,7 +79,7 @@ export function PostTargetField({
   onChange: (patch: Partial<CreateOptions>) => void;
 }) {
   if (options.aspectRatio !== "9:16") return null;
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <SelectField
       className={WIDE_ON_PHONES}
@@ -111,7 +111,7 @@ export function CreateChoices({
   disabled: boolean;
   onChange: (patch: Partial<CreateOptions>) => void;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <div role="group" aria-label={copy.group} data-testid="streamlined-video-specs" className="grid gap-3 min-[22.5rem]:grid-cols-2 md:grid-cols-4">
       <SelectField

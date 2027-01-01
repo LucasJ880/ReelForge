@@ -148,7 +148,7 @@ test("Phase 2 contract: quota exhaustion is fail-closed with a customer recovery
   });
   assert.doesNotMatch(JSON.stringify(json), /SEEDANCE/);
   assert.match(json.error, /^本月 AI 画面生成额度已用完。/);
-  assert.match(json.error, /申请陪跑试点（\/#pilot-apply）/);
+  assert.match(json.error, /申请陪跑试点/);
   assert.doesNotMatch(json.error, /下月再试|用量与账单/);
 });
 

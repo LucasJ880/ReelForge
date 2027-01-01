@@ -8,7 +8,7 @@ import {
   CAPTION_STYLE_OPTIONS,
   captionStyleSelectValue,
 } from "@/components/video-generation/audio-caption-controls";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { TEXT_COLUMN } from "@/i18n/text-column";
 import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
@@ -58,7 +58,7 @@ const DEFAULT_BGM_VOLUME = 0.2;
 const SELECT_CLASS =
   "mt-2 h-(--control-height) w-full rounded-(--radius-md) x-well border-input px-3 text-body text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50";
 
-const LABELS: Record<Locale, {
+const LABELS: Localized<{
   captions: string;
   style: string;
   position: string;
@@ -115,7 +115,7 @@ export function RestitchForm({
   };
 }) {
   const router = useRouter();
-  const labels = LABELS[locale];
+  const labels = pickLocale(LABELS, locale);
   const [pending, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "ok" | "fault"; text: string } | null>(null);

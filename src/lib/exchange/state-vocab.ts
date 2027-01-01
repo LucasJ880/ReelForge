@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 
 /**
  * 状态词典：「实体 × 状态 → 一个词 + 一个记号」的唯一一张表（1025 · B1.3）。
@@ -15,7 +15,7 @@ import type { Locale } from "@/i18n/config";
 /** 记号的形：上涨三角 / 实心圆 / 半圆 / 下跌三角 / 双竖 / 叉 / 空心圈。 */
 export type TickTone = "live" | "filled" | "partial" | "fault" | "idle" | "void" | "queued";
 
-type VocabEntry = { readonly tone: TickTone } & Readonly<Record<Locale, string>>;
+type VocabEntry = Readonly<Localized<string>> & { readonly tone: TickTone };
 
 function entry(tone: TickTone, zh: string, en: string): VocabEntry {
   return { tone, "zh-CN": zh, "en-US": en };
@@ -105,7 +105,7 @@ function lookup<E extends VocabEntity>(entity: E, state: VocabState<E>): VocabEn
 }
 
 export function stateWord<E extends VocabEntity>(entity: E, state: VocabState<E>, locale: Locale): string {
-  return lookup(entity, state)[locale];
+  return pickLocale(lookup(entity, state), locale);
 }
 
 export function stateTone<E extends VocabEntity>(entity: E, state: VocabState<E>): TickTone {
@@ -115,7 +115,7 @@ export function stateTone<E extends VocabEntity>(entity: E, state: VocabState<E>
 /** 一个实体的全部词（某种语言），给需要「状态 → 词」字典的旧调用方用。 */
 export function stateWords<E extends VocabEntity>(entity: E, locale: Locale): Record<VocabState<E>, string> {
   return Object.fromEntries(
-    Object.entries(STATE_VOCAB[entity] as Record<string, VocabEntry>).map(([state, value]) => [state, value[locale]]),
+    Object.entries(STATE_VOCAB[entity] as Record<string, VocabEntry>).map(([state, value]) => [state, pickLocale(value, locale)]),
   ) as Record<VocabState<E>, string>;
 }
 

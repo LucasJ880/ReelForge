@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import type { WorkspaceBrandPackageView } from "@/lib/services/workspace-brand-package-service";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ interface EndCardCopy {
   setUp: string;
 }
 
-const COPY: Record<Locale, EndCardCopy> = {
+const COPY: Localized<EndCardCopy> = {
   "zh-CN": {
     title: "结尾联系方式帧（可选）",
     hint: "每条视频单独选择。关闭输出干净视频；开启后在片尾追加一帧品牌联系方式（logo 印在产品上，画面不再盖角标水印）。",
@@ -51,7 +51,7 @@ export function BrandEndCardField({
   disabled: boolean;
   onChange: (brandPackageId: string | null) => void;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const options = [
     { id: null, title: copy.clean, description: copy.cleanHint },
     ...brandPackages.map((entry) => ({

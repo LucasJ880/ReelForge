@@ -1,3 +1,4 @@
+import { pickLocale } from "@/i18n/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -5,7 +6,7 @@ import { getServerLocale } from "@/i18n/server";
 import { GUIDE_PAGE_COPY, guideArticles, type GuideArticle } from "@/lib/guide/guide-articles";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const copy = GUIDE_PAGE_COPY[await getServerLocale()];
+  const copy = pickLocale(GUIDE_PAGE_COPY, await getServerLocale());
   return { title: `${copy.title} · Aivora`, description: copy.subtitle };
 }
 
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function GuidePage() {
   const locale = await getServerLocale();
-  const copy = GUIDE_PAGE_COPY[locale];
+  const copy = pickLocale(GUIDE_PAGE_COPY, locale);
   const [featured, ...rest] = guideArticles(locale);
 
   return (

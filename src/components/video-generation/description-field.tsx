@@ -3,7 +3,7 @@
 import { Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FIELD_CLASS, FieldNote } from "@/components/video-generation/create-fields";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { DIRECTOR_DESCRIPTION_MAX } from "@/lib/video-generation/director-line-policy";
@@ -24,7 +24,7 @@ interface DescriptionCopy {
   writing: string;
 }
 
-const COPY: Record<Locale, DescriptionCopy> = {
+const COPY: Localized<DescriptionCopy> = {
   "zh-CN": {
     label: "描述你想拍的视频",
     placeholder: "例：婴儿纱布口水巾，三条一包。宝宝吃辅食总漏一身，戴上它，米糊落在口水巾上，衣服干干净净。",
@@ -67,7 +67,7 @@ export function DescriptionField({
   onChange: (value: string) => void;
   onDraft: () => void;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const noteId = `${DESCRIPTION_ID}-note`;
   return (
     <div className="space-y-1.5">

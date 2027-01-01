@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { AudioCaptionControls } from "@/components/video-generation/audio-caption-controls";
 import { PostTargetField } from "@/components/video-generation/create-choices";
 import { SelectField, TextField, ToggleField, type FieldOption } from "@/components/video-generation/create-fields";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { TEXT_COLUMN } from "@/i18n/text-column";
 import type { CreateOptions } from "@/lib/create/create-draft";
@@ -41,7 +41,7 @@ interface OptionsCopy {
   aiLabelDouyin: string;
 }
 
-const COPY: Record<Locale, OptionsCopy> = {
+const COPY: Localized<OptionsCopy> = {
   "zh-CN": {
     style: "创意模板",
     styleAuto: "自动匹配（推荐）",
@@ -115,7 +115,7 @@ export function MoreOptions({
   children?: ReactNode;
 }) {
   const { options, spokenLanguage, locale, disabled, onChange } = finishing;
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <div className="divide-y divide-border rounded-(--radius-card) border border-border bg-surface">
       {scriptWritten ? (
@@ -175,7 +175,7 @@ type FieldProps = Pick<FinishingProps, "options" | "locale" | "disabled" | "onCh
 
 /** 风格卡：按 带货 / 种草 / 质感 / 剧情 / 场景 分组；选中的拍出来是什么感觉，写在下面一行。 */
 function StyleField({ options, locale, disabled, onChange }: FieldProps) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const english = TEXT_COLUMN[locale] === "en";
   const selected = directorStyle(options.styleTemplateId);
   const styles: FieldOption[] = DIRECTOR_STYLE_GROUPS.flatMap((group) =>
@@ -200,7 +200,7 @@ function StyleField({ options, locale, disabled, onChange }: FieldProps) {
 
 /** 换个开头：同一件商品换一种开场再拍一条。只交给 AI 导演照着写第一个镜头，不往描述里塞句子。 */
 function OpeningField({ options, locale, disabled, onChange }: FieldProps) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const column = TEXT_COLUMN[locale];
   const selected = HOOK_ANGLES.find((angle) => angle.id === options.openingAngle);
   return (
@@ -228,7 +228,7 @@ function LogoPreview({ url }: { url: string }) {
 
 /** 右上角 Logo：每条单独勾、默认不带。这里只是一个开关，用哪张图由服务端按账号取（自己工作区的默认品牌包）。 */
 function CornerLogoField({ options, locale, disabled, logoUrl, onChange }: FinishingProps) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   if (!logoUrl) {
     return (
       <div data-testid="streamlined-corner-logo">
@@ -252,7 +252,7 @@ function CornerLogoField({ options, locale, disabled, logoUrl, onChange }: Finis
 
 /** 「AI 生成」角标：默认不带，商家自己开；发抖音的恒带，开关亮着但关不掉。 */
 function AiLabelField({ options, locale, disabled, onChange }: FieldProps) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const { platform, aiLabel } = postTarget(options);
   const required = platform === "douyin";
   return (

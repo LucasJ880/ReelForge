@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { Captions } from "lucide-react";
 import { FIELD_CLASS, FieldNote, SelectField, SPEECH_FIT_TONE, ToggleField } from "@/components/video-generation/create-fields";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { TEXT_COLUMN } from "@/i18n/text-column";
 import type { CreateOptions } from "@/lib/create/create-draft";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ interface ControlsCopy {
   srt: string;
 }
 
-const COPY: Record<Locale, ControlsCopy> = {
+const COPY: Localized<ControlsCopy> = {
   "zh-CN": {
     script: "想让 AI 照着念的口播稿（可不填）",
     scriptPlaceholder: "不填的话，AI 会按你的描述给每个镜头写一句台词。",
@@ -135,7 +135,7 @@ export function AudioCaptionControls({
    */
   wordTimestampsAvailable?: boolean;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <div data-testid="audio-caption-controls" className="space-y-4">
       {scriptWritten ? null : (

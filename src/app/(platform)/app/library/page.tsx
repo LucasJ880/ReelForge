@@ -35,7 +35,7 @@ import { SectionHead } from "@/components/exchange/section-head";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { filmContactHref, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { plural } from "@/i18n/plural";
+import { plural } from "@/i18n/format";
 import { getServerLocale } from "@/i18n/server";
 import { readingFormula, readingName } from "@/lib/exchange/readings-registry";
 import { libraryRowState } from "@/lib/exchange/state-vocab";

@@ -1011,10 +1011,14 @@ test("middleware：/forgot-password、/reset-password 与两个接口匿名可�
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("x-middleware-next"), "1", path);
   }
-  for (const path of ["/forgot-password-evil", "/reset-passwordx", "/app/create"]) {
+  const workspace = await middleware(new NextRequest(`${origin}/app/create`));
+  assert.equal(workspace.status, 307);
+  assert.equal(new URL(workspace.headers.get("location") ?? "").pathname, "/login");
+  /// 2027-01-01 起工作区以外的陌生网址不再跳登录，交给「找不到页面」；长得像的前缀也是这个待遇
+  for (const path of ["/forgot-password-evil", "/reset-passwordx"]) {
     const response = await middleware(new NextRequest(`${origin}${path}`));
-    assert.equal(response.status, 307, path);
-    assert.equal(new URL(response.headers.get("location") ?? "").pathname, "/login", path);
+    assert.equal(response.headers.get("x-middleware-next"), "1", path);
+    assert.equal(response.headers.get("location"), null, path);
   }
 });
 

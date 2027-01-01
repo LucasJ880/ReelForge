@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FIELD_CLASS, FieldNote } from "@/components/video-generation/create-fields";
 import { bringIntoView, reveal } from "@/components/video-generation/reveal";
 import { ScriptCard } from "@/components/video-generation/script-card";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { TEXT_COLUMN } from "@/i18n/text-column";
 import { interpolate } from "@/i18n/translate";
 import { customerErrorText } from "@/lib/api/customer-error-text";
@@ -144,7 +144,7 @@ interface PanelCopy {
   readySome: string;
 }
 
-const COPY: Record<Locale, PanelCopy> = {
+const COPY: Localized<PanelCopy> = {
   "zh-CN": {
     pickTitle: "挑一张开场画面",
     checkTitle: "确认开场画面和镜头脚本",
@@ -243,7 +243,7 @@ function notDrawnHint(run: StoryboardRunView, copy: PanelCopy): string {
 
 /** 给读屏的一句进展：画好一张说一次，没画成也说一声。还在画 → 空。 */
 export function openingFramesAnnouncement(run: StoryboardRunView, locale: Locale): string {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const total = expectedFrames(run);
   const ready = run.frames.filter(isDone).length;
   if (run.status === "APPROVED") return "";
@@ -288,7 +288,7 @@ export function StoryboardWorkflowPanel({
   onDiscard: () => void;
   onSetAside: () => void;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   /// 正在填「重画要求」的是第几帧；同一时间只开一张表，手机上占整行宽
   const [redrawing, setRedrawing] = useState<number | null>(null);
   const director = run.director ?? null;
@@ -492,7 +492,7 @@ function FrameCard({
   locked: boolean;
   redraw: { id: string; disabled: boolean; open: boolean; onRedraw: () => void } | null;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const done = isDone(frame) && !regenerating;
   const failed = frame?.status === "FAILED" && !regenerating;
   const pending = !done && !failed;

@@ -7,7 +7,7 @@ import {
   X,
 } from "lucide-react";
 import { LocalTime } from "@/components/exchange/local-time";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import type {
   MakingProcessStep,
   MakingProcessStepKey,
@@ -15,7 +15,7 @@ import type {
 } from "@/lib/services/unified-library-service";
 import { cn } from "@/lib/utils";
 
-const COPY: Record<Locale, {
+const COPY: Localized<{
   title: string;
   steps: Record<MakingProcessStepKey, string>;
   summaries: Record<string, string>;
@@ -102,7 +102,7 @@ export function MakingProcessTimeline({
   steps: MakingProcessStep[];
   locale: Locale;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <section
       aria-labelledby="making-process-title"

@@ -5,7 +5,7 @@ import { Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FIELD_CLASS, FieldNote, SPEECH_FIT_TONE } from "@/components/video-generation/create-fields";
 import { bringIntoView } from "@/components/video-generation/reveal";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import { spokenLineProblem, typedSpokenLine, type SpokenLineEdit } from "@/lib/create/spoken-line";
 import { cn } from "@/lib/utils";
@@ -49,7 +49,7 @@ interface ScriptCopy {
   units: Record<"word" | "character", string>;
 }
 
-const COPY: Record<Locale, ScriptCopy> = {
+const COPY: Localized<ScriptCopy> = {
   "zh-CN": {
     title: "镜头脚本 · {count} 个镜头",
     hint: "引号里的话会念出来，也会做成字幕。价钱、店名不对就直接改。",
@@ -113,7 +113,7 @@ export function ScriptCard({
   onEdit: (edit: SpokenLineEdit | null) => void;
   onSave: () => void;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   /// 输入框收起来后，焦点回到那一句的「改台词」，不然用键盘的人会被甩回页面最上面。
   /// 只捡掉了的焦点：直接点大按钮（先存这句再开拍）时，焦点要留在大按钮上
   const lastEdit = useRef<SpokenLineEdit | null>(null);

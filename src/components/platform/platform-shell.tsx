@@ -335,7 +335,7 @@ export function PlatformShell({
             />
           </form>
           <div className="ml-auto flex shrink-0 items-center">
-            {showOpsCredits ? <OpsCreditsCluster english={locale === "en-US"} /> : null}
+            {showOpsCredits ? <OpsCreditsCluster english={locale !== "zh-CN"} /> : null}
             <Link
               href="/app/guide"
               prefetch={false}

@@ -2,7 +2,7 @@
 
 import { Clapperboard, GalleryHorizontalEnd, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import type { CreateBusy, NextStep } from "@/lib/create/next-step";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ interface ActionCopy {
   cancelWriting: string;
 }
 
-const COPY: Record<Locale, ActionCopy> = {
+const COPY: Localized<ActionCopy> = {
   "zh-CN": {
     createStoryboard: "生成 AI 故事板",
     drawing: "正在画开场画面…",
@@ -93,7 +93,7 @@ const COPY: Record<Locale, ActionCopy> = {
 
 /** 正在写脚本时的那句话：页面上看得见的和读屏念的是同一句。 */
 export function writingAnnouncement(progress: WritingProgress, locale: Locale): string {
-  return COPY[locale].writing[progress];
+  return pickLocale(COPY, locale).writing[progress];
 }
 
 /** 差东西时，按钮上写的还是补齐之后要做的那一步。 */
@@ -160,7 +160,7 @@ export function CreateActionBar({
   onAct: () => void;
   onCancelWriting: () => void;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const label = primaryLabel(step, round, copy);
   const cost = costLine(step, round, usage, copy);
   const costId = "create-cost-line";

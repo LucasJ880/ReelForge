@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { FieldNote } from "@/components/video-generation/create-fields";
 import { reveal } from "@/components/video-generation/reveal";
 import { photoCanRetry, photoRoom, type PhotoSlot, type ProductPhotos } from "@/components/video-generation/use-product-photos";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
-import { plural, type PluralForms } from "@/i18n/plural";
+import { plural, type PluralForms } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
 import { MAX_PRODUCT_IMAGES, PRODUCT_IMAGES_USED, PRODUCT_PHOTO_ACCEPT } from "@/lib/create/product-photo";
 import { cn } from "@/lib/utils";
@@ -81,7 +81,7 @@ const EN: PhotoCopy = {
   pending: "Your photos are still uploading. Tap again when they're done.",
 };
 
-const COPY: Record<Locale, PhotoCopy> = { "zh-CN": ZH, "en-US": EN };
+const COPY: Localized<PhotoCopy> = { "zh-CN": ZH, "en-US": EN };
 
 /**
  * 商品照片这一格：每张传好就出现，传的时候看得到进度，坏的那张单独列出来、能单独再试，不影响别的。
@@ -99,7 +99,7 @@ export function ProductPhotoField({
   missing: "none" | "pending" | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const { slots } = photos;
   const failed = slots.filter((slot) => slot.problem);
   const shown = slots.filter((slot) => !slot.problem);

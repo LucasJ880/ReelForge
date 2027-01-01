@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UnfinishedRounds } from "@/components/library/unfinished-rounds";
 import { LOCALES } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { plural } from "@/i18n/plural";
+import { plural } from "@/i18n/format";
 import { guideArticle } from "@/lib/guide/guide-articles";
 import type { PendingStoryboardSummary } from "@/lib/video-generation/storyboard-service";
 

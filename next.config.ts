@@ -82,14 +82,34 @@ export const mediaRuntimeTracingIncludes: Record<string, string[]> = {
 };
 
 /**
+ * 处理图片的 sharp 要的原生库，每个函数都带上（用到它的有四十多个：传照片、片尾、角标、封面……）。
+ * 从 0.35 起文件名带完整版本号（libvips-cpp.so.8.18.8），Next 16.2 的文件追踪认不出来：不在这里写明，
+ * 本地、单测、构建全都正常，上线后凡是碰图片的功能都打不开（2027-01-01 把打包产物单独拎出来跑才发现）。
+ */
+export const imageRuntimeTracingIncludes: Record<string, string[]> = {
+  "*": ["./node_modules/@img/sharp-libvips-linux-x64/lib/*.so*"],
+};
+
+/**
  * 函数包里永远用不到的仓库目录（C3 上线时 /api/brand-packaging 299.6MB 超过 Vercel 250MB 上限）。
  *
  * 媒体代码里有 `process.cwd()` 拼路径，文件追踪会保守地把整个仓库带进去；这里显式排除：
  * public/ 走 CDN、运行时从不读盘；文档 / 代码索引 / 测试 / 本地产物都不在运行时。
  * 运行时真正读的仓库文件（assets/fonts、assets/sunnyshutter、scripts/assets 的 BGM）不在排除之列。
+ *
+ * 依赖里也有一批别的环境才用的文件（2027-01-01 量过：加粗体字之后，合成函数连同 Next 自带部分 255MB，
+ * 离上限只剩 6MB；排掉下面这几组是 170MB）：Vercel 的函数是 glibc 的 linux-x64，用不到 musl 和 WASM 版的 sharp；
+ * Prisma 走的是原生查询引擎（.prisma/client/libquery_engine-*.node），用不到各家数据库的 WASM 引擎。
+ * 换部署环境（Alpine 镜像、Edge）或换成 driver adapter 时，这几行要跟着改。
  */
 export const runtimeTracingExcludes: Record<string, string[]> = {
   "*": [
+    "./node_modules/**/@img/sharp-linuxmusl-*/**",
+    "./node_modules/**/@img/sharp-libvips-linuxmusl-*/**",
+    "./node_modules/**/@img/sharp-wasm32/**",
+    "./node_modules/@prisma/client/runtime/query_engine_bg.*",
+    "./node_modules/@prisma/client/runtime/query_compiler_bg.*",
+    "./node_modules/@prisma/client/runtime/*.map",
     "./public/**",
     "./docs/**",
     "./ai-context/**",
@@ -156,7 +176,7 @@ const nextConfig: NextConfig = {
   },
   /// 运行时 require 的包不进打包产物（ffmpeg-static 的入口按 __dirname 定位二进制）
   serverExternalPackages: ["ffmpeg-static"],
-  outputFileTracingIncludes: mediaRuntimeTracingIncludes,
+  outputFileTracingIncludes: { ...imageRuntimeTracingIncludes, ...mediaRuntimeTracingIncludes },
   outputFileTracingExcludes: runtimeTracingExcludes,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];

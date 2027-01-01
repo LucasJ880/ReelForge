@@ -4,13 +4,13 @@ import { useState } from "react";
 import { Flag, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Localized } from "@/i18n/config";
 import { useTranslation } from "@/i18n/useTranslation";
 import { cn } from "@/lib/utils";
 
 const REASONS = ["QUALITY_FAILURE", "UNSAFE_CONTENT", "IP_OR_BRAND", "PRIVACY", "MISLEADING", "OTHER"] as const;
 
-const COPY: Record<Locale, {
+const COPY: Localized<{
   open: string;
   title: string;
   hint: string;
@@ -63,7 +63,7 @@ const FIELD_CLASS = "w-full rounded-(--radius-sm) border border-border bg-second
 
 export function ReportContentButton({ briefId }: { briefId: string }) {
   const { locale } = useTranslation();
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

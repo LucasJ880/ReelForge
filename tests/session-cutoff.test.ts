@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import type { JWT } from "next-auth/jwt";
 
 import { PASSWORD_RESET_COPY } from "../src/i18n/password-reset-copy";
-import { LOCALES } from "../src/i18n/config";
+import { LOCALES, pickLocale, type Localized } from "../src/i18n/config";
 import { SessionInvalidatedError, authOptions } from "../src/lib/auth";
 import { db } from "../src/lib/db";
 import {
@@ -106,6 +106,6 @@ test("一分钟内只读一次库；过了一分钟、或本实例刚换完密�
 });
 
 test("换密码的页面说清楚：别的设备会在一分钟内退出登录", () => {
-  const phrase: Record<(typeof LOCALES)[number], RegExp> = { "zh-CN": /其他设备.*一分钟/, "en-US": /other devices.*minute/i };
-  for (const locale of LOCALES) assert.match(PASSWORD_RESET_COPY[locale].reset.lead, phrase[locale]);
+  const phrase: Localized<RegExp> = { "zh-CN": /其他设备.*一分钟/, "en-US": /other devices.*minute/i };
+  for (const locale of LOCALES) assert.match(pickLocale(PASSWORD_RESET_COPY, locale).reset.lead, pickLocale(phrase, locale));
 });

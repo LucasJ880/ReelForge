@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import type { DouyinCopy, DouyinKitErrorCode } from "@/lib/contracts/douyin-publish-kit";
 
 /// 参数不对、找不到、太频繁这几种是全站共用的说法，在 error-copy.ts；其余是这一页才有的
@@ -186,8 +186,8 @@ const en: DouyinKitCopy = {
 
 export type DouyinKitCopy = typeof zh;
 
-const COPY: Record<Locale, DouyinKitCopy> = { "zh-CN": zh, "en-US": en };
+const COPY: Localized<DouyinKitCopy> = { "zh-CN": zh, "en-US": en };
 
 export function getDouyinKitCopy(locale: Locale): DouyinKitCopy {
-  return COPY[locale];
+  return pickLocale(COPY, locale);
 }

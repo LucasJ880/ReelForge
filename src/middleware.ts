@@ -1,5 +1,7 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "@/i18n/config";
+import { PUBLIC_ADDRESS_HEADER, readPublicAddress, type PublicAddress } from "@/i18n/public-address";
 import { customerApiError } from "@/lib/contracts/customer-api";
 import { decideDemoAccess, demoBlockedBody } from "@/lib/demo-account";
 import { evaluateSessionClaims } from "@/lib/session-policy";
@@ -24,12 +26,63 @@ function clearSessionCookies(req: NextRequest, res: NextResponse): NextResponse 
   return res;
 }
 
+/** 真的打开了这一页。站内链接的预取和后台取数不算：鼠标划过一个法文链接，不该把整站换成法文。 */
+function isPageVisit(req: NextRequest): boolean {
+  const destination = req.headers.get("sec-fetch-dest");
+  const purpose = `${req.headers.get("sec-purpose")} ${req.headers.get("purpose")}`;
+  return req.method === "GET" && (!destination || destination === "document") && !purpose.includes("prefetch");
+}
+
+/**
+ * 公开页（首页、隐私、条款）：把访客打开的地址写进请求头，页面据此定语言、标题和规范地址。
+ * 带语言的地址（/fr/privacy）改写到同一页，并记住这次选择，接着去登录、注册也是这种语言。
+ */
+function servePublicPage(req: NextRequest, address: PublicAddress): NextResponse {
+  const headers = new Headers(req.headers);
+  headers.set(PUBLIC_ADDRESS_HEADER, req.nextUrl.pathname);
+  if (!address.locale) return NextResponse.next({ request: { headers } });
+
+  const url = req.nextUrl.clone();
+  url.pathname = address.page;
+  const response = NextResponse.rewrite(url, { request: { headers } });
+  if (isPageVisit(req)) {
+    response.cookies.set({
+      name: LOCALE_COOKIE,
+      value: address.locale,
+      path: "/",
+      maxAge: LOCALE_COOKIE_MAX_AGE,
+      sameSite: "lax",
+    });
+  }
+  return response;
+}
+
+/// 要登录的页面都在 /app 下，接口都在 /api 下；/_next 是框架的内部地址，照旧一起拦
+const SIGNED_IN_SEGMENTS = new Set(["app", "api", "_next"]);
+
+/**
+ * 不在放行名单里、也不在登录区里的地址就是打错了：交给 Next 出 404 页，不再把人送去登录。
+ * 拿不准的一律算登录区，照旧先查登录：解不开的编码、解一次还剩 %、藏着反斜杠或 `..` 的，
+ * 以及 `//app`、`/%61pp`、`/APP`、`/app.rsc` 这些变形写法。
+ */
+function inSignedInArea(pathname: string): boolean {
+  let path: string;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    return true;
+  }
+  const segments = path.split("/").filter(Boolean);
+  if (/[%\\\p{Cc}]/u.test(path) || segments.some((segment) => /^\.+$/.test(segment))) return true;
+  return SIGNED_IN_SEGMENTS.has(segments[0]?.toLowerCase().match(/^[\w-]*/)?.[0] ?? "");
+}
+
 /**
  * Phase 5 — middleware whitelist:
  *
  *  - `/login`, `/register`, `/api/auth/*` → 登录 / 公开注册 / NextAuth
  *  - `/forgot-password`, `/reset-password` → 密码找回两页（接口在 `/api/auth/password-reset/*`，随 `/api/auth` 放行）
- *  - `/privacy`, `/terms` → public legal pages
+ *  - `/`, `/privacy`, `/terms` 与它们的语言地址（`/en`、`/fr/privacy`…）→ 公开页，见 servePublicPage
  *  - `/demo` → public/demo 下的公开演示素材（旧 demo 页面与 `/api/demo` 的候补登记接口都已删除，2026-11-16）
  *  - `/api/cron/*` → 定时任务（带 cron secret 鉴权，不走 NextAuth）
  *  - `/api/internal/*` → 外部 runner（stitch / digital-human 等）回调与领单。
@@ -37,12 +90,11 @@ function clearSessionCookies(req: NextRequest, res: NextResponse): NextResponse 
  *    （见 src/app/api/internal/**\/route.ts）。新增 internal runner 路由时务必保持这一约定，
  *    否则放行后会绕过鉴权。
  *
- * 旧路由迁移（Step 7 才落地实际页面，这里先准备 redirect）：
- *  - `/orders`, `/rounds`, `/briefs`, `/qa`, `/publish`, `/metrics`, `/distillation`,
- *    `/demo-leads`, `/admin`, `/settings`, `/projects`, `/videos` 在 Step 7 之前依旧可访问；
- *    Step 7 之后这些路径会被 308 重定向到 /internal/*。
+ * 更早的旧地址（`/orders`、`/admin`、`/projects`…）在进到这里之前就被 next.config.ts 的 redirects 转走了；
+ * `/wizard/*` 已下线，返回 410。
  *
- *  - `/wizard/*` 在 Step 8 被删除；这里先返回 410 Gone 提示用户。
+ * 要登录才能用的新页面一律放在 /app 下：不在名单里的别的地址会直接放行给 Next 出 404（见 inSignedInArea），
+ * 在根下面另开一个私有目录等于没有登录检查（tests/middleware-public-addresses.test.ts 会拦）。
  */
 const publicPaths = [
   "/login",
@@ -76,6 +128,9 @@ const exactPublicPaths = [
   "/api/machine/video-tasks",
   /// 机器上传素材（同一把 MACHINE_VIDEO_API_TOKEN，鉴权在路由内 fail-closed）。
   "/api/machine/assets",
+  /// 给搜索引擎看的两份清单，里面只有公开页
+  "/robots.txt",
+  "/sitemap.xml",
 ];
 
 /// 匿名访客入口：商家询盘页 /l/[slug] 与追踪链接 /t/[code]，只放行单段路径。
@@ -100,15 +155,17 @@ export async function middleware(req: NextRequest) {
     );
   }
 
+  const publicAddress = readPublicAddress(pathname);
+  if (publicAddress) return servePublicPage(req, publicAddress);
+
   const isPublic =
-    pathname === "/" ||
     exactPublicPaths.includes(pathname) ||
     publicPatterns.some((pattern) => pattern.test(pathname)) ||
     publicPaths.some((p) => pathname === p || pathname.startsWith(p + "/")) ||
     pathname.startsWith("/api/cron") ||
     pathname.startsWith("/api/internal/");
 
-  if (isPublic) return NextResponse.next();
+  if (isPublic || !inSignedInArea(pathname)) return NextResponse.next();
 
   const token = await getToken({
     req,
@@ -166,8 +223,8 @@ export const config = {
      *     下的 demo 视频是公开素材，未登录用户也应能直接播放；如果不排除，
      *     <video> 标签会被 NextAuth 重定向到 /login，浏览器静默失败
      *
-     * 注意：personal / business 用户自己的私人视频必须走 Vercel Blob 私有 token 或
-     *      签名 API 路径，不会用 public/ 直链，因此放开静态视频扩展不会泄漏私密资源。
+     * 客户的成片和素材不在本站的网址下，在 Vercel Blob 上：那边的文件网址是公开的，只靠路径里的随机后缀挡人，
+     * 所以这里放开视频扩展名不多暴露什么，网址本身也不要写进日志或别人看得到的页面。
      */
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|gif|mp4|webm|mov|m4v|mp3|wav|ogg)).*)",
   ],

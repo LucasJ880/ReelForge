@@ -2,9 +2,9 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import { choicesSummary } from "@/components/video-generation/create-choices";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { plural, type PluralForms } from "@/i18n/plural";
+import { plural, type PluralForms } from "@/i18n/format";
 import type { CreateOptions } from "@/lib/create/create-draft";
 import { cn } from "@/lib/utils";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
@@ -18,7 +18,7 @@ interface OverviewCopy {
   locked: string;
 }
 
-const COPY: Record<Locale, OverviewCopy> = {
+const COPY: Localized<OverviewCopy> = {
   "zh-CN": {
     rail: "当前创作流程",
     done: "已完成",
@@ -37,7 +37,7 @@ const COPY: Record<Locale, OverviewCopy> = {
 
 /** 五步流程走到哪了（和新手提示同一个来源）。手机上只写当前这一步，不占一屏。 */
 export function WorkflowRail({ current, working, locale }: { current: number; working: boolean; locale: Locale }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const steps = getPlatformCopy(locale).create.flowSteps.map((step) => step.title);
   return (
     <ol aria-label={copy.rail} className="flex flex-wrap items-center gap-1 md:justify-center" data-testid="creation-workflow-rail">
@@ -96,7 +96,7 @@ export function RoundSummary({
   spokenLanguage: SpokenLanguage;
   locale: Locale;
 }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <details className="group rounded-(--radius-card) border border-border bg-surface" data-testid="round-summary">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-(--radius-card) p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">

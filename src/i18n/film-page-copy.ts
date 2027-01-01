@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import type { FilmFailureCause, FilmRetryBlock } from "@/lib/library/film-failure";
 
@@ -58,7 +58,7 @@ const LABEL_SOURCES = {
   youtube: "https://support.google.com/youtube/answer/14328491",
 } as const;
 
-const COPY: Record<Locale, FilmPageCopy> = {
+const COPY: Localized<FilmPageCopy> = {
   "zh-CN": {
     waiting: {
       making: "正在做这条片",
@@ -196,7 +196,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
 };
 
 export function getFilmPageCopy(locale: Locale): FilmPageCopy {
-  return COPY[locale];
+  return pickLocale(COPY, locale);
 }
 
 /// 返还每分钟清扫一次：一小时还没退就是出了岔子，不能再说「几分钟内」；
@@ -214,7 +214,7 @@ export function isCreditLate({ creditReturned, at }: FilmCredit, now: Date = new
 
 /** 额度现在怎么样了；说不准就是 null，页面上不写。 */
 export function filmCreditText(locale: Locale, film: FilmCredit, now: Date = new Date()): string | null {
-  const copy = COPY[locale].problem;
+  const copy = pickLocale(COPY, locale).problem;
   if (film.creditReturned) return copy.creditReturned;
   if (isCreditLate(film, now)) return copy.creditLate;
   return now.getTime() - film.at.getTime() < CREDIT_RETURN_EXPECTED_MS ? copy.creditOnItsWay : null;
@@ -229,7 +229,7 @@ export function filmProblemText(
   film: FilmCredit & { cause: FilmFailureCause; retryBlocked: FilmRetryBlock | null },
   now?: Date,
 ): { happened: string; credit: string | null; startOver: string; contactUs: boolean } {
-  const copy = COPY[locale].problem;
+  const copy = pickLocale(COPY, locale).problem;
   return {
     happened: film.retryBlocked === "retired_route" ? copy.retiredRoute : copy.happened[film.cause],
     credit: filmCreditText(locale, film, now),
@@ -245,7 +245,7 @@ export function filmProblemText(
 
 /** 「联系我们」：编号已经写在标题和正文里，商家不用自己找。 */
 export function filmContactHref(locale: Locale, email: string, videoId: string): string {
-  const { subject, body } = COPY[locale].mail;
+  const { subject, body } = pickLocale(COPY, locale).mail;
   const fill = (text: string) => encodeURIComponent(text.replace("{id}", videoId));
   return `mailto:${email}?subject=${fill(subject)}&body=${fill(body)}`;
 }

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { QUOTE_TONE_CLASS } from "@/components/exchange/quote-header";
 import { Button } from "@/components/ui/button";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { plural, type PluralForms } from "@/i18n/plural";
+import { plural, type PluralForms } from "@/i18n/format";
 import { formatRate, quotaStat, readingStat } from "@/lib/exchange/readings-registry";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ interface ExtrasCopy {
   readingsScope: string;
 }
 
-const COPY: Record<Locale, ExtrasCopy> = {
+const COPY: Localized<ExtrasCopy> = {
   "zh-CN": {
     recentTitle: "接着拍这些商品",
     recentHint: "点一下带回商品图和上次的描述，改一改再拍。",
@@ -60,7 +60,7 @@ export interface RecentSource {
 
 /** 回来的商家多半是给同一件商品再拍一条：点一下带回那一单的商品图和描述（走「再做一条」同一条路）。 */
 export function RecentSources({ sources, locale }: { sources: readonly RecentSource[]; locale: Locale }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <section aria-labelledby="create-recent-title" data-testid="recent-sources" className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -97,7 +97,7 @@ export function RecentSources({ sources, locale }: { sources: readonly RecentSou
 
 /** 新手提示：全页只有这一份介绍，五步与「当前步骤」同一个来源（platform-copy create.flowSteps）。 */
 export function GuideStrip({ locale, onDismiss }: { locale: Locale; onDismiss: () => void }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   return (
     <section
       className="relative space-y-2 rounded-(--radius-card) border border-border bg-surface p-4 pr-12"
@@ -145,7 +145,7 @@ export type StudioReadings = {
 
 /** 只给出过成片的商家看：头一条还没做出来的人，一排零没有用。 */
 export function CreateReadings({ readings, locale }: { readings: StudioReadings; locale: Locale }) {
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
   const stats = [
     readingStat("generating", readings.generating, locale),
     readingStat("filled24h", readings.filled24h, locale),

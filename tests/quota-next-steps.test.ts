@@ -21,7 +21,7 @@ import { renderCreatePage } from "./helpers/create-page";
 /**
  * 2026-10-25 审计 A7：额度用完是死路——服务端叫人去已下线的「用量与账单」（重定向到创作页），
  * 试用账号只剩「下月再试」，结账接口没有界面。现在额度用完的每一处都给两条真能走的路：
- * 申请陪跑试点（/#pilot-apply）与联系我们（contactEmail()，服务端取值、以 props 传给客户端）。
+ * 申请陪跑试点（首页那张申请表）与联系我们（contactEmail()，服务端取值、以 props 传给客户端）。
  */
 
 const DEAD_ENDS = /用量与账单|下月再试|升级套餐|账户负责人|upgrade the plan|account owner/;
@@ -30,7 +30,8 @@ const NO_ENV = {} as NodeJS.ProcessEnv;
 test("视频额度用完：写事实 + 申请陪跑试点 + 联系邮箱，不再指向已下线的用量页", () => {
   const message = userMessageForQuota("VIDEO_DISPATCH", NO_ENV);
   assert.match(message, /^本月视频生成次数已用完。/);
-  assert.match(message, /申请陪跑试点（\/#pilot-apply）/);
+  assert.match(message, /申请陪跑试点/);
+  assert.doesNotMatch(message, /[/#]/, "一句话里不塞网址路径，入口是旁边的按钮");
   assert.ok(message.includes(DEFAULT_CONTACT_EMAIL), "默认写对外联系邮箱");
   assert.doesNotMatch(message, DEAD_ENDS);
 });
@@ -73,11 +74,10 @@ test("批量向导撞上额度：中文沿用服务端那句（带邮箱），�
 test("纯文本下一步：有邮箱写邮箱，没有就只写「联系我们」，不猜地址", () => {
   assert.equal(
     quotaNextStepsSentence("zh-CN", " founder@aivora.test "),
-    "想继续出片：在首页申请陪跑试点（/#pilot-apply），或写信联系我们：founder@aivora.test。",
+    "想继续出片：申请陪跑试点，或写信联系我们：founder@aivora.test。",
   );
-  assert.equal(quotaNextStepsSentence("zh-CN", null), "想继续出片：在首页申请陪跑试点（/#pilot-apply），或联系我们。");
+  assert.equal(quotaNextStepsSentence("zh-CN", null), "想继续出片：申请陪跑试点，或联系我们。");
   assert.match(quotaNextStepsSentence("en-US", "founder@aivora.test"), /or email us at founder@aivora\.test\.$/);
-  assert.equal(PILOT_APPLY_HREF, "/#pilot-apply");
   assert.equal(
     quotaContactHref("founder@aivora.test", "zh-CN"),
     `mailto:founder@aivora.test?subject=${encodeURIComponent("Aivora · 本月额度已用完")}`,
@@ -88,7 +88,7 @@ test("入口组件：申请陪跑试点链到首页试点表单；有邮箱才�
   const withEmail = renderToStaticMarkup(
     React.createElement(QuotaNextSteps, { locale: "zh-CN", contactEmail: "founder@aivora.test" }),
   );
-  assert.match(withEmail, /href="\/#pilot-apply"/);
+  assert.ok(withEmail.includes(`href="${PILOT_APPLY_HREF}"`));
   assert.match(withEmail, />申请陪跑试点</);
   assert.match(withEmail, /href="mailto:founder@aivora\.test\?subject=/);
   assert.match(withEmail, /联系我们/);
@@ -100,7 +100,7 @@ test("入口组件：申请陪跑试点链到首页试点表单；有邮箱才�
   assert.match(english, /Contact us/);
 
   const withoutEmail = renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale: "zh-CN" }));
-  assert.match(withoutEmail, /href="\/#pilot-apply"/);
+  assert.ok(withoutEmail.includes(`href="${PILOT_APPLY_HREF}"`));
   assert.doesNotMatch(withoutEmail, /mailto:/);
 });
 
@@ -131,9 +131,23 @@ test("接线：邮箱只在服务端页面取、以 props 传下去；额度用�
       renderCreatePage(locale, { readings: { generating: 0, filled24h: 0, quotaUsed, quotaLimit: 3, successRate7d: null } });
     const usedUp = page(3);
     assert.match(usedUp, /data-testid="quota-exhausted-notice"/);
-    assert.match(usedUp, /href="\/#pilot-apply"/);
+    assert.match(usedUp, /href="\/\?pilot=1#pilot-apply"/);
     assert.match(usedUp, /href="mailto:hello@example\.com/);
     assert.doesNotMatch(page(2), /data-testid="quota-exhausted-notice"/);
   }
   assert.match(actions, /body\?\.code === "QUOTA_EXCEEDED"/);
+});
+
+/// 2027-01-01：登录着的人打开首页会被送回工作台，「申请陪跑试点」点了等于没点。带 pilot 参数就不送走
+test("登录着也看得到试点申请表：链接带的参数，首页认得", async () => {
+  const target = new URL(PILOT_APPLY_HREF, "https://aivora.test");
+  assert.equal(target.pathname, "/");
+  assert.equal(target.hash, "#pilot-apply");
+  const [page, landing] = await Promise.all([
+    readFile("src/app/page.tsx", "utf8"),
+    readFile("src/components/landing/showroom-landing.tsx", "utf8"),
+  ]);
+  assert.deepEqual([...target.searchParams.keys()], ["pilot"]);
+  assert.match(page, /if \(session && \(await searchParams\)\.pilot === undefined\) \{/);
+  assert.match(landing, /id="pilot-apply"/);
 });

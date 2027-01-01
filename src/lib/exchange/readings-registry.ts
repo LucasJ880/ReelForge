@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 
 /**
  * 读数注册表（1025 · B1.2）：跨页读数的名字、口径、数据源与颜色只在这里写一次。
@@ -16,12 +16,12 @@ export type ReadingTone = "neutral" | "live" | "filled" | "winner" | "fault" | "
 /** 数据源：pulse = loadPulse（壳层同源）；readings = loadExchangeReadings；usage = UserUsagePeriod；其余是页面自有的 DB 计数。 */
 export type ReadingSource = "pulse" | "readings" | "usage";
 
-type Localized = Readonly<Record<Locale, string>>;
+type Translated = Readonly<Localized<string>>;
 
 export type ReadingDefinition = {
-  readonly name: Localized;
+  readonly name: Translated;
   /** 统计口径：一句话写清楚数的是什么、不数什么。 */
-  readonly formula: Localized;
+  readonly formula: Translated;
   readonly source: ReadingSource;
   /** 数值大于 0 时的颜色；为 0 时一律中性（零就写零，不上色）。 */
   readonly tone: ReadingTone;
@@ -67,11 +67,11 @@ function fill(template: string, params?: Record<string, string | number>): strin
 }
 
 export function readingName(id: ReadingId, locale: Locale): string {
-  return READINGS[id].name[locale];
+  return pickLocale(READINGS[id].name, locale);
 }
 
 export function readingFormula(id: ReadingId, locale: Locale, params?: Record<string, string | number>): string {
-  return fill(READINGS[id].formula[locale], params);
+  return fill(pickLocale(READINGS[id].formula, locale), params);
 }
 
 /**
@@ -89,9 +89,9 @@ export function readingStat(
   const tone = options.tone ?? (numeric !== null && numeric > 0 ? definition.tone : "neutral");
   return {
     id,
-    label: definition.name[locale],
+    label: pickLocale(definition.name, locale),
     value: value === null ? "—" : value,
-    caption: fill(definition.formula[locale], options.params),
+    caption: fill(pickLocale(definition.formula, locale), options.params),
     tone,
   };
 }

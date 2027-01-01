@@ -44,9 +44,9 @@ import {
 } from "@/components/video-generation/storyboard-workflow-panel";
 import { useCreateForm, type CreateFormContent, type OpenedForm } from "@/components/video-generation/use-create-form";
 import { useStoryboardRound } from "@/components/video-generation/use-storyboard-round";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Localized } from "@/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
-import { plural, type PluralForms } from "@/i18n/plural";
+import { plural, type PluralForms } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
 import { useTranslation } from "@/i18n/useTranslation";
 import type { CustomerVideoDispatchResponse } from "@/lib/api/customer-video-dispatch";
@@ -208,7 +208,7 @@ const EN_COPY: StudioCopy = {
   setAside: "We kept that script in your library. Open it there to carry on.",
 };
 
-const COPY: Record<Locale, StudioCopy> = { "zh-CN": ZH_COPY, "en-US": EN_COPY };
+const COPY: Localized<StudioCopy> = { "zh-CN": ZH_COPY, "en-US": EN_COPY };
 
 /** 恢复接口带回来的一轮：现在做到哪了，当初提交的是什么。 */
 interface ResumableRound {
@@ -272,7 +272,7 @@ export function StreamlinedVideoStudio({
 }) {
   const { locale } = useTranslation();
   const router = useRouter();
-  const copy = COPY[locale];
+  const copy = pickLocale(COPY, locale);
 
   const [busy, setBusy] = useState<CreateBusy | null>(null);
   const [writing, setWriting] = useState<WritingProgress>("writing");

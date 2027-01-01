@@ -6,7 +6,7 @@ import { DescriptionField } from "../src/components/video-generation/description
 import { LibraryNote } from "../src/components/video-generation/resume-notes";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
-import { plural } from "../src/i18n/plural";
+import { plural } from "../src/i18n/format";
 import { DEFAULT_CREATE_OPTIONS, type CreateOptions } from "../src/lib/create/create-draft";
 import { noticeFromError, noticeFromPayload } from "../src/lib/create/create-notice";
 import { RequestRefused } from "../src/lib/create/round-request";

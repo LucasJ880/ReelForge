@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
-import { LOCALES, LOCALE_LABELS, type Locale } from "@/i18n/config";
+import { LOCALE_LABELS, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
 import { Field, FormAlert, NativeSelect } from "./form-fields";
 import { sendJson } from "./leads-api";
@@ -154,7 +154,7 @@ export function LeadPageSettings({
           <Field id="page-locale" label={copy.pageLocale}>
             <NativeSelect id="page-locale" value={form.locale} onChange={set("locale")}>
               <option value="">{copy.pageLocaleAuto}</option>
-              {LOCALES.map((code) => (
+              {PUBLISHED_LOCALES.map((code) => (
                 <option key={code} value={code}>
                   {LOCALE_LABELS[code]}
                 </option>

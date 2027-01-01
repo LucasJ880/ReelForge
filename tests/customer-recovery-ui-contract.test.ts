@@ -37,6 +37,7 @@ test("a new submission key is used only when the server says nothing was kept", 
   const renewed = customerRecoveryActions.flatMap((action) =>
     [true, false].filter((retryable) => shouldResetDispatchAttempt({ retryable, action })).map((retryable) => `${retryable}:${action}`),
   );
-  /// 「等几分钟再来」以前守着旧标识，服务端就一直重放同一个错误，按钮再也按不动
-  assert.deepEqual(renewed, ["true:retry", "true:wait"]);
+  /// 「等几分钟再来」和「额度用完了」以前守着旧标识，服务端就一直重放同一个答复：
+  /// 过了那几分钟、加了额度，按钮还是按不动
+  assert.deepEqual(renewed.sort(), ["false:view_usage", "true:retry", "true:view_usage", "true:wait"]);
 });

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
 import { settleLostDispatchRequests } from "../src/lib/services/dispatch-request-sweep";
 import { rechargeRefundedBriefForSession, reconcileUndeliveredQuotaRefunds } from "../src/lib/services/quota-refund-service";
+import { currentUsagePeriodKey } from "../src/lib/services/quota-service";
 import { cancelUnifiedOrderForUser } from "../src/lib/services/single-video-cancel-service";
+import { sweepStuckTasks } from "../src/lib/services/sweep-service";
 import { executeVideoDispatch } from "../src/lib/services/video-dispatch-runner";
 import { pollRunningJobs, __test__ as videoTest } from "../src/lib/services/video-service";
 import { buildMachineDispatchRequest } from "../src/lib/video-generation/machine-dispatch-request";
@@ -130,6 +132,22 @@ test("the supplier is down for a moment: the same press goes through once it is 
   assert.equal(film.submits.length, 1, "做成之后再来，只重放答复");
 });
 
+/// 2027-01-01 复核：以前「额度用完了」被当成这次提交的最终答复，加了额度也一直重放，同一份脚本一整天交不上
+test("no videos left: nothing is kept, and the same press goes through once there is room again", async (t) => {
+  const film = installDispatch(t);
+  film.store.userUsagePeriod.push({ id: "month-1", userId: "owner-1", periodKey: currentUsagePeriodKey(), resource: "VIDEO_DISPATCH", amount: 30 });
+  const month = () => film.store.userUsagePeriod.find((row) => row.id === "month-1")!;
+  const refused = await film.press("press-1");
+  assert.deepEqual([refused.status, refused.body.code, refused.body.action], [429, "QUOTA_EXCEEDED", "view_usage"]);
+  assert.equal(film.store.storyboardRun[0].dispatchReservationKey, null, "没做成就不占着脚本");
+  assert.equal((await film.press("press-1")).body.code, "QUOTA_EXCEEDED", "还没有额度时照样说没有");
+  assert.deepEqual([films(film), film.store.usageLog.length], [0, 0]);
+
+  month().amount = 29;
+  assert.equal((await film.press("press-1")).status, 200);
+  assert.deepEqual([film.submits.length, films(film), month().amount], [1, 1, 30]);
+});
+
 test("the same script sent from two tabs at once: one film, one charge", async (t) => {
   const film = installDispatch(t);
   const answers = await Promise.all([film.press("tab-1"), film.press("tab-2")]);
@@ -222,6 +240,66 @@ for (const [name, breakIt] of [
     assert.equal(chargedAmount(film.store), 0);
     await rechargeRefundedBriefForSession(OWNER, film.store.videoBrief[0].id);
     assert.equal(chargedAmount(film.store), ONE_FILM, "同一个请求扣过两次，重试也只补扣一条的");
+  });
+}
+
+/** 每分钟那一轮清扫，照线上走：它只在有数据库地址时才收中途断掉的提交。地址是假的，不会真的去连。 */
+async function sweepEachMinute(t: TestContext) {
+  const before = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = "postgresql://nobody@127.0.0.1:1/none";
+  t.after(() => {
+    if (before === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = before;
+  });
+  return (await sweepStuckTasks()).settledDispatchRequests;
+}
+
+/// 2027-01-01 复核：扣费记上了、片子还没建，是这份清扫存在的理由，以前却没有一条测试走到；把规则删掉也全绿
+for (const [name, cut] of [
+  [
+    "the function is killed right after the charge is written down",
+    async (film: DispatchHarness) => {
+      const requests = db.videoDispatchRequest as unknown as Row;
+      const { updateMany } = requests;
+      await new Promise<void>((killed) => {
+        requests.updateMany = async (args: Row) => {
+          const written = await updateMany(args);
+          if (!args.data.quotaConsumedAt) return written;
+          killed();
+          return new Promise(() => {}); // 这个进程到此为止，后面一句也没跑
+        };
+        void film.press("press-1");
+      });
+      requests.updateMany = updateMany;
+    },
+  ],
+  [
+    "the database goes away while the film is being written down, and stays away",
+    async (film: DispatchHarness) => {
+      let away = false;
+      film.before = ({ table, method }) => {
+        away ||= table === "videoBrief" && method === "create";
+        if (away) throw new Error("connection reset");
+      };
+      const answer = await film.press("press-1");
+      assert.deepEqual([answer.status, answer.body.reason], [503, "DISPATCH_INTERRUPTED"], "还没交给供应商，不能说成「收没收到还不知道」");
+      film.before = () => {};
+    },
+  ],
+] as const) {
+  test(`${name}: the credit comes back within 16 minutes, the script is free, and the same press makes one film`, async (t) => {
+    const film = installDispatch(t);
+    await cut(film);
+    assert.deepEqual([request(film).state, request(film).quotaConsumedAt !== null, films(film)], ["PROCESSING", true, 0]);
+    assert.equal(chargedAmount(film.store), ONE_FILM);
+
+    age(film, 16);
+    assert.deepEqual(await sweepEachMinute(t), [request(film).id]);
+    assert.equal(chargedAmount(film.store), 0);
+    assert.equal(film.store.storyboardRun[0].dispatchReservationKey, null);
+
+    assert.equal((await film.press("press-1")).status, 200);
+    assert.deepEqual([film.submits.length, films(film), chargedAmount(film.store)], [1, 1, ONE_FILM]);
   });
 }
 

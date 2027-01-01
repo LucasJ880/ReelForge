@@ -91,7 +91,8 @@ function classifyExisting(
 }
 
 /**
- * 上一次没做成、什么都没留下（没扣额度、没建片子），存的答复说的就是「可以再提交」。
+ * 上一次没做成、什么都没留下（没扣额度、没建片子）：存的答复说「可以再提交」，或者说额度用完了——
+ * 额度会变（升了档、退回来一条、到了下个月），再来时要重新数。
  * 这样的错误只说明当时不行，不能当成这个提交标识的最终答复一直重放。
  */
 function canRunAgain(existing: VideoDispatchRequest, requestHash: string): boolean {
@@ -104,7 +105,7 @@ function canRunAgain(existing: VideoDispatchRequest, requestHash: string): boole
     return false;
   }
   const body = toCustomerVideoDispatchResponse(existing.responseBody);
-  return !body.ok && body.retryable;
+  return !body.ok && (body.retryable || body.code === "QUOTA_EXCEEDED");
 }
 
 async function resolveExisting(

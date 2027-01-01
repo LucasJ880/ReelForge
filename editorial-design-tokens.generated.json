@@ -2,7 +2,6 @@
   "$comment": "由 scripts/generate-design-tokens.ts 从 src/styles/tokens.css 生成；请勿手动编辑。",
   "source": "src/styles/tokens.css",
   "colors": {
-    "brandInputColorExample": "#1E40AF",
     "mediaEndCardSlateFrom": "#0f172a",
     "mediaEndCardSlateTo": "#1e293b",
     "mediaEndCardIndigoFrom": "#1e1b4b",

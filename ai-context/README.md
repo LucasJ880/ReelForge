@@ -3,7 +3,7 @@
 这是一份**自动生成的项目地图**，专门给 AI agent（Cursor / Claude / Opus 等）使用。
 它的唯一目标：在 AI 写代码 / 审代码前，先读这份地图、再决定读哪些精确文件，从而**显著降低 token 消耗**。
 
-> ⚠ 这套机制**不修改任何业务代码**，不改 Prisma schema，不改 demo 页面，不动 Vercel/Blob/Neon 配置。它只产出元数据。
+> ⚠ 这套机制**不修改任何业务代码**，不改 Prisma schema，不动 Vercel/Blob/Neon 配置。它只产出元数据。
 
 ---
 
@@ -18,7 +18,7 @@
 | `file-summary-map.json` | 每个源文件的 type / area / 导入导出 / notes | 我要的逻辑可能在哪个文件？ |
 | `route-map.json` | Next.js 路由 + API endpoint + HTTP 方法 | `/api/xxx` 在哪里实现？ |
 | `dependency-map.json` | 文件之间的 import 关系（local / external） | 改这个文件会牵连谁？ |
-| `area-map.json` | 按功能域归类的文件清单 | demo / video-generation / ffmpeg 都涉及哪些文件？ |
+| `area-map.json` | 按功能域归类的文件清单 | video-generation / ffmpeg 都涉及哪些文件？ |
 
 所有内容都**完全静态**——没有 LLM、没有外部网络、不读 secrets。
 
@@ -53,11 +53,9 @@ npm run context:find -- "你的任务关键词"
 例如：
 
 ```bash
-npm run context:find -- "real footage ad demo video generation"
 npm run context:find -- "ffmpeg stitching audio loudness"
-npm run context:find -- "Prisma demo leads"
+npm run context:find -- "Prisma leads"
 npm run context:find -- "Vercel Blob generated video URL"
-npm run context:find -- "Sunny Shutter commercial prompt"
 ```
 
 输出包含：
@@ -72,7 +70,7 @@ npm run context:find -- "Sunny Shutter commercial prompt"
 | flag | 含义 |
 |------|------|
 | `--top=20` | 改变返回条数（默认 10） |
-| `--area=demo` | 只在某个 area 里搜（参考 area-map.json） |
+| `--area=upload` | 只在某个 area 里搜（参考 area-map.json） |
 | `--json` | 以 JSON 输出（给程序解析） |
 
 ---

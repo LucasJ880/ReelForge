@@ -5,7 +5,7 @@ const ROOT = process.cwd();
 const SOURCE = path.join(ROOT, "src/styles/tokens.css");
 const OUTPUT = path.join(ROOT, "editorial-design-tokens.generated.json");
 const COLOR_TOKEN =
-  /^\s*--((?:brand-input|media)-[\w-]+)\s*:\s*(#[\da-f]{3,8})\s*;/gim;
+  /^\s*--(media-[\w-]+)\s*:\s*(#[\da-f]{3,8})\s*;/gim;
 
 function toCamelCase(name: string): string {
   return name.replace(/-([a-z0-9])/g, (_, character: string) =>

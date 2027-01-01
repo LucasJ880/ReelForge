@@ -94,7 +94,7 @@ export function BrandPackageManager({
   logoProjectId: string | null;
 }) {
   const { locale } = useTranslation();
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   const copy = english
     ? {
         global: "Global brand packages",

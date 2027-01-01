@@ -6,11 +6,10 @@
  * 「换个开头」「用同样的素材再做一条」），
  * 界面改名时同步改这里。封面是我们自己的测试片（毛毯）的画面拼的三联：商品图、开场画面、成片镜头，在 public/guide/；不放客户素材。
  */
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 
 export type GuideSlug = "quick-start" | "storyboard" | "templates" | "brand" | "library" | "billing" | "photo-tips";
 
-type Localized<T> = Record<Locale, T>;
 
 export interface GuideSection {
   heading: string;
@@ -387,7 +386,7 @@ export function guideArticles(locale: Locale): GuideArticle[] {
     minutes: article.minutes,
     cover: article.cover,
     href: article.href,
-    ...article.copy[locale],
+    ...pickLocale(article.copy, locale),
   }));
 }
 

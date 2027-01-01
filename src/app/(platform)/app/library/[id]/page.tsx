@@ -251,7 +251,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                     variant="outline"
                     size="xs"
                   >
-                    {angle[locale === "en-US" ? "en" : "zh"].label}
+                    {angle[locale !== "zh-CN" ? "en" : "zh"].label}
                   </Button>
                 ))}
               </div>
@@ -319,7 +319,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             {canAct && item.briefId && item.canRestitch && item.restitchDefaults ? (
               <RestitchForm
                 briefId={item.briefId}
-                english={locale === "en-US"}
+                english={locale !== "zh-CN"}
                 defaults={item.restitchDefaults}
                 branded={Boolean(item.brandedVideoUrl)}
                 signoffSuggestion={signoffSuggestion}
@@ -390,7 +390,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
         </details>
       ) : null}
 
-      <MakingProcessTimeline steps={item.makingProcess} english={locale === "en-US"} />
+      <MakingProcessTimeline steps={item.makingProcess} english={locale !== "zh-CN"} />
 
       {/* 举报入口放在页面最底：它是合规入口，不是做片流程里的一步（之前夹在下载和评价中间，单占一行） */}
       {canAct && item.briefId ? (

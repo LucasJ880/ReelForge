@@ -1,4 +1,4 @@
-import type { Locale } from "./config";
+import { pickLocale, type Locale, type Localized } from "./config";
 import type { LandingHeroScene } from "@/lib/config/landing-media";
 
 /**
@@ -1067,10 +1067,10 @@ const EN: GrowthCopy = {
   },
 };
 
-const COPY: Record<Locale, GrowthCopy> = { "zh-CN": ZH, "en-US": EN };
+const COPY: Localized<GrowthCopy> = { "zh-CN": ZH, "en-US": EN };
 
 export function getGrowthCopy(locale: Locale): GrowthCopy {
-  return COPY[locale] ?? ZH;
+  return pickLocale(COPY, locale);
 }
 
 /** 简单占位替换：{key} → value。 */

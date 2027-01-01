@@ -6,7 +6,7 @@ import { cache } from "react";
 import { MapPin, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LeadCaptureForm, LeadLocaleToggle } from "@/components/leads/lead-capture-form";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, type Locale } from "@/i18n/config";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, localeFromAcceptLanguage, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
 import { getPublicLeadPage as loadPublicLeadPage, type PublicLeadPage } from "@/lib/services/lead-service";
 import { TRACKED_LINK_CODE_RE } from "@/lib/services/tracked-link-service";
@@ -28,10 +28,7 @@ async function resolveLocale(page: PublicLeadPage): Promise<Locale> {
   const cookie = (await cookies()).get(LOCALE_COOKIE)?.value;
   if (isLocale(cookie)) return cookie;
   if (page.config.locale) return page.config.locale;
-  const accept = (await headers()).get("accept-language") ?? "";
-  if (/^\s*en\b/i.test(accept)) return "en-US";
-  if (/^\s*zh\b/i.test(accept)) return "zh-CN";
-  return DEFAULT_LOCALE;
+  return localeFromAcceptLanguage((await headers()).get("accept-language")) ?? DEFAULT_LOCALE;
 }
 
 function single(value: string | string[] | undefined, max = 100): string | null {

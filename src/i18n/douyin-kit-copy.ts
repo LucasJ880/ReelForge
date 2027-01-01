@@ -159,5 +159,5 @@ const en: typeof zh = {
 export type DouyinKitCopy = typeof zh;
 
 export function getDouyinKitCopy(locale: Locale): DouyinKitCopy {
-  return locale === "en-US" ? en : zh;
+  return locale !== "zh-CN" ? en : zh;
 }

@@ -8,7 +8,7 @@ import { useTranslation } from "@/i18n/useTranslation";
 
 export function ReportContentButton({ briefId }: { briefId: string }) {
   const { locale } = useTranslation();
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

@@ -100,7 +100,7 @@ export default async function PlatformCreatePage({
     height: asset.height,
     durationSeconds: null,
     userAssignedRole: "product_image",
-    suggestedUse: locale === "en-US" ? "Loaded from your saved product." : "已从你存的商品载入。",
+    suggestedUse: locale !== "zh-CN" ? "Loaded from your saved product." : "已从你存的商品载入。",
     warnings: [],
   }));
   const retryAssets: UploadedAsset[] = (retryPrefill?.productAssets ?? []).map((asset, index) => ({
@@ -116,7 +116,7 @@ export default async function PlatformCreatePage({
     height: asset.height,
     durationSeconds: null,
     userAssignedRole: "product_image",
-    suggestedUse: locale === "en-US" ? "Loaded from the video you are regenerating." : "已从要重新生成的那条视频载入。",
+    suggestedUse: locale !== "zh-CN" ? "Loaded from the video you are regenerating." : "已从要重新生成的那条视频载入。",
     warnings: [],
   }));
   const initialAssets: UploadedAsset[] =
@@ -134,10 +134,10 @@ export default async function PlatformCreatePage({
         initialPrompt={
           retryPrefill?.prompt && hookAngle
             /// 带回的描述换上选好的开头方向（原来带着别的方向就替换掉）；超长时 applyHookAngle 原样返回
-            ? applyHookAngle(retryPrefill.prompt.slice(0, 4000), hookAngle, locale === "en-US" ? "en" : "zh")
+            ? applyHookAngle(retryPrefill.prompt.slice(0, 4000), hookAngle, locale !== "zh-CN" ? "en" : "zh")
             : (
                 retryPrefill?.prompt
-                || (productPrefill ? productProfilePrompt(productPrefill, locale === "en-US" ? "en" : "zh") : "")
+                || (productPrefill ? productProfilePrompt(productPrefill, locale !== "zh-CN" ? "en" : "zh") : "")
                 || machinePrefill?.prompt
                 || prompt
               )?.slice(0, 4000) ?? ""
@@ -213,7 +213,7 @@ async function loadMachineTaskAssets(
       height: asset.height,
       durationSeconds: null,
       userAssignedRole: "product_image" as const,
-      suggestedUse: locale === "en-US"
+      suggestedUse: locale !== "zh-CN"
         ? "Loaded from a video task waiting for confirmation."
         : "已从待确认的视频任务载入。",
       warnings: [],

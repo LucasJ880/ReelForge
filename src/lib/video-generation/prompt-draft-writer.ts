@@ -50,7 +50,7 @@ export async function writePromptDraft(
   if (imageUrls.length === 0 && !hint) return null;
   const available = deps.llmAvailable ?? (() => isLLMAvailable() && !isLLMForcedMock());
   if (!available()) return null;
-  const english = input.language.toLowerCase().startsWith("en");
+  const english = !input.language.toLowerCase().startsWith("zh");
   const vision = deps.vision ?? analyzeImages;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

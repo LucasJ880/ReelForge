@@ -9,9 +9,11 @@
  *
  * 纯常量与纯函数：不读 process.env、不 import 任何服务端模块，客户端组件可以直接用。
  */
+import type { Locale } from "@/i18n/config";
+
 export const PILOT_APPLY_HREF = "/#pilot-apply";
 
-export type QuotaCopyLocale = "zh-CN" | "en-US";
+export type QuotaCopyLocale = Locale;
 
 export type QuotaNextStepsCopy = {
   /** 额度用完的事实（一句）。 */
@@ -23,7 +25,7 @@ export type QuotaNextStepsCopy = {
 };
 
 export function quotaNextStepsCopy(locale: QuotaCopyLocale): QuotaNextStepsCopy {
-  return locale === "en-US"
+  return locale !== "zh-CN"
     ? {
         exhausted: "This month's video allowance is used up.",
         lead: "To keep producing:",
@@ -44,7 +46,7 @@ export function quotaNextStepsCopy(locale: QuotaCopyLocale): QuotaNextStepsCopy 
  */
 export function quotaNextStepsSentence(locale: QuotaCopyLocale, email?: string | null): string {
   const contact = email?.trim();
-  if (locale === "en-US") {
+  if (locale !== "zh-CN") {
     return contact
       ? `To keep producing, apply for the guided pilot on our homepage (${PILOT_APPLY_HREF}) or email us at ${contact}.`
       : `To keep producing, apply for the guided pilot on our homepage (${PILOT_APPLY_HREF}) or contact us.`;
@@ -56,6 +58,6 @@ export function quotaNextStepsSentence(locale: QuotaCopyLocale, email?: string |
 
 /** 「联系我们」的 mailto：主题行带上额度用完的上下文，方便创始人一眼认出。 */
 export function quotaContactHref(email: string, locale: QuotaCopyLocale): string {
-  const subject = locale === "en-US" ? "Aivora · monthly allowance used up" : "Aivora · 本月额度已用完";
+  const subject = locale !== "zh-CN" ? "Aivora · monthly allowance used up" : "Aivora · 本月额度已用完";
   return `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}`;
 }

@@ -2,6 +2,7 @@ import type {
   CustomerApiErrorCode,
   CustomerRecoveryAction,
 } from "@/lib/contracts/customer-api";
+import type { Locale } from "@/i18n/config";
 import { quotaNextStepsCopy, quotaNextStepsSentence } from "@/lib/quota-next-steps";
 
 export interface DispatchRecoveryInput {
@@ -22,9 +23,9 @@ export function shouldResetDispatchAttempt(
 
 export function dispatchRecoveryHint(
   action: CustomerRecoveryAction,
-  locale: "zh-CN" | "en-US",
+  locale: Locale,
 ): string {
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   switch (action) {
     case "retry":
       return english
@@ -72,7 +73,7 @@ const unsafeCustomerCopyPattern =
  */
 function safeQualityBlocker(
   blockers: string[] | undefined,
-  locale: "zh-CN" | "en-US",
+  locale: Locale,
 ): string | null {
   const candidate = blockers?.find((blocker) => {
     const value = blocker.trim();
@@ -99,9 +100,9 @@ export function customerDirectDispatchMessage(
     action: CustomerRecoveryAction;
     blockers?: string[];
   },
-  locale: "zh-CN" | "en-US",
+  locale: Locale,
 ): string {
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   const localized = (englishCopy: string, chineseCopy: string) =>
     english ? englishCopy : chineseCopy;
 
@@ -217,10 +218,10 @@ export function customerDirectDispatchMessage(
  */
 export function batchCreateErrorMessage(
   code: CustomerApiErrorCode | undefined,
-  locale: "zh-CN" | "en-US",
+  locale: Locale,
   serverMessage?: string,
 ): string {
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   const chineseFallback = serverMessage?.trim();
   const localized = (englishCopy: string, chineseCopy: string) =>
     english ? englishCopy : chineseFallback || chineseCopy;

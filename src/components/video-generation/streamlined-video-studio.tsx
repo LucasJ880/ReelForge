@@ -420,7 +420,7 @@ export function StreamlinedVideoStudio({
 }) {
   const router = useRouter();
   const { locale } = useTranslation();
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   const copy = english ? EN_COPY : ZH_COPY;
   /// C4 · 能力闸门：镜头脚本要 AI 写作。
   const shotsFromTemplate = featureGate(capabilities, "scriptWriting").status === "blocked";

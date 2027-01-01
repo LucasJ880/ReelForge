@@ -49,7 +49,7 @@ function sameDay(a: Date, b: Date): boolean {
 }
 
 function today(locale: string): string {
-  return locale === "en-US" ? "Today" : "今天";
+  return locale !== "zh-CN" ? "Today" : "今天";
 }
 
 /** 纯函数：给测试与服务端校验用。now 与 at 都按运行环境的本地时区解读。 */
@@ -68,7 +68,7 @@ export function formatLocalTime(iso: string, locale: string, variant: LocalTimeV
   if (variant === "date") return isToday ? today(locale) : day;
 
   const ago = now.getTime() - at.getTime();
-  if (ago < MINUTE && ago > -MINUTE) return locale === "en-US" ? "Just now" : "刚刚";
+  if (ago < MINUTE && ago > -MINUTE) return locale !== "zh-CN" ? "Just now" : "刚刚";
   if (ago < 0 || ago >= 7 * DAY) return isToday ? clock : day;
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   if (ago < HOUR) return relative.format(-Math.floor(ago / MINUTE), "minute");

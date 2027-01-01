@@ -33,7 +33,7 @@ import { OpsCreditsCluster } from "@/components/platform/ops-credits-cluster";
 import { CapabilityIndicator } from "@/components/capabilities/capability-indicator";
 import type { PublicCapabilities } from "@/lib/capabilities/registry";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
-import { LOCALES, LOCALE_LABELS, type Locale } from "@/i18n/config";
+import { LOCALE_LABELS, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import type { ExchangePulse } from "@/lib/exchange/pulse";
 import { readingName } from "@/lib/exchange/readings-registry";
 import {
@@ -202,7 +202,7 @@ function AccountMenu({ email }: { email: string }) {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-2 py-1 x-label">{copy.language}</DropdownMenuLabel>
-          {LOCALES.map((code) => (
+          {PUBLISHED_LOCALES.map((code) => (
             <DropdownMenuItem key={code} onClick={() => setLocale(code)} className="cursor-pointer">
               <span className="flex-1">{LOCALE_LABELS[code]}</span>
               {code === locale ? <Check className="size-4 text-accent" aria-hidden /> : null}
@@ -349,12 +349,12 @@ export function PlatformShell({
             />
           </form>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {showOpsCredits ? <OpsCreditsCluster english={locale === "en-US"} /> : null}
+            {showOpsCredits ? <OpsCreditsCluster english={locale !== "zh-CN"} /> : null}
             <Link
               href="/app/guide"
               prefetch={false}
               data-testid="topbar-help"
-              aria-label={locale === "en-US" ? "Open the user guide" : "打开使用指南"}
+              aria-label={locale !== "zh-CN" ? "Open the user guide" : "打开使用指南"}
               className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground hover:border-border-strong hover:text-foreground"
             >
               <CircleHelp className="size-4" aria-hidden />

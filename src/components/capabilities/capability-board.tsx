@@ -1,7 +1,7 @@
 import { LocalTime } from "@/components/exchange/local-time";
 import { QuoteHeader, type QuoteStat } from "@/components/exchange/quote-header";
 import { StatusTick } from "@/components/exchange/status-tick";
-import type { Locale } from "@/i18n/config";
+import { pickLocale, type Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import {
   CAPABILITY_KEYS,
@@ -68,7 +68,7 @@ export function CapabilityBoard({ capabilities, locale }: { capabilities: Public
   ];
   /// 「正常」永远在；其余三格是零就不占格（读数规则：零不能让人接着做什么的不摆）
   const readings = allReadings.filter((reading, index) => index === 0 || Number(reading.value) > 0);
-  const separator = locale === "en-US" ? ", " : "、";
+  const separator = locale !== "zh-CN" ? ", " : "、";
 
   return (
     <div className="x-stack min-w-0" data-testid="capability-board">
@@ -103,10 +103,10 @@ export function CapabilityBoard({ capabilities, locale }: { capabilities: Public
             className="flex min-w-0 flex-col gap-2.5 px-4 py-4 sm:px-5"
           >
             <div className="flex items-start justify-between gap-3">
-              <h2 className="min-w-0 text-subhead font-medium text-foreground">{item.label[locale]}</h2>
+              <h2 className="min-w-0 text-subhead font-medium text-foreground">{pickLocale(item.label, locale)}</h2>
               <StatusTick entity="capability" state={item.status} locale={locale} className="mt-1" />
             </div>
-            <p className="max-w-[62ch] text-body text-muted-foreground text-pretty">{item.message[locale]}</p>
+            <p className="max-w-[62ch] text-body text-muted-foreground text-pretty">{pickLocale(item.message, locale)}</p>
             <dl className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-data tabular-nums text-tertiary">
               <div className="flex gap-1.5">
                 <dt>{copy.checkedAt}</dt>
@@ -127,7 +127,7 @@ export function CapabilityBoard({ capabilities, locale }: { capabilities: Public
               <p className="text-meta text-tertiary text-pretty">
                 <span className="x-label">{copy.affects}</span>{" "}
                 <span className="text-muted-foreground">
-                  {item.features.map((feature) => FEATURES[feature].label[locale]).join(separator)}
+                  {item.features.map((feature) => pickLocale(FEATURES[feature].label, locale)).join(separator)}
                 </span>
               </p>
             ) : null}

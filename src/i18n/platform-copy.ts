@@ -785,7 +785,7 @@ const en: CopyShape<typeof zh> = {
 };
 
 export function getPlatformCopy(locale: Locale) {
-  return locale === "en-US" ? en : zh;
+  return locale !== "zh-CN" ? en : zh;
 }
 
 export type PlatformCopy = ReturnType<typeof getPlatformCopy>;

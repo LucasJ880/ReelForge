@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/providers/session-provider";
 import { SessionExpiryWatcher } from "@/components/providers/session-expiry-watcher";
 import { I18nProvider } from "@/i18n/I18nProvider";
+import { LOCALE_TAG } from "@/i18n/config";
 import { getServerLocale } from "@/i18n/server";
 import { authOptions } from "@/lib/auth";
 import "./globals.css";
@@ -50,7 +51,7 @@ export default async function RootLayout({
 
   return (
     <html
-      lang={locale}
+      lang={LOCALE_TAG[locale].html}
       className={`${archivo.variable} ${notoSansSC.variable} ${martianMono.variable} h-full`}
     >
       <body className="h-full antialiased">

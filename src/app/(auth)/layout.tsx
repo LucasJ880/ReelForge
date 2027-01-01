@@ -41,7 +41,7 @@ export default async function AuthLayout({
             {copy.titleAccent.map((part, index) => (
               /* 英文段与段之间留一个可断行的空格；中文直接相接 */
               <span key={part}>
-                {index > 0 && locale === "en-US" ? " " : null}
+                {index > 0 && locale !== "zh-CN" ? " " : null}
                 <span className="inline-block">{part}</span>
               </span>
             ))}

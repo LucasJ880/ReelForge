@@ -82,4 +82,43 @@ const enUS: ErrorCopy = {
   FILE_TYPE_NOT_SUPPORTED: "We can't use that format. Choose a JPG, PNG or WebP photo.",
 };
 
-export const CUSTOMER_ERROR_COPY: Record<Locale, ErrorCopy> = { "zh-CN": zhCN, "en-US": enUS };
+/// 魁北克法语：! ? ; 前面不空格，冒号前用不断行空格。上线前要请魁北克母语者过一遍
+const frCA: ErrorCopy = {
+  AUTH_REQUIRED: "Votre session est terminée. Connectez-vous de nouveau, puis réessayez.",
+  FORBIDDEN: "Ce compte ne permet pas de faire ça.",
+  VALIDATION_FAILED: "Il manque quelque chose ou une information n'est pas valide. Vérifiez vos entrées, puis réessayez.",
+  NOT_FOUND: "Ce contenu est introuvable. Actualisez la page.",
+  RESOURCE_NOT_FOUND: "Ce contenu est introuvable. Actualisez la page.",
+  INVALID_STATE: "Ça vient de changer. Actualisez la page pour voir où c'en est.",
+  STATE_CHANGED: "Ça vient de changer. Réessayez.",
+  REQUEST_IN_PROGRESS: "C'est déjà en cours. Pas besoin d'appuyer de nouveau.",
+  IDEMPOTENCY_KEY_REQUIRED: "Cette page n'est plus à jour. Actualisez-la, puis réessayez.",
+  IDEMPOTENCY_CONFLICT: "Cette demande ne correspond pas à la précédente. Actualisez la page, puis réessayez.",
+  RATE_LIMITED: "Ça fait beaucoup de demandes en peu de temps. Attendez un peu, puis réessayez.",
+  QUOTA_EXCEEDED: "Vous avez utilisé toutes vos vidéos du mois.",
+  QUOTA_CHECK_UNAVAILABLE: "Impossible de vérifier combien de vidéos il vous reste. Rien n'a été utilisé. Réessayez dans un instant.",
+  STORAGE_UNAVAILABLE: "Le stockage de fichiers n'est pas disponible pour l'instant. Réessayez bientôt.",
+  SERVICE_UNAVAILABLE: "Nous sommes très occupés en ce moment. Rien n'a été utilisé. Réessayez dans quelques minutes.",
+  UNAVAILABLE: "Nous sommes très occupés en ce moment. Réessayez dans quelques minutes.",
+  INTERNAL_ERROR: "Un problème est survenu de notre côté. Réessayez, et écrivez-nous si ça continue.",
+  ASSET_MISSING: "Une de vos photos n'est plus utilisable. Remplacez-la.",
+  DIRECTOR_SCRIPT_FAILED:
+    "Le réalisateur IA n'a pas pu terminer le scénario cette fois-ci. Rien n'a été utilisé. Réessayez; si ça continue, attendez quelques minutes.",
+  STORYBOARD_NOT_APPROVED: "Choisissez d'abord votre image d'ouverture.",
+  STORYBOARD_INCOMPLETE: "Votre image d'ouverture n'est pas encore prête. Un instant.",
+  STORYBOARD_LIMIT_REACHED:
+    "Vous avez utilisé tous vos scénarios du mois. Le compte repart à zéro le mois prochain; écrivez-nous s'il vous en faut plus d'ici là.",
+  FRAME_FAILED: "Cette image n'a pas fonctionné. Vous pouvez la refaire.",
+  LINE_TOO_LONG: "Cette réplique est trop longue pour ce plan. Essayez plus court.",
+  NO_PRODUCT_PHOTO: "Ajoutez au moins une vraie photo de votre produit. La vidéo reproduit le produit à partir de votre photo.",
+  DURATION_NOT_SUPPORTED: "Les vidéos durent 15 ou 30 secondes pour l'instant. Choisissez l'une des deux.",
+  STYLE_NOT_AVAILABLE: "Ce style n'est plus offert. Choisissez-en un autre ou laissez-nous trouver le bon.",
+  DESCRIPTION_TOO_SHORT: "Dites-en un peu plus\u00a0: ce que c'est et ce qui fait sa force.",
+  NETWORK_ERROR: "La connexion a été interrompue. Vérifiez votre accès Internet, puis réessayez.",
+  UPLOAD_FAILED: "Le fichier n'a pas été téléversé. Vérifiez votre accès Internet, puis réessayez.",
+  UPLOAD_STALLED: "Le téléversement est bloqué. Vérifiez votre accès Internet, puis réessayez.",
+  FILE_TOO_LARGE: "Ce fichier est trop gros. Essayez une version plus légère.",
+  FILE_TYPE_NOT_SUPPORTED: "Ce format ne fonctionne pas ici. Choisissez une photo JPG, PNG ou WebP.",
+};
+
+export const CUSTOMER_ERROR_COPY: Record<Locale, ErrorCopy> = { "zh-CN": zhCN, "en-US": enUS, "fr-CA": frCA };

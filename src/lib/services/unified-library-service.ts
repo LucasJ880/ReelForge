@@ -608,7 +608,7 @@ export function templateDisplayName(
   template: { name: string; nameZh: string | null },
   locale: Locale,
 ): string {
-  return locale === "en-US" ? template.name : (template.nameZh ?? template.name);
+  return locale !== "zh-CN" ? template.name : (template.nameZh ?? template.name);
 }
 
 export function toBatchLibraryRow(

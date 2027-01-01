@@ -115,7 +115,7 @@ export default async function PlatformLibraryPage({
   const failures = attention.items.filter((item) => matches(item.title, item.rowId));
   const allCopy = getPlatformCopy(locale);
   const copy = allCopy.library;
-  const english = locale === "en-US";
+  const english = locale !== "zh-CN";
   const supportEmail = contactEmail();
   const isHighlighted = (rowId: string) => (highlight === rowId ? "true" : undefined);
 

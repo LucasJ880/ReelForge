@@ -419,5 +419,5 @@ const EN: OnboardingCopy = {
 };
 
 export function getOnboardingCopy(locale: Locale): OnboardingCopy {
-  return locale === "en-US" ? EN : ZH;
+  return locale !== "zh-CN" ? EN : ZH;
 }

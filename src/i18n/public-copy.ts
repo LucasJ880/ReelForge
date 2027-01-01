@@ -1,4 +1,4 @@
-import type { Locale } from "./config";
+import { pickLocale, type Locale, type Localized } from "./config";
 
 interface LegalSectionCopy {
   title: string;
@@ -62,7 +62,7 @@ interface PublicPageCopy {
   };
 }
 
-export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
+export const PUBLIC_PAGE_COPY: Localized<PublicPageCopy> = {
   "zh-CN": {
     privacy: {
       metadata: {
@@ -248,5 +248,5 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
 };
 
 export function getPublicPageCopy(locale: Locale): PublicPageCopy {
-  return PUBLIC_PAGE_COPY[locale];
+  return pickLocale(PUBLIC_PAGE_COPY, locale);
 }

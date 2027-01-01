@@ -2,7 +2,7 @@
 
 import { Globe } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
-import { LOCALES, LOCALE_LABELS, type Locale } from "@/i18n/config";
+import { LOCALE_LABELS, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -39,7 +39,7 @@ export function LanguageSwitcher({
         <span className="flex-1 text-left">{currentLabel}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} className="min-w-[160px]">
-        {LOCALES.map((code) => (
+        {PUBLISHED_LOCALES.map((code) => (
           <DropdownMenuItem
             key={code}
             onClick={() => setLocale(code as Locale)}

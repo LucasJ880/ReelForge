@@ -226,7 +226,7 @@ export function LeadLocaleToggle({ locale, label }: { locale: Locale; label: str
   return (
     <button
       type="button"
-      onClick={() => setLocale(locale === "en-US" ? "zh-CN" : "en-US")}
+      onClick={() => setLocale(locale !== "zh-CN" ? "zh-CN" : "en-US")}
       className="h-8 rounded-(--radius-md) border border-border px-3 text-meta text-muted-foreground hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {label}

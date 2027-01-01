@@ -12,6 +12,7 @@ import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
   LOCALE_STORAGE_KEY,
+  LOCALE_TAG,
   type Locale,
   isLocale,
   normalizeLocale,
@@ -126,5 +127,5 @@ function writeCookie(name: string, value: string) {
 
 function syncHtmlLang(locale: Locale) {
   if (typeof document === "undefined") return;
-  document.documentElement.lang = normalizeLocale(locale);
+  document.documentElement.lang = LOCALE_TAG[normalizeLocale(locale)].html;
 }

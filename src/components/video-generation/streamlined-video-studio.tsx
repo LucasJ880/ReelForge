@@ -44,7 +44,7 @@ import {
 } from "@/components/video-generation/storyboard-workflow-panel";
 import { useCreateForm, type CreateFormContent, type OpenedForm } from "@/components/video-generation/use-create-form";
 import { useStoryboardRound } from "@/components/video-generation/use-storyboard-round";
-import { pickLocale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import { plural, type PluralForms } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
@@ -110,6 +110,8 @@ interface StudioCopy {
   machineTask: string;
   loadedFilm: PluralForms;
   loadedProduct: PluralForms;
+  /** 从「做一条法语版」进来的：这条新片用哪种语言念 */
+  spokenIn: Record<SpokenLanguage, string>;
   scriptPaused: string;
   moreOptions: string;
   /** 收起来时也看得到哪几样开着 */
@@ -143,6 +145,7 @@ const ZH_COPY: StudioCopy = {
   machineTask: "这个任务已经存好，还没有开拍。看过脚本、挑好开场画面，再生成视频。",
   loadedFilm: { other: "已载入那条视频的 {n} 张商品图和描述，改一改就能再拍一条。" },
   loadedProduct: { other: "已载入「{name}」的 {n} 张商品图。接着写这次想怎么拍。" },
+  spokenIn: { "en-CA": "新片的台词用英语。", "fr-CA": "新片的台词用法语。", "zh-CN": "新片的台词用普通话。" },
   scriptPaused: "AI 写作暂停，现在写不了脚本；恢复后自动启用。",
   moreOptions: "更多设置",
   switchedOn: "已开：{list}",
@@ -172,14 +175,19 @@ const ZH_COPY: StudioCopy = {
 
 const EN_COPY: StudioCopy = {
   heroTitle: "What will you create today?",
-  machineTask: "This request is saved and filming hasn't started. Check the script, pick an opening frame, then make the video.",
+  machineTask: "This request is saved, and the video hasn't been started yet. Check the script, pick an opening frame, then make the video.",
   loadedFilm: {
-    one: "We brought in {n} photo and the description from that video. Change what you like and film again.",
-    other: "We brought in {n} photos and the description from that video. Change what you like and film again.",
+    one: "We brought in {n} photo and the description from that video. Change what you like and make another one.",
+    other: "We brought in {n} photos and the description from that video. Change what you like and make another one.",
   },
   loadedProduct: {
-    one: "We brought in {n} photo of “{name}”. Now describe how you want to film it this time.",
-    other: "We brought in {n} photos of “{name}”. Now describe how you want to film it this time.",
+    one: "We brought in {n} photo of “{name}”. Now describe the video you want this time.",
+    other: "We brought in {n} photos of “{name}”. Now describe the video you want this time.",
+  },
+  spokenIn: {
+    "en-CA": "The new video will be spoken in English.",
+    "fr-CA": "The new video will be spoken in French.",
+    "zh-CN": "The new video will be spoken in Mandarin.",
   },
   scriptPaused: "AI writing is paused, so scripts can't be written right now. It comes back by itself.",
   moreOptions: "More options",
@@ -189,18 +197,18 @@ const EN_COPY: StudioCopy = {
   draftNeedsInput: "Add a product photo or write a few words first, so the AI knows what to write about.",
   draftNeedsUpload: "Your photos are still uploading. Try again when the first one is done.",
   drafted: "Draft ready. Change anything you like.",
-  polished: "Polished. Not what you meant? Tap Undo.",
+  polished: "Polished. Not what you meant? Choose “Undo”.",
   draftFailed: "We couldn't write it this time. Your own words are still here. Please try again.",
   undo: "Undo",
   startedOver: "Cleared. You're starting fresh.",
-  writeFailed: "The script wasn't written this time. Nothing was used. Please try again.",
+  writeFailed: "The script wasn't written this time. It doesn't count toward your monthly videos. Please try again.",
   writingCancelled: "Cancelled. Your photos and description are still here.",
-  scriptNotFound: "We couldn't find the script you started. Nothing was used. Tap “Write the script” to try again.",
+  scriptNotFound: "We couldn't find the script you started. It doesn't count toward your monthly videos. Choose “Write the script” to try again.",
   resumed: "We brought back your script.",
   redrawFailed: "Redrawing didn't start. The frame you had is still here. Please try again.",
-  filmFailed: "Your video didn't start. The script and frames are still here. Tap the button again; you won't get two videos.",
+  filmFailed: "Your video didn't start. The script and frames are still here. Press the button again; you won't get two videos.",
   discardTitle: "Discard this script and these frames?",
-  discardBody: "This script ends here and any drawing stops. Your description and photos stay. No video is used.",
+  discardBody: "This script ends here and any drawing stops. Your description and photos stay. It doesn't count toward your monthly videos.",
   discardConfirm: "Discard",
   discardStay: "Keep it",
   discarded: "Script discarded. Your photos and description are still here.",
@@ -208,7 +216,50 @@ const EN_COPY: StudioCopy = {
   setAside: "We kept that script in your library. Open it there to carry on.",
 };
 
-const COPY: Localized<StudioCopy> = { "zh-CN": ZH_COPY, "en-US": EN_COPY };
+const FR_COPY: StudioCopy = {
+  heroTitle: "Que voulez-vous créer aujourd'hui?",
+  machineTask: "Cette demande est enregistrée, mais la vidéo n'est pas encore lancée. Lisez le scénario, choisissez une image d'ouverture, puis créez la vidéo.",
+  loadedFilm: {
+    one: "Nous avons repris {n}\u00a0photo et la description de cette vidéo. Changez ce que vous voulez, puis faites-en une autre.",
+    other: "Nous avons repris {n}\u00a0photos et la description de cette vidéo. Changez ce que vous voulez, puis faites-en une autre.",
+  },
+  loadedProduct: {
+    one: "Nous avons repris {n}\u00a0photo de «\u00a0{name}\u00a0». Décrivez maintenant la vidéo que vous voulez cette fois-ci.",
+    other: "Nous avons repris {n}\u00a0photos de «\u00a0{name}\u00a0». Décrivez maintenant la vidéo que vous voulez cette fois-ci.",
+  },
+  spokenIn: {
+    "en-CA": "La narration de la nouvelle vidéo sera en anglais.",
+    "fr-CA": "La narration de la nouvelle vidéo sera en français.",
+    "zh-CN": "La narration de la nouvelle vidéo sera en mandarin.",
+  },
+  scriptPaused: "L'écriture par IA est en pause; impossible d'écrire un scénario pour l'instant. Elle reprendra toute seule.",
+  moreOptions: "Plus d'options",
+  switchedOn: "Inclus\u00a0: {list}",
+  more: { captions: "sous-titres", logo: "logo en coin", aiLabel: "mention IA", endCard: "carte de fin" },
+  finishingHint: "Les plans sont fixés. Avant de créer la vidéo, vous pouvez encore changer les sous-titres, le logo en coin et la carte de fin dans «\u00a0Plus d'options\u00a0».",
+  draftNeedsInput: "Ajoutez d'abord une photo du produit ou écrivez quelques mots, pour que l'IA sache de quoi parler.",
+  draftNeedsUpload: "Vos photos sont encore en cours de téléversement. Réessayez dès que la première est prête.",
+  drafted: "Le texte est prêt. Changez ce que vous voulez.",
+  polished: "Le texte est amélioré. Ce n'est pas ce que vous vouliez dire? Choisissez «\u00a0Annuler\u00a0».",
+  draftFailed: "Impossible d'écrire le texte cette fois-ci. Vos mots sont toujours là. Réessayez.",
+  undo: "Annuler",
+  startedOver: "Tout est effacé. Vous repartez de zéro.",
+  writeFailed: "Le scénario n'a pas pu être écrit cette fois-ci. Ça ne compte pas dans vos vidéos du mois. Réessayez.",
+  writingCancelled: "C'est annulé. Vos photos et votre description sont toujours là.",
+  scriptNotFound: "Nous n'avons pas retrouvé votre scénario. Ça ne compte pas dans vos vidéos du mois. Choisissez «\u00a0Écrire le scénario\u00a0» pour réessayer.",
+  resumed: "Vous pouvez reprendre votre scénario.",
+  redrawFailed: "La nouvelle image n'a pas été lancée. Celle que vous aviez est toujours là. Réessayez.",
+  filmFailed: "Votre vidéo n'a pas été lancée. Le scénario et les images sont toujours là. Appuyez de nouveau sur le bouton; vous n'aurez pas deux vidéos.",
+  discardTitle: "Abandonner ce scénario et ces images?",
+  discardBody: "Ce scénario s'arrête ici, et la création des images aussi. Votre description et vos photos restent. Ça ne compte pas dans vos vidéos du mois.",
+  discardConfirm: "Abandonner",
+  discardStay: "Garder",
+  discarded: "Scénario abandonné. Vos photos et votre description sont toujours là.",
+  discardFailed: "Impossible d'arrêter ce scénario; il est toujours là, avec ses images. Réessayez.",
+  setAside: "Ce scénario est gardé dans votre bibliothèque. Ouvrez-le là pour continuer.",
+};
+
+const COPY: Record<Locale, StudioCopy> = { "en-US": EN_COPY, "fr-CA": FR_COPY, "zh-CN": ZH_COPY };
 
 /** 恢复接口带回来的一轮：现在做到哪了，当初提交的是什么。 */
 interface ResumableRound {
@@ -255,7 +306,7 @@ export function StreamlinedVideoStudio({
   origin: string;
   initial: CreateFormContent;
   /** 表单里的照片是从哪里带来的：说一声 */
-  loadedFrom: { kind: "product"; name: string } | { kind: "film" } | null;
+  loadedFrom: { kind: "product"; name: string } | { kind: "film"; newLanguage?: boolean } | null;
   machineTaskId: string | null;
   /** 明确要接着做上一轮：`latest` = 最近的那一轮，其余 = 那一轮的 id */
   resume: string | null;
@@ -272,7 +323,7 @@ export function StreamlinedVideoStudio({
 }) {
   const { locale } = useTranslation();
   const router = useRouter();
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
 
   const [busy, setBusy] = useState<CreateBusy | null>(null);
   const [writing, setWriting] = useState<WritingProgress>("writing");
@@ -730,6 +781,8 @@ export function StreamlinedVideoStudio({
     </div>
   );
   const broughtIn = content.photos.filter((photo) => initial.photos.some((entry) => entry.id === photo.id)).length;
+  /// 「做一条法语版」进来的：说清这条新片用哪种语言念。跟着表单上现在选的走，改了选项这句也跟着改
+  const spokenIn = loadedFrom?.kind === "film" && loadedFrom.newLanguage ? copy.spokenIn[content.spokenLanguage] : null;
 
   return (
     <div className="space-y-4 pb-4" data-testid="streamlined-video-studio">
@@ -780,11 +833,14 @@ export function StreamlinedVideoStudio({
               />
             ) : form.restored ? (
               <DraftRestoredNote locale={locale} disabled={busy !== null} onStartOver={startOver} />
-            ) : loadedFrom && broughtIn > 0 ? (
+            ) : loadedFrom && (broughtIn > 0 || spokenIn) ? (
               <p role="status" className="text-pretty text-meta text-success" data-testid="prefill-assets-notice">
-                {loadedFrom.kind === "product"
-                  ? interpolate(plural(locale, broughtIn, copy.loadedProduct), { name: loadedFrom.name })
-                  : plural(locale, broughtIn, copy.loadedFilm)}
+                {broughtIn === 0
+                  ? null
+                  : loadedFrom.kind === "product"
+                    ? interpolate(plural(locale, broughtIn, copy.loadedProduct), { name: loadedFrom.name })
+                    : plural(locale, broughtIn, copy.loadedFilm)}
+                {spokenIn ? <span className="block">{spokenIn}</span> : null}
               </p>
             ) : null}
 

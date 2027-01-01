@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LOCALES } from "../src/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
 import { customerExceptionText } from "../src/lib/api/customer-error-text";
 import { UploadFailure, uploadBlobWithProgress, uploadFailureCode } from "../src/lib/upload/blob-xhr";
@@ -21,11 +22,13 @@ test("上传接口的失败认成错误码：额度用完说的是上传空间�
   assert.equal(uploadFailureCode(400, { code: "VALIDATION_FAILED", reason: "toString" }), "UPLOAD_FAILED", "不认得的原因不当成错误码");
 });
 
-test("上传失败：界面按语言说话；直接显示 message 的页面（品牌页、欢迎页）看到的也是一句话，不是错误码", () => {
+/// 2027-01-01：品牌页、欢迎页也改用 customerExceptionText 了，没有页面再直接显示 message，里面就是错误码（日志好搜）
+test("上传失败：错误里只有错误码，每种界面语言都说得出一句话", () => {
   const failure = new UploadFailure("UPLOAD_STALLED");
-  assert.equal(customerExceptionText(failure, "en-US", "x"), CUSTOMER_ERROR_COPY["en-US"].UPLOAD_STALLED);
-  assert.equal(customerExceptionText(failure, "zh-CN", "x"), CUSTOMER_ERROR_COPY["zh-CN"].UPLOAD_STALLED);
-  assert.ok(Object.values(CUSTOMER_ERROR_COPY).some((copy) => copy.UPLOAD_STALLED === failure.message));
+  assert.deepEqual([failure.name, failure.code, failure.message], ["UploadFailure", "UPLOAD_STALLED", "UPLOAD_STALLED"]);
+  for (const locale of LOCALES) {
+    assert.equal(customerExceptionText(failure, locale, "x"), CUSTOMER_ERROR_COPY[locale].UPLOAD_STALLED);
+  }
 });
 
 test("传到一半取消：存储客户端正在两次重试之间干等，也当场算数，不用等它睡醒", async () => {

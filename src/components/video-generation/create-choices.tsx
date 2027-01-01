@@ -1,7 +1,8 @@
 "use client";
 
 import { SelectField } from "@/components/video-generation/create-fields";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
+import { interpolate } from "@/i18n/translate";
 import type { CreateOptions } from "@/lib/create/create-draft";
 import { DIRECTOR_LINE_DURATIONS } from "@/lib/video-generation/director-line-policy";
 import { SPOKEN_LANGUAGES, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
@@ -9,16 +10,11 @@ import type { AspectRatio } from "@/types/video-generation";
 
 const ASPECT_RATIOS: readonly AspectRatio[] = ["9:16", "16:9", "1:1"];
 
-/** 台词语言各写各的名字：说这种语言的人一眼认得，和界面语言无关。 */
-const SPOKEN_LANGUAGE_LABELS: Record<SpokenLanguage, string> = {
-  "en-CA": "English (Canada)",
-  "fr-CA": "Français (Québec)",
-  "zh-CN": "中文",
-};
-
 interface ChoicesCopy {
   group: string;
   language: string;
+  /** 台词语言按界面语言叫名字：这是片子的设置，不是界面语言菜单（那里才各写各的名字） */
+  languages: Record<SpokenLanguage, string>;
   duration: string;
   seconds: string;
   aspect: string;
@@ -28,10 +24,35 @@ interface ChoicesCopy {
   douyin: string;
 }
 
-const COPY: Localized<ChoicesCopy> = {
+const COPY: Record<Locale, ChoicesCopy> = {
+  "en-US": {
+    group: "Video settings",
+    language: "Spoken language",
+    languages: { "en-CA": "English (Canada)", "fr-CA": "French (Québec)", "zh-CN": "Chinese (Mandarin)" },
+    duration: "Length",
+    seconds: "{n} seconds",
+    aspect: "Shape",
+    ratios: { "9:16": "9:16 vertical", "16:9": "16:9 wide", "1:1": "1:1 square" },
+    target: "Where you'll post it",
+    anyApp: "TikTok, Reels or Shorts",
+    douyin: "Douyin (China)",
+  },
+  "fr-CA": {
+    group: "Réglages de la vidéo",
+    language: "Langue de la narration",
+    languages: { "en-CA": "Anglais (Canada)", "fr-CA": "Français (Québec)", "zh-CN": "Chinois (mandarin)" },
+    duration: "Durée",
+    seconds: "{n}\u00a0secondes",
+    aspect: "Format",
+    ratios: { "9:16": "9:16 vertical", "16:9": "16:9 horizontal", "1:1": "1:1 carré" },
+    target: "Pour publier sur",
+    anyApp: "TikTok, Reels ou Shorts",
+    douyin: "Douyin (Chine)",
+  },
   "zh-CN": {
     group: "视频规格",
     language: "台词语言",
+    languages: { "en-CA": "英语（加拿大）", "fr-CA": "法语（魁北克）", "zh-CN": "普通话" },
     duration: "时长",
     seconds: "{n} 秒",
     aspect: "画幅",
@@ -40,26 +61,15 @@ const COPY: Localized<ChoicesCopy> = {
     anyApp: "TikTok、Reels 或 Shorts",
     douyin: "抖音 Douyin",
   },
-  "en-US": {
-    group: "Video settings",
-    language: "Spoken language",
-    duration: "Length",
-    seconds: "{n} seconds",
-    aspect: "Shape",
-    ratios: { "9:16": "9:16 vertical", "16:9": "16:9 wide", "1:1": "1:1 square" },
-    target: "Where you'll post it",
-    anyApp: "TikTok, Reels or Shorts",
-    douyin: "Douyin 抖音",
-  },
 };
 
-/** 一行话说清这条片的规格：「15 秒 · 9:16 竖屏 · 中文」。 */
+/** 一行话说清这条片的规格：「15 秒 · 9:16 竖屏 · 普通话」。 */
 export function choicesSummary(options: CreateOptions, spokenLanguage: SpokenLanguage, locale: Locale): string {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return [
-    copy.seconds.replace("{n}", String(options.durationSec)),
+    interpolate(copy.seconds, { n: options.durationSec }),
     copy.ratios[options.aspectRatio],
-    SPOKEN_LANGUAGE_LABELS[spokenLanguage],
+    copy.languages[spokenLanguage],
   ].join(" · ");
 }
 
@@ -79,7 +89,7 @@ export function PostTargetField({
   onChange: (patch: Partial<CreateOptions>) => void;
 }) {
   if (options.aspectRatio !== "9:16") return null;
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <SelectField
       className={WIDE_ON_PHONES}
@@ -111,7 +121,7 @@ export function CreateChoices({
   disabled: boolean;
   onChange: (patch: Partial<CreateOptions>) => void;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <div role="group" aria-label={copy.group} data-testid="streamlined-video-specs" className="grid gap-3 min-[22.5rem]:grid-cols-2 md:grid-cols-4">
       <SelectField
@@ -119,7 +129,7 @@ export function CreateChoices({
         label={copy.language}
         value={spokenLanguage}
         disabled={disabled}
-        options={SPOKEN_LANGUAGES.map((language) => ({ value: language, label: SPOKEN_LANGUAGE_LABELS[language] }))}
+        options={SPOKEN_LANGUAGES.map((language) => ({ value: language, label: copy.languages[language] }))}
         onChange={(value) => onChange({ spokenLanguage: value as SpokenLanguage })}
         data-testid="spoken-language"
       />
@@ -129,7 +139,7 @@ export function CreateChoices({
         disabled={disabled}
         options={DIRECTOR_LINE_DURATIONS.map((seconds) => ({
           value: String(seconds),
-          label: copy.seconds.replace("{n}", String(seconds)),
+          label: interpolate(copy.seconds, { n: seconds }),
         }))}
         onChange={(value) => onChange({ durationSec: value === "30" ? 30 : 15 })}
       />

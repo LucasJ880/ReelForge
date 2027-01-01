@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { libraryHeadline } from "@/lib/library/display-title";
 
 interface ResumeCopy {
@@ -21,7 +21,7 @@ interface ResumeCopy {
 /** 上次那条片已经在做了 / 想接着做的那份脚本已经不在了 */
 export type LibraryNoteKind = "filmed" | "closed";
 
-const COPY: Localized<ResumeCopy> = {
+const COPY: Record<Locale, ResumeCopy> = {
   "zh-CN": {
     offer: {
       GENERATING: "你有一份写好的脚本，开场画面还在画。",
@@ -54,9 +54,27 @@ const COPY: Localized<ResumeCopy> = {
     startOver: "Start over",
     library: {
       filmed: "Your last video was submitted. You'll find it in your library.",
-      closed: "That script is no longer open. It was filmed, discarded, or left too long. Filmed videos are in your library. You can also start a new one here.",
+      closed: "That script is no longer open. It was made into a video, discarded, or left too long. Finished videos are in your library. You can also start a new script here.",
     },
     openLibrary: "Open your library",
+  },
+  "fr-CA": {
+    offer: {
+      GENERATING: "Vous avez un scénario prêt. Ses images d'ouverture sont encore en cours de création.",
+      AWAITING_APPROVAL: "Vous avez un scénario prêt; il vous reste à choisir l'image d'ouverture.",
+      APPROVED: "Vous avez un scénario dont l'image d'ouverture est choisie. La vidéo n'est pas encore lancée.",
+      FAILED: "Vous avez un scénario inachevé\u00a0: une image d'ouverture n'a pas pu être créée. Le reste est gardé.",
+    },
+    offerHint: "Si vous le reprenez, ses photos et sa description reviennent et remplacent ce que vous avez entré ici.",
+    apply: "Le reprendre",
+    dismiss: "Non merci",
+    restored: "Nous avons repris votre travail là où vous l'aviez laissé.",
+    startOver: "Recommencer à zéro",
+    library: {
+      filmed: "Votre dernière vidéo est lancée. Vous la trouverez dans votre bibliothèque.",
+      closed: "Ce scénario n'est plus ouvert\u00a0: il a servi à une vidéo, il a été abandonné ou il a attendu trop longtemps. Les vidéos créées sont dans votre bibliothèque. Vous pouvez aussi commencer un nouveau scénario ici.",
+    },
+    openLibrary: "Ouvrir votre bibliothèque",
   },
 };
 
@@ -86,7 +104,7 @@ export function ResumeOffer({
   onApply: () => void;
   onDismiss: () => void;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <Note
       testId="storyboard-resume-offer"
@@ -106,7 +124,7 @@ export function ResumeOffer({
 
 /** 打开页面时说的一句话，摆在表单最上面：手机上大按钮在一屏以外，写在它旁边没人看见。 */
 export function LibraryNote({ kind, locale }: { kind: LibraryNoteKind; locale: Locale }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <Note
       testId="library-note"
@@ -119,7 +137,7 @@ export function LibraryNote({ kind, locale }: { kind: LibraryNoteKind; locale: L
 
 /** 草稿接回来了：说一声，旁边就是「重新开始」。 */
 export function DraftRestoredNote({ locale, disabled, onStartOver }: { locale: Locale; disabled: boolean; onStartOver: () => void }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <Note
       testId="draft-restored"

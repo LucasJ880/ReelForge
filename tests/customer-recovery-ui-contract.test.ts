@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { LOCALES } from "../src/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
-import { batchCreateErrorMessage, shouldResetDispatchAttempt } from "../src/lib/api/customer-video-dispatch-recovery";
+import { shouldResetDispatchAttempt } from "../src/lib/api/customer-video-dispatch-recovery";
 import { dispatchFailureReasons } from "../src/lib/api/customer-video-dispatch";
 import { customerApiErrorCodes, customerRecoveryActions } from "../src/lib/contracts/customer-api";
 import { noticeFromPayload } from "../src/lib/create/create-notice";
@@ -40,23 +40,3 @@ test("a new submission key is used only when the server says nothing was kept", 
   /// 「等几分钟再来」以前守着旧标识，服务端就一直重放同一个错误，按钮再也按不动
   assert.deepEqual(renewed, ["true:retry", "true:wait"]);
 });
-
-test("batch create selects customer copy by error code and never echoes Chinese into English UI", () => {
-  const upstreamChinese = "当前模板每条至少需要 3 张图，实际只有 1 张";
-  const english = batchCreateErrorMessage(
-    "VALIDATION_FAILED",
-    "en-US",
-    upstreamChinese,
-  );
-  assert.match(english, /selected style.*product images.*batch settings/i);
-  assert.doesNotMatch(english, /[\u3400-\u9fff]/);
-  assert.equal(
-    batchCreateErrorMessage("VALIDATION_FAILED", "zh-CN", upstreamChinese),
-    upstreamChinese,
-  );
-  assert.doesNotMatch(
-    batchCreateErrorMessage(undefined, "en-US", upstreamChinese),
-    /[\u3400-\u9fff]/,
-  );
-});
-

@@ -34,7 +34,9 @@ import {
   updateLeadPageDisplay,
   updateWorkspaceLeadPageAdmin,
 } from "../src/lib/services/lead-service";
-import { LEAD_CONSENT_VERSION, PILOT_CONSENT_VERSION } from "../src/i18n/growth-copy";
+import { LOCALES } from "../src/i18n/config";
+import { LEAD_CONSENT_VERSION, PILOT_CONSENT_VERSION, getGrowthCopy, leadConsentText } from "../src/i18n/growth-copy";
+import { phoneHref, phoneParts } from "../src/lib/leads/phone";
 
 /**
  * 获客闭环（1025 · A5）lead-service 回归：去重、保留词、状态时间戳、限流人话、
@@ -100,6 +102,10 @@ test("去重键：北美与中国号码带不带国家码都落到同一个键�
   assert.equal(normalizePhoneForDedupe("+1 (416) 555-0100"), normalizePhoneForDedupe("416-555-0100"));
   assert.equal(normalizePhoneForDedupe("+86 138 1234 5678"), normalizePhoneForDedupe("13812345678"));
   assert.equal(normalizePhoneForDedupe("12345"), null);
+  /// 分机不进键：混进去会把区号挤掉，写没写分机也成了两个人
+  for (const phone of ["416-555-0100 ext. 12", "+1 (416) 555-0100 x5", "416 555-0100, poste 1234", "416-555-0100 转 12"]) {
+    assert.equal(normalizePhoneForDedupe(phone), "4165550100", phone);
+  }
   assert.equal(buildLeadDedupeKey("416 555 0100", "A@B.com"), "p:4165550100");
   assert.equal(buildLeadDedupeKey(null, "  A@B.com "), "e:a@b.com");
   assert.equal(buildLeadDedupeKey(null, null), null);
@@ -194,14 +200,41 @@ test("公开询盘输入：必须同意且版本对；电话要像电话；非�
   const badPhone = publicLeadInputSchema.safeParse({ ...validPublicLead, phone: "call me" });
   assert.equal(badPhone.success, false);
   if (!badPhone.success) assert.equal(publicValidationReason(badPhone.error), "phone_invalid");
-  for (const phone of ["(416) 555-0199", "+1 416.555.0199", "138 1234 5678", "+86 13812345678"]) {
+  /// 2027-01：带分机的公司电话改成收（以前「ext. 12」会被退回），三种语言的写法都认
+  for (const phone of [
+    "(416) 555-0199",
+    "+1 416.555.0199",
+    "138 1234 5678",
+    "+86 13812345678",
+    "+1 (416) 555-0199 ext. 12",
+    "416-555-0199 x5",
+    "416-555-0199, extension 12345",
+    "514 555-0199, poste 12",
+    "514 555-0199 (p. 12)",
+    "416-555-0199 转 12",
+    "416-555-0199 分机 8",
+    "416-555-0199 #12",
+  ]) {
     assert.equal(publicLeadInputSchema.safeParse({ ...validPublicLead, phone }).success, true, phone);
   }
-  for (const phone of ["12345", "+1 (416) 555-0199 ext. 12", "416-555-0199; drop table", "(((((())))))"]) {
+  for (const phone of ["12345", "12345 ext. 6789012", "ext. 12", "416-555-0199; drop table", "(((((())))))", "416-555-0199 poste restante"]) {
     assert.equal(publicLeadInputSchema.safeParse({ ...validPublicLead, phone }).success, false, phone);
   }
   const badCode = publicLeadInputSchema.parse({ ...validPublicLead, trackedCode: "../../etc" });
   assert.equal(badCode.trackedCode, null);
+});
+
+test("拨号链接：接通后停一下再按分机，不把分机接在号码后面", () => {
+  assert.equal(phoneHref("(416) 555-0199"), "tel:4165550199");
+  assert.equal(phoneHref("+1 416-555-0199 ext. 12"), "tel:+14165550199,12");
+  assert.equal(phoneHref("514 555-0199, poste 12"), "tel:5145550199,12");
+});
+
+test("显示号码：要折行就折在号码和分机之间，字一个不少", () => {
+  assert.deepEqual(phoneParts(" (416) 555-0199 "), ["(416) 555-0199", null]);
+  assert.deepEqual(phoneParts("514 555-0199, poste 12"), ["514 555-0199,", "poste 12"]);
+  assert.deepEqual(phoneParts("416-555-0199 (ext. 12)"), ["416-555-0199", "(ext. 12)"]);
+  assert.deepEqual(phoneParts("416-555-0199 x5"), ["416-555-0199", "x5"]);
 });
 
 test("试点申请输入：至少一种联系方式（只留微信也行），同意带版本", () => {
@@ -256,6 +289,37 @@ test("公开询盘：新访客落一条 Lead；本工作区追踪码归因为 tr
     buckets.map((bucket) => bucket.bucketKey),
     ["public-lead:ws-1:visitor-1", "public-lead-page:ws-1"],
   );
+});
+
+test("同意文本落库的就是客人在页面上看到的那一句：语言跟着提交走；商家没写店名就用同一个代称，不把工作区的名字露出去", async (t) => {
+  let workspace = enabledWorkspace();
+  patch(t, db.workspace, { findUnique: async () => workspace });
+  rateLimitOk(t);
+  const created: Array<{ meta: { consentText: string; locale: string } }> = [];
+  patch(t, db.lead, {
+    findFirst: async () => null,
+    create: async (args: { data: { meta: { consentText: string; locale: string } } }) => {
+      created.push(args.data);
+      return { id: "lead-new" };
+    },
+  });
+  const consentFor = async (input: Record<string, unknown>) => {
+    await submitPublicLead(publicLeadInputSchema.parse({ ...validPublicLead, ...input }), { visitorHash: "v", now: NOW });
+    return created.at(-1)!.meta;
+  };
+  for (const locale of LOCALES) {
+    const meta = await consentFor({ locale });
+    assert.equal(meta.locale, locale);
+    assert.equal(meta.consentText, leadConsentText(locale, "Sunny Shutter"));
+  }
+  workspace = enabledWorkspace({ name: "My Workspace", leadPageConfig: {} });
+  for (const locale of LOCALES) {
+    const { consentText } = await consentFor({ locale });
+    assert.equal(consentText, leadConsentText(locale, getGrowthCopy(locale).leadPage.fallbackBusiness));
+    assert.doesNotMatch(consentText, /Workspace/);
+  }
+  /// 请求里没写语言、商家也没设：按英文，和页面缺省的语言一致（以前是中文）
+  assert.equal((await consentFor({})).locale, "en-US");
 });
 
 test("公开询盘：7 天内同一电话重复提交 → 更新原询盘，不新建；已通知过的不再通知", async (t) => {

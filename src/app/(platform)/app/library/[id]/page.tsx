@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, ChevronRight, CopyPlus, Music, Send } from "lucide-react";
+import { ArrowLeft, ChevronRight, CopyPlus, Languages, Music, Send } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { contactEmail } from "@/lib/config/contact";
 import { getUnifiedLibraryItem } from "@/lib/services/unified-library-service";
@@ -30,12 +30,13 @@ import { QuoteHeader } from "@/components/exchange/quote-header";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { ProcessingRefresher } from "@/components/library/processing-refresher";
 import { libraryGroupName } from "@/lib/library/group-rows";
+import { otherLanguageHref, otherOfficialLanguages } from "@/lib/library/other-languages";
 import { buildFilmPost } from "@/lib/library/post-text";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
+import { DOUYIN_KIT_COPY } from "@/i18n/douyin-kit-copy";
 import { getFilmPageCopy } from "@/i18n/film-page-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { getServerLocale } from "@/i18n/server";
-import { TEXT_COLUMN } from "@/i18n/text-column";
 import { libraryRowState } from "@/lib/exchange/state-vocab";
 import { HOOK_ANGLES } from "@/lib/create/hook-angles";
 import { concurrentWaitCount } from "@/lib/library/concurrent-wait";
@@ -100,9 +101,10 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
         })
         .catch(() => null)
     : null;
-  /// 抖音的发布包要中文标题和话题、角标成片：只给中文片，或者当初就是给抖音做的片。别的片用「发布这条片」
+  /// 抖音的发布包要中文标题和话题、角标成片：只在中文界面里给，而且是中文片，或者当初就是给抖音做的片。别的都用「发布这条片」
   const canPost = canMakeAnother && ready;
-  const madeForDouyin = item.targetPlatform === "douyin";
+  const madeForDouyin = locale === "zh-CN" && item.targetPlatform === "douyin";
+  const offerDouyinKit = canPost && locale === "zh-CN" && (madeForDouyin || item.speech.language === "zh-CN");
   /// 片尾已经写了谁家的，文案就跟着片子写；没写片尾的用默认品牌包
   const signature = item.signoff?.enabled ? item.signoff : ownBrand;
   const post = canPost && !madeForDouyin
@@ -150,7 +152,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             {item.isShowcase ? <MonoTag>{copy.showcaseBadge}</MonoTag> : null}
             {/* 时长 · 画幅 · 更新时间：不能让人接着做什么的数字不占数据卡，收成标题下的一行 */}
             <span className="flex flex-wrap items-center gap-x-2 font-mono text-data tabular-nums text-tertiary" data-testid="library-detail-meta">
-              {item.durationSec ? <span>{item.durationSec}s</span> : null}
+              {item.durationSec ? <span>{copy.seconds.replace("{n}", String(item.durationSec))}</span> : null}
               {item.aspectRatio ? <span>{item.aspectRatio}</span> : null}
               <span>
                 <LocalTime iso={item.updatedAt.toISOString()} locale={locale} variant="date" />{" "}
@@ -267,17 +269,17 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             ) : null}
             {canPost && !madeForDouyin ? <PostVideoPanel post={post} language={item.speech.language} copy={film.post} /> : null}
             {/* 抖音发布包：带「AI生成」角标的成片 + 封面 + 标题正文话题 + 发布登记 */}
-            {canPost && (madeForDouyin || item.speech.language === "zh-CN") ? (
+            {offerDouyinKit ? (
               <details className="group/douyin x-panel px-4 py-1" open={madeForDouyin} data-testid="douyin-kit-entry">
                 <summary className="flex min-h-(--control-height) cursor-pointer list-none items-center gap-2 rounded-(--radius-sm) text-body font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
                   <ChevronRight className="size-4 shrink-0 text-tertiary transition-transform group-open/douyin:rotate-90 motion-reduce:transition-none" aria-hidden />
-                  {film.douyin.title}
+                  {DOUYIN_KIT_COPY.entry.title}
                 </summary>
                 <div className="flex flex-col items-start gap-3 pb-3 pl-6">
-                  <p className="text-pretty text-meta text-muted-foreground">{film.douyin.hint}</p>
+                  <p className="text-pretty text-meta text-muted-foreground">{DOUYIN_KIT_COPY.entry.hint}</p>
                   <Button render={<Link href={`/app/library/${item.id}/douyin`} />} variant="outline">
                     <Send aria-hidden />
-                    {copy.douyinKit}
+                    {DOUYIN_KIT_COPY.entry.action}
                   </Button>
                 </div>
               </details>
@@ -285,10 +287,27 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             {/* 再做一条：带着这条的商品图、描述、时长画幅回创作页（同一个商品换个拍法是最常见的下一步） */}
             {canMakeAnother ? (
               <div className="flex flex-col items-start gap-3">
-                <Button render={<Link href={`/app/create?retry=${encodeURIComponent(item.id)}`} />} variant="outline" data-testid="make-another">
+                <Button
+                  render={<Link href={`/app/create?retry=${encodeURIComponent(item.id)}`} />}
+                  variant="outline"
+                  className="h-auto min-h-(--control-height) max-w-full py-2 text-left text-balance whitespace-normal"
+                  data-testid="make-another"
+                >
                   <CopyPlus aria-hidden />
                   {copy.makeAnother}
                 </Button>
+                {/* 换成另一种官方语言再做一条：照片和描述带过去，脚本重新写；会多用一条额度，先说清楚 */}
+                <div className="flex flex-col items-start gap-1.5" data-testid="other-language">
+                  <div className="flex flex-wrap gap-2">
+                    {otherOfficialLanguages(item.speech.language).map((language) => (
+                      <Button key={language} render={<Link href={otherLanguageHref(item.id, language)} />} variant="outline">
+                        <Languages aria-hidden />
+                        {copy.otherLanguage[language]}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="text-pretty text-meta text-muted-foreground">{copy.otherLanguageHint}</p>
+                </div>
                 {/* 换个开头再做一条：同一件商品换一种开场，是跑量最常见的下一步——带着素材和描述直接回创作页，开头方向已经选好 */}
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={copy.hookAgain} data-testid="hook-again">
                   <span className="mr-1 basis-full text-meta text-muted-foreground">{copy.hookAgain}</span>
@@ -299,7 +318,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                       variant="outline"
                       size="xs"
                     >
-                      {angle[TEXT_COLUMN[locale]].label}
+                      {angle[locale].label}
                     </Button>
                   ))}
                 </div>
@@ -374,6 +393,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                   title: item.segments.length === 1 ? copy.redoWholeTitle : copy.redoTitle,
                   hint: item.segments.length === 1 ? copy.redoWholeHint : copy.redoHint,
                   segmentLabel: item.segments.length === 1 ? copy.redoWholeLabel : copy.redoSegmentLabel,
+                  seconds: copy.seconds,
                   pick: item.segments.length === 1 ? copy.redoWholePick : copy.redoPick,
                   noteLabel: copy.redoNoteLabel,
                   notePlaceholder: copy.redoNotePlaceholder,

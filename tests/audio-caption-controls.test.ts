@@ -65,7 +65,7 @@ test("字幕样式分档由 wordTimestampsAvailable 控制：默认仍只列两�
   assert.equal(captionStyleSelectValue("karaoke"), "word_by_word");
   assert.equal(captionStyleSelectValue("plain"), "plain");
   assert.ok(
-    CAPTION_STYLE_OPTIONS.every((option) => !/逐词强调|跟读高亮|Word by word|Karaoke/.test(`${option.zh} ${option.en}`)),
+    CAPTION_STYLE_OPTIONS.every((option) => !/逐词强调|跟读高亮|Word by word|Mot à mot|Karaok[eé]/i.test(Object.values(option.name).join(" "))),
     "默认档不许诺逐词高亮",
   );
 

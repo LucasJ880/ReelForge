@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireOperator } from "@/lib/api-auth";
+import { customerApiError } from "@/lib/contracts/customer-api";
 import {
   LOGO_STYLE_KEYS,
   generateLogoCandidates,
@@ -25,15 +26,14 @@ export async function POST(
   if (!guard.ok) return guard.response;
   const { id } = await ctx.params;
 
-  let payload: z.infer<typeof bodySchema>;
-  try {
-    payload = bodySchema.parse(await req.json());
-  } catch (err) {
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "请求参数无效", detail: (err as Error).message },
+      customerApiError({ code: "VALIDATION_FAILED", message: "请求参数无效", retryable: false, action: "fix_request" }),
       { status: 400 },
     );
   }
+  const payload = parsed.data;
 
   try {
     const result = await generateLogoCandidates({
@@ -48,9 +48,11 @@ export async function POST(
       count: payload.count,
     });
     return NextResponse.json(result);
-  } catch (err) {
+  } catch (error) {
+    /// 原始报错（出图服务的原话、数据库报错）只进日志
+    console.error("[POST /api/projects/[id]/logo/generate]", error);
     return NextResponse.json(
-      { error: (err as Error).message },
+      customerApiError({ code: "INTERNAL_ERROR", message: "标志没有生成出来，请再试一次", retryable: true, action: "retry" }),
       { status: 500 },
     );
   }

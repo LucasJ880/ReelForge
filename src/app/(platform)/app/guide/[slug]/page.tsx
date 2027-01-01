@@ -1,4 +1,3 @@
-import { pickLocale } from "@/i18n/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +17,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** 使用指南单篇：分节步骤 + 小贴士 + 直达对应页面的主行动 + 下一篇。 */
 export default async function GuideArticlePage({ params }: Params) {
   const locale = await getServerLocale();
-  const copy = pickLocale(GUIDE_PAGE_COPY, locale);
+  const copy = GUIDE_PAGE_COPY[locale];
   const { slug } = await params;
   const article = guideArticle(slug, locale);
   if (!article) notFound();
@@ -90,7 +89,7 @@ export default async function GuideArticlePage({ params }: Params) {
           <img src={next.cover} alt="" loading="lazy" className="aspect-video w-32 shrink-0 rounded-(--radius-tile) object-cover" />
           <span className="min-w-0 flex-1">
             <span className="block text-meta text-tertiary">{copy.next}</span>
-            <span className="block truncate text-body font-semibold">{next.title}</span>
+            <span className="block text-body font-semibold leading-snug">{next.title}</span>
           </span>
           <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </Link>

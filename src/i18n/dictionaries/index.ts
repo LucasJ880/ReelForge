@@ -1,13 +1,11 @@
 import type { Dictionary } from "../types";
-import { zhCN } from "./zh-CN";
+import type { Locale } from "../config";
 import { enUS } from "./en-US";
-import { pickLocale, type Locale, type Localized } from "../config";
+import { frCA } from "./fr-CA";
+import { zhCN } from "./zh-CN";
 
-export const DICTIONARIES: Localized<Dictionary> = {
-  "zh-CN": zhCN,
-  "en-US": enUS,
-};
+const DICTIONARIES: Record<Locale, Dictionary> = { "en-US": enUS, "fr-CA": frCA, "zh-CN": zhCN };
 
 export function getDictionary(locale: Locale): Dictionary {
-  return pickLocale(DICTIONARIES, locale);
+  return DICTIONARIES[locale];
 }

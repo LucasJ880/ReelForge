@@ -229,7 +229,8 @@ export function ProductLibrary({
                       setEditor({ product });
                     }}
                   >
-                    <Pencil aria-hidden />
+                    {/* 手机上不画铅笔：法语的字长，省下这一点，归档那颗才不会自己掉到下一行 */}
+                    <Pencil aria-hidden className="max-md:hidden" />
                     {copy.edit}
                   </Button>
                   <Button
@@ -522,7 +523,8 @@ function ProductEditor({
                   ? copy.uploading.replace("{done}", String(uploading.done)).replace("{total}", String(uploading.total))
                   : copy.addImages}
               </Button>
-              <span className="min-w-0 flex-1 text-meta text-tertiary">
+              {/* 手机上按钮旁边放不下这一句（法语更长），就整句落到下一行，不挤成一窄条 */}
+              <span className="min-w-0 flex-1 basis-56 text-meta text-tertiary">
                 {copy.fieldImagesHint.replace("{max}", String(PRODUCT_IMAGES_MAX))}
               </span>
             </div>

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const requestSchema = z.object({
   /// 大小写原样交给 service：找账号不分大小写，计数按小写
   email: z.string().trim().max(254).email("请输入有效的邮箱"),
-  /// 邮件里先写哪种语言；不传就看语言 cookie
+  /// 邮件用哪种语言写；不传就看语言 cookie
   locale: z.enum(LOCALES).optional(),
 });
 
@@ -21,7 +21,7 @@ const failure = resetFailure<PasswordResetRequestErrorCode>;
 /**
  * POST /api/auth/password-reset/request —— 忘记密码：给注册邮箱发一封重置链接。
  *
- * Body: { email: string, locale?: "zh-CN" | "en-US" }
+ * Body: { email: string, locale?: Locale }
  *
  * 返回（邮箱注册过、没注册、已停用，响应完全一样，不泄露账号是否存在）：
  *   200 { ok: true, delivery: "email" }       —— 发信已开通；有账号的话邮件在响应之后发出

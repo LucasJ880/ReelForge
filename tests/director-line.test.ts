@@ -8,6 +8,7 @@ process.env.LLM_FORCE_MOCK = "true";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LOCALES } from "../src/i18n/config";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
 import { storyboardRequestBody } from "../src/lib/create/creation-request";
 import {
@@ -36,6 +37,7 @@ import {
   directorLineApplies,
   directorLineBlocker,
   directorStyle,
+  directorStyleText,
 } from "../src/lib/video-generation/director-line-policy";
 import { DIRECTOR_STYLE_BRIEFS, directorStyleBrief } from "../src/lib/video-generation/director-style-briefs";
 import { buildVideoPrompt, cornerLogoFilter, parseDirectorJob } from "../src/lib/video-generation/director-plan";
@@ -174,7 +176,7 @@ test("做不了的当场说清原因（没有退路）：没有实拍图、别�
   }
 });
 
-test("风格卡：二十来种分五组，id 不重复，都有中英文名和一句话说明；拍法要求是英文、不写商品事实、够写手用", () => {
+test("风格卡：二十来种分五组，id 不重复，每种界面语言都有名字和一句话说明；拍法要求是英文、不写商品事实、够写手用", () => {
   assert.ok(DIRECTOR_STYLES.length >= 20 && DIRECTOR_STYLES.length <= 24, `现在 ${DIRECTOR_STYLES.length} 种`);
   assert.equal(new Set(DIRECTOR_STYLES.map((style) => style.id)).size, DIRECTOR_STYLES.length);
   assert.equal(new Set(DIRECTOR_STYLES.map((style) => style.zh)).size, DIRECTOR_STYLES.length, "中文名不重复");
@@ -182,12 +184,16 @@ test("风格卡：二十来种分五组，id 不重复，都有中英文名和�
   const groupIds = DIRECTOR_STYLE_GROUPS.map((group) => group.id);
   assert.deepEqual(groupIds, ["sell", "seed", "texture", "story", "place"]);
   for (const group of DIRECTOR_STYLE_GROUPS) {
-    assert.ok(DIRECTOR_STYLES.some((style) => style.group === group.id), `${group.zh} 组不能是空的`);
+    assert.ok(DIRECTOR_STYLES.some((style) => style.group === group.id), `${group.name["zh-CN"]} 组不能是空的`);
   }
   for (const style of DIRECTOR_STYLES) {
     assert.match(style.id, /^tpl_[a-z_]+$/u);
     assert.ok(style.zh.length >= 2 && style.zh.length <= 6, `${style.id} 中文名要短：下拉里放得下`);
-    assert.ok(style.en.length > 0 && style.hintZh.length > 0 && style.hintEn.length > 0);
+    for (const locale of LOCALES) {
+      const { name, hint } = directorStyleText(style, locale);
+      assert.ok(name.length > 0 && name.length <= 32, `${style.id} ${locale} 的名字要短：下拉里放得下`);
+      assert.ok(hint.length > 0 && hint.length <= 160, `${style.id} ${locale} 的说明要短：手机上三四行以内（现在 ${hint.length} 个字符）`);
+    }
     assert.ok(style.hintZh.length <= 40, `${style.id} 的一句话说明要短：手机上显示成一两行`);
     assert.doesNotMatch(directorStyleBrief(style.id)!, /[\u4e00-\u9fff]/u, `${style.id} 的拍法要求全程英文`);
     assert.ok(directorStyleBrief(style.id)!.length >= 200 && directorStyleBrief(style.id)!.length <= 900, `${style.id} brief 长度 ${directorStyleBrief(style.id)!.length}`);
@@ -457,8 +463,8 @@ test("时间预算：剩下的时间不够再写一稿就收手；预算用完�
 
 test("写手没写成记一条降级，商家看到的是一句人话", () => {
   assert.equal(PLANNING_FALLBACK_BY_STAGE.director_script, "shot_card_storyboard");
-  assert.match(planningDegradationNotice("director_script", "zh"), /没能写出完整的镜头脚本/);
-  assert.match(planningDegradationNotice("director_script", "en"), /shot script/);
+  assert.match(planningDegradationNotice("director_script", "zh-CN"), /没能写出完整的镜头脚本/);
+  assert.match(planningDegradationNotice("director_script", "en-US"), /shot script/);
 });
 
 // ---------------------------------------------------------------------------
@@ -588,7 +594,7 @@ test("建故事板（导演线路）：只建开场画面（两张候选），�
     assert.equal(frame.prompt, directorOpeningFrame(job(30)).prompt);
     assert.deepEqual(frame.inputImageUrls, [PHOTO_A, PHOTO_B]);
   }
-  assert.equal(storyboardBeatLabel(DIRECTOR_OPENING_FRAME_BEAT, false), "开场画面 · 主动作发生之前的那一刻");
+  assert.equal(storyboardBeatLabel(DIRECTOR_OPENING_FRAME_BEAT, "zh-CN"), "开场画面 · 主动作发生之前的那一刻");
   /// 出齐：候选轮 2 帧；11-17 之前的轮次（脚本记录里没有张数）和选定之后是 1 帧；老的故事板仍按时长 4 / 5 帧
   assert.equal(expectedStoryboardFrameCount({ durationSec: 30, visualReference: created[0]!.visualReference }), 2);
   assert.equal(expectedStoryboardFrameCount({ durationSec: 30, visualReference: record }), 1);

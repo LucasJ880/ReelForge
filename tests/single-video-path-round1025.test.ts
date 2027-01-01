@@ -283,7 +283,9 @@ test("/app/create 读 ?retry= 并按属主预填；有预填时不做故事板�
   assert.match(page, /retry\?: string/);
   assert.match(page, /const userId = session\.user\.id;/);
   assert.match(page, /loadCreateRetryPrefill\(retry, userId\)/);
-  assert.match(page, /spokenLanguage: retryPrefill\?\.spokenLanguage \?\? machinePrefill\?\.spokenLanguage \?\? null,/);
+  /// 2027-01-01：成品页「同一条片换种语言」带来的 lang 排在最前；只和 retry 一起生效
+  assert.match(page, /const newLanguage = retryPrefill \? knownSpokenLanguage\(lang\) : null;/);
+  assert.match(page, /spokenLanguage: newLanguage \?\? retryPrefill\?\.spokenLanguage \?\? machinePrefill\?\.spokenLanguage \?\? null,/);
   /// 2027-01-01：从哪个入口来的写进 origin；不是空白页就是带着素材来的，别的旧故事板不带回来（decideStoryboardResume 的 prefilled）
   assert.match(page, /const origin = retryPrefill\s+\? `retry:\$\{retryPrefill\.orderId\}/);
   assert.match(studio, /prefilled: origin !== "blank",/);

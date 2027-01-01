@@ -212,55 +212,34 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const parsed = requestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "invalid request", issues: parsed.error.issues.slice(0, 5) },
-      { status: 400 },
-    );
-  }
+  if (!parsed.success) return customerFailure("VALIDATION_FAILED", 400);
   const body = parsed.data;
   /// SunnyShutter 锁死 profile 印的是真实客户的电话和地址，与全局品牌包同一个权限。
   if (
     body.clientProfileId === "sunnyshutter" &&
     !(await canUseGlobalBrandPackages(session.user.id))
   ) {
-    return NextResponse.json({ error: "brand profile not available" }, { status: 403 });
+    return customerFailure("FORBIDDEN", 403);
   }
   /// 服务端会去抓这两个 URL：只接受 MEDIA_FETCH_HOST_ALLOWLIST 显式放行的主机（防 SSRF）。
   /// 界面从不传这两个字段，默认名单为空，等于关闭。
   if (body.sourceVideoUrl && !isTrustedMediaUrl(body.sourceVideoUrl)) {
-    return NextResponse.json(
-      { error: "sourceVideoUrl host is not allowed" },
-      { status: 400 },
-    );
+    return customerFailure("VALIDATION_FAILED", 400);
   }
   if (body.custom?.logoUrl && !isTrustedMediaUrl(body.custom.logoUrl)) {
-    return NextResponse.json(
-      { error: "custom.logoUrl host is not allowed" },
-      { status: 400 },
-    );
+    return customerFailure("VALIDATION_FAILED", 400);
   }
   const selectedPackage = body.brandPackageId
     ? await findWorkspaceBrandPackageForUser(body.brandPackageId, session.user.id)
     : null;
-  if (body.brandPackageId && !selectedPackage) {
-    return NextResponse.json({ error: "brand package not found" }, { status: 404 });
-  }
-  if (!selectedPackage && !body.clientProfileId && !body.custom) {
-    return NextResponse.json(
-      { error: "clientProfileId or custom brand info required" },
-      { status: 400 },
-    );
-  }
+  if (body.brandPackageId && !selectedPackage) return customerFailure("NOT_FOUND", 404);
+  /// 没说用哪个品牌
+  if (!selectedPackage && !body.clientProfileId && !body.custom) return customerFailure("VALIDATION_FAILED", 400);
   const targetCount = [body.sourceVideoUrl, body.videoJobId, body.briefId].filter(
     Boolean,
   ).length;
-  if (targetCount !== 1) {
-    return NextResponse.json(
-      { error: "exactly one of sourceVideoUrl / videoJobId / briefId required" },
-      { status: 400 },
-    );
-  }
+  /// 要套的片子三选一：一个没给、给了两个都不行
+  if (targetCount !== 1) return customerFailure("VALIDATION_FAILED", 400);
 
   /// 解析封装对象：videoJobId / briefId 需校验归属并在成功后落库。
   let sourceVideoUrl = body.sourceVideoUrl ?? null;
@@ -277,15 +256,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         templateSnapshot: true,
       },
     });
-    if (!job) {
-      return NextResponse.json({ error: "video job not found" }, { status: 404 });
-    }
-    if (job.status !== "SUCCEEDED" || !job.outputVideoUrl) {
-      return NextResponse.json(
-        { error: "video job has no finished output yet" },
-        { status: 409 },
-      );
-    }
+    if (!job) return customerFailure("NOT_FOUND", 404);
+    /// 按钮只摆在做好的片子上：还没有成片 = 页面打开之后情况变了
+    if (job.status !== "SUCCEEDED" || !job.outputVideoUrl) return customerFailure("INVALID_STATE", 409);
     sourceVideoUrl = job.outputVideoUrl;
     /// 校验失败按「无后期」处理：批次仍应产出干净成片，不因后期设置损坏而卡死交付。
     const parsedPost = postProductionPlanSchema.safeParse(
@@ -312,16 +285,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         finalVideo: { select: { stitchedVideoUrl: true } },
       },
     });
-    if (!brief) {
-      return NextResponse.json({ error: "brief not found" }, { status: 404 });
-    }
+    if (!brief) return customerFailure("NOT_FOUND", 404);
     const cleanUrl = brief.finalVideo?.stitchedVideoUrl ?? brief.finalVideoUrl;
-    if (!cleanUrl) {
-      return NextResponse.json(
-        { error: "brief has no finished video yet" },
-        { status: 409 },
-      );
-    }
+    if (!cleanUrl) return customerFailure("INVALID_STATE", 409);
     sourceVideoUrl = cleanUrl;
     persist = async (brandedUrl) => {
       await db.videoBrief.update({

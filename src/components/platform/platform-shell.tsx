@@ -32,7 +32,7 @@ import { OpsCreditsCluster } from "@/components/platform/ops-credits-cluster";
 import { CapabilityIndicator } from "@/components/capabilities/capability-indicator";
 import type { PublicCapabilities } from "@/lib/capabilities/registry";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
-import { LOCALES, LOCALE_LABELS, type Locale } from "@/i18n/config";
+import { LOCALE_LABELS, LOCALE_TAG, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import type { ExchangePulse } from "@/lib/exchange/pulse";
 import { readingName } from "@/lib/exchange/readings-registry";
 import {
@@ -155,7 +155,7 @@ function Nav({
   };
   if (mobile) {
     return (
-      <nav aria-label={t("shell.platformShell.mobileNav")} className="grid h-16 auto-cols-fr grid-flow-col border-t bg-sidebar">
+      <nav aria-label={t("shell.platformShell.primaryNav")} className="grid h-16 auto-cols-fr grid-flow-col border-t bg-sidebar">
         {PLATFORM_PRIMARY_NAV.map((item) => link(item.id))}
       </nav>
     );
@@ -204,8 +204,8 @@ function AccountMenu({ email }: { email: string }) {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-2 py-1 x-label">{copy.language}</DropdownMenuLabel>
-          {LOCALES.map((code) => (
-            <DropdownMenuItem key={code} onClick={() => setLocale(code)} className="cursor-pointer">
+          {PUBLISHED_LOCALES.map((code) => (
+            <DropdownMenuItem key={code} onClick={() => setLocale(code)} lang={LOCALE_TAG[code].html} className="cursor-pointer">
               <span className="flex-1">{LOCALE_LABELS[code]}</span>
               {code === locale ? <Check className="size-4 text-accent" aria-hidden /> : null}
             </DropdownMenuItem>
@@ -335,7 +335,7 @@ export function PlatformShell({
             />
           </form>
           <div className="ml-auto flex shrink-0 items-center">
-            {showOpsCredits ? <OpsCreditsCluster english={locale !== "zh-CN"} /> : null}
+            {showOpsCredits ? <OpsCreditsCluster locale={locale} /> : null}
             <Link
               href="/app/guide"
               prefetch={false}

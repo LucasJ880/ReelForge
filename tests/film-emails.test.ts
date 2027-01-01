@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 
 import { EMAIL_LOCALES, getFilmEmailCopy, toEmailLocale } from "../src/i18n/film-email-copy";
 import { db } from "../src/lib/db";
+import { rememberAccountLocale } from "../src/lib/services/account-locale-service";
 import {
   FAILED_SETTLE_MS,
   filmEmailMessage,
@@ -12,7 +13,6 @@ import {
   filmEmailsEnabled,
   filmEmailsEnabledFor,
   readFilmEmailToken,
-  rememberAccountLocale,
   runFilmEmailTick,
   type FilmEmailSubject,
 } from "../src/lib/services/video-notification-service";
@@ -221,7 +221,8 @@ test("没做成：额度退回满 5 分钟才发，写明没有用掉额度、�
   await tick(36, fetchImpl);
   assert.equal(mails.length, 1);
   assert.match(mails[0].subject, /^Your video could not be made: /);
-  assert.match(mails[0].text, /did not use up a credit/);
+  /// 2027-01-01：套餐按「每月几条视频」算，信里也这么说，不再说 credit
+  assert.match(mails[0].text, /doesn't count toward your monthly videos/);
   assert.match(mails[0].text, /try again/);
   assert.equal(mails[0].key, "aivora-film-b-FAILED-0");
 });

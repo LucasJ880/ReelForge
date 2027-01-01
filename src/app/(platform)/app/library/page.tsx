@@ -35,7 +35,7 @@ import { SectionHead } from "@/components/exchange/section-head";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { filmContactHref, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { plural } from "@/i18n/format";
+import { formatNumber, plural } from "@/i18n/format";
 import { getServerLocale } from "@/i18n/server";
 import { readingFormula, readingName } from "@/lib/exchange/readings-registry";
 import { libraryRowState } from "@/lib/exchange/state-vocab";
@@ -87,8 +87,8 @@ export default async function PlatformLibraryPage({
     listWorkspaceBrandPackagesForUser(userId),
     /// 还没开拍的几轮（在画开场画面 / 等挑 / 挑好了没开拍 / 没画成）
     listPendingStoryboardsForUser(userId),
-    /// 第三格读数：读不到不挡成品库（按 0 显示）
-    countPublishRegistered(userId).catch(() => 0),
+    /// 第三格读数：发布登记是抖音发布包里的一步，只有中文界面有。读不到不挡成品库（按 0 显示）
+    locale === "zh-CN" ? countPublishRegistered(userId).catch(() => 0) : 0,
   ]);
   const preferredBrandPackage = brandPackages.find((brandPackage) => brandPackage.isDefault)
     ?? brandPackages[0]
@@ -253,9 +253,9 @@ export default async function PlatformLibraryPage({
                         </p>
                       </div>
                       <div className="hidden w-40 shrink-0 sm:block">
-                        <Progress value={row.progress} aria-label={`${libraryGroupName(row)} ${copy.progress}`} />
+                        <Progress value={row.progress} locale={locale} aria-label={copy.progress.replace("{title}", libraryGroupName(row))} />
                       </div>
-                      <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{row.progress}%</span>
+                      <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{formatNumber(locale, row.progress / 100, { style: "percent" })}</span>
                       <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />
                     </Link>
                   </li>
@@ -281,7 +281,7 @@ export default async function PlatformLibraryPage({
                       className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                       aria-label={`${libraryGroupName(row)} ${copy.viewProgress}`}
                     >
-                      <StatusTick entity="item" state={libraryRowState(row.status)} locale={locale} className="w-20 shrink-0" />
+                      <StatusTick entity="item" state={libraryRowState(row.status)} locale={locale} className="w-24 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-body font-medium" title={row.title}>{libraryGroupName(row)}</p>
                         <p className="font-mono text-data tabular-nums text-muted-foreground">
@@ -372,7 +372,7 @@ export default async function PlatformLibraryPage({
                                     </div>
                                   )}
                                   {row.durationSec ? (
-                                    <span className="absolute right-1.5 top-1.5 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">{row.durationSec}s</span>
+                                    <span className="absolute right-1.5 top-1.5 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">{copy.seconds.replace("{n}", String(row.durationSec))}</span>
                                   ) : null}
                                   <AiGeneratedLabel className="absolute bottom-1.5 left-1.5" compact />
                                 </div>
@@ -398,6 +398,7 @@ export default async function PlatformLibraryPage({
                                   brandPackageId={BRAND_END_CARD_ENTRY_ENABLED ? preferredBrandPackage?.id ?? null : null}
                                   brandedVideoUrl={row.brandedVideoUrl}
                                   aspectRatio={row.aspectRatio}
+                                  locale={locale}
                                   copy={{
                                     package: copy.brandPackage,
                                     packaging: copy.brandPackaging,

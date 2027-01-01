@@ -68,16 +68,6 @@ export async function filmEmailsEnabledFor(
   }
 }
 
-/** 记下账号用的界面语言（cookie 只在浏览器里，发邮件时读不到）。表没建就是空操作；从不抛错。 */
-export async function rememberAccountLocale(userId: string, locale: string): Promise<void> {
-  if (!toEmailLocale(locale)) return;
-  try {
-    await db.accountSetting.upsert({ where: { userId }, create: { userId, locale }, update: { locale } });
-  } catch (error) {
-    if (!isMissingTableError(error)) console.warn("[film-email] account locale not saved:", (error as Error).name);
-  }
-}
-
 /* ── 「不再收到这类邮件」的链接（不用登录） ─────────────────────────── */
 
 function offSignature(userId: string, secret: string): string {

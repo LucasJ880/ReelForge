@@ -66,7 +66,7 @@ test("开场是单独一栏：新请求直接给；描述末尾带着「换个�
   assert.ok(chosen.includes(DIRECTOR_OPENING_BRIEFS.detail));
   const old = await messageFor({ description: applyHookAngle(INPUT.description, "pain", "zh") });
   assert.ok(old.includes(DIRECTOR_OPENING_BRIEFS.pain));
-  assert.ok(!old.includes(HOOK_ANGLES[0].zh.direction));
+  assert.ok(!old.includes(HOOK_ANGLES[0]["zh-CN"].direction));
   assert.match(old, /Spoken lines: Canadian English \(en-CA\)/u, "中文界面加的那一句不算商家的话");
   /// 两边都有：听单独那一栏的
   const both = await messageFor({ openingAngle: "result", description: applyHookAngle(INPUT.description, "pain", "en") });

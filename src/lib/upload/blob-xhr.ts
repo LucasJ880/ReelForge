@@ -1,5 +1,4 @@
 import { CUSTOMER_ERROR_COPY, type CustomerErrorTextCode } from "@/i18n/error-copy";
-import { normalizeLocale } from "@/i18n/config";
 import { CustomerFacingError } from "@/lib/api/customer-error-text";
 import type { UploadTicketResponse } from "@/lib/contracts/upload-blob";
 import { detectMediaMime } from "@/lib/upload/media-file-validation";
@@ -13,17 +12,9 @@ export interface BlobUploadResult {
   height: number | null;
 }
 
-/**
- * 上传没成。带错误码，界面用 `customerExceptionText` 按语言说话。
- * `message` 也是一句现成的话（跟着页面语言）：品牌页和欢迎页还在直接显示 `error.message`，不能让它们亮出一个错误码。
- */
+/** 上传没成。带错误码，界面用 `customerExceptionText` 按语言说话。 */
 export class UploadFailure extends CustomerFacingError {
-  constructor(code: CustomerErrorTextCode, status: number | null = null) {
-    super(code, status);
-    this.name = "UploadFailure";
-    const pageLocale = typeof document === "undefined" ? null : document.documentElement.lang;
-    this.message = CUSTOMER_ERROR_COPY[normalizeLocale(pageLocale)][code];
-  }
+  override name = "UploadFailure";
 }
 
 export interface BlobUploadOptions {

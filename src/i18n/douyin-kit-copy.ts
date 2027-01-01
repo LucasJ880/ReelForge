@@ -1,4 +1,3 @@
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
 import type { DouyinCopy, DouyinKitErrorCode } from "@/lib/contracts/douyin-publish-kit";
 
 /// 参数不对、找不到、太频繁这几种是全站共用的说法，在 error-copy.ts；其余是这一页才有的
@@ -7,16 +6,21 @@ type KitErrors = Record<KitOnlyErrorCode, string>;
 type KitLimits = Record<keyof DouyinCopy, string>;
 
 /**
- * 抖音发布包的界面文案。纯数据：服务端页面取一份传给客户端面板。
- * 文案产物（标题 / 正文 / 话题）恒为中文——发的是抖音；界面语言跟随用户设置。
+ * 抖音发布包的文案，只有中文一份：发布包只在中文界面里给（发的是抖音，标题、话题和标识都是中文的），
+ * 别的语言的商家用成片页的「发布这条片」。纯数据：服务端页面传给客户端面板。
  */
-const zh = {
+export const DOUYIN_KIT_COPY = {
+  /** 成片页上的入口 */
+  entry: {
+    title: "发到抖音",
+    hint: "带「AI 生成」角标的成片、封面、标题和话题都准备好了。",
+    action: "抖音发布包",
+  },
   title: "抖音发布包",
   subtitle: "这条成片发抖音要用的全部东西：带「AI生成」标识的成片、封面、标题正文话题。下载后用手机或创作者中心人工发布，发完回来登记。",
   back: "返回成片",
   scope: "口径：本条成片（{id}）在抖音上的发布登记；素材与文案只在导出时生成，不计入任何额度",
   readingsLabel: "发布包读数",
-  readingRegistration: "发布登记",
   readingAccount: "登记账号",
   readingAccountEmpty: "还没登记",
   readingEndCard: "Aivora 尾卡",
@@ -97,97 +101,4 @@ const zh = {
   } as KitErrors,
 };
 
-const en: DouyinKitCopy = {
-  title: "Douyin publish kit",
-  subtitle: "Everything needed to post this video on Douyin: the video with a burned-in AI label, a cover, and the title, caption and hashtags. Download, post by hand, then log it here.",
-  back: "Back to video",
-  scope: "Scope: this video ({id}) and its Douyin publish log; assets and copy are produced on export and never count against any allowance",
-  readingsLabel: "Publish kit readings",
-  readingRegistration: "Publish log",
-  readingAccount: "Logged account",
-  readingAccountEmpty: "Not logged yet",
-  readingEndCard: "Aivora end card",
-  endCardOn: "On",
-  endCardOnHint: "Ends with “Aivora · 主页看更多” (“see more on our profile”)",
-  copyTitle: "Title · Caption · Hashtags",
-  copyHint: "Drafted by AI and editable. Edited copy is checked against the advertising-law restricted terms.",
-  generateCopy: "Draft copy with AI",
-  regenerateCopy: "Draft again",
-  generatingCopy: "Drafting…",
-  cancel: "Cancel",
-  fieldTitle: "Title",
-  fieldTitleHint: "Printed on the cover, up to {max} characters",
-  fieldBody: "Caption",
-  fieldBodyHint: "Up to {max} characters",
-  fieldHashtags: "Hashtags",
-  fieldHashtagsHint: "{min}–{max}, separated by spaces or commas, without #",
-  copyButton: "Copy",
-  copied: "Copied",
-  copyAll: "Copy all (title + caption + hashtags)",
-  copyFailed: "Could not copy. Select the text and copy it manually.",
-  adLawTitle: "Restricted advertising terms found — export is blocked",
-  adLawHint: "Change or remove the highlighted terms. The check uses a fixed list: superlatives, rankings and exclusivity, authority claims, absolute promises.",
-  adLawIn: { title: "Title", body: "Caption", hashtag: "Hashtag" },
-  invalid: {
-    title: "The title needs {min} to {max} characters.",
-    body: "The caption needs {min} to {max} characters.",
-    hashtags: "Use {min} to {max} hashtags, up to {length} characters each.",
-  },
-  assetsTitle: "Export assets",
-  assetsHint: "We save a copy of the video with an “AI生成” (“AI-generated”) label that stays on screen. The cover is a frame from the video with the title on it. Nothing is filmed and no credit is used.",
-  renderAssets: "Build publish assets",
-  rerenderAssets: "Rebuild publish assets",
-  renderCoverOnly: "Update cover only",
-  rendering: "Building publish assets, usually under a minute…",
-  renderStale: "The copy changed and the cover still shows the old title. Rebuild before downloading.",
-  renderBlocked: "Fix the copy first",
-  renderNeedCopy: "Draft or enter the copy first",
-  video: "Publish video",
-  videoBadge: "With the AI label",
-  videoEndCard: "With Aivora end card",
-  cover: "Cover",
-  downloadVideo: "Download video",
-  downloadCover: "Download cover",
-  aiDeclaration: "In the Douyin app, tick “内容由 AI 生成” (“made with AI”) when you post",
-  aiDeclarationHint: "Douyin asks creators to say when a video was made with AI. The label in the video doesn't replace this step.",
-  registerTitle: "Publish log",
-  registerHint: "After you post, note which account it went to. A video can be logged to one account only.",
-  registered: "Logged to",
-  registeredAt: "Logged at",
-  publishLink: "Post link",
-  accountLabel: "Posted to account",
-  accountPlaceholder: "e.g. your shop's Douyin name",
-  publishUrl: "Post link (optional)",
-  publishUrlPlaceholder: "https://www.douyin.com/video/…",
-  note: "Note (optional)",
-  register: "Log",
-  updateRegistration: "Update log",
-  registering: "Logging…",
-  registerDone: "Logged.",
-  unregister: "Remove log",
-  unregisterConfirm: "Confirm removal",
-  unregisterKeep: "Keep log",
-  unregisterHint: "After removal this video can be logged to another account; the record is kept and only its status changes.",
-  unregistering: "Removing…",
-  unregisterDone: "Log removed.",
-  registrationUnavailable: "The publish log isn't available right now. Your text, video and cover are not affected.",
-  failed: "That didn't work. Please try again.",
-  errors: {
-    NOT_READY: "This video isn't finished yet. Come back when it's ready.",
-    COPY_GENERATION_FAILED: "The AI couldn't write it this time. Try again, or write it yourself.",
-    AD_LAW_TERMS: "Some words aren't allowed under China's advertising law. Change them before you export.",
-    RENDER_FAILED: "The video and cover didn't come out. Please try again.",
-    CANCELLED: "Cancelled. Anything already made is kept.",
-    PUBLISH_ACCOUNT_CONFLICT: "This video is already logged to “{account}”. Remove that log first if you want to change it.",
-    PUBLISH_REGISTRATION_INVALID: "Check the account name and the post link.",
-    PUBLISH_REGISTRATION_UNAVAILABLE: "The publish log isn't available right now. Try again later.",
-  },
-};
-
-export type DouyinKitCopy = typeof zh;
-
-const COPY: Localized<DouyinKitCopy> = { "zh-CN": zh, "en-US": en };
-
-export function getDouyinKitCopy(locale: Locale): DouyinKitCopy {
-  return pickLocale(COPY, locale);
-}
+export type DouyinKitCopy = typeof DOUYIN_KIT_COPY;

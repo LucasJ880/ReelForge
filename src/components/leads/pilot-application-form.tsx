@@ -13,6 +13,7 @@ import {
   fillGrowth,
   getGrowthCopy,
 } from "@/i18n/growth-copy";
+import { PHONE_MAX_LENGTH } from "@/lib/leads/phone";
 import { ConsentCheckbox, Field, FormAlert, HoneypotField, NativeSelect } from "./form-fields";
 import { compact, sendJson } from "./leads-api";
 
@@ -125,7 +126,7 @@ export function PilotApplicationForm({
             <Input id="pilot-email" type="email" value={form.email} onChange={set("email")} autoComplete="email" maxLength={254} aria-invalid={Boolean(error) && !hasContact} />
           </Field>
           <Field id="pilot-phone" label={copy.phone}>
-            <Input id="pilot-phone" type="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" maxLength={32} aria-invalid={Boolean(error) && !hasContact} />
+            <Input id="pilot-phone" type="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" maxLength={PHONE_MAX_LENGTH} aria-invalid={Boolean(error) && !hasContact} />
           </Field>
           <Field id="pilot-whatsapp" label={copy.whatsapp}>
             <Input id="pilot-whatsapp" type="tel" value={form.whatsapp} onChange={set("whatsapp")} maxLength={32} />

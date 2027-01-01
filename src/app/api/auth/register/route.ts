@@ -5,11 +5,13 @@ import { db } from "@/lib/db";
 import { quotaErrorResponse } from "@/lib/api-quota";
 import { TRIAL_SUBSCRIPTION_TIER } from "@/lib/config/quota-tiers";
 import { isUniqueViolation } from "@/lib/prisma-errors";
+import { rememberAccountLocale } from "@/lib/services/account-locale-service";
 import { emailHasAccount } from "@/lib/services/account-lookup-service";
 import { assertRegisterRateLimit } from "@/lib/services/quota-service";
 import { clientIpFromHeaders } from "@/lib/services/tracked-link-service";
 import { BUSINESS_INDUSTRIES } from "@/lib/onboarding/industries";
 import { TERMS_VERSION, type RegisterErrorCode } from "@/i18n/onboarding-copy";
+import { getServerLocale } from "@/i18n/server";
 
 /**
  * POST /api/auth/register
@@ -130,8 +132,9 @@ export async function POST(req: NextRequest) {
 
   const hashedPassword = await bcrypt.hash(password, 12);
 
+  let user: { id: string };
   try {
-    await db.adminUser.create({
+    user = await db.adminUser.create({
       data: {
         email,
         hashedPassword,
@@ -152,12 +155,16 @@ export async function POST(req: NextRequest) {
           },
         },
       },
+      select: { id: true },
     });
   } catch (error) {
     /// 连点两下「注册」：第二个请求在查重之后才撞上唯一键，答复和查重查到一样
     if (isUniqueViolation(error)) return emailTaken();
     throw error;
   }
+
+  /// 注册页是哪种语言，以后给他的邮件就是哪种语言
+  await rememberAccountLocale(user.id, await getServerLocale());
 
   return NextResponse.json({ ok: true, persona: "PERSONAL" });
 }

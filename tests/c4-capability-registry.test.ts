@@ -16,6 +16,7 @@ import {
   type CapabilityKey,
   type CapabilityRecord,
 } from "../src/lib/capabilities/registry";
+import { LOCALES } from "../src/i18n/config";
 import { STATE_VOCAB, stateTone, stateWord } from "../src/lib/exchange/state-vocab";
 
 /**
@@ -156,22 +157,31 @@ test("能力键齐全：文本 / 看图 / 产品图 / 配图 / 视频 / 邮件�
 });
 
 const CJK = /[㐀-鿿！-｠　-〿]/;
-/** 客户文案不写供应商与模型名（运维细节只进 detail）。 */
+/** 说明里不写供应商与模型名（运维细节只进 detail；模型名只在能力的名字里写一次）。 */
 const VENDOR = /OpenAI|Shuyu|Pexels|Pixabay|Firecrawl|remove\.bg|Clipdrop|Resend|gpt-|tts-1|Image 2|熔断|circuit breaker/i;
 
-test("每个能力 × 每种状态都有中英一句人话：中文有中文、英文没中文、不露供应商名", () => {
+test("每个能力 × 每种状态都有三种语言的一句人话：中文有中文、英法文没中文、不露供应商名", () => {
   for (const key of CAPABILITY_KEYS) {
     const copy = CAPABILITY_COPY[key];
-    assert.ok(copy.label["zh-CN"] && copy.label["en-US"], `${key} label`);
-    assert.doesNotMatch(copy.label["en-US"], CJK, `${key} en label`);
-    for (const status of CAPABILITY_STATUSES) {
-      const message = copy.messages[status];
-      assert.match(message["zh-CN"], CJK, `${key}.${status} zh`);
-      assert.doesNotMatch(message["en-US"], CJK, `${key}.${status} en`);
-      for (const text of [message["zh-CN"], message["en-US"]]) {
+    for (const locale of LOCALES) {
+      assert.ok(copy.label[locale].trim(), `${key} ${locale} label`);
+      if (locale !== "zh-CN") assert.doesNotMatch(copy.label[locale], CJK, `${key} ${locale} label`);
+      for (const status of CAPABILITY_STATUSES) {
+        const text = copy.messages[status][locale];
+        if (locale === "zh-CN") assert.match(text, CJK, `${key}.${status} ${locale}`);
+        else assert.doesNotMatch(text, CJK, `${key}.${status} ${locale}`);
         assert.doesNotMatch(text, VENDOR, `${key}.${status}: ${text}`);
       }
     }
+  }
+});
+
+test("模型名在这张表里各只写一处：出图那个 2027-02-10 之前要换，换的时候只改一行", () => {
+  const source = readFileSync("src/lib/capabilities/registry.ts", "utf8");
+  for (const model of ["GPT Image 2", "Seedance 2.5"]) assert.equal(source.split(model).length - 1, 1, model);
+  for (const locale of LOCALES) {
+    assert.match(CAPABILITY_COPY.image.label[locale], /GPT Image 2/, locale);
+    assert.match(CAPABILITY_COPY.video.label[locale], /Seedance 2\.5/, locale);
   }
 });
 
@@ -267,8 +277,7 @@ test("功能依赖写在一处：口播稿 / 脚本 = 写作；故事板 = Shuyu
   /// 写镜头脚本要看商品图：看图暂停就写不了脚本
   assert.deepEqual(featuresForCapability("vision"), ["scriptWriting"]);
   for (const feature of FEATURE_KEYS) {
-    assert.doesNotMatch(FEATURES[feature].whenBlocked["en-US"], CJK, feature);
-    assert.match(FEATURES[feature].whenBlocked["zh-CN"], CJK, feature);
+    for (const locale of LOCALES) assert.ok(FEATURES[feature].label[locale].trim(), `${feature} ${locale}`);
   }
   assert.deepEqual(featuresForCapability("video"), ["videoGeneration"]);
   assert.deepEqual(featuresForCapability("email"), ["leadEmail"]);
@@ -409,12 +418,12 @@ test("视图：只有不稳定没有暂停 → unstable；lastCheckedAt 取最�
 /* ── 功能闸门 ───────────────────────────────────────────────────────── */
 
 test("闸门：没有能力视图一律放行（我们自己的状态表故障不能拦客户）", () => {
-  const gate = featureGate(null, "scriptWriting");
-  assert.equal(gate.status, "available");
-  assert.equal(gate.message, null);
+  assert.equal(featureGate(null, "scriptWriting").status, "available");
 });
 
-test("闸门：依赖暂停即被挡，原因写清楚是哪一项、改用什么", () => {
+/// 2027-01-01：闸门原来还拼一句说明（「镜头脚本暂停：AI 写作、AI 看图暂不可用…」），没有一个页面在显示，删了；
+/// 页面自己写那一行（创作页的 create-capability-notice，见 c4-capability-ui）。这里只查判断。
+test("闸门：依赖暂停即被挡，记着是哪几项", () => {
   const view = resolveCapabilities({
     records: [record("text", { status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() }), record("vision")],
     configured: ALL_CONFIGURED,
@@ -424,22 +433,18 @@ test("闸门：依赖暂停即被挡，原因写清楚是哪一项、改用什�
   assert.equal(gate.status, "blocked");
   /// 写作和看图用同一个账户：写作因额度暂停时看图跟着暂停，两项都列出来
   assert.deepEqual(gate.blockedBy, ["text", "vision"]);
-  assert.match(gate.message?.["zh-CN"] ?? "", /^镜头脚本暂停：AI 写作、AI 看图暂不可用。暂时写不了新的脚本；恢复后自动启用，已经做好的成片不受影响。$/);
-  assert.match(gate.message?.["en-US"] ?? "", /^Shot script paused \(unavailable: AI writing, AI vision\)\./);
   assert.equal(featureGate(view, "storyboardFrames").status, "available", "故事板出图走另一家供应商，不受影响");
 });
 
-test("闸门：未开通与暂停分开说；不稳定只提示可能变慢、不挡", () => {
+test("闸门：没开通也挡；不稳定只标成可能变慢、不挡", () => {
   const view = resolveCapabilities({
     records: [record("text", { status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() })],
     configured: { ...ALL_CONFIGURED, email: false },
     now: NOW,
   });
-  // 暂停说「暂不可用」，没配 key 说「尚未开通」
   const email = featureGate(view, "leadEmail");
   assert.equal(email.status, "blocked");
-  assert.match(email.message?.["zh-CN"] ?? "", /邮件通知尚未开通/);
-  assert.match(email.message?.["en-US"] ?? "", /\(not set up: Email alerts\)/);
+  assert.deepEqual(email.blockedBy, ["email"]);
 
   const unstable = resolveCapabilities({
     records: [record("image", { status: "degraded", reason: "upstream" }), record("vision", { status: "degraded", reason: "upstream" })],
@@ -449,24 +454,10 @@ test("闸门：未开通与暂停分开说；不稳定只提示可能变慢、�
   const frames = featureGate(unstable, "storyboardFrames");
   assert.equal(frames.status, "degraded");
   assert.deepEqual(frames.degradedBy, ["image"]);
-  assert.equal(frames.message?.["zh-CN"], "开场画面可能变慢：开场画面出图（GPT Image 2）不稳定。");
-  assert.equal(frames.message?.["en-US"], "Opening frames may be slow (unstable: Opening frame (GPT Image 2)).");
   /// 看图不稳定：镜头脚本跟着标成可能变慢（写脚本要看商品图），别的功能不受牵连
   assert.equal(featureGate(unstable, "scriptWriting").status, "degraded");
   assert.deepEqual(featureGate(unstable, "scriptWriting").degradedBy, ["vision"]);
   for (const feature of FEATURE_KEYS.filter((key) => key !== "storyboardFrames" && key !== "scriptWriting")) {
     assert.equal(featureGate(unstable, feature).status, "available", feature);
   }
-});
-
-test("中文拼接：拉丁字母结尾的名字后补空格（「Logo 暂不可用」），汉字结尾不补", () => {
-  const view = resolveCapabilities({
-    records: [record("graphics", { status: "unavailable", reason: "permission", checkedAt: NOW.toISOString() })],
-    configured: ALL_CONFIGURED,
-    now: NOW,
-  });
-  assert.equal(
-    featureGate(view, "logo").message?.["zh-CN"],
-    "Logo 生成暂停：Logo 暂不可用。暂时不能生成 Logo，可以先在品牌页上传现有 Logo。",
-  );
 });

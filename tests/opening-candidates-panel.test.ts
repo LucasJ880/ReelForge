@@ -68,7 +68,7 @@ test("没画成的三种说法：能重画的给重画；在核对的说不用�
   assert.doesNotMatch(checking, /billing|>Failed</i);
 
   const stuck = board("BILLING_STATE_UNCONFIRMED", false);
-  assert.match(stuck, /Please start a new script\. Your photos and description stay, and nothing was used\./);
+  assert.match(stuck, /Please start a new script\. Your photos and description stay, and this doesn't count toward your monthly videos\./);
   assert.equal(count(stuck, 'id="create-redraw-'), 0);
   for (const html of [again, checking, stuck]) assert.match(html, /data-testid="discard-round"/, "哪一种都退得出去");
 });

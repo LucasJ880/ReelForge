@@ -13,6 +13,7 @@ import { StatusTick } from "@/components/exchange/status-tick";
 import { uploadFilesToAssets } from "@/components/personal/upload-assets";
 import type { Locale } from "@/i18n/config";
 import { getOnboardingCopy } from "@/i18n/onboarding-copy";
+import { customerExceptionText } from "@/lib/api/customer-error-text";
 import { BUSINESS_INDUSTRIES, type BusinessIndustry } from "@/lib/onboarding/industries";
 import { ONBOARDING_STEP_ORDER as STEP_ORDER, type OnboardingStepKey as StepKey } from "@/lib/onboarding/steps";
 import type { OnboardingState } from "@/lib/services/onboarding-service";
@@ -140,11 +141,11 @@ export function WelcomeSteps({ state, locale }: { state: OnboardingState; locale
                     <BusinessStep state={state} copy={copy} primary={isActive} onSaved={() => advance("business")} />
                   ) : null}
                   {key === "brand" ? (
-                    <BrandStep state={state} copy={copy} primary={isActive} onSaved={() => advance("brand")} />
+                    <BrandStep state={state} copy={copy} locale={locale} primary={isActive} onSaved={() => advance("brand")} />
                   ) : null}
                   {key === "video" ? <VideoStep state={state} copy={copy} locale={locale} primary={isActive} /> : null}
                   {key === "leadPage" ? (
-                    <LeadPageStep state={state} copy={copy} primary={isActive} onSaved={() => advance("leadPage")} />
+                    <LeadPageStep state={state} copy={copy} locale={locale} primary={isActive} onSaved={() => advance("leadPage")} />
                   ) : null}
                 </div>
               ) : null}
@@ -242,11 +243,13 @@ function BusinessStep({
 function BrandStep({
   state,
   copy,
+  locale,
   primary,
   onSaved,
 }: {
   state: OnboardingState;
   copy: Copy;
+  locale: Locale;
   primary: boolean;
   onSaved: () => void;
 }) {
@@ -277,10 +280,10 @@ function BrandStep({
     setError(null);
     try {
       const [asset] = await uploadFilesToAssets([file], { forceRole: "logo", skipAiClassification: true });
-      if (!asset) throw new Error(copy.welcome.failed);
+      if (!asset) return setError(copy.welcome.failed);
       setLogo({ id: asset.assetId ?? asset.id, url: asset.url });
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : copy.welcome.failed);
+      setError(customerExceptionText(uploadError, locale, copy.welcome.failed));
     } finally {
       setBusy(null);
     }
@@ -433,11 +436,13 @@ function VideoStep({
 function LeadPageStep({
   state,
   copy,
+  locale,
   primary,
   onSaved,
 }: {
   state: OnboardingState;
   copy: Copy;
+  locale: Locale;
   primary: boolean;
   onSaved: () => void;
 }) {
@@ -469,13 +474,13 @@ function LeadPageStep({
           services: draft.services,
           region: draft.region,
         });
-        if (!saved) throw new Error(copy.welcome.failed);
+        if (!saved) return setError(copy.welcome.failed);
       }
       const ok = await sendJson("/api/leads/page/activation-request", "POST");
-      if (!ok) throw new Error(copy.welcome.failed);
+      if (!ok) return setError(copy.welcome.failed);
       onSaved();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : copy.welcome.failed);
+      setError(customerExceptionText(requestError, locale, copy.welcome.failed));
     } finally {
       setBusy(false);
     }

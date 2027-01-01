@@ -1,9 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, type Locale, isLocale, localeFromAcceptLanguage } from "./config";
-import { getDictionary } from "./dictionaries";
 import { PUBLIC_ADDRESS_HEADER, type PublicAddress, readPublicAddress } from "./public-address";
-import { translate } from "./translate";
-import type { TranslationKey } from "./types";
 
 /** 访客打开的公开页地址（/、/fr/privacy…），middleware 写在请求头里；别的页面是 null。 */
 export async function getPublicAddress(): Promise<PublicAddress | null> {
@@ -25,14 +22,4 @@ export async function getServerLocale(): Promise<Locale> {
     /// 不在请求里调用（单测直接调接口函数）时读不到请求头，用缺省语言
     return DEFAULT_LOCALE;
   }
-}
-
-export async function getServerTranslator() {
-  const locale = await getServerLocale();
-  const dict = getDictionary(locale);
-  return {
-    locale,
-    t: (key: TranslationKey | string, params?: Record<string, string | number>) =>
-      translate(dict, key, params),
-  };
 }

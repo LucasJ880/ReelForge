@@ -1,6 +1,7 @@
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import type { FilmFailureCause, FilmRetryBlock } from "@/lib/library/film-failure";
+import type { FilmFollowState } from "@/lib/video-generation/film-follow-state";
 
 /**
  * 成片页各个状态的话：在做、没做成、取消了、发出去；成品库「需要处理」用的是同一组说法。
@@ -17,6 +18,8 @@ export interface FilmPageCopy {
     /** 邮件开着、而且这个账号收得到，才能用这一句 */
     leaveWithEmail: string;
     leave: string;
+    /** 还在做、但进度条说不出来的情况：查不到进度、在确认出没出错、自动重来过 */
+    follow: Record<FilmFollowState, string>;
     checkProgress: string;
     checkFailed: string;
   };
@@ -48,7 +51,6 @@ export interface FilmPageCopy {
     labels: ReadonlyArray<{ platform: string; how: string; source: string }>;
     source: string;
   };
-  douyin: { title: string; hint: string };
 }
 
 /// 各平台自己写着这条规矩的页面（2026-12-31 核过原文）
@@ -58,7 +60,7 @@ const LABEL_SOURCES = {
   youtube: "https://support.google.com/youtube/answer/14328491",
 } as const;
 
-const COPY: Localized<FilmPageCopy> = {
+const COPY: Record<Locale, FilmPageCopy> = {
   "zh-CN": {
     waiting: {
       making: "正在做这条片",
@@ -69,6 +71,11 @@ const COPY: Localized<FilmPageCopy> = {
       stepDone: "已完成",
       leaveWithEmail: "这页可以关掉。做好了会发邮件告诉你，没做成也会。",
       leave: "这页可以关掉。下次打开 Aivora 会告诉你结果，成片在成品库里。",
+      follow: {
+        progress_unreachable: "暂时查不到视频模型那边的进度。你的片子还在排队，我们每分钟都会再查一次。",
+        failure_unconfirmed: "视频模型报告出了问题。我们正在确认，之后会退回额度，或者重新开始这条片。",
+        restarted: "第一次生成在视频模型那边失败了，我们已自动重新开始，不额外扣额度，通常还需 10–20 分钟。",
+      },
       checkProgress: "现在查一次进度",
       checkFailed: "没能查到最新进度，请稍后再试。",
     },
@@ -124,7 +131,6 @@ const COPY: Localized<FilmPageCopy> = {
       ],
       source: "官方说明",
     },
-    douyin: { title: "发到抖音", hint: "带「AI 生成」角标的成片、封面、标题和话题都准备好了。" },
   },
   "en-US": {
     waiting: {
@@ -136,6 +142,13 @@ const COPY: Localized<FilmPageCopy> = {
       stepDone: "Done",
       leaveWithEmail: "You can close this page. We'll email you when it's ready, or if something goes wrong.",
       leave: "You can close this page. The next time you open Aivora we'll tell you how it went, and the video will be in your library.",
+      follow: {
+        progress_unreachable: "We can't get an update from the video model right now. Your video is still in line, and we check again every minute.",
+        failure_unconfirmed:
+          "The video model reported a problem, and we're confirming it. After that, we either start this video again or stop counting it toward your videos this month.",
+        restarted:
+          "The first attempt failed on the video model's side. We've started it again for you, and it still counts as one video. This usually takes another 10 to 20 minutes.",
+      },
       checkProgress: "Check progress now",
       checkFailed: "We couldn't get the latest progress. Try again shortly.",
     },
@@ -151,9 +164,9 @@ const COPY: Localized<FilmPageCopy> = {
         unconfirmed: "We couldn't confirm that the video model received this one, so we haven't sent it a second time.",
       },
       retiredRoute: "This one was made with an older video model we no longer use, so it can't be made again as it was.",
-      creditReturned: "Your credit is back.",
-      creditOnItsWay: "Your credit comes back by itself within a few minutes.",
-      creditLate: "Your credit isn't back yet. Contact us and we'll sort it out.",
+      creditReturned: "It doesn't count toward your videos this month.",
+      creditOnItsWay: "Within a few minutes, it will stop counting toward your videos this month.",
+      creditLate: "It's still counted in your videos this month, and it shouldn't be. Contact us and we'll fix it.",
       retry: "Try again with the same script",
       change: "Change the description and start over",
       changePhotos: "Change the photos and start over",
@@ -191,12 +204,85 @@ const COPY: Localized<FilmPageCopy> = {
       ],
       source: "Official page",
     },
-    douyin: { title: "Posting to Douyin", hint: "The labelled video, a cover, a title and tags are ready for you there." },
+  },
+  "fr-CA": {
+    waiting: {
+      making: "Votre vidéo est en création",
+      finishing: "C'est presque prêt",
+      queued: "Votre vidéo est en attente",
+      stepsLabel: "Où en est la vidéo",
+      steps: { script: "Scénario et image d'ouverture", filming: "Création des images", finishing: "Sous-titres et montage final" },
+      stepDone: "Terminé",
+      leaveWithEmail: "Vous pouvez fermer cette page. Nous vous enverrons un courriel quand la vidéo sera prête, ou si quelque chose ne va pas.",
+      leave: "Vous pouvez fermer cette page. À votre prochaine visite, Aivora vous dira comment ça s'est passé, et la vidéo sera dans votre bibliothèque.",
+      follow: {
+        progress_unreachable: "Le modèle vidéo ne répond pas pour l'instant. Votre vidéo est toujours en file, et nous vérifions de nouveau chaque minute.",
+        failure_unconfirmed:
+          "Le modèle vidéo signale un problème, et nous sommes en train de le confirmer. Ensuite, soit nous relançons cette vidéo, soit elle ne comptera plus dans vos vidéos du mois.",
+        restarted:
+          "Le premier essai a échoué du côté du modèle vidéo. Nous avons relancé la création pour vous, et ça compte toujours comme une seule vidéo. Il faut habituellement encore de 10 à 20\u00a0minutes.",
+      },
+      checkProgress: "Vérifier la progression",
+      checkFailed: "Nous n'avons pas pu vérifier la progression. Réessayez dans un instant.",
+    },
+    problem: {
+      happened: {
+        video_model: "Le modèle vidéo n'a pas pu terminer cette vidéo.",
+        timeout: "Le modèle vidéo prenait trop de temps; nous avons arrêté cet essai.",
+        content_check: "Le contrôle de sécurité du modèle vidéo a refusé cette vidéo.",
+        photo_missing: "Une de vos photos de produit n'a pas pu être lue.",
+        finishing: "Les images sont prêtes, mais la dernière étape (sous-titres et montage final) n'a pas fonctionné.",
+        unusable_footage: "Les images reçues étaient endommagées ou incomplètes; cette vidéo n'a donc pas pu être terminée.",
+        never_started: "Cette vidéo s'est arrêtée avant le début de la création.",
+        unconfirmed: "Nous n'avons pas pu confirmer que le modèle vidéo avait bien reçu cette vidéo. Pour ne pas la faire deux fois, nous ne l'avons pas renvoyée.",
+      },
+      retiredRoute: "Cette vidéo a été faite avec un ancien modèle que nous n'utilisons plus; on ne peut donc pas la refaire telle quelle.",
+      creditReturned: "Elle ne compte pas dans vos vidéos du mois.",
+      creditOnItsWay: "D'ici quelques minutes, elle ne comptera plus dans vos vidéos du mois.",
+      creditLate: "Elle compte encore dans vos vidéos du mois, ce qui n'est pas normal. Écrivez-nous et nous allons corriger ça.",
+      retry: "Réessayer avec le même scénario",
+      change: "Modifier la description et recommencer",
+      changePhotos: "Changer les photos et recommencer",
+      contact: "Nous écrire",
+      idLabel: "Numéro de la vidéo",
+    },
+    retry: {
+      started: "C'est reparti. Cette page se met à jour toute seule.",
+      failed: "Ça n'a pas démarré. Réessayez, et écrivez-nous si ça continue.",
+    },
+    cancelled: {
+      title: "Vous avez annulé cette vidéo",
+      kept: "Vos photos et votre description sont toujours ici.",
+      restart: "Recommencer avec les mêmes photos",
+    },
+    mail: { subject: "Vidéo Aivora {id}", body: "Numéro de la vidéo\u00a0: {id}\n\nCe qui n'a pas fonctionné\u00a0:\n" },
+    share: {
+      action: "Partager ou enregistrer",
+      preparing: "Préparation de la vidéo…",
+      tapAgain: "C'est prêt. Touchez de nouveau le bouton pour choisir où l'envoyer.",
+      failed: "Le partage ne fonctionne pas ici. Téléchargez plutôt la vidéo.",
+    },
+    post: {
+      title: "Publier cette vidéo",
+      hint: "Rédigé à partir de ce que dit la vidéo et des noms que vous nous avez donnés, rien de plus. Collez le texte, puis modifiez-le à votre goût.",
+      copy: "Copier le texte et les mots-clics",
+      copied: "Copié. Collez-le maintenant dans votre publication.",
+      copyFailed: "La copie n'a pas fonctionné. Maintenez le doigt sur le texte pour le copier vous-même.",
+      labelTitle: "Activez la mention IA au moment de publier",
+      labelHint: "Ces applications demandent d'indiquer qu'une vidéo réaliste a été faite avec l'IA.",
+      /// 核过原文的是这几个平台的英文页面：法语界面里叫什么没核过，所以先说要做什么，再附上英文的选项名
+      labels: [
+        { platform: "TikTok", how: "Avant de publier, indiquez que le contenu est généré par l'IA (l'option «\u00a0AI-generated content\u00a0» en anglais). Si vous vendez quelque chose, activez aussi la divulgation de contenu promotionnel.", source: LABEL_SOURCES.tiktok },
+        { platform: "Instagram et Facebook", how: "Ajoutez la mention IA au moment de publier.", source: LABEL_SOURCES.meta },
+        { platform: "YouTube Shorts", how: "Dans YouTube Studio, parmi les attributs de la vidéo, indiquez que l'IA a été utilisée (l'option «\u00a0AI use\u00a0» en anglais).", source: LABEL_SOURCES.youtube },
+      ],
+      source: "Page officielle",
+    },
   },
 };
 
 export function getFilmPageCopy(locale: Locale): FilmPageCopy {
-  return pickLocale(COPY, locale);
+  return COPY[locale];
 }
 
 /// 返还每分钟清扫一次：一小时还没退就是出了岔子，不能再说「几分钟内」；
@@ -214,7 +300,7 @@ export function isCreditLate({ creditReturned, at }: FilmCredit, now: Date = new
 
 /** 额度现在怎么样了；说不准就是 null，页面上不写。 */
 export function filmCreditText(locale: Locale, film: FilmCredit, now: Date = new Date()): string | null {
-  const copy = pickLocale(COPY, locale).problem;
+  const copy = COPY[locale].problem;
   if (film.creditReturned) return copy.creditReturned;
   if (isCreditLate(film, now)) return copy.creditLate;
   return now.getTime() - film.at.getTime() < CREDIT_RETURN_EXPECTED_MS ? copy.creditOnItsWay : null;
@@ -229,7 +315,7 @@ export function filmProblemText(
   film: FilmCredit & { cause: FilmFailureCause; retryBlocked: FilmRetryBlock | null },
   now?: Date,
 ): { happened: string; credit: string | null; startOver: string; contactUs: boolean } {
-  const copy = pickLocale(COPY, locale).problem;
+  const copy = COPY[locale].problem;
   return {
     happened: film.retryBlocked === "retired_route" ? copy.retiredRoute : copy.happened[film.cause],
     credit: filmCreditText(locale, film, now),
@@ -245,7 +331,7 @@ export function filmProblemText(
 
 /** 「联系我们」：编号已经写在标题和正文里，商家不用自己找。 */
 export function filmContactHref(locale: Locale, email: string, videoId: string): string {
-  const { subject, body } = pickLocale(COPY, locale).mail;
+  const { subject, body } = COPY[locale].mail;
   const fill = (text: string) => encodeURIComponent(text.replace("{id}", videoId));
   return `mailto:${email}?subject=${fill(subject)}&body=${fill(body)}`;
 }

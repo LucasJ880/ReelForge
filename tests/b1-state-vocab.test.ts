@@ -4,19 +4,19 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   STATE_VOCAB,
-  batchState,
   libraryRowState,
   stateTone,
   stateWord,
-  videoJobState,
   type VocabEntity,
 } from "../src/lib/exchange/state-vocab";
+import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 
 /**
  * 1025 · B1.3 状态词典：一张「实体 × 状态 → 词 + 记号」的表。
- * 定稿：排队中 / 生成中 / 已暂停 / 已成片（条）· 已完成（批）/ 部分失败 / 失败 / 已取消；「成交」只给询盘。
+ * 定稿：排队中 / 生成中 / 已暂停 / 已成片 / 失败 / 已取消；「成交」只给询盘。
+ * 2027-01-01：批量生产 2026-11-17 就下线了，批次那一栏（已完成 / 部分失败）没有页面再用，随法语一起清掉。
  */
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -28,7 +28,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test("定稿词：条与批共用 7 个词位，只有「完成」按实体分词", () => {
+test("定稿词：一条视频 6 个状态，三种语言各一个词", () => {
   const item = Object.fromEntries(Object.keys(STATE_VOCAB.item).map((state) => [state, stateWord("item", state as never, "zh-CN")]));
   assert.deepEqual(item, {
     queued: "排队中",
@@ -38,15 +38,24 @@ test("定稿词：条与批共用 7 个词位，只有「完成」按实体分�
     failed: "失败",
     cancelled: "已取消",
   });
-  assert.equal(stateWord("batch", "done", "zh-CN"), "已完成");
-  assert.equal(stateWord("batch", "partial", "zh-CN"), "部分失败");
   assert.equal(stateWord("item", "done", "en-US"), "Ready");
-  assert.equal(stateWord("batch", "done", "en-US"), "Completed");
+  assert.equal(stateWord("item", "done", "fr-CA"), "Prête");
+});
+
+test("每个状态三种语言都有词，同一样东西的几个状态不同字；英文、法文里没有汉字", () => {
+  for (const locale of LOCALES) {
+    for (const entity of Object.keys(STATE_VOCAB) as VocabEntity[]) {
+      const words = Object.keys(STATE_VOCAB[entity]).map((state) => stateWord(entity, state as never, locale));
+      assert.ok(words.every((word) => word.trim()), `${locale} ${entity}`);
+      assert.equal(new Set(words).size, words.length, `${locale} ${entity} 有两个状态同一个词`);
+      if (locale !== "zh-CN") for (const word of words) assert.doesNotMatch(word, /\p{Script=Han}/u);
+    }
+  }
 });
 
 test("「成交」只出现在询盘（lead.WON），视频侧一个都没有", () => {
   for (const entity of Object.keys(STATE_VOCAB) as VocabEntity[]) {
-    for (const [state, entry] of Object.entries(STATE_VOCAB[entity] as Record<string, { "zh-CN": string; "en-US": string }>)) {
+    for (const [state, entry] of Object.entries(STATE_VOCAB[entity] as Record<string, Record<(typeof LOCALES)[number], string>>)) {
       const isLead = entity === "lead";
       if (!isLead) {
         assert.doesNotMatch(entry["zh-CN"], /成交/, `${entity}.${state} 不得用「成交」`);
@@ -58,7 +67,7 @@ test("「成交」只出现在询盘（lead.WON），视频侧一个都没有", 
 });
 
 test("询盘词与 growth-copy 的状态词同名同字（同一个状态不两种叫法）", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const growth = getGrowthCopy(locale).statuses;
     for (const status of Object.keys(growth) as Array<keyof typeof growth>) {
       assert.equal(stateWord("lead", status, locale), growth[status], `${locale} ${status}`);
@@ -66,24 +75,19 @@ test("询盘词与 growth-copy 的状态词同名同字（同一个状态不两�
   }
 });
 
-test("数据库枚举 → 词位：暂停不是生成中、取消不是失败、拆单按排队", () => {
-  assert.equal(batchState("EXPANDING"), "queued");
-  assert.equal(batchState("RUNNING"), "generating");
-  assert.equal(batchState("PAUSED"), "paused");
-  assert.equal(batchState("CANCELLED"), "cancelled");
-  assert.equal(videoJobState("QUEUED"), "queued");
-  assert.equal(videoJobState("PAUSED"), "paused");
+test("成品库的行 → 词位：暂停不是生成中、取消不是失败、还没提交按排队、合成中仍是生成中", () => {
   assert.equal(libraryRowState("paused"), "paused");
   assert.equal(libraryRowState("cancelled"), "cancelled");
   assert.equal(libraryRowState("planning"), "queued");
+  assert.equal(libraryRowState("assembling"), "generating");
   // 记号：排队是空心圈（不再借用暂停的双竖），暂停是双竖
   assert.equal(stateTone("item", "queued"), "queued");
   assert.equal(stateTone("item", "paused"), "idle");
   assert.equal(stateTone("item", "cancelled"), "void");
 });
 
-test("platform-copy 的状态词全部来自词典；批量表与生产带同一个词", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+test("platform-copy 的状态词全部来自词典", () => {
+  for (const locale of LOCALES) {
     const copy = getPlatformCopy(locale);
     assert.equal(copy.library.statuses.paused, stateWord("item", "paused", locale));
   }
@@ -119,8 +123,9 @@ test("不是状态的标签（样例 / 草案 / 攒样本 / 样片待补）用�
     assert.match(source, pattern, file);
     assert.doesNotMatch(source, /StatusTick/, `${file} 不该再用状态记号`);
   }
-  /// C1：登录门上墙的是 AI 生成的商品广告镜头（2026-10-28 前是上门服务场景），标 AI 合规标签（不是模板样片，也不借状态记号）
+  /// C1：登录门上墙的是 AI 生成的商品广告镜头（2026-10-28 前是上门服务场景），写明 AI 生成（不是模板样片，也不借状态记号）。
+  /// 2027-01-01：这句话在暂停钮旁边，和首页首屏同一个组件；口号上面那枚重复的小标签去掉了
   const gate = readFileSync("src/app/(auth)/layout.tsx", "utf8");
-  assert.match(gate, /<AiGeneratedLabel compact \/>/);
+  assert.match(gate, /<HeroReel scenes=\{scenes\} sceneLabel=\{landing\.showroom\.sceneLabel\} \/>/);
   assert.doesNotMatch(gate, /StatusTick/);
 });

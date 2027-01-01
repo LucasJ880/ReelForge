@@ -81,7 +81,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- Your account: your email, your name if you give it, your password in a scrambled form nobody can read, your language, your email choices, and the date you accepted the terms.",
           "- Your business: shop name, industry, city, website, logo, products and the text of your inquiry page.",
           "- What you upload and make: photos, video and audio files, descriptions, scripts, opening frames, finished videos, and your ratings and comments. Photos and videos can show people. We remove location data from photos when you upload them; videos can still contain it.",
-          "- How you use the service: the videos you made, the credits they used, and technical logs that can include your IP address.",
+          "- How you use the service: the videos you made, how many you made each month, and technical logs that can include your IP address.",
           "- Inquiries and applications: the name, phone number, email, message and other answers left on a business's inquiry page or our pilot application form. On an inquiry page, the business is the one collecting them; we store them and pass them on to that business, which may keep its own copy. They are kept until you ask us to delete them.",
           "- Visits to a business's tracked link: the date and time, the site you came from, your type of browser and whether the visit looked automated. We do not keep your IP address; we turn it into a one-way code so that the same visit is not counted twice.",
         ),
@@ -153,7 +153,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       metadata: {
         title: "Terms of Service · Aivora",
         description:
-          "The rules for using Aivora: what you may upload, what to check before you post, credits, limits and governing law.",
+          "The rules for using Aivora: what you may upload, what to check before you post, plans, limits and governing law.",
       },
       title: "Terms of Service",
       versionLabel: `Effective ${legalDate("en-US")}`,
@@ -181,9 +181,9 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         body: "Do not use Aivora to make content that is illegal, deceptive, abusive or sexually exploitative, or that infringes someone's rights, invades their privacy or impersonates them. Do not try to get around safety controls, upload malware, reach other customers' data or overload the service. We may stop a video, remove content or suspend an account to protect customers and the service.",
       },
       plans: {
-        title: "Credits, plans and availability",
+        title: "Plans, limits and availability",
         body: paragraphs(
-          "If a video fails, or if you cancel it, its credits come back to your account. The number of videos you can make, and any pilot fee, are stated on the page or in your agreement with us. There is no online payment today.",
+          "Your plan says how many videos you can make each month. A video that fails, or that you cancel, does not count. The number, and any pilot fee, are stated on the page or in your agreement with us. There is no online payment today.",
           "The AI models we use can change or be busy. We may queue or pause a video to keep the service safe and reliable.",
         ),
       },
@@ -233,7 +233,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- Votre compte\u00a0: votre courriel, votre nom si vous le donnez, votre mot de passe sous une forme brouillée que personne ne peut lire, votre langue, vos choix de courriels et la date à laquelle vous avez accepté les conditions.",
           "- Votre commerce\u00a0: nom, secteur, ville, site web, logo, produits et texte de votre page de demandes.",
           "- Ce que vous téléversez et créez\u00a0: photos, fichiers vidéo et audio, descriptions, scénarios, images d'ouverture, vidéos terminées, évaluations et commentaires. Des personnes peuvent apparaître sur ces photos et dans ces vidéos. Nous retirons les données de localisation des photos au moment du téléversement; les vidéos peuvent encore en contenir.",
-          "- Votre utilisation du service\u00a0: les vidéos créées, les crédits utilisés et des journaux techniques, qui peuvent contenir votre adresse IP.",
+          "- Votre utilisation du service\u00a0: les vidéos créées, leur nombre par mois et des journaux techniques, qui peuvent contenir votre adresse IP.",
           "- Les demandes et les candidatures\u00a0: le nom, le téléphone, le courriel, le message et les autres réponses laissés sur la page de demandes d'un commerce ou dans notre formulaire de projet pilote. Sur la page d'un commerce, c'est ce commerce qui recueille ces renseignements; nous les conservons et les lui transmettons, et il peut en garder une copie. Ils sont gardés jusqu'à ce que vous demandiez leur suppression.",
           "- Les visites sur le lien de suivi d'un commerce\u00a0: la date et l'heure, le site d'où vous venez, le type de navigateur et si la visite semble automatisée. Nous ne gardons pas votre adresse IP\u00a0: nous la transformons en un code à sens unique pour ne pas compter deux fois la même visite.",
         ),
@@ -305,7 +305,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       metadata: {
         title: "Conditions d'utilisation · Aivora",
         description:
-          "Les règles pour utiliser Aivora\u00a0: ce que vous pouvez téléverser, ce qu'il faut vérifier avant de publier, les crédits, les limites et le droit applicable.",
+          "Les règles pour utiliser Aivora\u00a0: ce que vous pouvez téléverser, ce qu'il faut vérifier avant de publier, les forfaits, les limites et le droit applicable.",
       },
       title: "Conditions d'utilisation",
       versionLabel: `En vigueur le ${legalDate("fr-CA")}`,
@@ -334,9 +334,9 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         body: "N'utilisez pas Aivora pour créer du contenu illégal, trompeur, injurieux ou d'exploitation sexuelle, ni du contenu qui viole les droits ou la vie privée de quelqu'un ou qui usurpe son identité. N'essayez pas de contourner les contrôles de sécurité, de téléverser un logiciel malveillant, d'accéder aux données d'autres clients ou de surcharger le service. Nous pouvons arrêter une vidéo, retirer du contenu ou suspendre un compte pour protéger les clients et le service.",
       },
       plans: {
-        title: "Crédits, forfaits et disponibilité",
+        title: "Forfaits, limites et disponibilité",
         body: paragraphs(
-          "Si une vidéo échoue ou si vous l'annulez, ses crédits reviennent dans votre compte. Le nombre de vidéos que vous pouvez créer et les frais d'un projet pilote, s'il y en a, sont indiqués sur la page ou dans votre entente avec nous. Il n'y a pas de paiement en ligne pour le moment.",
+          "Votre forfait fixe le nombre de vidéos que vous pouvez créer par mois. Une vidéo qui échoue ou que vous annulez ne compte pas. Ce nombre et les frais d'un projet pilote, s'il y en a, sont indiqués sur la page ou dans votre entente avec nous. Il n'y a pas de paiement en ligne pour le moment.",
           "Les modèles d'IA que nous utilisons peuvent changer ou être très sollicités. Nous pouvons mettre une vidéo en file d'attente ou en pause pour que le service reste sûr et fiable.",
         ),
       },

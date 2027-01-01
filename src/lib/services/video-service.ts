@@ -190,6 +190,13 @@ export class HistoricalVideoRouteUnknownError extends Error {
 export const RETIRED_VIDEO_ROUTE_REGENERATION_MESSAGE =
   "这条视频当初用的出片线路已经下线，不能再重做或重试其中的片段。可以在成片详情里点「用同样的素材再做一条」，按现在的线路重新出一条。";
 
+/// 单独一个类型：别的 INVALID_STATE 刷新一下就好，这一种永远重拍不了，接口要能分得开
+export class RetiredRouteRedoError extends SegmentRedoRejectedError {
+  constructor() {
+    super("INVALID_STATE", RETIRED_VIDEO_ROUTE_REGENERATION_MESSAGE);
+  }
+}
+
 /**
  * 旧记录的线路已下线就拒绝再生成（重做一段 / 重试失败的段）。用 render-retry 认得的类型抛，商家看到的是一句
  * 明确的话（409），不是 500；必须在补扣额度与任何供应商调用之前调。只重新合成不调供应商，不经过这里。
@@ -201,7 +208,7 @@ export function assertVideoRouteNotRetiredForRegeneration(
     isRetiredVideoRouteId(input.videoRouteSnapshot) ||
     isRetiredVideoProviderAdapter(input.videoProviderAdapterSnapshot)
   ) {
-    throw new SegmentRedoRejectedError("INVALID_STATE", RETIRED_VIDEO_ROUTE_REGENERATION_MESSAGE);
+    throw new RetiredRouteRedoError();
   }
 }
 

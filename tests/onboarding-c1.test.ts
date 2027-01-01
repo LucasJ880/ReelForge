@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { LOCALES } from "../src/i18n/config";
 import { getOnboardingCopy, TERMS_VERSION } from "../src/i18n/onboarding-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
+import { onboardingStyles } from "../src/lib/services/onboarding-service";
 import { LEGAL_EFFECTIVE_DATE, getPublicPageCopy, legalDate } from "../src/i18n/public-copy";
 import { stateTone, stateWord } from "../src/lib/exchange/state-vocab";
 import { LANDING_HERO_SCENES, LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE } from "../src/lib/config/landing-media";
@@ -32,12 +33,25 @@ function strings(value: unknown): string[] {
   return [];
 }
 
-test("onboarding-copy：中英结构一致，英文界面不出现中文", () => {
-  const zh = getOnboardingCopy("zh-CN");
-  const en = getOnboardingCopy("en-US");
-  assert.deepEqual(keyShape(en), keyShape(zh));
-  for (const text of strings(en)) assert.doesNotMatch(text, CJK, text);
+test("onboarding-copy：三种语言结构一致，英文、法文界面不出现中文", () => {
+  for (const locale of LOCALES) {
+    const copy = getOnboardingCopy(locale);
+    assert.deepEqual(keyShape(copy), keyShape(getOnboardingCopy("zh-CN")), locale);
+    if (locale !== "zh-CN") for (const text of strings(copy)) assert.doesNotMatch(text, CJK, `${locale}: ${text}`);
+  }
   assert.match(TERMS_VERSION, /^terms-\d{4}-\d{2}-\d{2}$/);
+});
+
+test("上手引导里给新人看的几种风格：名字和说明按界面语言来", () => {
+  const names = (locale: (typeof LOCALES)[number]) => onboardingStyles(locale).map((style) => style.name);
+  assert.ok(names("fr-CA").length > 3);
+  for (const locale of LOCALES) {
+    for (const style of onboardingStyles(locale)) {
+      assert.ok(style.name.trim() && style.hint.trim(), `${locale} ${style.slug}`);
+      if (locale !== "zh-CN") assert.doesNotMatch(style.name + style.hint, CJK, `${locale} ${style.slug}`);
+    }
+  }
+  assert.equal(names("fr-CA").some((name) => names("en-US").includes(name)), false, "法文界面上没有一个英文名字");
 });
 
 test("注册记下的条款版本就是页面上正在生效的那一版：两份文本、每种语言都是同一天", () => {
@@ -162,7 +176,7 @@ test("询盘页设置：没开通时给「申请开通」，申请过显示已�
   const settings = read("src/components/leads/lead-page-settings.tsx");
   assert.match(settings, /sendJson\("\/api\/leads\/page\/activation-request", "POST", \{\}\)/);
   assert.match(settings, /requestedAt \? \(/);
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const leads = getGrowthCopy(locale).leads;
     assert.doesNotMatch(leads.pageNotEnabledHint, /对接人|Aivora contact/);
     assert.ok(leads.pageRequest && leads.pageRequested);

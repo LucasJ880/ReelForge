@@ -8,6 +8,7 @@ import {
   commitSegmentRedo,
   prepareSegmentRedo,
   ProviderStatusUnavailableError,
+  RetiredRouteRedoError,
   retryFailedVideoJob,
   reconcileBriefRenderStatus,
   segmentRedoInFlightWhere,
@@ -34,6 +35,7 @@ import {
   selectAllRetryTargets,
 } from "@/lib/video-generation/segment-redo";
 import { isClipUnusable } from "@/lib/video-generation/stitch-failure";
+import type { CustomerErrorTextCode } from "@/i18n/error-copy";
 
 /// 重试 = 先查上一次（8 秒）再重新提交（等确认最长 90 秒），和派发路由同样的上限：
 /// 半路被平台杀掉，供应商可能已经受理，这条片就锁死了
@@ -41,6 +43,16 @@ export const maxDuration = 300;
 
 function canSeeRenderDebug(userType: string | null | undefined): boolean {
   return userType === "OPERATOR" || userType === "SUPER_ADMIN";
+}
+
+/**
+ * 只有 code 会让页面说错话的两种拒绝，再给一个细分原因：
+ * 线路下线是永远重拍不了，不是「刚刚变了，请刷新」；重拍的参数里商家能填的只有那句要求（段号由页面带），不合格就是它太长。
+ */
+function refusalReason(err: RestitchRejectedError | SegmentRedoRejectedError): { reason?: CustomerErrorTextCode } {
+  if (err instanceof RetiredRouteRedoError) return { reason: "REDO_NOT_AVAILABLE" };
+  if (err instanceof SegmentRedoRejectedError && err.code === "VALIDATION_FAILED") return { reason: "REDO_NOTE_TOO_LONG" };
+  return {};
 }
 
 /**
@@ -275,17 +287,20 @@ export async function POST(
     }
     if (err instanceof RestitchRejectedError || err instanceof SegmentRedoRejectedError) {
       return NextResponse.json(
-        customerApiError({
-          code: err.code,
-          message: err.message,
-          retryable: false,
-          action:
-            err.code === "VALIDATION_FAILED"
-              ? "fix_request"
-              : err.code === "INVALID_STATE"
-                ? "refresh_status"
-                : "contact_support",
-        }),
+        {
+          ...customerApiError({
+            code: err.code,
+            message: err.message,
+            retryable: false,
+            action:
+              err.code === "VALIDATION_FAILED"
+                ? "fix_request"
+                : err.code === "INVALID_STATE"
+                  ? "refresh_status"
+                  : "contact_support",
+          }),
+          ...refusalReason(err),
+        },
         {
           status:
             err.code === "VALIDATION_FAILED" ? 400 : err.code === "INVALID_STATE" ? 409 : 404,

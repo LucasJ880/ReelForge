@@ -74,9 +74,10 @@ test("出帧提示词：先写这一帧、故事只作连续性背景、单镜�
 });
 
 test("界面上的节奏名按语言显示，未知的原样显示", () => {
-  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_SHORT[0], false), "0–3 秒 · 开场钩子：痛点或期待");
-  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_LONG[4], true), "Closing frame, with room for the call to action");
-  assert.equal(storyboardBeatLabel("custom beat", false), "custom beat");
+  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_SHORT[0], "zh-CN"), "0–3 秒 · 开场钩子：痛点或期待");
+  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_LONG[4], "en-US"), "Closing frame, with room for the call to action");
+  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_LONG[4], "fr-CA"), "Image de fin, avec de la place pour l'appel à l'action");
+  assert.equal(storyboardBeatLabel("custom beat", "zh-CN"), "custom beat");
 });
 
 test("接线：派发前按故事板改写提示词并写回 directorPlan；该段负面提示词一并传入预算", async () => {

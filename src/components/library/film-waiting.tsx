@@ -3,8 +3,9 @@ import { Progress } from "@/components/ui/progress";
 import { ProcessingRefresher } from "@/components/library/processing-refresher";
 import type { Locale } from "@/i18n/config";
 import { getFilmPageCopy } from "@/i18n/film-page-copy";
+import { formatNumber } from "@/i18n/format";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { filmFollowText, type FilmFollowState } from "@/lib/video-generation/film-follow-state";
+import type { FilmFollowState } from "@/lib/video-generation/film-follow-state";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["script", "filming", "finishing"] as const;
@@ -51,7 +52,7 @@ export function FilmWaiting({
           {queued ? text.queued : stage === "assembling" ? text.finishing : text.making}
         </p>
         {followState ? (
-          <p className="text-pretty text-body text-muted-foreground" data-testid="library-waiting-follow">{filmFollowText(followState, locale)}</p>
+          <p className="text-pretty text-body text-muted-foreground" data-testid="library-waiting-follow">{text.follow[followState]}</p>
         ) : longWait ? (
           <p className="text-pretty text-body text-gold" data-testid="library-waiting-long">
             {copy.waitingLong.replace("{n}", String(waitingMinutes))}
@@ -67,9 +68,9 @@ export function FilmWaiting({
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <Progress value={progress} aria-label={`${title} ${copy.progress}`} />
+              <Progress value={progress} locale={locale} aria-label={copy.progress.replace("{title}", title)} />
             </div>
-            <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{progress}%</span>
+            <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{formatNumber(locale, progress / 100, { style: "percent" })}</span>
           </div>
           {elapsedMinutes !== null && !longWait ? (
             <p data-testid="library-waiting-elapsed" className="font-mono text-data tabular-nums text-tertiary">

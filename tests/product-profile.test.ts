@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LOCALES } from "../src/i18n/config";
 import {
   PRODUCT_IMAGES_MAX,
   PRODUCT_NAME_MAX,
@@ -95,16 +96,34 @@ test("带进创作页的那段话：名字：卖点，尺寸另起一行；卖�
   assert.equal(productProfilePrompt({ name: "Travel mug", sellingPoints: "Keeps coffee hot.", size: null }, "zh"), "Travel mug: Keeps coffee hot.");
 });
 
-test("接口错误码在界面上有中英两份说法；接口里每个错误码都有对应", async () => {
+test("法语商品：冒号前是不断行空格，跟着内容走；字太少看不出来时按尺寸那一行的语言", () => {
+  const candle = { name: "Bougie à la lavande", sellingPoints: "Coulée à la main à Sherbrooke.", size: "8 cm de haut" };
+  assert.equal(
+    productProfilePrompt(candle, "fr"),
+    "Bougie à la lavande\u00a0: Coulée à la main à Sherbrooke.\nDimensions réelles du produit\u00a0: 8 cm de haut",
+  );
+  assert.equal(
+    productProfilePrompt({ ...candle, size: null }, "en"),
+    "Bougie à la lavande\u00a0: Coulée à la main à Sherbrooke.",
+    "英文界面里存的法语商品，照样按法语写",
+  );
+  const mug = { name: "Tasse bleue", sellingPoints: "350 ml", size: null };
+  assert.equal(productProfilePrompt(mug, "fr"), "Tasse bleue\u00a0: 350 ml");
+  assert.equal(productProfilePrompt({ name: "Blue mug", sellingPoints: "350 ml", size: null }, "en"), "Blue mug: 350 ml");
+  /// 存成档案的名字不带冒号，也不带冒号前的那个空格
+  assert.equal(productDraftFromPrompt(productProfilePrompt(candle, "fr")).name, "Bougie à la lavande");
+});
+
+test("接口错误码在界面上每种语言都有说法；接口里每个错误码都有对应", async () => {
   const { getPlatformCopy } = await import("../src/i18n/platform-copy");
   const routes = readFileSync("src/app/api/products/route.ts", "utf8") + readFileSync("src/app/api/products/[id]/route.ts", "utf8");
   const codes = [...new Set([...routes.matchAll(/code: "([A-Z_]+)"/gu)].map((match) => match[1]))].filter((code) => code !== "INTERNAL_ERROR");
   assert.deepEqual(codes.sort(), ["INVALID_IMAGES", "INVALID_INPUT", "LIMIT_REACHED", "NOT_FOUND", "NOT_IMPORTABLE", "UNAVAILABLE"]);
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const errors = getPlatformCopy(locale).products.errors as Record<string, string>;
     for (const code of codes) assert.ok(errors[code]?.length > 0, `${locale} 缺 ${code}`);
+    if (locale !== "zh-CN") assert.doesNotMatch(Object.values(errors).join(""), /[\u3400-\u9fff]/u, locale);
   }
-  assert.doesNotMatch(Object.values(getPlatformCopy("en-US").products.errors).join(""), /[\u3400-\u9fff]/u);
   const ui = readFileSync("src/components/products/product-library.tsx", "utf8");
   assert.doesNotMatch(ui, /result\.error/, "界面不直接显示接口里的原文");
   assert.match(ui, /copy\.errors\[code as keyof Copy\["errors"\]\]/);
@@ -213,7 +232,9 @@ test("创作页：?product= 带入商品图和那段话；「接着拍」先放�
   /// 只按登录的人读：userId 就是 session.user.id
   assert.match(page, /const userId = session\.user\.id;/);
   assert.match(page, /await loadProductProfilePrefill\(userId, product\)/);
-  assert.match(page, /productProfilePrompt\(productPrefill, TEXT_COLUMN\[locale\]\)/);
+  /// 2027-01-01：尺寸那一行跟着商品自己的语言走，不再按界面语言取中文或英文两栏
+  assert.match(page, /productPrompt\(productPrefill, locale\)/);
+  assert.match(page, /return productProfilePrompt\(product, SIZE_LANGUAGE\[spoken\]\);/);
   assert.match(page, /await loadCreateShortcutsOrNone\(userId\)/);
   /// 2027-01-01：在创作页上点一张存好的商品，地址只变了参数，Next 不重建页面——换一个入口就换一张新表单
   assert.match(page, /\? `product:\$\{productPrefill\.id\}`/);
@@ -229,12 +250,12 @@ test("创作页：?product= 带入商品图和那段话；「接着拍」先放�
   assert.match(blank, /<a [^>]*href="\/app\/create\?product=p1"/);
   assert.match(blank, /<a [^>]*href="\/app\/products"[^>]*>管理商品<\/a>/);
   /// 带着商品进来时，「已载入」那句话说的是这件商品（名字原样，带 $ 也不走样）
-  assert.match(page, /loadedFrom=\{productPrefill \? \{ kind: "product", name: productPrefill\.name \} : retryPrefill \? \{ kind: "film" \} : null\}/);
+  assert.match(page, /loadedFrom=\{productPrefill \? \{ kind: "product", name: productPrefill\.name \} : retryPrefill \? \{ kind: "film", newLanguage: newLanguage !== null \} : null\}/);
   const initial = { prompt: "奶油色保温杯。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS };
   const loaded = (locale: "zh-CN" | "en-US") =>
     textOf(renderCreatePage(locale, { origin: "product:p1", loadedFrom: { kind: "product", name: "$& 保温杯" }, initial }));
   assert.match(loaded("zh-CN"), /已载入「\$& 保温杯」的 1 张商品图。接着写这次想怎么拍。/);
-  assert.match(loaded("en-US"), /We brought in 1 photo of “\$& 保温杯”\. Now describe how you want to film it this time\./);
+  assert.match(loaded("en-US"), /We brought in 1 photo of “\$& 保温杯”\. Now describe the video you want this time\./);
   /// 一张图都没带进来就不说「已载入」
   assert.doesNotMatch(
     renderCreatePage("zh-CN", { origin: "product:p1", loadedFrom: { kind: "product", name: "保温杯" }, initial: { ...initial, photos: [] } }),

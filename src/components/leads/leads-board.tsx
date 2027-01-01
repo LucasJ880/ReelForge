@@ -5,15 +5,17 @@ import { useRouter } from "next/navigation";
 import { Archive, BadgeCheck, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { LocalTime } from "@/components/exchange/local-time";
 import { StatusTick, type TickTone } from "@/components/exchange/status-tick";
 import { stateTone } from "@/lib/exchange/state-vocab";
 import type { Locale } from "@/i18n/config";
 import { LEAD_STATUSES, fillGrowth, getGrowthCopy, labelFor, type LeadStatusKey } from "@/i18n/growth-copy";
+import { phoneHref } from "@/lib/leads/phone";
 import { cn } from "@/lib/utils";
 import { NativeSelect } from "./form-fields";
 import { leadMilestone } from "./lead-milestone";
-import { LeadTime } from "./lead-time";
 import { sendJson } from "./leads-api";
+import { PhoneText } from "./phone-text";
 
 export type LeadRow = {
   id: string;
@@ -39,7 +41,8 @@ export function leadStatusTone(status: LeadStatusKey): TickTone {
   return stateTone("lead", status);
 }
 
-const ROW_GRID = "lg:grid-cols-[8.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.8fr)_8rem_minmax(11rem,auto)]";
+/// 表头和每一行各是一个网格：首尾的列宽写死，随内容变就对不齐。按最长的法语写法留够宽，放不下六列的屏幕照手机那样堆叠
+const ROW_GRID = "xl:grid-cols-[9.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)_9.5rem_14.5rem]";
 
 /**
  * 询盘列表：状态流转（服务端补时间戳）、核实、归档。每次改完刷新服务端读数。
@@ -80,7 +83,7 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
         </p>
       ) : null}
       <div className="x-panel min-w-0 overflow-hidden">
-        <div className={cn("hidden gap-4 border-b border-border px-4 py-2.5 lg:grid", ROW_GRID)} aria-hidden>
+        <div className={cn("hidden gap-4 border-b border-border px-4 py-2.5 xl:grid", ROW_GRID)} aria-hidden>
           {[copy.columns.when, copy.columns.who, copy.columns.service, copy.columns.source, copy.columns.status, copy.columns.actions].map(
             (label) => (
               <span key={label} className="x-label">
@@ -100,10 +103,10 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
             return (
               <li key={lead.id} className={cn("grid gap-x-4 gap-y-2 px-4 py-3.5", ROW_GRID)} aria-busy={busy || undefined}>
                 <div className="flex flex-col gap-0.5 font-mono text-data tabular-nums text-muted-foreground">
-                  <LeadTime iso={lead.createdAt} locale={locale} />
+                  <LocalTime iso={lead.createdAt} locale={locale} />
                   {milestone ? (
                     <span className={milestone.status === "WON" ? "text-success" : undefined}>
-                      {growth.statuses[milestone.status]} <LeadTime iso={milestone.at} locale={locale} />
+                      {growth.statuses[milestone.status]} <LocalTime iso={milestone.at} locale={locale} />
                     </span>
                   ) : null}
                 </div>
@@ -111,9 +114,9 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
                   <p className="truncate text-body font-medium">{lead.name}</p>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground">
                     {lead.phone ? (
-                      <a href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-mono tabular-nums hover:text-foreground">
-                        <Phone className="size-3.5" strokeWidth={1.5} aria-hidden />
-                        {lead.phone}
+                      <a href={phoneHref(lead.phone)} className="inline-flex items-center gap-1 font-mono hover:text-foreground">
+                        <Phone className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
+                        <PhoneText phone={lead.phone} />
                       </a>
                     ) : null}
                     {lead.email ? (
@@ -154,7 +157,7 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
                     </span>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                <div className="flex flex-wrap items-center gap-2">
                   <NativeSelect
                     aria-label={`${copy.moveTo} · ${lead.name}`}
                     value=""
@@ -171,29 +174,32 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
                       </option>
                     ))}
                   </NativeSelect>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    className="h-8"
-                    onClick={() => void patch(lead.id, { verified: !lead.verifiedAt })}
-                  >
-                    {lead.verifiedAt ? copy.unmarkVerified : copy.markVerified}
-                  </Button>
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={busy}
-                    className="size-8"
-                    aria-label={`${copy.archive} · ${lead.name}`}
-                    title={copy.archive}
-                    onClick={() => {
-                      setArchiving(lead);
-                      setArchiveOpen(true);
-                    }}
-                  >
-                    <Archive aria-hidden />
-                  </Button>
+                  {/* 这两个一起换行：法语的「Marquer comme vérifiée」长，别把归档单独挤到第三行 */}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      className="h-8"
+                      onClick={() => void patch(lead.id, { verified: !lead.verifiedAt })}
+                    >
+                      {lead.verifiedAt ? copy.unmarkVerified : copy.markVerified}
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      disabled={busy}
+                      className="size-8"
+                      aria-label={`${copy.archive} · ${lead.name}`}
+                      title={copy.archive}
+                      onClick={() => {
+                        setArchiving(lead);
+                        setArchiveOpen(true);
+                      }}
+                    >
+                      <Archive aria-hidden />
+                    </Button>
+                  </div>
                 </div>
               </li>
             );

@@ -37,6 +37,7 @@ export function SegmentRedoPanel({
     title: string;
     hint: string;
     segmentLabel: string;
+    seconds: string;
     pick: string;
     noteLabel: string;
     notePlaceholder: string;
@@ -134,7 +135,7 @@ export function SegmentRedoPanel({
                 {copy.segmentLabel.replace("{n}", String(segment.segmentIndex + 1))}
                 {segment.durationSec ? (
                   <span className="ml-2 font-mono text-meta tabular-nums text-muted-foreground">
-                    {segment.durationSec}s
+                    {copy.seconds.replace("{n}", String(segment.durationSec))}
                   </span>
                 ) : null}
               </span>

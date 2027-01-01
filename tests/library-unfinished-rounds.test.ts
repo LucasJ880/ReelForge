@@ -37,14 +37,15 @@ const ROUNDS = [
 test("每一轮各有一行，点哪一轮就回哪一轮：照片、是哪件商品、现在什么情况", () => {
   for (const locale of LOCALES) {
     const copy = getPlatformCopy(locale).library.pendingStoryboard;
-    const html = renderToStaticMarkup(React.createElement(UnfinishedRounds, { rounds: ROUNDS, locale }));
+    /// 法语里撇号多：先把转义的撇号还原，再对文字
+    const html = renderToStaticMarkup(React.createElement(UnfinishedRounds, { rounds: ROUNDS, locale })).replaceAll("&#x27;", "'");
     assert.deepEqual(
       [...html.matchAll(/href="(\/app\/create[^"]+)"/g)].map((match) => match[1]),
       ["run-pick", "run-draw", "run%2Fodd%20id", "run-fail"].map((id) => `/app/create?resume=${id}`),
     );
     assert.equal(html.match(/<img /g)?.length, 3, "没有照片的那一轮留空格，不报错");
     assert.match(html, /Hand-poured soy candle run-pick</, "标题是描述的第一句，认得出是哪件商品");
-    for (const status of [copy.AWAITING_APPROVAL, copy.APPROVED, copy.FAILED]) assert.ok(html.includes(status.replace("'", "&#x27;")), status);
+    for (const status of [copy.AWAITING_APPROVAL, copy.APPROVED, copy.FAILED]) assert.ok(html.includes(status), status);
     assert.ok(html.includes(copy.GENERATING.replace("{ready}", "1").replace("{total}", "2")));
     assert.doesNotMatch(html, /\{ready\}|\{total\}|\{n\}/);
     /// 最近的三轮直接摆着，更早的收起来：攒多了不能把成片挤下去

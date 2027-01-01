@@ -83,9 +83,10 @@ test("一行选择：台词语言、时长、画幅、发到哪里都带着现�
   const chosen = (html: string) => [...specs(html).matchAll(/<option[^>]* selected="">([^<]+)</gu)].map((match) => match[1]);
   assert.deepEqual(chosen(renderCreatePage("en-US")), ["English (Canada)", "15 seconds", "9:16 vertical", "TikTok, Reels or Shorts"]);
   /// 没选过就按描述猜，猜的是哪种一直亮着；选过的不跟着描述变
-  assert.equal(chosen(renderCreatePage("en-US", filled({}, "婴儿纱布口水巾，三条一包。")))[0], "中文");
-  assert.equal(chosen(renderCreatePage("zh-CN", filled({}, "Bavoirs en mousseline de coton pour bébé, vendus par trois")))[0], "Français (Québec)");
-  assert.equal(chosen(renderCreatePage("en-US", filled({ spokenLanguage: "fr-CA" }, "婴儿纱布口水巾，三条一包。")))[0], "Français (Québec)");
+  /// 2027-01-01：这里选的是片子里说哪种话，用界面自己的语言写（以前写成 English / Français / 中文，看着像在换界面语言）
+  assert.equal(chosen(renderCreatePage("en-US", filled({}, "婴儿纱布口水巾，三条一包。")))[0], "Chinese (Mandarin)");
+  assert.equal(chosen(renderCreatePage("zh-CN", filled({}, "Bavoirs en mousseline de coton pour bébé, vendus par trois")))[0], "法语（魁北克）");
+  assert.equal(chosen(renderCreatePage("en-US", filled({ spokenLanguage: "fr-CA" }, "婴儿纱布口水巾，三条一包。")))[0], "French (Québec)");
   assert.equal(count(specs(renderCreatePage("en-US", filled({ aspectRatio: "16:9" }))), 'data-testid="post-target"'), 0);
 });
 
@@ -230,7 +231,7 @@ test("改台词：打字时就说这一镜里说不说得完；换行和直双�
   const save = (html: string) => html.match(/<button[^>]*type="submit"[^>]*>/u)![0];
   assert.equal(hint(editor("Just touch it")), "This fits.");
   assert.doesNotMatch(save(editor("Just touch it")), / disabled=""/);
-  assert.match(hint(editor("One touch and you will never want to let go of this blanket again")), /^Too long for this shot\. Keep it to about \d+ words; it has 14 now\.$/);
+  assert.match(hint(editor("One touch and you will never want to let go of this blanket again")), /^Too long for this shot: 14 words\. Keep it to about \d+ words\.$/);
   assert.equal(hint(editor(" ")), "A line can't be empty.");
   for (const bad of ["One touch and you will never want to let go of this blanket again", " "]) assert.match(save(editor(bad)), / disabled=""/);
   /// 提示是边打边变的：读屏等人停下来再念，不抢话
@@ -248,8 +249,8 @@ test("大按钮和它旁边那句话：每一步写的都是按下去真会发�
   assert.match(bar({ step: { kind: "film", frameId: "f0" }, round: "open" }), /Use this frame and make the video$/);
   /// 画面选定之后提交没成：按钮只剩提交这一步
   assert.match(bar({ step: { kind: "submit" }, round: "approved" }), /Generate video$/);
-  assert.equal(bar({ step: { kind: "redraw", frameId: "f0" }, round: "open" }), "Redrawing doesn't use a video. Redraw this frame");
-  assert.equal(bar({ step: { kind: "restart" }, round: "open" }), "Starting again doesn't use a video. Your photos and description stay. Start a new script");
+  assert.equal(bar({ step: { kind: "redraw", frameId: "f0" }, round: "open" }), "Redrawing doesn't count toward your monthly videos. Redraw this frame");
+  assert.equal(bar({ step: { kind: "restart" }, round: "open" }), "Starting again doesn't count toward your monthly videos. Your photos and description stay. Start a new script");
   /// 正在写：写明要多久、别关页面、能取消；断线了换一句，不叫人再点
   const writing = bar({ step: { kind: "wait", what: "storyboard" } });
   assert.match(writing, /usually takes 1 to 3 minutes\. Please keep this page open\. Cancel$/);

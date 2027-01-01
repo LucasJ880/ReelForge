@@ -13,8 +13,168 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { WorkspaceBrandPackageView } from "@/lib/services/workspace-brand-package-service";
+import type { Locale } from "@/i18n/config";
 import { useTranslation } from "@/i18n/useTranslation";
-import { SignoffPreview } from "@/components/brand/signoff-preview";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
+import { SignoffPreview, type SignoffPreviewCopy } from "@/components/brand/signoff-preview";
+import { useLogoTile } from "@/components/brand/use-logo-plate";
+import { cn } from "@/lib/utils";
+
+interface BrandPackageCopy {
+  global: string;
+  workspace: string;
+  globalHint: string;
+  workspaceHint: string;
+  add: string;
+  edit: string;
+  readonly: string;
+  default: string;
+  empty: string;
+  /** 编辑表单给读屏念的名字 */
+  formLabel: string;
+  packageName: string;
+  brandName: string;
+  slogan: string;
+  cta: string;
+  contactLines: string;
+  website: string;
+  logo: string;
+  /** 只存档的那张图：和成片上的「片尾落款」（end card / carte de fin）不是一回事，英文、法文要叫得不一样 */
+  closingImage: string;
+  fieldsUsage: string;
+  preview: SignoffPreviewCopy;
+  useByDefault: string;
+  upload: string;
+  uploadFailed: string;
+  save: string;
+  cancel: string;
+  required: string;
+  saved: string;
+  failed: string;
+}
+
+const COPY: Record<Locale, BrandPackageCopy> = {
+  "en-US": {
+    global: "Ready-made brand packages",
+    workspace: "Your brand packages",
+    globalHint: "Prepared by Aivora for you to use. Only Aivora can change them.",
+    workspaceHint: "Your logo, your brand name and what you want people to do next, all in one place.",
+    add: "New brand package",
+    edit: "Edit",
+    readonly: "Read only",
+    default: "Default",
+    empty: "No brand package yet. Save your first one, and your videos can carry your logo and your name.",
+    formLabel: "Brand package details",
+    packageName: "Package name",
+    brandName: "Brand name",
+    slogan: "Slogan",
+    cta: "What to do next",
+    contactLines: "Contact details (one per line)",
+    website: "Website",
+    logo: "Logo",
+    closingImage: "Closing image (optional)",
+    fieldsUsage:
+      "Your videos can show the brand name, the “What to do next” line and the logo: tick the end card or the corner logo when you create a video. The slogan, contact details, website and closing image are only kept here for now.",
+    preview: {
+      title: "End card preview",
+      hint: "A sketch of the last two seconds. To use it, tick the end card when you create a video.",
+      scene: "The last shot of your video",
+      empty: "Enter a brand name to see the end card here.",
+      tooLong: {
+        brand: "This name is too long for the end card, so only the beginning shows here. It can have up to {n} characters.",
+        cta: "The “What to do next” line is too long for the end card, so only the beginning shows here. It can have up to {n} characters.",
+      },
+    },
+    useByDefault: "Use this package by default",
+    upload: "Upload",
+    uploadFailed: "The image didn't upload. Try again.",
+    save: "Save brand package",
+    cancel: "Cancel",
+    required: "Add a package name, a brand name and a logo first.",
+    saved: "Brand package saved.",
+    failed: "That didn't save. Try again.",
+  },
+  "fr-CA": {
+    global: "Trousses de marque prêtes à utiliser",
+    workspace: "Vos trousses de marque",
+    globalHint: "Préparées par Aivora pour vous. Seule l'équipe d'Aivora peut les modifier.",
+    workspaceHint: "Votre logo, le nom de votre marque et ce que les gens devraient faire ensuite, au même endroit.",
+    add: "Nouvelle trousse de marque",
+    edit: "Modifier",
+    readonly: "Lecture seule",
+    default: "Par défaut",
+    empty: "Aucune trousse de marque pour l'instant. Enregistrez la première, et vos vidéos pourront porter votre logo et votre nom.",
+    formLabel: "Contenu de la trousse de marque",
+    packageName: "Nom de la trousse",
+    brandName: "Nom de la marque",
+    slogan: "Slogan",
+    cta: "Que faire ensuite",
+    contactLines: "Coordonnées (une par ligne)",
+    website: "Site Web",
+    logo: "Logo",
+    closingImage: "Image de fin (facultatif)",
+    fieldsUsage:
+      "Vos vidéos peuvent montrer le nom de la marque, la phrase «\u00a0Que faire ensuite\u00a0» et le logo\u00a0: cochez la carte de fin ou le logo en coin au moment de créer une vidéo. Pour l'instant, le slogan, les coordonnées, le site Web et l'image de fin sont seulement conservés ici.",
+    preview: {
+      title: "Aperçu de la carte de fin",
+      hint: "Une idée des deux dernières secondes. Pour l'utiliser, cochez la carte de fin au moment de créer une vidéo.",
+      scene: "Le dernier plan de votre vidéo",
+      empty: "Entrez le nom de la marque pour voir la carte de fin ici.",
+      tooLong: {
+        brand: "Ce nom est trop long pour la carte de fin\u00a0: seul le début s'affiche ici. Il peut avoir jusqu'à {n}\u00a0caractères.",
+        cta: "La phrase «\u00a0Que faire ensuite\u00a0» est trop longue pour la carte de fin\u00a0: seul le début s'affiche ici. Elle peut avoir jusqu'à {n}\u00a0caractères.",
+      },
+    },
+    useByDefault: "Utiliser cette trousse par défaut",
+    upload: "Téléverser",
+    uploadFailed: "L'image n'a pas été téléversée. Réessayez.",
+    save: "Enregistrer la trousse",
+    cancel: "Annuler",
+    required: "Ajoutez d'abord un nom de trousse, un nom de marque et un logo.",
+    saved: "Votre trousse de marque est enregistrée.",
+    failed: "L'enregistrement n'a pas fonctionné. Réessayez.",
+  },
+  "zh-CN": {
+    global: "全局品牌包",
+    workspace: "工作区品牌包",
+    globalHint: "平台维护的可复用预设，可以直接用于视频，但仅 Aivora 运营可编辑。",
+    workspaceHint: "Logo、行动指引和联系方式都存在这里。",
+    add: "新建品牌包",
+    edit: "编辑",
+    readonly: "只读",
+    default: "默认",
+    empty: "还没有品牌包。先存一个，做视频时就能带上你的 Logo 和品牌名。",
+    formLabel: "品牌包内容",
+    packageName: "品牌包名称",
+    brandName: "品牌名称",
+    slogan: "品牌口号",
+    cta: "行动指引",
+    contactLines: "联系方式（每行一项）",
+    website: "网站",
+    logo: "Logo",
+    closingImage: "尾卡（可选）",
+    fieldsUsage:
+      "会出现在视频里的是品牌名、行动指引和 Logo：做视频时勾上「片尾落款」或「右上角 Logo」才带上。口号、联系方式、网站和尾卡目前只存档。",
+    preview: {
+      title: "片尾落款预览",
+      hint: "成片最后两秒的示意。做视频时勾上「片尾落款」才会带上。",
+      scene: "片子的最后一个镜头",
+      empty: "填了品牌名，这里就能看到落款的样子。",
+      tooLong: {
+        brand: "品牌名太长，片尾落款放不下，这里只画了开头几个字。最多 {n} 个字。",
+        cta: "行动指引太长，片尾落款放不下，这里只画了开头几个字。最多 {n} 个字。",
+      },
+    },
+    useByDefault: "默认用这个品牌包",
+    upload: "上传",
+    uploadFailed: "图片没传上去，请再试一次。",
+    save: "保存品牌包",
+    cancel: "取消",
+    required: "请填写品牌包名称、品牌名称并上传 Logo。",
+    saved: "品牌包已保存。",
+    failed: "品牌包保存失败。",
+  },
+};
 
 type Draft = {
   id?: string;
@@ -91,69 +251,11 @@ export function BrandPackageManager({
   logoProjectId,
 }: {
   initialPackages: WorkspaceBrandPackageView[];
+  /// 有值才给「AI 生成 Logo」：页面只给自己人传（接口不让客户用）
   logoProjectId: string | null;
 }) {
   const { locale } = useTranslation();
-  const english = locale !== "zh-CN";
-  const copy = english
-    ? {
-        global: "Global brand packages",
-        workspace: "Workspace brand packages",
-        globalHint: "Reusable platform presets. Apply them to a video, but only Aivora operations can edit them.",
-        workspaceHint: "Your logo, call to action and contact details live here.",
-        add: "New brand package",
-        edit: "Edit",
-        readonly: "Read only",
-        default: "Default",
-        empty: "No workspace brand package yet. Add your logo and contact details once; when the branded end card returns, your videos can reuse them.",
-        emptyGlobal: "No global brand package has been published yet.",
-        save: "Save brand package",
-        cancel: "Cancel",
-        logo: "Logo",
-        endCard: "End card (optional)",
-        fieldsUsage: "Videos use the brand name, call to action and logo — in the sign-off you tick when creating a video. Slogan, contact lines, website and end card are only kept on file for now.",
-        preview: {
-          title: "Sign-off preview",
-          hint: "A sketch of the last two seconds. Tick the sign-off when you create a video to use it.",
-          scene: "Your video's last shot",
-          captions: "captions",
-          empty: "Add a brand name to see the sign-off here.",
-          trimmed: "Too long for the sign-off: the video shows it cut off as above.",
-        },
-        upload: "Upload",
-        aiHint: "AI logo generation unlocks after your first video.",
-        saved: "Brand package saved.",
-        failed: "Brand package could not be saved.",
-      }
-    : {
-        global: "全局品牌包",
-        workspace: "工作区品牌包",
-        globalHint: "平台维护的可复用预设，可以直接用于视频，但仅 Aivora 运营可编辑。",
-        workspaceHint: "Logo、行动指引和联系方式都存在这里。",
-        add: "新建品牌包",
-        edit: "编辑",
-        readonly: "只读",
-        default: "默认",
-        empty: "还没有工作区品牌包。把 Logo 和联系方式整理一次存在这里；片尾品牌卡恢复后，成片可以直接套用。",
-        emptyGlobal: "平台还没有发布全局品牌包。",
-        save: "保存品牌包",
-        cancel: "取消",
-        logo: "Logo",
-        endCard: "尾卡（可选）",
-        fieldsUsage: "会出现在视频里的是品牌名、行动指引和 Logo——出片时勾「片尾落款」才带上。口号、联系方式、网站和尾卡目前只存档。",
-        preview: {
-          title: "片尾落款预览",
-          hint: "成片最后两秒的示意。出片时勾「片尾落款」才会带上。",
-          scene: "片子的最后一个镜头",
-          captions: "字幕",
-          empty: "填了品牌名，这里就能看到落款的样子。",
-          trimmed: "超出落款的字数上限：成片上会像上面这样被截掉。",
-        },
-        upload: "上传",
-        aiHint: "做出第一条视频后，就能用 AI 生成 Logo。",
-        saved: "品牌包已保存。",
-        failed: "品牌包保存失败。",
-      };
+  const copy = COPY[locale];
   const [packages, setPackages] = useState(initialPackages);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<"logo" | "end-card" | "save" | null>(null);
@@ -162,6 +264,7 @@ export function BrandPackageManager({
   const formRef = useRef<HTMLElement | null>(null);
   const handledRequest = useRef(channel?.newRequest ?? 0);
   const draftOpen = draft !== null;
+  const logoTile = useLogoTile(draft?.logoUrl ?? "");
   const newRequest = channel?.newRequest ?? 0;
   const setChannelDraftOpen = channel?.setDraftOpen;
 
@@ -219,7 +322,7 @@ export function BrandPackageManager({
         forceRole: target === "logo" ? "logo" : "outro_clip",
         skipAiClassification: true,
       });
-      if (!asset) throw new Error("upload returned no asset");
+      if (!asset) return setMessage(copy.uploadFailed);
       setDraft((current) =>
         current
           ? {
@@ -234,7 +337,7 @@ export function BrandPackageManager({
           : current,
       );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : copy.failed);
+      setMessage(customerExceptionText(error, locale, copy.uploadFailed));
     } finally {
       setBusy(null);
     }
@@ -251,18 +354,14 @@ export function BrandPackageManager({
       });
       await uploadOwnedAsset(file, "logo");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : copy.failed);
+      setMessage(customerExceptionText(error, locale, copy.uploadFailed));
       setBusy(null);
     }
   }
 
   async function save() {
     if (!draft?.name.trim() || !draft.brandName.trim() || !draft.logoAssetId) {
-      setMessage(
-        english
-          ? "Package name, brand name, and logo are required."
-          : "请填写品牌包名称、品牌名称并上传 Logo。",
-      );
+      setMessage(copy.required);
       return;
     }
     setBusy("save");
@@ -288,13 +387,8 @@ export function BrandPackageManager({
           isDefault: draft.isDefault,
         }),
       });
-      const payload = (await response.json()) as {
-        brandPackage?: WorkspaceBrandPackageView;
-        error?: string;
-      };
-      if (!response.ok || !payload.brandPackage) {
-        throw new Error(payload.error || copy.failed);
-      }
+      const payload = (await response.json().catch(() => null)) as { brandPackage?: WorkspaceBrandPackageView } | null;
+      if (!response.ok || !payload?.brandPackage) return setMessage(customerErrorText(payload, locale, copy.failed));
       const saved = payload.brandPackage;
       setPackages((current) => {
         /// 存成默认时，服务端已经把工作区里别的默认取消了：页面上也要跟着去掉，不然会同时显示两个「默认」
@@ -306,7 +400,7 @@ export function BrandPackageManager({
       setDraft(null);
       setMessage(copy.saved);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : copy.failed);
+      setMessage(customerExceptionText(error, locale, copy.failed));
     } finally {
       setBusy(null);
     }
@@ -319,8 +413,13 @@ export function BrandPackageManager({
         title={copy.workspace}
         description={copy.workspaceHint}
         packages={workspacePackages}
-        empty={copy.empty}
-        emptyAction={draft ? null : { label: copy.add, onClick: startNew, icon: <PackagePlus aria-hidden /> }}
+        empty={
+          <EmptyState
+            compact
+            body={copy.empty}
+            action={draft ? null : { label: copy.add, onClick: startNew, icon: <PackagePlus aria-hidden /> }}
+          />
+        }
         readonlyLabel={copy.readonly}
         defaultLabel={copy.default}
         editLabel={copy.edit}
@@ -328,27 +427,27 @@ export function BrandPackageManager({
       />
 
       {draft ? (
-        <section ref={formRef} className="x-panel scroll-mt-28 p-5" aria-label={copy.add}>
+        <section ref={formRef} className="x-panel scroll-mt-28 p-5" aria-label={copy.formLabel}>
           {/* 左边填、右边看：品牌名 / 行动指引 / Logo 一改，片尾落款的示意帧跟着变 */}
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           <div className="min-w-0 flex-1">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label={english ? "Package name" : "品牌包名称"}>
+            <Field label={copy.packageName}>
               <Input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </Field>
-            <Field label={english ? "Brand name" : "品牌名称"}>
+            <Field label={copy.brandName}>
               <Input value={draft.brandName} onChange={(event) => setDraft({ ...draft, brandName: event.target.value })} />
             </Field>
-            <Field label={english ? "Slogan" : "品牌口号"}>
+            <Field label={copy.slogan}>
               <Input value={draft.slogan} onChange={(event) => setDraft({ ...draft, slogan: event.target.value })} />
             </Field>
-            <Field label={english ? "Call to action" : "行动指引"}>
+            <Field label={copy.cta}>
               <Input value={draft.cta} onChange={(event) => setDraft({ ...draft, cta: event.target.value })} />
             </Field>
-            <Field label={english ? "Contact lines (one per line)" : "联系方式（每行一项）"}>
+            <Field label={copy.contactLines}>
               <Textarea rows={3} value={draft.contactLines} onChange={(event) => setDraft({ ...draft, contactLines: event.target.value })} />
             </Field>
-            <Field label={english ? "Website" : "网站"}>
+            <Field label={copy.website}>
               <Input value={draft.website} onChange={(event) => setDraft({ ...draft, website: event.target.value })} />
             </Field>
           </div>
@@ -357,20 +456,22 @@ export function BrandPackageManager({
             <AssetPicker
               label={copy.logo}
               url={draft.logoUrl}
+              tile={logoTile}
               busy={busy === "logo"}
               uploadLabel={copy.upload}
               onFile={(file) => void uploadOwnedAsset(file, "logo")}
             >
-              <LogoGeneratorDialog
-                projectId={logoProjectId ?? ""}
-                defaultBusinessName={draft.brandName}
-                onSelected={(url) => void acceptGeneratedLogo(url)}
-                disabled={!logoProjectId || busy !== null}
-              />
-              {!logoProjectId ? <p className="text-meta text-muted-foreground">{copy.aiHint}</p> : null}
+              {logoProjectId ? (
+                <LogoGeneratorDialog
+                  projectId={logoProjectId}
+                  defaultBusinessName={draft.brandName}
+                  onSelected={(url) => void acceptGeneratedLogo(url)}
+                  disabled={busy !== null}
+                />
+              ) : null}
             </AssetPicker>
             <AssetPicker
-              label={copy.endCard}
+              label={copy.closingImage}
               url={draft.endCardUrl}
               busy={busy === "end-card"}
               uploadLabel={copy.upload}
@@ -390,7 +491,7 @@ export function BrandPackageManager({
               checked={draft.isDefault}
               onChange={(event) => setDraft({ ...draft, isDefault: event.target.checked })}
             />
-            {english ? "Suggest this package by default" : "默认推荐此品牌包"}
+            {copy.useByDefault}
           </label>
           {message ? <p role="status" className="mt-4 text-meta text-muted-foreground">{message}</p> : null}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -410,8 +511,6 @@ export function BrandPackageManager({
           title={copy.global}
           description={copy.globalHint}
           packages={globalPackages}
-          empty={copy.emptyGlobal}
-          emptyAction={null}
           readonlyLabel={copy.readonly}
           defaultLabel={copy.default}
           editLabel={copy.edit}
@@ -429,7 +528,6 @@ function PackageSection({
   description,
   packages,
   empty,
-  emptyAction,
   readonlyLabel,
   defaultLabel,
   editLabel,
@@ -439,8 +537,8 @@ function PackageSection({
   title: string;
   description: string;
   packages: WorkspaceBrandPackageView[];
-  empty: string;
-  emptyAction: { label: string; onClick: () => void; icon?: React.ReactNode } | null;
+  /** 一个都没有时摆什么；不会空着的那一块不用给 */
+  empty?: React.ReactNode;
   readonlyLabel: string;
   defaultLabel: string;
   editLabel: string;
@@ -450,7 +548,7 @@ function PackageSection({
     <section className="min-w-0 space-y-4" aria-labelledby={id}>
       <SectionHead title={<span id={id}>{title}</span>} count={packages.length} hint={description} />
       {packages.length === 0 ? (
-        <EmptyState compact body={empty} action={emptyAction} />
+        empty
       ) : (
         <PackageCards
           packages={packages}
@@ -485,7 +583,7 @@ function PackageCards({
             <BrandLogo
               src={item.logoAsset.url}
               brandName={item.brandName}
-              className="size-14 shrink-0 rounded-(--radius-md) border border-border bg-(--brand-tile)"
+              className="size-14 shrink-0 rounded-(--radius-md) border border-border"
               imageClassName="p-1.5"
             />
             <div className="min-w-0 flex-1">
@@ -517,6 +615,7 @@ function PackageCards({
 function AssetPicker({
   label,
   url,
+  tile = "bg-(--brand-tile)",
   busy,
   uploadLabel,
   onFile,
@@ -524,6 +623,8 @@ function AssetPicker({
 }: {
   label: string;
   url: string;
+  /** 图底下的颜色；尾卡图是整张的，用缺省 */
+  tile?: string;
   busy: boolean;
   uploadLabel: string;
   onFile: (file: File) => void;
@@ -533,7 +634,7 @@ function AssetPicker({
     <div className="x-well rounded-(--radius-md) p-3">
       <p className="text-meta font-medium">{label}</p>
       <div className="mt-3 flex min-w-0 items-center gap-3">
-        <div className="relative size-16 shrink-0 overflow-hidden rounded-(--radius-md) border border-border bg-(--brand-tile)">
+        <div className={cn("relative size-16 shrink-0 overflow-hidden rounded-(--radius-md) border border-border", tile)}>
           {url ? <Image src={url} alt="" fill unoptimized className="object-contain p-1.5" /> : null}
         </div>
         <div className="min-w-0 space-y-2">

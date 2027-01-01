@@ -2,18 +2,24 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LogoThumb } from "@/components/brand/logo-thumb";
 import { AudioCaptionControls } from "@/components/video-generation/audio-caption-controls";
 import { PostTargetField } from "@/components/video-generation/create-choices";
 import { SelectField, TextField, ToggleField, type FieldOption } from "@/components/video-generation/create-fields";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
-import { TEXT_COLUMN } from "@/i18n/text-column";
 import type { CreateOptions } from "@/lib/create/create-draft";
 import { postTarget } from "@/lib/create/creation-request";
 import { HOOK_ANGLES, type HookAngleId } from "@/lib/create/hook-angles";
-import { applyProductSize, detectProductSize, PRODUCT_SIZE_MAX, stripProductSize } from "@/lib/create/product-size";
+import { applyProductSize, detectProductSize, PRODUCT_SIZE_MAX, SIZE_LANGUAGE, stripProductSize } from "@/lib/create/product-size";
 import { signoffTextProblem } from "@/lib/video-generation/brand-signoff";
-import { DIRECTOR_DESCRIPTION_MIN, DIRECTOR_STYLE_GROUPS, DIRECTOR_STYLES, directorStyle } from "@/lib/video-generation/director-line-policy";
+import {
+  DIRECTOR_DESCRIPTION_MIN,
+  DIRECTOR_STYLE_GROUPS,
+  DIRECTOR_STYLES,
+  directorStyle,
+  directorStyleText,
+} from "@/lib/video-generation/director-line-policy";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /** 大按钮差片尾那行字时，把焦点带到这两格 */
@@ -41,7 +47,7 @@ interface OptionsCopy {
   aiLabelDouyin: string;
 }
 
-const COPY: Localized<OptionsCopy> = {
+const COPY: Record<Locale, OptionsCopy> = {
   "zh-CN": {
     style: "创意模板",
     styleAuto: "自动匹配（推荐）",
@@ -65,12 +71,12 @@ const COPY: Localized<OptionsCopy> = {
   "en-US": {
     style: "Creative template",
     styleAuto: "Auto match (recommended)",
-    styleAutoHint: "The AI director decides how to film it from your product and description. Want a different feel? Pick one here.",
+    styleAutoHint: "The AI director chooses a style that suits your product and description. Want a different feel? Pick one here.",
     opening: "Change the opening",
     openingAuto: "Let the AI director decide",
     openingHint: "The first two seconds decide whether people keep watching. Same product, new opening, new video.",
     size: "Product size",
-    sizePlaceholder: "e.g. about 8 cm across, fits in one hand",
+    sizePlaceholder: "e.g. 8 cm, fits in one hand",
     sizeHint: "With the real size, your product stays the same size in every shot. It is added as a last line to your description.",
     sizeLater: "Write your description above first, then fill this in.",
     voice: "The AI director writes the spoken lines, music and sound into the script, and they are made together with the picture. If you write your own script, it follows yours.",
@@ -81,6 +87,26 @@ const COPY: Localized<OptionsCopy> = {
     aiLabel: "Show an “AI-generated” label in the video",
     aiLabelHint: "TikTok, Instagram and YouTube want AI videos labelled. This adds small text in the top-left corner. When you post, also turn on the app's own AI setting.",
     aiLabelDouyin: "Douyin requires this label, so it is on for you.",
+  },
+  "fr-CA": {
+    style: "Style de vidéo",
+    styleAuto: "Choix automatique (recommandé)",
+    styleAutoHint: "Le réalisateur IA choisit un style qui convient à votre produit et à votre description. Vous voulez une autre ambiance? Choisissez-la ici.",
+    opening: "Changer l'ouverture",
+    openingAuto: "Laisser le réalisateur IA décider",
+    openingHint: "Les deux premières secondes décident si les gens continuent de regarder. Même produit, nouvelle ouverture, nouvelle vidéo.",
+    size: "Dimensions du produit",
+    sizePlaceholder: "p. ex. 8\u00a0cm, tient dans la main",
+    sizeHint: "Avec ses vraies dimensions, votre produit garde la même taille d'un plan à l'autre. Elles s'ajoutent à la fin de votre description.",
+    sizeLater: "Écrivez d'abord votre description ci-dessus, puis remplissez ce champ.",
+    voice: "Le réalisateur IA écrit les répliques, la musique et les sons dans le scénario, et tout est créé en même temps que l'image. Si vous écrivez votre propre texte, il le suit.",
+    cornerLogo: "Garder votre logo dans le coin supérieur droit",
+    cornerLogoHint: "Votre logo est celui de votre trousse de marque par défaut, en blanc transparent. Un PNG à fond transparent convient le mieux; des traits foncés sur fond blanc fonctionnent aussi.",
+    cornerLogoMissing: "Pour afficher votre logo dans le coin supérieur droit, ajoutez-en d'abord un à votre trousse de marque par défaut, dans la page Marque. Un PNG à fond transparent convient le mieux.",
+    openBrand: "Ouvrir la page Marque",
+    aiLabel: "Afficher la mention «\u00a0Généré par IA\u00a0» dans la vidéo",
+    aiLabelHint: "TikTok, Instagram et YouTube demandent d'identifier les vidéos faites avec l'IA. Cette option ajoute un petit texte dans le coin supérieur gauche. Au moment de publier, activez aussi le réglage IA de l'application.",
+    aiLabelDouyin: "Douyin exige cette mention; elle est activée pour vous.",
   },
 };
 
@@ -115,7 +141,7 @@ export function MoreOptions({
   children?: ReactNode;
 }) {
   const { options, spokenLanguage, locale, disabled, onChange } = finishing;
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <div className="divide-y divide-border rounded-(--radius-card) border border-border bg-surface">
       {scriptWritten ? (
@@ -140,7 +166,7 @@ export function MoreOptions({
             /// 尺寸是描述最后的一行：描述还空着就没有地方加
             disabled={disabled || stripProductSize(prompt).length < DIRECTOR_DESCRIPTION_MIN}
             hint={stripProductSize(prompt).length < DIRECTOR_DESCRIPTION_MIN ? copy.sizeLater : copy.sizeHint}
-            onChange={(size) => onPromptChange(applyProductSize(prompt, size, spokenLanguage === "zh-CN" ? "zh" : "en"))}
+            onChange={(size) => onPromptChange(applyProductSize(prompt, size, SIZE_LANGUAGE[spokenLanguage]))}
           />
         </Row>
       )}
@@ -175,14 +201,13 @@ type FieldProps = Pick<FinishingProps, "options" | "locale" | "disabled" | "onCh
 
 /** 风格卡：按 带货 / 种草 / 质感 / 剧情 / 场景 分组；选中的拍出来是什么感觉，写在下面一行。 */
 function StyleField({ options, locale, disabled, onChange }: FieldProps) {
-  const copy = pickLocale(COPY, locale);
-  const english = TEXT_COLUMN[locale] === "en";
+  const copy = COPY[locale];
   const selected = directorStyle(options.styleTemplateId);
   const styles: FieldOption[] = DIRECTOR_STYLE_GROUPS.flatMap((group) =>
     DIRECTOR_STYLES.filter((style) => style.group === group.id).map((style) => ({
       value: style.id,
-      label: style[TEXT_COLUMN[locale]],
-      group: group[TEXT_COLUMN[locale]],
+      label: directorStyleText(style, locale).name,
+      group: group.name[locale],
     })),
   );
   return (
@@ -191,7 +216,7 @@ function StyleField({ options, locale, disabled, onChange }: FieldProps) {
       value={options.styleTemplateId ?? "auto"}
       disabled={disabled}
       options={[{ value: "auto", label: copy.styleAuto }, ...styles]}
-      hint={selected ? (english ? selected.hintEn : selected.hintZh) : copy.styleAutoHint}
+      hint={selected ? directorStyleText(selected, locale).hint : copy.styleAutoHint}
       onChange={(value) => onChange({ styleTemplateId: value === "auto" ? null : value })}
       data-testid="streamlined-generation-mode"
     />
@@ -200,8 +225,7 @@ function StyleField({ options, locale, disabled, onChange }: FieldProps) {
 
 /** 换个开头：同一件商品换一种开场再拍一条。只交给 AI 导演照着写第一个镜头，不往描述里塞句子。 */
 function OpeningField({ options, locale, disabled, onChange }: FieldProps) {
-  const copy = pickLocale(COPY, locale);
-  const column = TEXT_COLUMN[locale];
+  const copy = COPY[locale];
   const selected = HOOK_ANGLES.find((angle) => angle.id === options.openingAngle);
   return (
     <SelectField
@@ -210,25 +234,18 @@ function OpeningField({ options, locale, disabled, onChange }: FieldProps) {
       disabled={disabled}
       options={[
         { value: "auto", label: copy.openingAuto },
-        ...HOOK_ANGLES.map((angle) => ({ value: angle.id, label: angle[column].label })),
+        ...HOOK_ANGLES.map((angle) => ({ value: angle.id, label: angle[locale].label })),
       ]}
-      hint={selected ? selected[column].direction : copy.openingHint}
+      hint={selected ? selected[locale].direction : copy.openingHint}
       onChange={(value) => onChange({ openingAngle: value === "auto" ? null : (value as HookAngleId) })}
       data-testid="hook-angles"
     />
   );
 }
 
-function LogoPreview({ url }: { url: string }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt="" className="h-8 w-auto max-w-24 shrink-0 rounded-(--radius-sm) bg-(--brand-tile) object-contain p-1" />
-  );
-}
-
 /** 右上角 Logo：每条单独勾、默认不带。这里只是一个开关，用哪张图由服务端按账号取（自己工作区的默认品牌包）。 */
 function CornerLogoField({ options, locale, disabled, logoUrl, onChange }: FinishingProps) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   if (!logoUrl) {
     return (
       <div data-testid="streamlined-corner-logo">
@@ -241,7 +258,7 @@ function CornerLogoField({ options, locale, disabled, logoUrl, onChange }: Finis
     <ToggleField
       label={copy.cornerLogo}
       hint={copy.cornerLogoHint}
-      media={<LogoPreview url={logoUrl} />}
+      media={<LogoThumb url={logoUrl} />}
       checked={options.cornerLogo}
       disabled={disabled}
       onChange={(cornerLogo) => onChange({ cornerLogo })}
@@ -252,7 +269,7 @@ function CornerLogoField({ options, locale, disabled, logoUrl, onChange }: Finis
 
 /** 「AI 生成」角标：默认不带，商家自己开；发抖音的恒带，开关亮着但关不掉。 */
 function AiLabelField({ options, locale, disabled, onChange }: FieldProps) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const { platform, aiLabel } = postTarget(options);
   const required = platform === "douyin";
   return (
@@ -310,7 +327,7 @@ function SignoffFields({ options, locale, disabled, logoUrl, brandNameMissing, o
             <ToggleField
               label={copy.logoToggle}
               hint={copy.logoHint}
-              media={<LogoPreview url={logoUrl} />}
+              media={<LogoThumb url={logoUrl} />}
               checked={options.signoffLogo}
               disabled={disabled}
               onChange={(signoffLogo) => onChange({ signoffLogo })}

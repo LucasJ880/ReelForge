@@ -8,17 +8,18 @@ import { contactEmail } from "@/lib/config/contact";
 import { loadCreateRetryPrefill } from "@/lib/services/create-retry-prefill-service";
 import { productProfilePrompt } from "@/lib/contracts/product-profile";
 import { loadCreateShortcutsOrNone, loadProductProfilePrefill } from "@/lib/services/product-profile-service";
-import { DEFAULT_CREATE_OPTIONS, type CreateOptions } from "@/lib/create/create-draft";
+import { DEFAULT_CREATE_OPTIONS, knownSpokenLanguage, type CreateOptions } from "@/lib/create/create-draft";
 import { productPhotoAsset, type StoredPhoto } from "@/lib/create/product-photo";
-import { stripProductSize } from "@/lib/create/product-size";
+import { SIZE_LANGUAGE, stripProductSize } from "@/lib/create/product-size";
 import { detectHookAngle, HOOK_ANGLE_IDS, stripHookAngle } from "@/lib/create/hook-angles";
 import { MediaAssetNotFoundError, MediaAssetTypeError, resolveOwnedImageAssets } from "@/lib/services/media-asset-service";
 import { readMachineVideoTaskPrefill } from "@/lib/services/machine-video-task-service";
 import { countFinished, loadExchangeReadings, loadProductionCounts, loadVideoQuota } from "@/lib/services/exchange-readings";
+import type { Locale } from "@/i18n/config";
 import { getServerLocale } from "@/i18n/server";
-import { TEXT_COLUMN } from "@/i18n/text-column";
 import { listWorkspaceBrandPackagesForUser } from "@/lib/services/workspace-brand-package-service";
 import { DIRECTOR_DESCRIPTION_MAX, directorStyle } from "@/lib/video-generation/director-line-policy";
+import { guessSpokenLanguage } from "@/lib/video-generation/spoken-language";
 import { workspaceNavTitle } from "@/components/exchange/workspace-page";
 
 /** 浏览器标签页的标题：跟导航名走（之前每一页都是同一句英文站名，开几个标签分不清） */
@@ -36,6 +37,8 @@ export default async function PlatformCreatePage({
     retry?: string;
     /// 换个开头再做一条（成片详情页带过来）：只和 retry 一起生效
     hook?: string;
+    /// 换一种语言再做一条（成片详情页「做一条法语版」）：台词语言 en-CA / fr-CA / zh-CN，只和 retry 一起生效
+    lang?: string;
     machineTask?: string;
     /// 拍这件存好的商品（商品页 / 创作页「接着拍」带过来）：带入它的商品图、名字、卖点和尺寸
     product?: string;
@@ -46,7 +49,7 @@ export default async function PlatformCreatePage({
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?from=/app/create");
   const userId = session.user.id;
-  const [{ styleTemplate, prompt, guide, retry, hook, machineTask, product, resume }, locale] = await Promise.all([
+  const [{ styleTemplate, prompt, guide, retry, hook, lang, machineTask, product, resume }, locale] = await Promise.all([
     searchParams,
     getServerLocale(),
   ]);
@@ -87,7 +90,7 @@ export default async function PlatformCreatePage({
     ?? (machinePrefill ? await loadMachineTaskPhotos(userId, machinePrefill.assetIds) : []);
   const described = (
     retryPrefill?.prompt
-    || (productPrefill ? productProfilePrompt(productPrefill, TEXT_COLUMN[locale]) : "")
+    || (productPrefill ? productPrompt(productPrefill, locale) : "")
     || machinePrefill?.prompt
     || prompt
     || ""
@@ -96,13 +99,15 @@ export default async function PlatformCreatePage({
   /// 10-28 的「保温杯配窗帘厂 Logo」就是别人的品牌被默认带上了
   const ownBrands = brandPackages.filter((entry) => entry.scope === "workspace");
   const ownBrand = ownBrands.find((entry) => entry.isDefault) ?? ownBrands[0] ?? null;
+  /// 点名要换的语言盖过那条片原来的。旧脚本和口播稿本来就不带过来：那是上一种语言的话
+  const newLanguage = retryPrefill ? knownSpokenLanguage(lang) : null;
   const options: CreateOptions = {
     ...DEFAULT_CREATE_OPTIONS,
     /// 60 秒已经下线：以前的 60 秒片再做一条，按 30 秒来
     durationSec: (retryPrefill?.durationSec ?? machinePrefill?.durationSec ?? 15) === 15 ? 15 : 30,
     aspectRatio: retryPrefill?.aspectRatio ?? machinePrefill?.aspectRatio ?? "9:16",
     styleTemplateId: directorStyle(styleTemplate)?.id ?? null,
-    spokenLanguage: retryPrefill?.spokenLanguage ?? machinePrefill?.spokenLanguage ?? null,
+    spokenLanguage: newLanguage ?? retryPrefill?.spokenLanguage ?? machinePrefill?.spokenLanguage ?? null,
     /// 换个开头再做一条；没点名要的，认出旧描述末尾带着的那句「开头怎么拍」。都放进单独那一格，描述里只留商家自己的话
     openingAngle: (retryPrefill && HOOK_ANGLE_IDS.find((id) => id === hook)) || detectHookAngle(described),
     voiceoverScript: machinePrefill?.voiceoverScript ?? "",
@@ -110,7 +115,7 @@ export default async function PlatformCreatePage({
     signoffCta: ownBrand?.cta ?? "",
   };
   const origin = retryPrefill
-    ? `retry:${retryPrefill.orderId}:${hook ?? ""}`
+    ? `retry:${retryPrefill.orderId}:${hook ?? ""}${newLanguage ? `:${newLanguage}` : ""}`
     : productPrefill
       ? `product:${productPrefill.id}`
       : machinePrefill
@@ -130,7 +135,7 @@ export default async function PlatformCreatePage({
           photos: photos.map((photo, index) => productPhotoAsset({ ...photo, url: absoluteAssetUrl(photo.url) }, index)),
           options,
         }}
-        loadedFrom={productPrefill ? { kind: "product", name: productPrefill.name } : retryPrefill ? { kind: "film" } : null}
+        loadedFrom={productPrefill ? { kind: "product", name: productPrefill.name } : retryPrefill ? { kind: "film", newLanguage: newLanguage !== null } : null}
         /// 任务已经有一轮故事板：直接接着做那一轮，不另写一份
         machineTaskId={machinePrefill && !machinePrefill.storyboardRunId ? machineTask! : null}
         resume={machinePrefill?.storyboardRunId ?? (resume === "1" ? "latest" : resume || null)}
@@ -146,6 +151,12 @@ export default async function PlatformCreatePage({
       />
     </div>
   );
+}
+
+/** 存好的商品接成一段描述。尺寸那一行和页面上手填的一样，用台词的语言写：先按商品的字猜，猜不出就按界面语言。 */
+function productPrompt(product: Parameters<typeof productProfilePrompt>[0], locale: Locale): string {
+  const spoken = guessSpokenLanguage(`${product.name} ${product.sellingPoints}`, locale);
+  return productProfilePrompt(product, SIZE_LANGUAGE[spoken]);
 }
 
 /**

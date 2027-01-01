@@ -17,7 +17,20 @@ test("datetime：今天只写时分，非今天带月日，非今年带年", () 
   assert.match(yesterday, /10月23日/);
   assert.match(yesterday, /05:51$/);
   assert.match(formatLocalTime(new Date(2025, 0, 2, 5, 0).toISOString(), "zh-CN", "datetime", NOW), /2025/);
-  assert.match(formatLocalTime(new Date(2026, 9, 23, 5, 51).toISOString(), "en-US", "datetime", NOW), /Oct 23 05:51/);
+});
+
+/// 2027-01：时间各按当地习惯写，英语不再用 24 小时制（原来是「Oct 23 05:51」）；钟点里的空格都不换行
+test("三种语言各写各的时间：5:51 a.m. / 5 h 51 / 05:51", () => {
+  const at = (hour: number, day = 23) => new Date(2026, 9, day, hour, 51).toISOString();
+  const nbsp = "\u00a0";
+  assert.equal(formatLocalTime(at(5), "en-US", "datetime", NOW), `Oct${nbsp}23, 5:51${nbsp}a.m.`);
+  assert.equal(formatLocalTime(at(14, 24), "en-US", "datetime", NOW), `2:51${nbsp}p.m.`);
+  assert.equal(formatLocalTime(at(5), "fr-CA", "datetime", NOW), `23${nbsp}oct., 5${nbsp}h${nbsp}51`);
+  assert.equal(formatLocalTime(at(14, 24), "fr-CA", "datetime", NOW), `14${nbsp}h${nbsp}51`);
+  assert.equal(formatLocalTime(at(5), "zh-CN", "datetime", NOW), "10月23日 05:51");
+  assert.equal(formatLocalTime(at(1, 24), "fr-CA", "date", NOW), "Aujourd'hui");
+  assert.equal(formatLocalTime(new Date(2026, 9, 24, 15, 29, 40).toISOString(), "fr-CA", "relative", NOW), "À l'instant");
+  assert.equal(formatLocalTime(new Date(2026, 9, 24, 12, 30).toISOString(), "fr-CA", "relative", NOW), "il y a 3 heures");
 });
 
 test("date：今天写「今天」，非今天写月日；relative：刚刚 / N 分钟前 / 超过 7 天退回日期", () => {

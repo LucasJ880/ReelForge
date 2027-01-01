@@ -182,7 +182,8 @@ test("H1 secondary contracts group C", async (t) => {
     await assertJson(
       await createReport(jsonRequest("/api/reports", "POST", {})),
       400,
-      { error: "举报信息不完整" },
+      /// 2027-01-01：举报的失败回答补上错误码——之前只有一句中文，英语、法语界面没法按自己的语言说
+      { ok: false, code: "VALIDATION_FAILED", error: "举报信息不完整", retryable: false, action: "fix_request" },
     );
     ownerId = "another-customer";
     await assertJson(
@@ -194,7 +195,7 @@ test("H1 secondary contracts group C", async (t) => {
         }),
       ),
       404,
-      { error: "找不到该视频" },
+      { ok: false, code: "RESOURCE_NOT_FOUND", error: "找不到该视频", retryable: false, action: "contact_support" },
     );
     ownerId = sessions.customer.user.id;
     await assertJson(
@@ -230,7 +231,7 @@ test("H1 secondary contracts group C", async (t) => {
         params: Promise.resolve({ id: "report-1" }),
       }),
       400,
-      { error: "处理说明不能为空" },
+      { ok: false, code: "VALIDATION_FAILED", error: "处理说明不能为空", retryable: false, action: "fix_request" },
     );
     await assertJson(
       await updateReport(

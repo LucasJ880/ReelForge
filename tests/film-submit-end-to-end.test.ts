@@ -4,7 +4,9 @@ import { db } from "../src/lib/db";
 import { settleLostDispatchRequests } from "../src/lib/services/dispatch-request-sweep";
 import { rechargeRefundedBriefForSession, reconcileUndeliveredQuotaRefunds } from "../src/lib/services/quota-refund-service";
 import { cancelUnifiedOrderForUser } from "../src/lib/services/single-video-cancel-service";
+import { executeVideoDispatch } from "../src/lib/services/video-dispatch-runner";
 import { pollRunningJobs, __test__ as videoTest } from "../src/lib/services/video-service";
+import { buildMachineDispatchRequest } from "../src/lib/video-generation/machine-dispatch-request";
 import { ProviderSubmissionError } from "../src/lib/video-generation/providers/submission-error";
 import { chargedAmount, type FilmDb, type Row } from "./helpers/film-db";
 import { approvedStoryboard, installDispatch, OWNER, type DispatchHarness } from "./helpers/film-dispatch";
@@ -62,6 +64,49 @@ test("one press: one film, one charge, and the answer opens that film's own page
   assert.deepEqual(again, first, "同一个提交标识再来一次，答复一字不差");
   assert.equal(film.submits.length, 1);
   assert.equal(chargedAmount(film.store), ONE_FILM);
+});
+
+/// 2027-01-01：以前有品牌就叫「品牌 · 15s ad」，中文描述套一张窗帘行业的关键词表；存进库的名字只能是商家自己的话
+test("the film is filed under the first line the merchant wrote, in the merchant's words, for a Canadian shop", async (t) => {
+  const french = "Bougie à la lavande coulée à la main à Sherbrooke";
+  const titles: Array<[description: string, language: string, title: string]> = [
+    [`\n  ${french}  \nDimensions réelles du produit\u00a0: 8 cm de haut`, "fr-CA", french],
+    ["Blackout curtains for a bedroom, made to measure", "en-CA", "Blackout curtains for a bedroom, made to measure"],
+    ["遮光窗帘，按尺寸定做\n商品实际大小：宽 1.4 米", "zh-CN", "遮光窗帘，按尺寸定做"],
+    [`${"a".repeat(199)}🧁🧁`, "en-CA", `${"a".repeat(199)}🧁`],
+    ["   ", "en-CA", "Clay mug"],
+  ];
+  const runs = titles.map((_, index) => approvedStoryboard({ id: `storyboard-${index + 1}`, idempotencyKey: `round-${index + 1}` }));
+  const film = installDispatch(t, runs);
+  for (const [index, [description, language]] of titles.entries()) {
+    film.forgetSupplier();
+    const made = await executeVideoDispatch({
+      actor: OWNER,
+      idempotencyKeyHeader: `press-${index + 1}`,
+      body: {
+        request: {
+          ...buildMachineDispatchRequest({ prompt: "x", voiceoverScript: null, durationSec: 15, aspectRatio: "9:16", assetIds: ["asset-1"], styleTemplateId: null }),
+          rawPrompt: description,
+          language,
+          brandKit: { brandName: "Aux Petits Pots" },
+        },
+        storyboardRunId: `storyboard-${index + 1}`,
+      },
+    });
+    assert.equal(made.status, 200, JSON.stringify(await made.json()));
+  }
+  assert.deepEqual(film.store.deliveryOrder.map((order) => order.title), titles.map(([, , title]) => title));
+  assert.deepEqual([...new Set(film.store.deliveryOrder.map((order) => order.targetCountry))], ["CA"]);
+});
+
+test("a round made before scripts existed: nothing is started or charged, and the merchant is told to write the script again", async (t) => {
+  const film = installDispatch(t, [approvedStoryboard({ visualReference: null })]);
+  const answer = await film.press("press-1");
+
+  assert.equal(answer.status, 422);
+  assert.equal(answer.body.reason, "SCRIPT_RESTART_NEEDED", "只说「填得不对」，商家不知道该重写脚本");
+  assert.equal(films(film), 0);
+  assert.equal(chargedAmount(film.store), 0);
 });
 
 test("the supplier is down for a moment: the same press goes through once it is back, and is charged once", async (t) => {

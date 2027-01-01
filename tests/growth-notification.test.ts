@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
+import { Prisma } from "@prisma/client";
+
+import { LOCALES, type Locale } from "../src/i18n/config";
 import { db } from "../src/lib/db";
 import { DEFAULT_CONTACT_EMAIL } from "../src/lib/config/contact";
 import {
@@ -50,9 +53,21 @@ function leadRow(overrides: Record<string, unknown> = {}) {
     source: "tracked_link",
     notifiedAt: null,
     trackedLink: { label: "IG 主页链接", channel: "ig_bio" },
-    workspace: { name: "Sunny Shutter", owner: { email: "owner@sunnyshutter.test" } },
+    workspace: { name: "Sunny Shutter", owner: { id: "owner-1", email: "owner@sunnyshutter.test", disabledAt: null } },
     ...overrides,
   };
+}
+
+/** 商家账号上记着哪种语言；null = 从来没记过。 */
+function ownerLocale(t: TestContext, locale: Locale | null) {
+  const asked: unknown[] = [];
+  patch(t, db.accountSetting, {
+    findUnique: async (args: { where: unknown }) => {
+      asked.push(args.where);
+      return { locale };
+    },
+  });
+  return asked;
 }
 
 function recordingFetch(response: { ok: boolean; status: number } | Error) {
@@ -83,6 +98,7 @@ test("没配 RESEND_API_KEY / EMAIL_FROM：不发信、不查库、不抛", asyn
 /// 2026-12-31：取消给创始人的密送。访客同意的是「这家店可以联系我」，他的姓名、电话、留言不抄给任何别的人
 test("🔴 新询盘：只发给商家，不密送、不抄送；纯文本正文；主题去换行；成功后条件写 notifiedAt", async (t) => {
   const stamps: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = [];
+  ownerLocale(t, "zh-CN");
   patch(t, db.lead, {
     findUnique: async () => leadRow(),
     updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
@@ -109,6 +125,51 @@ test("🔴 新询盘：只发给商家，不密送、不抄送；纯文本正文
   assert.deepEqual(stamps, [{ where: { id: "lead-1", notifiedAt: null }, data: { notifiedAt: NOW } }]);
 });
 
+/// 2027-01-01：一封信只用商家自己的语言。原来每个标签中英都写一遍，说法语的商家两种都要猜
+test("🔴 新询盘用商家账号的语言写：主题、标签、来源都是同一种；没记过语言、表还没建都用英文", async (t) => {
+  const row = leadRow({ name: "Jeanne Roy", serviceInterest: "Toile motorisée", message: "3 fenêtres", trackedLink: { label: "Bio", channel: "ig_bio" } });
+  patch(t, db.lead, { findUnique: async () => row, updateMany: async () => ({ count: 1 }) });
+  const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
+  const send = async () => {
+    assert.deepEqual(await notifyNewLead("lead-1", { env: CONFIGURED, fetchImpl, now: NOW }), { sent: true });
+    return JSON.parse(String(calls.at(-1)?.init.body)) as { subject: string; text: string };
+  };
+
+  const expected: Record<Locale, { subject: string; lines: string[] }> = {
+    "en-US": {
+      subject: "New inquiry: Jeanne Roy · Toile motorisée",
+      lines: ["New inquiry for Sunny Shutter", "Phone: +1 416 555 0100", "Best time: Weekday evening", "Heard about you from: Instagram", "Source: Tracked link · Bio · Instagram bio"],
+    },
+    "fr-CA": {
+      subject: "Nouvelle demande\u00a0: Jeanne Roy · Toile motorisée",
+      lines: ["Nouvelle demande pour Sunny Shutter", "Téléphone\u00a0: +1 416 555 0100", "Meilleur moment\u00a0: En semaine, le soir", "A entendu parler de vous par\u00a0: Instagram", "Source\u00a0: Lien suivi · Bio · Bio Instagram"],
+    },
+    "zh-CN": {
+      subject: "新询盘：Jeanne Roy · Toile motorisée",
+      lines: ["Sunny Shutter 收到一条新询盘", "电话：+1 416 555 0100", "方便时间：工作日晚上", "自报来源：Instagram", "来源：追踪链接 · Bio · IG 主页"],
+    },
+  };
+  for (const locale of LOCALES) {
+    const asked = ownerLocale(t, locale);
+    const { subject, text } = await send();
+    assert.deepEqual(asked, [{ userId: "owner-1" }], "the owner's own setting decides");
+    assert.equal(subject, expected[locale].subject);
+    for (const line of expected[locale].lines) assert.ok(text.split("\n").includes(line), `${locale}: ${line}\n${text}`);
+    if (locale !== "zh-CN") assert.doesNotMatch(`${subject}${text}`, /[㐀-鿿！-｠]/, `${locale} email has no Chinese`);
+    assert.ok(text.endsWith("https://aivora.test/app/leads"), "the last line is the page to open");
+    assert.doesNotMatch(text, /[{}]|undefined|null/);
+  }
+
+  ownerLocale(t, null);
+  assert.equal((await send()).subject, expected["en-US"].subject);
+  patch(t, db.accountSetting, {
+    findUnique: async () => {
+      throw new Prisma.PrismaClientKnownRequestError("no table", { code: "P2021", clientVersion: "test" });
+    },
+  });
+  assert.equal((await send()).subject, expected["en-US"].subject);
+});
+
 test("已通知过的询盘不重复发", async (t) => {
   patch(t, db.lead, { findUnique: async () => leadRow({ notifiedAt: new Date() }) });
   const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
@@ -118,6 +179,7 @@ test("已通知过的询盘不重复发", async (t) => {
 
 test("Resend 拒收或网络异常：不写 notifiedAt、不抛（留给角标与每日汇总兜底）", async (t) => {
   let stamped = 0;
+  ownerLocale(t, null);
   patch(t, db.lead, {
     findUnique: async () => leadRow(),
     updateMany: async () => {

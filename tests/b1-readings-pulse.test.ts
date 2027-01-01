@@ -10,10 +10,12 @@ import {
 } from "../src/lib/services/exchange-readings";
 import {
   READINGS,
+  formatRate,
   quotaStat,
   readingStat,
   type ReadingId,
 } from "../src/lib/exchange/readings-registry";
+import { LOCALES } from "../src/i18n/config";
 import { PULSE_INTERVAL_MS } from "../src/lib/exchange/pulse";
 
 /**
@@ -124,14 +126,18 @@ test("额度格：入门版按 quota-tiers 的 30 条；用满时上金色", asy
 });
 
 test("注册表：同名必同值——每种语言里名字唯一，零不上色、大于零才上色", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const names = (Object.keys(READINGS) as ReadingId[]).map((id) => READINGS[id].name[locale]);
     assert.equal(new Set(names).size, names.length, `${locale} 读数名重复`);
+    for (const id of Object.keys(READINGS) as ReadingId[]) assert.ok(READINGS[id].formula[locale].trim(), `${locale} ${id} 没写口径`);
   }
   assert.equal(readingStat("generating", 0, "zh-CN").tone, "neutral");
   assert.equal(readingStat("generating", 2, "zh-CN").tone, "live");
   assert.equal(readingStat("needsAttention", 1, "zh-CN").tone, "fault");
   assert.equal("awaitingImages" in READINGS, false);
+  /// 百分号跟着语言写：法语和数字之间有一个不换行的空格；没有样本写「—」，不写 0
+  assert.deepEqual(LOCALES.map((locale) => formatRate(79, locale)), ["79%", "79\u00a0%", "79%"]);
+  assert.equal(formatRate(null, "fr-CA"), "—");
   // 视频侧读数名不出现「成交」
   for (const id of Object.keys(READINGS) as ReadingId[]) assert.doesNotMatch(READINGS[id].name["zh-CN"], /成交/);
 });

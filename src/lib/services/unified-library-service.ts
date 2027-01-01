@@ -7,6 +7,8 @@ import type {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Locale } from "@/i18n/config";
+import { getServerLocale } from "@/i18n/server";
+import { SHOWCASE_TITLES } from "@/i18n/showcase-titles";
 import {
   customerSafeFinalVideoUrl,
   derivePersonalStatus,
@@ -594,7 +596,7 @@ function filmSpeech(
   return { language: guessSpokenLanguage(spoken || description, "en-CA"), lines: splitSentences(spoken) };
 }
 
-/** 商家写的整段描述；订单标题只存了前 120 个字。 */
+/** 商家写的整段描述；订单标题只存了它的第一行。 */
 function fullDescription(order: Pick<UnifiedLibraryDetailOrder, "productInput" | "title">): string {
   const input = order.productInput;
   const prompt = input && typeof input === "object" && !Array.isArray(input) ? input.rawPrompt : null;
@@ -770,13 +772,6 @@ type ContentPostLibraryRow = Prisma.ContentPostGetPayload<{
   select: typeof contentPostLibrarySelect;
 }>;
 
-const POST_FORMAT_LABEL: Record<string, string> = {
-  TEXT: "文案帖",
-  SINGLE_IMAGE: "单图帖",
-  CAROUSEL: "轮播",
-  VIDEO: "短视频",
-};
-
 export function toContentPostLibraryRow(
   post: ContentPostLibraryRow,
   isShowcase = false,
@@ -804,8 +799,8 @@ export function toContentPostLibraryRow(
     isShowcase,
     brandedVideoUrl: null,
     /// 标题用帖子自己的钩子文案：同一计划的多个帖子若都叫「主题 · 形态」，
-    /// 在成品库里看起来就是一堆重复行（0802 Lucas 实测反馈）。
-    title: `${post.copyHook}（${POST_FORMAT_LABEL[post.format] ?? post.format}）`,
+    /// 在成品库里看起来就是一堆重复行（0802 Lucas 实测反馈）。形态在 postFormat 里，不拼进标题：那是要翻译的字
+    title: post.copyHook,
     updatedAt: post.updatedAt,
     status,
     label: status,
@@ -935,6 +930,11 @@ export function showcaseOrderWhere(
   return { createdById: ownerId, productCategory: "unified_input", OR: clauses };
 }
 
+/** 样片每个账号都看得到，名字跟着界面语言走，不用库里存的中文标题。 */
+function withShowcaseTitle<Row extends Pick<UnifiedLibraryRow, "id" | "title">>(row: Row, locale: Locale): Row {
+  return { ...row, title: SHOWCASE_TITLES[row.id]?.[locale] ?? row.title };
+}
+
 /**
  * 白名单样片（2026-10-25 审计 A10）：只查被点名、且属于样片账号的条目，标 isShowcase、只留已成片。
  * 之前是把样片账号的全部已完成内容注入进来（混着非 SunnyShutter 的测试片）。
@@ -971,7 +971,9 @@ async function loadShowcaseRows(
         })
       : Promise.resolve([] as ContentPostLibraryRow[]),
   ]);
-  return mapRows(orders, batchJobs, contentPosts, true, locale).filter((row) => row.status === "ready");
+  return mapRows(orders, batchJobs, contentPosts, true, locale)
+    .filter((row) => row.status === "ready")
+    .map((row) => withShowcaseTitle(row, locale));
 }
 
 export async function loadUnifiedLibrary(
@@ -1055,5 +1057,5 @@ export async function getUnifiedLibraryItem(
     select: unifiedLibraryDetailSelect,
   });
   const detail = sample ? toUnifiedLibraryDetail(sample, true) : null;
-  return detail && detail.status === "ready" ? detail : null;
+  return detail && detail.status === "ready" ? withShowcaseTitle(detail, await getServerLocale()) : null;
 }

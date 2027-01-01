@@ -14,9 +14,11 @@ import { filmContactHref, filmCreditText, filmProblemText, getFilmPageCopy } fro
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
 import { FilmWaiting } from "@/components/library/film-waiting";
+import { MakingProcessTimeline } from "@/components/library/making-process-timeline";
 import { PostVideoPanel } from "@/components/library/post-video-panel";
 import { FILM_FAILURE_CAUSES, FILM_RETRY_BLOCKS } from "@/lib/library/film-failure";
 import { buildFilmPost } from "@/lib/library/post-text";
+import { deriveMakingProcess } from "@/lib/services/unified-library-service";
 
 const ID = "cmfilm0001";
 const EMAIL = "hello@example.com";
@@ -180,8 +182,9 @@ test("在做：现在哪一步、已等多久和一般多久、能不能离开�
     }
     assert.ok(!html.includes(copy.leaveWithEmail));
     assert.ok(waiting(locale, { emailed: true }).includes(copy.leaveWithEmail));
-    assert.match(copy.leaveWithEmail, /邮件|email/u);
-    assert.doesNotMatch(copy.leave, /邮件|email/iu);
+    /// 魁北克法语里电子邮件叫 courriel
+    assert.match(copy.leaveWithEmail, /邮件|email|courriel/u);
+    assert.doesNotMatch(copy.leave, /邮件|email|courriel/iu);
 
     /// 现在这一步标出来：在拍 = 第 2 步，在收尾 = 第 3 步
     const currentStep = (markup: string) => markup.match(/<li aria-current="step"[\s\S]*?<\/li>/u)?.[0] ?? "";
@@ -223,7 +226,7 @@ test("发布这条片：文案和话题可整段复制，各平台的 AI 标识�
     assert.ok(html.includes("Maple & Clay · Shop online"));
     assert.ok(html.includes("#MapleClay"));
     assert.ok(html.includes(copy.copy));
-    assert.deepEqual(copy.labels.map((label) => label.platform.replace(/、| and /u, "+")), ["TikTok", "Instagram+Facebook", "YouTube Shorts"]);
+    assert.deepEqual(copy.labels.map((label) => label.platform.replace(/、| and | et /u, "+")), ["TikTok", "Instagram+Facebook", "YouTube Shorts"]);
     for (const label of copy.labels) assert.match(label.source, /^https:\/\/(?:ads\.tiktok|transparency\.meta|support\.google)\.com\//u);
 
     const empty = render(locale, React.createElement(PostVideoPanel, { post: null, language: "en-CA", copy }));
@@ -233,7 +236,7 @@ test("发布这条片：文案和话题可整段复制，各平台的 AI 标识�
   }
 });
 
-test("英文页面上没有中文；两种语言都不提供应商的名字", () => {
+test("英文、法文页面上没有中文；哪种语言都不提供应商的名字", () => {
   const post = buildFilmPost({ language: "en-CA", lines: ["Hello there."], brandName: null, cta: null, productName: null, description: "" });
   const pages = (locale: Locale) => [
     ...FILM_FAILURE_CAUSES.flatMap((cause) => [null, ...FILM_RETRY_BLOCKS].map((retryBlocked) => problem(locale, { cause, retryBlocked }))),
@@ -241,10 +244,80 @@ test("英文页面上没有中文；两种语言都不提供应商的名字", ()
     render(locale, React.createElement(FilmCancelled, { videoId: ID, creditReturned: false, at: new Date(), contactEmail: EMAIL, locale })),
     render(locale, React.createElement(PostVideoPanel, { post, language: "en-CA", copy: getFilmPageCopy(locale).post })),
   ];
-  for (const html of pages("en-US")) assert.doesNotMatch(html, /\p{Script=Han}/u);
+  const western = LOCALES.filter((locale) => locale !== "zh-CN");
+  for (const locale of western) for (const html of pages(locale)) assert.doesNotMatch(html, /\p{Script=Han}/u);
   for (const locale of LOCALES) for (const html of pages(locale)) assert.doesNotMatch(html, /shuyu|runway|byteplus|volcengine|resend/iu);
   /// 整本文案也过一遍：组件里没画出来的那几句同样不许
-  assert.doesNotMatch(JSON.stringify(getFilmPageCopy("en-US")), /\p{Script=Han}/u);
+  for (const locale of western) assert.doesNotMatch(JSON.stringify(getFilmPageCopy(locale)), /\p{Script=Han}/u);
+});
+
+test("换成另一种官方语言再做一条：每种界面语言都写明再做哪一种、多算一条；台词重新写，不说成翻译", () => {
+  const counted = { "en-US": /uses one more of your videos this month/u, "fr-CA": /compte comme une vidéo de plus ce mois-ci/u, "zh-CN": /多用掉本月的一条额度/u };
+  const named = {
+    "en-US": { "en-CA": /English/u, "fr-CA": /French/u },
+    "fr-CA": { "en-CA": /anglaise/u, "fr-CA": /française/u },
+    "zh-CN": { "en-CA": /英语/u, "fr-CA": /法语/u },
+  };
+  for (const locale of LOCALES) {
+    const copy = getPlatformCopy(locale).library;
+    assert.match(copy.otherLanguageHint, counted[locale], locale);
+    assert.doesNotMatch(copy.otherLanguageHint, /translat|tradui|traduc|翻译/iu, locale);
+    for (const language of ["en-CA", "fr-CA"] as const) assert.match(copy.otherLanguage[language], named[locale][language]);
+  }
+  const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  /// 能再做一条的片才有（样片、别人的片没有）；两种都给还是只给一种，由片子自己的台词语言定，和界面语言无关
+  assert.match(page, /\{canMakeAnother \? \([\s\S]{0,1200}data-testid="other-language"/u);
+  assert.match(page, /otherOfficialLanguages\(item\.speech\.language\)\.map/u);
+  assert.match(page, /href=\{otherLanguageHref\(item\.id, language\)\}/u);
+});
+
+test("制作过程：系统记得下的每一种情况，三种语言都有话说，不把内部代号露出来", () => {
+  const at = new Date("2026-12-31T15:44:00.000Z");
+  const seen = new Set<string>();
+  for (const briefStatus of ["RENDERING", "QA_REJECTED"] as const) {
+    for (const storyboardStatus of ["APPROVED", "FAILED", "GENERATING", "AWAITING_APPROVAL", undefined] as const) {
+      for (const jobs of [[], ["SUCCEEDED"], ["RUNNING"], ["FAILED"], ["CANCELLED"], ["SUCCEEDED", "FAILED"]] as const) {
+        for (const finalVideoStatus of ["PENDING", "STITCHING", "READY", "FAILED", undefined] as const) {
+          for (const hasPlayableVideo of [true, false]) {
+            const steps = deriveMakingProcess({
+              orderCreatedAt: at,
+              briefCreatedAt: at,
+              briefStatus,
+              storyboardStatus,
+              storyboardCreatedAt: at,
+              videoJobs: jobs.map((status) => ({ status, submittedAt: at, finishedAt: at })),
+              finalVideoStatus,
+              hasPlayableVideo,
+            });
+            /// 每种说法只画一遍就够
+            if (steps.every((step) => seen.has(step.summary))) continue;
+            for (const step of steps) seen.add(step.summary);
+            for (const locale of LOCALES) {
+              const html = render(locale, React.createElement(MakingProcessTimeline, { steps, locale }));
+              const said = [...html.matchAll(/<p class="text-meta leading-relaxed text-muted-foreground">([^<]*)<\/p>/gu)].map((match) => match[1]!);
+              assert.equal(said.length, steps.length);
+              for (const [index, text] of said.entries()) {
+                assert.ok(text.trim(), `${locale} 没有「${steps[index]!.summary}」的说法`);
+                assert.doesNotMatch(text, /_/u);
+                if (locale !== "zh-CN") assert.doesNotMatch(text, /\p{Script=Han}/u);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.equal(seen.size, 17, `见到的说法：${[...seen].sort().join("、")}`);
+});
+
+test("进度条：百分号跟着界面语言写，读屏听到的和页面上的一样（服务端画的和浏览器里的也一样）", () => {
+  const shown = { "en-US": "42%", "fr-CA": "42\u00a0%", "zh-CN": "42%" };
+  for (const locale of LOCALES) {
+    const html = waiting(locale);
+    assert.ok(html.includes(`aria-valuetext="${shown[locale]}"`), locale);
+    assert.ok(html.replace(/aria-valuetext="[^"]*"/gu, "").includes(shown[locale]), locale);
+  }
+  assert.match(readFileSync("src/app/(platform)/app/library/page.tsx", "utf8"), /<Progress value=\{row\.progress\} locale=\{locale\}/u);
 });
 
 test("接线：成片页按状态分块、动作按 retryBlocked / 语言来；手机上就地播放，分享和下载跟在成片后面", () => {
@@ -256,9 +329,16 @@ test("接线：成片页按状态分块、动作按 retryBlocked / 语言来；�
   /// 重拍在途和重新合成一样：说明放在播放器外面，页面自己刷新，做好了自己换片
   assert.match(page, /\) : canAct && item\.redoInFlight \? \(\s*<div className="w-full max-w-sm" data-testid="refilming-notice">\s*<ProcessingRefresher \/>/u);
   assert.ok(page.indexOf('data-testid="refilming-notice"') < page.indexOf('data-testid="library-player"'));
-  /// 抖音发布包只给中文片、或者当初就是给抖音做的片
-  assert.match(page, /canPost && \(madeForDouyin \|\| item\.speech\.language === "zh-CN"\)/u);
+  /// 抖音发布包只给中文片、或者当初就是给抖音做的片。
+  /// 2027-01-01：而且只在中文界面里出现——抖音在加拿大用不上，英法界面一律给「发布这条片」（以前给抖音做的片那里什么都没有）
+  assert.match(page, /const madeForDouyin = locale === "zh-CN" && item\.targetPlatform === "douyin";/u);
+  assert.match(page, /canPost && locale === "zh-CN" && \(madeForDouyin \|\| item\.speech\.language === "zh-CN"\)/u);
   assert.match(page, /canPost && !madeForDouyin \? <PostVideoPanel/u);
+  /// 收藏过发布包的地址、换成英法界面再打开：回到这条片，不留在一页中文里
+  assert.match(
+    readFileSync("src/app/(platform)/app/library/[id]/douyin/page.tsx", "utf8"),
+    /if \([^)]*locale !== "zh-CN"[^)]*\) redirect\(/u,
+  );
 
   const srt = readFileSync("src/components/library/subtitle-download-link.tsx", "utf8");
   assert.match(srt, /href=\{getDownloadUrl\(subtitleFileUrl\)\}/u, "字幕按附件下载，手机上不会打开一整页文字");

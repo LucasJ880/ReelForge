@@ -244,7 +244,7 @@ function strings(value: unknown): string[] {
   return value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
 }
 
-test("growth-copy：每种语言结构一致、没有空的；英文和法文界面不出现中文（切换语言按钮除外）", () => {
+test("growth-copy：每种语言结构一致、没有空的；英文和法文界面不出现中文", () => {
   const paths = keyPaths(getGrowthCopy("zh-CN")).sort();
   for (const locale of LOCALES) {
     const copy = getGrowthCopy(locale);
@@ -252,9 +252,7 @@ test("growth-copy：每种语言结构一致、没有空的；英文和法文界
     for (const text of strings(copy)) assert.ok(text.trim(), locale);
     /// 这里原来还不许写「Image 2」。2026-11-17 用户定：对客户写明实际用的模型；不能写的是供应商的名字
     assert.doesNotMatch(JSON.stringify(copy), /workspace|青砚|Shuyu/i, `${locale}: no internal terms in customer copy`);
-    if (locale === "zh-CN") continue;
-    const own = JSON.stringify({ ...copy, leadPage: { ...copy.leadPage, switchLocale: "" } });
-    assert.doesNotMatch(own, /[㐀-鿿]/, locale);
+    if (locale !== "zh-CN") assert.doesNotMatch(JSON.stringify(copy), /[㐀-鿿]/, locale);
   }
 });
 

@@ -6,6 +6,8 @@ import { BadgeCheck, Download, Loader2, Stamp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getCustomerDownloadUrl } from "@/components/library/video-download-link";
+import type { Locale } from "@/i18n/config";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 
 /**
  * 成品库「品牌封装」入口：对一条干净成片叠加 logo 角标 + 品牌尾卡。
@@ -18,6 +20,7 @@ export function BrandPackageButton({
   brandPackageId,
   brandedVideoUrl,
   aspectRatio,
+  locale,
   copy,
 }: {
   videoJobId: string | null;
@@ -25,6 +28,7 @@ export function BrandPackageButton({
   brandPackageId: string | null;
   brandedVideoUrl: string | null;
   aspectRatio: string | null;
+  locale: Locale;
   copy: {
     package: string;
     packaging: string;
@@ -73,12 +77,12 @@ export function BrandPackageButton({
         }),
       });
       if (!response.ok) {
-        setError(copy.failed);
+        setError(customerErrorText(await response.json().catch(() => null), locale, copy.failed));
         return;
       }
       startTransition(() => router.refresh());
-    } catch {
-      setError(copy.failed);
+    } catch (cause) {
+      setError(customerExceptionText(cause, locale, copy.failed));
     } finally {
       setBusy(false);
     }

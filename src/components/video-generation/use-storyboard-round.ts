@@ -6,7 +6,7 @@ import {
   type StoryboardFrameRegenerateOptions,
   type StoryboardRunView,
 } from "@/components/video-generation/storyboard-workflow-panel";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { noticeFromError } from "@/lib/create/create-notice";
 import { roundUnderWay, type NextStepInput } from "@/lib/create/next-step";
 import { readRound, redrawFrame, saveSpokenLine } from "@/lib/create/round-request";
@@ -14,9 +14,10 @@ import { spokenLineProblem, type SpokenLineEdit } from "@/lib/create/spoken-line
 
 const POLL_MS = 2_500;
 
-const LINE_NOT_SAVED: Localized<string> = {
+const LINE_NOT_SAVED: Record<Locale, string> = {
   "zh-CN": "这句没存上，再点一次「保存」。",
-  "en-US": "This line wasn't saved. Tap Save again.",
+  "en-US": "This line wasn't saved. Choose “Save” again.",
+  "fr-CA": "Cette réplique n'a pas été enregistrée. Choisissez «\u00a0Enregistrer\u00a0» de nouveau.",
 };
 
 /** 页面上这一轮故事板：画面画到哪了、挑了哪张、正在改哪句台词。 */
@@ -74,7 +75,7 @@ export function useStoryboardRound({
       setLineEdit(null);
       return saved;
     } catch (error) {
-      setLineError(noticeFromError(error, locale, pickLocale(LINE_NOT_SAVED, locale)).text);
+      setLineError(noticeFromError(error, locale, LINE_NOT_SAVED[locale]).text);
       return null;
     } finally {
       setSavingLine(false);

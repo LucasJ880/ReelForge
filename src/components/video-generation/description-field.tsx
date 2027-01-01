@@ -3,8 +3,8 @@
 import { Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FIELD_CLASS, FieldNote } from "@/components/video-generation/create-fields";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
-import { interpolate } from "@/i18n/translate";
+import type { Locale } from "@/i18n/config";
+import { formatNumber } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 import { DIRECTOR_DESCRIPTION_MAX } from "@/lib/video-generation/director-line-policy";
 
@@ -18,19 +18,17 @@ interface DescriptionCopy {
   placeholder: string;
   hint: string;
   missing: string;
-  count: string;
   write: string;
   polish: string;
   writing: string;
 }
 
-const COPY: Localized<DescriptionCopy> = {
+const COPY: Record<Locale, DescriptionCopy> = {
   "zh-CN": {
     label: "描述你想拍的视频",
     placeholder: "例：婴儿纱布口水巾，三条一包。宝宝吃辅食总漏一身，戴上它，米糊落在口水巾上，衣服干干净净。",
     hint: "写几句就行：这是什么、谁在用、好在哪。也可以让 AI 看着商品图替你写。",
     missing: "再多写几个字：这是什么、谁在用。",
-    count: "{count} / {max}",
     write: "帮我写",
     polish: "帮我润色",
     writing: "正在写…",
@@ -40,10 +38,18 @@ const COPY: Localized<DescriptionCopy> = {
     placeholder: "Example: Muslin baby bibs, three in a pack. Feeding time always ends up on the shirt; with the bib on, the puree lands on the bib and the shirt stays clean.",
     hint: "A few words are enough: what it is, who uses it, and why they like it. Or let the AI write it from your photos.",
     missing: "Tell us a bit more: a few words about your product and who uses it.",
-    count: "{count} / {max}",
     write: "Write it for me",
     polish: "Polish my words",
     writing: "Writing…",
+  },
+  "fr-CA": {
+    label: "Décrivez votre vidéo",
+    placeholder: "Exemple\u00a0: Bavoirs en mousseline pour bébé, paquet de trois. Au repas, tout finit sur le chandail; avec le bavoir, la purée tombe dessus et le chandail reste propre.",
+    hint: "Quelques mots suffisent\u00a0: ce que c'est, qui s'en sert et pourquoi on l'aime. Ou laissez l'IA l'écrire à partir de vos photos.",
+    missing: "Dites-en un peu plus\u00a0: quelques mots sur votre produit et sur les gens qui s'en servent.",
+    write: "L'écrire pour moi",
+    polish: "Améliorer mon texte",
+    writing: "Rédaction…",
   },
 };
 
@@ -67,7 +73,7 @@ export function DescriptionField({
   onChange: (value: string) => void;
   onDraft: () => void;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const noteId = `${DESCRIPTION_ID}-note`;
   return (
     <div className="space-y-1.5">
@@ -102,7 +108,7 @@ export function DescriptionField({
       />
       {value.length >= COUNT_FROM ? (
         <p className="font-mono text-data tabular-nums text-tertiary">
-          {interpolate(copy.count, { count: value.length, max: DIRECTOR_DESCRIPTION_MAX })}
+          {formatNumber(locale, value.length)} / {formatNumber(locale, DIRECTOR_DESCRIPTION_MAX)}
         </p>
       ) : null}
       {missing ? (

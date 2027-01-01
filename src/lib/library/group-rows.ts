@@ -92,7 +92,7 @@ export function firstSpokenLine(postProduction: unknown): string | null {
 const QUOTES: Record<SpokenLanguage, readonly [string, string]> = {
   "zh-CN": ["「", "」"],
   "en-CA": ["“", "”"],
-  "fr-CA": ["« ", " »"],
+  "fr-CA": ["«\u00a0", "\u00a0»"],
 };
 
 /** 给片里说的那句话加引号：用那句话自己的语言的引号，和界面语言无关。 */

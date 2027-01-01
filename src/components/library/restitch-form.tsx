@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Captions, Loader2, Music2, Stamp } from "lucide-react";
+import { LogoThumb } from "@/components/brand/logo-thumb";
 import { Button } from "@/components/ui/button";
 import {
   CAPTION_STYLE_OPTIONS,
   captionStyleSelectValue,
 } from "@/components/video-generation/audio-caption-controls";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
-import { TEXT_COLUMN } from "@/i18n/text-column";
+import type { Locale } from "@/i18n/config";
+import { formatNumber } from "@/i18n/format";
 import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
 import { signoffTextProblem } from "@/lib/video-generation/brand-signoff";
@@ -58,7 +59,7 @@ const DEFAULT_BGM_VOLUME = 0.2;
 const SELECT_CLASS =
   "mt-2 h-(--control-height) w-full rounded-(--radius-md) x-well border-input px-3 text-body text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50";
 
-const LABELS: Localized<{
+const LABELS: Record<Locale, {
   captions: string;
   style: string;
   position: string;
@@ -84,6 +85,15 @@ const LABELS: Localized<{
     nativeMusic: "This video's music was made together with the footage, so there is no track to pick here.",
     music: "Background music",
     volume: "Music volume",
+  },
+  "fr-CA": {
+    captions: "Sous-titres",
+    style: "Style",
+    position: "Position",
+    positions: { bottom: "En bas", center: "Au centre", top: "En haut" },
+    nativeMusic: "La musique de cette vidéo a été créée en même temps que les images; il n'y a donc pas de piste à choisir ici.",
+    music: "Musique de fond",
+    volume: "Volume de la musique",
   },
 };
 
@@ -115,7 +125,7 @@ export function RestitchForm({
   };
 }) {
   const router = useRouter();
-  const labels = pickLocale(LABELS, locale);
+  const labels = LABELS[locale];
   const [pending, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "ok" | "fault"; text: string } | null>(null);
@@ -235,7 +245,7 @@ export function RestitchForm({
           >
             {CAPTION_STYLE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option[TEXT_COLUMN[locale]]}
+                {option.name[locale]}
               </option>
             ))}
           </select>
@@ -271,7 +281,7 @@ export function RestitchForm({
             id="restitch-bgm-track"
             value={bgmTrackId}
             disabled={submitting}
-            english={TEXT_COLUMN[locale] === "en"}
+            locale={locale}
             selectClassName={SELECT_CLASS}
             onChange={(next) => {
               setBgmTrackId(next);
@@ -283,7 +293,7 @@ export function RestitchForm({
         <label className="block text-meta font-medium text-muted-foreground">
           <span className="flex justify-between">
             <span>{labels.volume}</span>
-            <span className="font-mono tabular-nums">{Math.round(bgmVolume * 100)}%</span>
+            <span className="font-mono tabular-nums">{formatNumber(locale, bgmVolume, { style: "percent" })}</span>
           </span>
           <input
             type="range"
@@ -353,8 +363,7 @@ export function RestitchForm({
               <label className="flex cursor-pointer items-start justify-between gap-4 text-meta text-muted-foreground" data-testid="restitch-signoff-logo">
                 <span className="flex min-w-0 items-center gap-3">
                   {/* 预览用的就是合成时会取的那张：商家自己默认品牌包的 Logo */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={signoffSuggestion?.logoUrl ?? ""} alt="" className="h-8 w-auto max-w-24 shrink-0 rounded-(--radius-sm) bg-(--brand-tile) object-contain p-1" />
+                  <LogoThumb url={signoffSuggestion?.logoUrl ?? ""} />
                   <span className="min-w-0">
                     <span className="block text-body text-foreground">
                       {signoffCopy.logoToggle.replace("{name}", signoffSuggestion?.packageName ?? "")}

@@ -1,12 +1,11 @@
-import { pickLocale } from "@/i18n/config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getServerLocale } from "@/i18n/server";
-import { GUIDE_PAGE_COPY, guideArticles, type GuideArticle } from "@/lib/guide/guide-articles";
+import { GUIDE_PAGE_COPY, guideArticles, type GuideArticle, type GuidePageCopy } from "@/lib/guide/guide-articles";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const copy = pickLocale(GUIDE_PAGE_COPY, await getServerLocale());
+  const copy = GUIDE_PAGE_COPY[await getServerLocale()];
   return { title: `${copy.title} · Aivora`, description: copy.subtitle };
 }
 
@@ -16,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function GuidePage() {
   const locale = await getServerLocale();
-  const copy = pickLocale(GUIDE_PAGE_COPY, locale);
+  const copy = GUIDE_PAGE_COPY[locale];
   const [featured, ...rest] = guideArticles(locale);
 
   return (
@@ -62,7 +61,7 @@ export default async function GuidePage() {
                 <img src={article.cover} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
                 <div className="flex min-w-0 flex-1 flex-col gap-3 p-5">
                   <h3 className="text-subhead font-semibold leading-snug">{article.title}</h3>
-                  <p className="line-clamp-2 text-meta leading-relaxed text-muted-foreground">{article.summary}</p>
+                  <p className="text-meta leading-relaxed text-muted-foreground">{article.summary}</p>
                   <ArticleMeta article={article} copy={copy} />
                 </div>
               </Link>
@@ -74,7 +73,7 @@ export default async function GuidePage() {
   );
 }
 
-function ArticleMeta({ article, copy }: { article: GuideArticle; copy: (typeof GUIDE_PAGE_COPY)["zh-CN"] }) {
+function ArticleMeta({ article, copy }: { article: GuideArticle; copy: GuidePageCopy }) {
   return (
     <div className="mt-auto space-y-2">
       <p className="text-meta tabular-nums text-tertiary">{copy.minutes.replace("{n}", String(article.minutes))}</p>

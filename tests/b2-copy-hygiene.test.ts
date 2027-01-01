@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { getAuthCopy } from "../src/i18n/auth-copy";
+import { LOCALES, type Locale } from "../src/i18n/config";
+import { getDictionary } from "../src/i18n/dictionaries";
+import { getFilmPageCopy } from "../src/i18n/film-page-copy";
+import { getGrowthCopy } from "../src/i18n/growth-copy";
+import { getOnboardingCopy } from "../src/i18n/onboarding-copy";
+import { getPasswordResetCopy } from "../src/i18n/password-reset-copy";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
-import { getGrowthCopy } from "../src/i18n/growth-copy";
-import { getPasswordResetCopy } from "../src/i18n/password-reset-copy";
-import { zhCN } from "../src/i18n/dictionaries/zh-CN";
-import { enUS } from "../src/i18n/dictionaries/en-US";
-import type { Locale } from "../src/i18n/config";
+import { CAPABILITY_COPY, FEATURES } from "../src/lib/capabilities/registry";
+import { READINGS } from "../src/lib/exchange/readings-registry";
+import { STATE_VOCAB } from "../src/lib/exchange/state-vocab";
 
 /**
- * 1025 · B2.5 文案门禁：客户看得见的文案不许出现内部术语，英文界面不许出现中文。
+ * 1025 · B2.5 文案门禁：客户看得见的文案不许出现内部术语，英文、法文界面不许出现中文。
  *
  * 禁词来自 UI 审计 P1-12：英文混排的 workspace / 套餐 id、旧 TTS、
  * （2026-11-17 用户定：客户文案写明实际用的模型——出片 Seedance、出图 GPT Image 2，所以 Image 2 不再是禁词；
@@ -29,7 +34,7 @@ function strings(value: unknown, path: string, out: Entry[] = []): Entry[] {
   return out;
 }
 
-/** 两种语言都禁。 */
+/** 每种语言都禁。 */
 const BANNED_ANY: RegExp[] = [
   /Shuyu|合作方|视频通道|our partner/i,
   /NEGATIVE PROMPT/i,
@@ -47,21 +52,27 @@ const CJK = /[㐀-鿿！-｠　-〿]/;
 function customerCopy(locale: Locale): Record<string, unknown> {
   return {
     platform: getPlatformCopy(locale),
+    film: getFilmPageCopy(locale),
+    readings: Object.values(READINGS).map((reading) => [reading.name[locale], reading.formula[locale]]),
+    states: Object.values(STATE_VOCAB).flatMap((states) => Object.values(states).map((state) => state[locale])),
     public: getPublicPageCopy(locale),
     growth: getGrowthCopy(locale),
+    auth: getAuthCopy(locale),
     passwordReset: getPasswordResetCopy(locale),
-    dictionary: locale === "zh-CN" ? zhCN : enUS,
+    onboarding: getOnboardingCopy(locale),
+    dictionary: getDictionary(locale),
+    capabilities: [...Object.values(CAPABILITY_COPY), ...Object.values(FEATURES)].map((entry) =>
+      "messages" in entry
+        ? [entry.label[locale], ...Object.values(entry.messages).map((message) => message[locale])]
+        : entry.label[locale],
+    ),
   };
 }
 
-/** 平台运营面（内部线路选择器）只对运营可见，不在客户门禁里。 */
-const OPERATOR_ONLY = /^\.platform\.create\.videoRoutes\./;
-
-test("客户可见文案过禁词表（中英两套）", () => {
+test("客户可见文案过禁词表（每种语言一套）", () => {
   const offenders: string[] = [];
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     for (const { path, value } of strings(customerCopy(locale), "")) {
-      if (OPERATOR_ONLY.test(path)) continue;
       /// 隐私政策必须如实写出谁会收到数据（接口服务商的名字在这一段出现是披露，不是把供应商当卖点）
       if (/\.public\.privacy\.processors\./.test(path)) continue;
       const rules = locale === "zh-CN" ? [...BANNED_ANY, ...BANNED_ZH] : BANNED_ANY;
@@ -73,11 +84,12 @@ test("客户可见文案过禁词表（中英两套）", () => {
   assert.deepEqual(offenders, []);
 });
 
-test("英文界面的文案里没有中文（语言切换器上的「中文」是目标语言的自称，除外）", () => {
-  const ALLOWED = new Set([".growth.leadPage.switchLocale"]);
-  const offenders = strings(customerCopy("en-US"), "")
-    .filter(({ path, value }) => !ALLOWED.has(path) && CJK.test(value))
-    .map(({ path, value }) => `${path}: ${value.slice(0, 40)}`);
+test("英文、法文界面的文案里没有中文", () => {
+  const offenders = LOCALES.filter((locale) => locale !== "zh-CN").flatMap((locale) =>
+    strings(customerCopy(locale), "")
+      .filter(({ value }) => CJK.test(value))
+      .map(({ path, value }) => `${locale}${path}: ${value.slice(0, 40)}`),
+  );
   assert.deepEqual(offenders, []);
 });
 

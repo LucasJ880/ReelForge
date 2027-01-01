@@ -8,8 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FIELD_CLASS, FieldNote } from "@/components/video-generation/create-fields";
 import { bringIntoView, reveal } from "@/components/video-generation/reveal";
 import { ScriptCard } from "@/components/video-generation/script-card";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
-import { TEXT_COLUMN } from "@/i18n/text-column";
+import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import { customerErrorText } from "@/lib/api/customer-error-text";
 import { frameCanRedraw, frameChecking } from "@/lib/create/next-step";
@@ -144,7 +143,7 @@ interface PanelCopy {
   readySome: string;
 }
 
-const COPY: Localized<PanelCopy> = {
+const COPY: Record<Locale, PanelCopy> = {
   "zh-CN": {
     pickTitle: "挑一张开场画面",
     checkTitle: "确认开场画面和镜头脚本",
@@ -199,11 +198,11 @@ const COPY: Localized<PanelCopy> = {
     pickHint: "Pick the frame where your product looks right. Your video starts on it and follows the shots below in one go. Check the spoken lines too; you can change them.",
     checkHint: "Your video starts on this frame and follows the listed shots in one go. Check the product in the frame and the spoken lines first.",
     boardHint: "{ready} of {total} frames are ready. Check every frame before you make the video.",
-    failedHint: "The opening frames didn't come out. Your script is safe: redraw one frame to go on. Nothing was used.",
+    failedHint: "The opening frames didn't come out. Your script is safe: redraw one frame to go on. This doesn't count toward your monthly videos.",
     checkingHint: "We're still checking on the opening frames. Nothing to do; this page updates by itself.",
-    stuckHint: "The opening frames didn't come out and can't be redrawn. Please start a new script. Your photos and description stay, and nothing was used.",
+    stuckHint: "The opening frames didn't come out and can't be redrawn. Please start a new script. Your photos and description stay, and this doesn't count toward your monthly videos.",
     lockedHint: "Your video starts on this frame and follows the listed shots in one go.",
-    slow: "This is slower than usual: {n} minutes so far, because many pictures are being drawn right now. You can keep waiting, even with this page closed. Or discard this script and come back later. That doesn't use a video.",
+    slow: "This is slower than usual: {n} minutes so far, because many pictures are being drawn right now. You can keep waiting, even with this page closed. Or discard this script and come back later. It doesn't count toward your monthly videos.",
     candidate: "Opening frame, option {n}",
     frame: "Frame {n}",
     pick: "Use this one",
@@ -215,17 +214,58 @@ const COPY: Localized<PanelCopy> = {
     redraw: "Redraw",
     redrawTitle: "What should change? (optional)",
     redrawPlaceholder: "e.g. closer, so the zipper shows",
-    redrawHint: "Redrawing doesn't use a video. The new frame replaces this one.",
+    redrawHint: "Redrawing doesn't count toward your monthly videos. The new frame replaces this one.",
     redrawCancel: "Keep this frame",
     references: "Reference photos",
-    referencesHint: "Up to {max}. Choose none to use all your product photos",
-    viewPrompt: "View prompt",
+    referencesHint: "up to {max}; choose none to use all your product photos",
+    viewPrompt: "See the text sent to the AI",
     promptHint: "The exact text used to draw the picture, for reference only. No need to edit it.",
     setAside: "Start another video",
     discard: "Discard this script",
     readyOne: "Your opening frame is ready.",
     readyAll: "Your {total} opening frames are ready. Pick one.",
     readySome: "Opening frame {ready} of {total} is ready.",
+  },
+  "fr-CA": {
+    pickTitle: "Choisissez votre image d'ouverture",
+    checkTitle: "Vérifiez l'image d'ouverture et le scénario",
+    lockedTitle: "Votre image d'ouverture est choisie",
+    boardTitle: "Vérifiez votre scénario et vos images",
+    approved: "Scénario approuvé",
+    drawingTwo: "Votre scénario est prêt. Nous créons deux images d'ouverture; vous choisirez celle que vous préférez. Ça prend habituellement une minute ou deux. Vous pouvez quitter cette page\u00a0: «\u00a0Créer\u00a0» vous ramènera à ce scénario.",
+    drawingOne: "Votre scénario est prêt. Nous créons l'image d'ouverture. Ça prend habituellement une minute ou deux. Vous pouvez quitter cette page\u00a0: «\u00a0Créer\u00a0» vous ramènera à ce scénario.",
+    drawingBoard: "Images prêtes\u00a0: {ready} sur {total}. Elles sont créées en même temps, habituellement en deux ou trois minutes. Vous pouvez quitter cette page\u00a0: «\u00a0Créer\u00a0» vous ramènera à ce scénario.",
+    oneReady: "Une image d'ouverture est prête et l'autre est encore en cours de création. Utilisez celle-ci dès maintenant, ou attendez pour choisir entre les deux.",
+    pickHint: "Choisissez l'image où votre produit est le mieux rendu. La vidéo commence sur cette image, puis enchaîne les plans ci-dessous. Lisez aussi les répliques; vous pouvez les modifier.",
+    checkHint: "La vidéo commence sur cette image, puis enchaîne les plans de la liste. Vérifiez que le produit est bien rendu, puis lisez les répliques.",
+    boardHint: "Images prêtes\u00a0: {ready} sur {total}. Vérifiez chaque image avant de créer la vidéo.",
+    failedHint: "Les images d'ouverture n'ont pas pu être créées. Votre scénario est gardé\u00a0: refaites une image pour continuer. Ça ne compte pas dans vos vidéos du mois.",
+    checkingHint: "Nous vérifions encore où en sont les images d'ouverture. Vous n'avez rien à faire; la page se met à jour toute seule.",
+    stuckHint: "Les images d'ouverture n'ont pas pu être créées, et elles ne peuvent pas être refaites. Commencez un nouveau scénario. Vos photos et votre description restent, et ça ne compte pas dans vos vidéos du mois.",
+    lockedHint: "La vidéo commence sur cette image, puis enchaîne les plans de la liste.",
+    slow: "C'est plus long que d'habitude\u00a0: déjà {n}\u00a0minutes, parce que beaucoup d'images sont en cours de création. Vous pouvez continuer d'attendre, même en fermant cette page, ou abandonner ce scénario et revenir plus tard. Ça ne compte pas dans vos vidéos du mois.",
+    candidate: "Image d'ouverture, option {n}",
+    frame: "Image {n}",
+    pick: "Utiliser celle-ci",
+    picked: "Image choisie",
+    queued: "En attente, ça commence bientôt",
+    drawing: "Création de l'image en cours",
+    failed: "Cette image n'a pas pu être créée. Vous pouvez la refaire.",
+    preparing: "Préparation de l'image",
+    redraw: "Refaire",
+    redrawTitle: "Que faut-il changer? (facultatif)",
+    redrawPlaceholder: "p. ex. plus près, pour qu'on voie la fermeture éclair",
+    redrawHint: "Refaire une image ne compte pas dans vos vidéos du mois. La nouvelle image remplacera celle-ci.",
+    redrawCancel: "Garder cette image",
+    references: "Photos de référence",
+    referencesHint: "{max} au maximum; si vous n'en choisissez aucune, toutes vos photos du produit servent",
+    viewPrompt: "Voir le texte envoyé à l'IA",
+    promptHint: "C'est le texte exact qui a servi à créer l'image. Il est là à titre indicatif; pas besoin de le modifier.",
+    setAside: "Commencer une autre vidéo",
+    discard: "Abandonner ce scénario",
+    readyOne: "Votre image d'ouverture est prête.",
+    readyAll: "Vos {total}\u00a0images d'ouverture sont prêtes. Choisissez-en une.",
+    readySome: "Images d'ouverture prêtes\u00a0: {ready} sur {total}.",
   },
 };
 
@@ -243,7 +283,7 @@ function notDrawnHint(run: StoryboardRunView, copy: PanelCopy): string {
 
 /** 给读屏的一句进展：画好一张说一次，没画成也说一声。还在画 → 空。 */
 export function openingFramesAnnouncement(run: StoryboardRunView, locale: Locale): string {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const total = expectedFrames(run);
   const ready = run.frames.filter(isDone).length;
   if (run.status === "APPROVED") return "";
@@ -288,7 +328,7 @@ export function StoryboardWorkflowPanel({
   onDiscard: () => void;
   onSetAside: () => void;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   /// 正在填「重画要求」的是第几帧；同一时间只开一张表，手机上占整行宽
   const [redrawing, setRedrawing] = useState<number | null>(null);
   const director = run.director ?? null;
@@ -307,6 +347,7 @@ export function StoryboardWorkflowPanel({
   const redrawFrame = redrawing === null ? undefined : frameAt(redrawing);
   const canRedraw = (frame: StoryboardFrameView | undefined): frame is StoryboardFrameView =>
     !approved && !locked && busyFrameId === null && (isDone(frame) || frame?.status === "FAILED") && frame?.canRegenerate !== false;
+  const redrawOpen = redrawing !== null && canRedraw(redrawFrame);
 
   return (
     <section className="scroll-mt-24 space-y-4" aria-labelledby="storyboard-heading" data-testid="storyboard-workflow-panel">
@@ -336,10 +377,10 @@ export function StoryboardWorkflowPanel({
         ) : null}
         {/* 有一步 AI 没用上、退回了兜底：如实说一句；锁定后不再提醒 */}
         {!approved && run.degradedStages?.includes("director_script") ? (
-          <PanelNotice data-testid="storyboard-director-degraded-notice">{planningDegradationNotice("director_script", TEXT_COLUMN[locale])}</PanelNotice>
+          <PanelNotice data-testid="storyboard-director-degraded-notice">{planningDegradationNotice("director_script", locale)}</PanelNotice>
         ) : null}
         {!approved && run.degradedStages?.includes("shot_cards") ? (
-          <PanelNotice data-testid="storyboard-degraded-notice">{planningDegradationNotice("shot_cards", TEXT_COLUMN[locale])}</PanelNotice>
+          <PanelNotice data-testid="storyboard-degraded-notice">{planningDegradationNotice("shot_cards", locale)}</PanelNotice>
         ) : null}
       </header>
 
@@ -367,7 +408,7 @@ export function StoryboardWorkflowPanel({
               key={frame?.id ?? ordinal}
               frame={frame}
               label={interpolate(total > 1 && director ? copy.candidate : copy.frame, { n: ordinal + 1 })}
-              caption={director ? null : frame?.beat ? storyboardBeatLabel(frame.beat, TEXT_COLUMN[locale] === "en") : copy.preparing}
+              caption={director ? null : frame?.beat ? storyboardBeatLabel(frame.beat, locale) : copy.preparing}
               aspectRatio={run.aspectRatio}
               locale={locale}
               generating={run.status === "GENERATING"}
@@ -384,7 +425,7 @@ export function StoryboardWorkflowPanel({
             />
           );
         })}
-        {redrawing !== null && canRedraw(redrawFrame) ? (
+        {redrawOpen ? (
           <RedrawForm
             key={redrawFrame.id}
             copy={copy}
@@ -404,7 +445,8 @@ export function StoryboardWorkflowPanel({
           />
         ) : null}
         {director ? (
-          <div className={cn("min-w-0", total > 1 && "col-span-2 md:col-span-1")}>
+          /// 重画的表占一整行，脚本就排到它下面：那一行只有它，也占整行，不缩进第一张画面的窄列里
+          <div className={cn("min-w-0", total > 1 && "col-span-2 md:col-span-1", redrawOpen && "md:col-span-full")}>
             <ScriptCard
               script={director}
               locale={locale}
@@ -492,7 +534,7 @@ function FrameCard({
   locked: boolean;
   redraw: { id: string; disabled: boolean; open: boolean; onRedraw: () => void } | null;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const done = isDone(frame) && !regenerating;
   const failed = frame?.status === "FAILED" && !regenerating;
   const pending = !done && !failed;

@@ -3,8 +3,9 @@
 import { useId } from "react";
 import { Captions } from "lucide-react";
 import { FIELD_CLASS, FieldNote, SelectField, SPEECH_FIT_TONE, ToggleField } from "@/components/video-generation/create-fields";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
-import { TEXT_COLUMN } from "@/i18n/text-column";
+import type { Locale } from "@/i18n/config";
+import { plural, type PluralForms } from "@/i18n/format";
+import { interpolate } from "@/i18n/translate";
 import type { CreateOptions } from "@/lib/create/create-draft";
 import { cn } from "@/lib/utils";
 import {
@@ -27,20 +28,25 @@ import type { CaptionPosition, CaptionStyle } from "@/types/video-generation";
  * 有逐词时间戳（P04-B，由 wordTimestampsAvailable 打开）：渲染层真的会逐词染金
  * （karaoke 用 \kf 填充、word_by_word 每词一条 Dialogue），三档全列、不再折叠。
  */
-export const CAPTION_STYLE_OPTIONS = [
-  { value: "word_by_word", zh: "醒目描边", en: "Bold outline" },
-  { value: "plain", zh: "简洁字幕", en: "Clean" },
-] as const satisfies readonly { value: CaptionStyle; zh: string; en: string }[];
+export interface CaptionStyleOption {
+  value: CaptionStyle;
+  name: Record<Locale, string>;
+}
 
-export const TIMED_CAPTION_STYLE_OPTIONS = [
-  { value: "karaoke", zh: "跟读高亮", en: "Karaoke highlight" },
-  { value: "word_by_word", zh: "逐词强调", en: "Word by word" },
-  { value: "plain", zh: "简洁字幕", en: "Clean" },
-] as const satisfies readonly { value: CaptionStyle; zh: string; en: string }[];
+const CLEAN: CaptionStyleOption = { value: "plain", name: { "en-US": "Clean", "fr-CA": "Sobre", "zh-CN": "简洁字幕" } };
 
-export function captionStyleOptions(
-  wordTimestampsAvailable: boolean,
-): readonly { value: CaptionStyle; zh: string; en: string }[] {
+export const CAPTION_STYLE_OPTIONS: readonly CaptionStyleOption[] = [
+  { value: "word_by_word", name: { "en-US": "Bold outline", "fr-CA": "Contour épais", "zh-CN": "醒目描边" } },
+  CLEAN,
+];
+
+export const TIMED_CAPTION_STYLE_OPTIONS: readonly CaptionStyleOption[] = [
+  { value: "karaoke", name: { "en-US": "Karaoke highlight", "fr-CA": "Surlignage karaoké", "zh-CN": "跟读高亮" } },
+  { value: "word_by_word", name: { "en-US": "Word by word", "fr-CA": "Mot à mot", "zh-CN": "逐词强调" } },
+  CLEAN,
+];
+
+export function captionStyleOptions(wordTimestampsAvailable: boolean): readonly CaptionStyleOption[] {
   return wordTimestampsAvailable ? TIMED_CAPTION_STYLE_OPTIONS : CAPTION_STYLE_OPTIONS;
 }
 
@@ -55,7 +61,8 @@ export function captionStyleSelectValue(
 interface ControlsCopy {
   script: string;
   scriptPlaceholder: string;
-  units: Record<"word" | "character", string>;
+  /** 「42 个词」：字数和上限都用它 */
+  length: Record<"word" | "character", PluralForms>;
   fits: Record<"ok" | "tight" | "too_long", string>;
   captions: string;
   show: string;
@@ -68,34 +75,15 @@ interface ControlsCopy {
   srt: string;
 }
 
-const COPY: Localized<ControlsCopy> = {
-  "zh-CN": {
-    script: "想让 AI 照着念的口播稿（可不填）",
-    scriptPlaceholder: "不填的话，AI 会按你的描述给每个镜头写一句台词。",
-    units: { word: "词", character: "字" },
-    fits: {
-      ok: "{count} {unit}，{sec} 秒说得完。",
-      tight: "{count} {unit}，{sec} 秒有点赶，语速会偏快。",
-      too_long: "{count} {unit}，{sec} 秒说不完，请删到 {limit} {unit}以内。",
-    },
-    captions: "字幕设置",
-    show: "展开",
-    hide: "收起",
-    burn: "把字幕烧进成片",
-    burnHint: "每句台词跟着它所在的镜头出现。",
-    style: "字幕样式",
-    position: "字幕位置",
-    positions: { bottom: "底部", center: "居中", top: "顶部" },
-    srt: "同时提供可下载的 SRT 文件",
-  },
+const COPY: Record<Locale, ControlsCopy> = {
   "en-US": {
     script: "Your own voiceover script (optional)",
     scriptPlaceholder: "Leave it empty and the AI writes one line per shot from your description.",
-    units: { word: "words", character: "characters" },
+    length: { word: { one: "{n} word", other: "{n} words" }, character: { one: "{n} character", other: "{n} characters" } },
     fits: {
-      ok: "{count} {unit}. That fits in {sec} seconds.",
-      tight: "{count} {unit}. A little long for {sec} seconds, so it will sound rushed.",
-      too_long: "{count} {unit}. Too long for {sec} seconds. Keep it under {limit} {unit}.",
+      ok: "{length}. That fits in {sec} seconds.",
+      tight: "{length}. A little long for {sec} seconds, so it will sound rushed.",
+      too_long: "{length}. Too long for {sec} seconds. Keep it under {limit}.",
     },
     captions: "Caption settings",
     show: "Show",
@@ -106,6 +94,44 @@ const COPY: Localized<ControlsCopy> = {
     position: "Position",
     positions: { bottom: "Bottom", center: "Centre", top: "Top" },
     srt: "Include a caption file to download (SRT)",
+  },
+  "fr-CA": {
+    script: "Votre propre texte de narration (facultatif)",
+    scriptPlaceholder: "Laissez vide et l'IA écrira une réplique par plan à partir de votre description.",
+    length: { word: { one: "{n}\u00a0mot", other: "{n}\u00a0mots" }, character: { one: "{n}\u00a0caractère", other: "{n}\u00a0caractères" } },
+    fits: {
+      ok: "{length}. Bonne longueur pour {sec}\u00a0secondes.",
+      tight: "{length}. Un peu long pour {sec}\u00a0secondes; la narration semblera précipitée.",
+      too_long: "{length}. Trop long pour {sec}\u00a0secondes. Visez moins de {limit}.",
+    },
+    captions: "Réglages des sous-titres",
+    show: "Afficher",
+    hide: "Masquer",
+    burn: "Afficher les sous-titres dans la vidéo",
+    burnHint: "Chaque réplique apparaît pendant son plan.",
+    style: "Style",
+    position: "Position",
+    positions: { bottom: "En bas", center: "Au centre", top: "En haut" },
+    srt: "Ajouter un fichier de sous-titres à télécharger (SRT)",
+  },
+  "zh-CN": {
+    script: "想让 AI 照着念的口播稿（可不填）",
+    scriptPlaceholder: "不填的话，AI 会按你的描述给每个镜头写一句台词。",
+    length: { word: { other: "{n} 词" }, character: { other: "{n} 字" } },
+    fits: {
+      ok: "{length}，{sec} 秒说得完。",
+      tight: "{length}，{sec} 秒有点赶，语速会偏快。",
+      too_long: "{length}，{sec} 秒说不完，请删到 {limit}以内。",
+    },
+    captions: "字幕设置",
+    show: "展开",
+    hide: "收起",
+    burn: "把字幕烧进成片",
+    burnHint: "每句台词跟着它所在的镜头出现。",
+    style: "字幕样式",
+    position: "字幕位置",
+    positions: { bottom: "底部", center: "居中", top: "顶部" },
+    srt: "同时提供可下载的 SRT 文件",
   },
 };
 
@@ -135,11 +161,11 @@ export function AudioCaptionControls({
    */
   wordTimestampsAvailable?: boolean;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <div data-testid="audio-caption-controls" className="space-y-4">
       {scriptWritten ? null : (
-        <ScriptField value={value} spokenLanguage={spokenLanguage} copy={copy} disabled={disabled} onChange={onChange} />
+        <ScriptField value={value} spokenLanguage={spokenLanguage} locale={locale} disabled={disabled} onChange={onChange} />
       )}
       <details className="group border-t border-border pt-3 first:border-t-0 first:pt-0">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-(--radius-sm) text-body font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9 [&::-webkit-details-marker]:hidden">
@@ -165,7 +191,7 @@ export function AudioCaptionControls({
               disabled={disabled || !value.captionsEnabled}
               options={captionStyleOptions(wordTimestampsAvailable).map((option) => ({
                 value: option.value,
-                label: option[TEXT_COLUMN[locale]],
+                label: option.name[locale],
               }))}
               onChange={(captionStyle) => onChange({ captionStyle: captionStyle as CaptionStyle })}
             />
@@ -196,25 +222,27 @@ export function AudioCaptionControls({
 function ScriptField({
   value,
   spokenLanguage,
-  copy,
+  locale,
   disabled,
   onChange,
 }: {
   value: CreateOptions;
   spokenLanguage: SpokenLanguage;
-  copy: ControlsCopy;
+  locale: Locale;
   disabled: boolean;
   onChange: (patch: Partial<CreateOptions>) => void;
 }) {
+  const copy = COPY[locale];
   const id = useId();
   const hintId = `${id}-length`;
   const script = value.voiceoverScript;
   const fit = spokenLineFit(script, spokenLanguage, value.durationSec);
-  const hint = copy.fits[fit]
-    .replaceAll("{unit}", copy.units[SPOKEN_LANGUAGE_PROFILES[spokenLanguage].unit])
-    .replace("{count}", String(spokenLength(script, spokenLanguage).units))
-    .replace("{sec}", String(value.durationSec))
-    .replace("{limit}", String(spokenUnitLimit(spokenLanguage, value.durationSec)));
+  const length = (units: number) => plural(locale, units, copy.length[SPOKEN_LANGUAGE_PROFILES[spokenLanguage].unit]);
+  const hint = interpolate(copy.fits[fit], {
+    length: length(spokenLength(script, spokenLanguage).units),
+    sec: value.durationSec,
+    limit: length(spokenUnitLimit(spokenLanguage, value.durationSec)),
+  });
   return (
     <section className="space-y-1.5" data-testid="director-script-input">
       <label htmlFor={id} className="block text-meta font-medium text-muted-foreground">{copy.script}</label>

@@ -15,7 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { ConsentCheckbox, Field, FormAlert, NativeSelect } from "@/components/leads/form-fields";
 import { useTranslation } from "@/i18n/useTranslation";
-import { getPlatformCopy } from "@/i18n/platform-copy";
+import { getAuthCopy } from "@/i18n/auth-copy";
+import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import { getOnboardingCopy, type RegisterErrorCode } from "@/i18n/onboarding-copy";
 import { BUSINESS_INDUSTRIES, type BusinessIndustry } from "@/lib/onboarding/industries";
 
@@ -38,7 +39,7 @@ const ERROR_CODES = new Set<string>([
 export default function RegisterPage() {
   const router = useRouter();
   const { locale } = useTranslation();
-  const copy = getPlatformCopy(locale).auth;
+  const copy = getAuthCopy(locale);
   const onboarding = getOnboardingCopy(locale);
   const reg = onboarding.register;
   const [email, setEmail] = useState("");
@@ -101,7 +102,7 @@ export default function RegisterPage() {
       router.push("/app/welcome");
       router.refresh();
     } catch {
-      setError(copy.networkError);
+      setError(CUSTOMER_ERROR_COPY[locale].NETWORK_ERROR);
       setLoading(false);
     }
   }
@@ -122,7 +123,7 @@ export default function RegisterPage() {
               onChange={(event) => setEmail(event.target.value)}
               required
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={copy.emailPlaceholder}
               aria-invalid={Boolean(error) && error === reg.errors.INVALID_EMAIL}
             />
           </Field>

@@ -7,7 +7,7 @@ import {
   X,
 } from "lucide-react";
 import { LocalTime } from "@/components/exchange/local-time";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import type {
   MakingProcessStep,
   MakingProcessStepKey,
@@ -15,10 +15,30 @@ import type {
 } from "@/lib/services/unified-library-service";
 import { cn } from "@/lib/utils";
 
-const COPY: Localized<{
+/// deriveMakingProcess 会给的全部说法
+type StepSummary =
+  | "brief_locked"
+  | "brief_failed"
+  | "storyboard_approved"
+  | "storyboard_failed"
+  | "storyboard_generating"
+  | "storyboard_waiting"
+  | "storyboard_not_recorded"
+  | "generation_completed"
+  | "generation_running"
+  | "generation_failed"
+  | "generation_cancelled"
+  | "generation_pending"
+  | "post_ready"
+  | "post_failed"
+  | "post_cancelled"
+  | "post_processing"
+  | "post_pending";
+
+const COPY: Record<Locale, {
   title: string;
   steps: Record<MakingProcessStepKey, string>;
-  summaries: Record<string, string>;
+  summaries: Record<StepSummary, string>;
 }> = {
   "zh-CN": {
     title: "制作过程",
@@ -71,6 +91,34 @@ const COPY: Localized<{
       post_pending: "It didn't get this far",
     },
   },
+  "fr-CA": {
+    title: "Les étapes de création",
+    steps: {
+      brief: "Description et photos",
+      storyboard: "Scénario et image d'ouverture",
+      generation: "Création des images",
+      "post-production": "Sous-titres et montage final",
+    },
+    summaries: {
+      brief_locked: "Confirmées",
+      brief_failed: "Arrêt à cette étape",
+      storyboard_approved: "Image d'ouverture choisie",
+      storyboard_failed: "L'image d'ouverture n'a pas pu être terminée",
+      storyboard_generating: "Création de l'image d'ouverture",
+      storyboard_waiting: "L'image d'ouverture reste à choisir",
+      storyboard_not_recorded: "Aucune trace pour cette vidéo plus ancienne",
+      generation_completed: "Toutes les images sont prêtes",
+      generation_running: "En cours",
+      generation_failed: "Les images n'ont pas pu être terminées",
+      generation_cancelled: "Étape annulée",
+      generation_pending: "La vidéo ne s'est pas rendue jusqu'ici",
+      post_ready: "Sous-titres ajoutés, montage terminé",
+      post_failed: "Le montage n'a pas pu être terminé",
+      post_cancelled: "Étape annulée",
+      post_processing: "Ajout des sous-titres et montage en cours",
+      post_pending: "La vidéo ne s'est pas rendue jusqu'ici",
+    },
+  },
 };
 
 function statusIcon(status: MakingProcessStepStatus) {
@@ -102,7 +150,7 @@ export function MakingProcessTimeline({
   steps: MakingProcessStep[];
   locale: Locale;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <section
       aria-labelledby="making-process-title"
@@ -135,7 +183,7 @@ export function MakingProcessTimeline({
                   {copy.steps[step.key]}
                 </p>
                 <p className="text-meta leading-relaxed text-muted-foreground">
-                  {copy.summaries[step.summary] ?? step.summary}
+                  {copy.summaries[step.summary as StepSummary]}
                   {/* 整条一次拍完的片只有一段，「1/1」不告诉商家任何事 */}
                   {step.total && step.total > 1
                     ? ` · ${step.completed ?? 0}/${step.total}`

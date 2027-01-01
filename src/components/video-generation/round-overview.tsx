@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import { choicesSummary } from "@/components/video-generation/create-choices";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { plural, type PluralForms } from "@/i18n/format";
 import type { CreateOptions } from "@/lib/create/create-draft";
@@ -18,7 +18,7 @@ interface OverviewCopy {
   locked: string;
 }
 
-const COPY: Localized<OverviewCopy> = {
+const COPY: Record<Locale, OverviewCopy> = {
   "zh-CN": {
     rail: "当前创作流程",
     done: "已完成",
@@ -33,11 +33,18 @@ const COPY: Localized<OverviewCopy> = {
     photo: "Product photo",
     locked: "Your script was written from this. To change it, choose “Discard this script” below. Your photos and description stay.",
   },
+  "fr-CA": {
+    rail: "Étape en cours",
+    done: "terminé",
+    photos: { one: "{n}\u00a0photo", other: "{n}\u00a0photos" },
+    photo: "Photo du produit",
+    locked: "Votre scénario a été écrit à partir de ceci. Pour changer quelque chose, choisissez «\u00a0Abandonner ce scénario\u00a0» plus bas. Vos photos et votre description restent.",
+  },
 };
 
 /** 五步流程走到哪了（和新手提示同一个来源）。手机上只写当前这一步，不占一屏。 */
 export function WorkflowRail({ current, working, locale }: { current: number; working: boolean; locale: Locale }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const steps = getPlatformCopy(locale).create.flowSteps.map((step) => step.title);
   return (
     <ol aria-label={copy.rail} className="flex flex-wrap items-center gap-1 md:justify-center" data-testid="creation-workflow-rail">
@@ -96,7 +103,7 @@ export function RoundSummary({
   spokenLanguage: SpokenLanguage;
   locale: Locale;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <details className="group rounded-(--radius-card) border border-border bg-surface" data-testid="round-summary">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-(--radius-card) p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">

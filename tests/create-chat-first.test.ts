@@ -135,8 +135,12 @@ test("查看提示词：折叠的原文不带模型名；几帧用的是同一�
   assert.match(zh, /只供参考，不用改/);
   assert.equal(count(zh, "a commuter sips from the NORDA tumbler"), 1);
   assert.doesNotMatch(zh, /Image 2/);
+  /// 英文原来写「View prompt」：prompt 是行话，三语上线时英法两版都改说「发给 AI 的那段文字」
   const en = renderStoryboardPanel({ director: null, openingCandidates: undefined, frames }, { locale: "en-US" });
-  assert.match(en, /View prompt/);
+  assert.match(en, /See the text sent to the AI/);
   assert.doesNotMatch(en, /查看提示词/);
+  const fr = renderStoryboardPanel({ director: null, openingCandidates: undefined, frames }, { locale: "fr-CA" });
+  assert.match(fr, /Voir le texte envoyé à l(?:'|&#x27;)IA/);
+  assert.doesNotMatch(fr, /查看提示词|See the text/);
   assert.equal(count(renderStoryboardPanel({ frames: [openingFrame({ prompt: "" })] }), 'data-testid="storyboard-frame-prompt"'), 0);
 });

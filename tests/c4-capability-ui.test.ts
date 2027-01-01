@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { CapabilityBoard, orderCapabilities } from "../src/components/capabilities/capability-board";
 import { CapabilityIndicator } from "../src/components/capabilities/capability-indicator";
 import { CUSTOMER_ROUTE_FALLBACKS, CUSTOMER_ROUTE_WALL_CELLS } from "../src/components/platform/customer-route-state";
+import { LOCALES } from "../src/i18n/config";
 import {
   CAPABILITY_KEYS,
   resolveCapabilities,
@@ -106,7 +107,7 @@ test("创作页：写作暂停时写明现在写不了脚本；正常时不摆�
   const paused = view([{ key: "text", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() }]);
   assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了脚本.*恢复后自动启用/);
   assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /scripts can't be written right now/);
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     assert.doesNotMatch(renderCreatePage(locale, { capabilities: view([]) }), notice, locale);
   }
   assert.doesNotMatch(createPageSource(), /frameQa|画面质检|frame checks are paused|按模板规划/);
@@ -216,7 +217,13 @@ test("状态页：行情头读数（零就写零）+ 每个能力一格（Status
   assert.notEqual(order[3], "unavailable");
   assert.equal(order.at(-1), "available");
 
-  const en = renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: PRODUCTION_1025, locale: "en-US" }));
-  assert.match(en, /Service status/);
-  assert.doesNotMatch(en.replace(/<time[^>]*>[^<]*<\/time>/g, ""), /[㐀-鿿]/, "英文页没有中文");
+  for (const [locale, title, affected] of [
+    ["en-US", /Service status/, /Scripts/],
+    ["fr-CA", /État des services/, /Scénarios/],
+  ] as const) {
+    const page = renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: PRODUCTION_1025, locale }));
+    assert.match(page, title);
+    assert.match(page, affected);
+    assert.doesNotMatch(page.replace(/<time[^>]*>[^<]*<\/time>/g, ""), /[㐀-鿿]/, `${locale} 页没有中文`);
+  }
 });

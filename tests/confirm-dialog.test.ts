@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { LOCALES } from "../src/i18n/config";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 
 /**
@@ -37,7 +38,7 @@ test("ConfirmDialog：确认与取消的字由调用方给，取消只是关掉�
 });
 
 test("询盘归档 / 追踪链接停用：标题带上是哪一条，正文说后果，按钮写动作", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const copy = getGrowthCopy(locale).leads;
     assert.match(copy.archiveTitle, /\{name\}/);
     assert.match(copy.linkArchiveTitle, /\{name\}/);

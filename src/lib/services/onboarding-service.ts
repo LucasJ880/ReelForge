@@ -8,7 +8,7 @@ import { loadRecentVideoRows } from "@/lib/services/unified-library-service";
 import { loadVideoQuota } from "@/lib/services/exchange-readings";
 import { parseLeadPageConfig } from "@/lib/services/lead-service";
 import { emailConfig, founderEmail, safeSubject, sendEmail } from "@/lib/services/notification-service";
-import { DIRECTOR_FEATURED_STYLE_IDS, DIRECTOR_STYLES } from "@/lib/video-generation/director-line-policy";
+import { DIRECTOR_FEATURED_STYLE_IDS, DIRECTOR_STYLES, directorStyleText } from "@/lib/video-generation/director-line-policy";
 
 /**
  * 自助注册后的上手向导（1025 整合轮 C1）：/app/welcome 四步——生意 → 品牌 → 第一条视频 → 询盘页。
@@ -123,8 +123,7 @@ export function onboardingStyles(locale: Locale): OnboardingTemplate[] {
   /// 向导里只摆几种最常用的，其余在创作页「创意模板」里选
   return DIRECTOR_STYLES.filter((style) => DIRECTOR_FEATURED_STYLE_IDS.includes(style.id)).map((style) => ({
     slug: style.id,
-    name: locale !== "zh-CN" ? style.en : style.zh,
-    hint: locale !== "zh-CN" ? style.hintEn : style.hintZh,
+    ...directorStyleText(style, locale),
   }));
 }
 

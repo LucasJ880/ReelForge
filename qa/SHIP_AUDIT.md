@@ -64,13 +64,13 @@ Phase 3 replacement evidence (2026-07-14): all 33 routes were rescanned against 
 
 | Route/pattern | Expected behavior | Source | Audit status |
 |---|---|---|---|
-| `/wizard`, `/wizard/**` | `410 Gone` JSON directing users to `/app/create` | `src/middleware.ts` | STATIC VERIFIED |
+| `/wizard`, `/wizard/**` | Redirect to `/app/create` (2027-01-01; was a `410` JSON answer) | `next.config.ts` | STATIC VERIFIED |
 | Protected page without session | Redirect to `/login?from=<pathname>` | `src/middleware.ts` | STATIC VERIFIED |
 | Protected API without session | `401 { ok:false, code:"AUTH_REQUIRED", error:"未登录", retryable:false, action:"sign_in" }` | `src/middleware.ts` | DYNAMIC VERIFIED: H1 groups A/C and Final Acceptance J4 |
 | Unknown page | App not-found UI | `src/app/not-found.tsx` | STATIC VERIFIED |
 | Root/runtime error | App error boundary plus route-owned recovery surfaces | `src/app/error.tsx`, route-group and customer `error.tsx` files | DYNAMIC VERIFIED; RF-012 |
 
-## API endpoint inventory (63/63 route files; 2026-10-28 删除旧中台 / 数字人 / persona 等 32 个；10-29 加线路目录；10-30 加直传 ticket / complete；11-08 加机器视频任务 2 个；11-09 加抖音发布包；11-10 加成片评价、商品档案 2 个；11-16 瘦身删 26 个：Stripe webhook、创始人日报、b-roll / 链接抓取 / 商品主体 / publish / 旧 brief 接口 12 个，以及本周内容 3 个、投放赛马 4 个、产品图工作台 4 个、旧 demo 候补登记 1 个；11-17 锁定导演线路删 9 个：批量生产 6 个、批次定时任务、出方案预览、AI 起口播稿，以及客户线路卡的目录接口 1 个——下表已同步删行；11-30 机器开拍加取消接口与定时任务 2 个、机器上传素材 1 个；12-31 加成片邮件与流水线巡检的定时任务 1 个)
+## API endpoint inventory (64/64 route files; 2026-10-28 删除旧中台 / 数字人 / persona 等 32 个；10-29 加线路目录；10-30 加直传 ticket / complete；11-08 加机器视频任务 2 个；11-09 加抖音发布包；11-10 加成片评价、商品档案 2 个；11-16 瘦身删 26 个：Stripe webhook、创始人日报、b-roll / 链接抓取 / 商品主体 / publish / 旧 brief 接口 12 个，以及本周内容 3 个、投放赛马 4 个、产品图工作台 4 个、旧 demo 候补登记 1 个；11-17 锁定导演线路删 9 个：批量生产 6 个、批次定时任务、出方案预览、AI 起口播稿，以及客户线路卡的目录接口 1 个——下表已同步删行；11-30 机器开拍加取消接口与定时任务 2 个、机器上传素材 1 个；12-31 加成片邮件与流水线巡检的定时任务 1 个；2027-01-01 加记住账号语言的接口 1 个)
 
 Middleware provides public/session boundaries. Phase 0 statically reviewed the endpoint guard calls, ownership lookup patterns, validators, and machine authentication. Full request/response schema snapshots and hostile-input execution belong to Phase 2.
 
@@ -94,6 +94,7 @@ Contract evidence has two deliberate depths: **strict** first-tier runtime schem
 | POST | `/api/auth/password-reset/confirm` | Public (`/api/auth` prefix), token-gated | NEW 1025: 32-byte token stored as sha256 only, 30-minute expiry, single use via CAS on `usedAt: null` in one transaction (bcrypt 12); codes `INVALID_OR_EXPIRED` / `WEAK_PASSWORD` / `INVALID_INPUT`; `tests/password-reset.test.ts` |
 | GET, PUT | `/api/onboarding` | Session, own workspace | C1: onboarding state derived from real data; PUT saves business name + profile |
 | POST | `/api/onboarding/complete` | Session, own workspace | C1: finish or skip the welcome wizard (first time only) |
+| PUT | `/api/account/locale` | Session, own account | ADDED 2027-01-01: remembers the interface language the signed-in person picked (`AccountSetting.locale`), so emails go out in that language; body `{ locale }` must be one of `LOCALES`, otherwise 400 `VALIDATION_FAILED`; still 200 when the table is not there yet; `tests/account-locale.test.ts` |
 | GET, HEAD | `/api/health` | Public: up / down only. Full diagnostics need Bearer `CRON_SECRET` | VERIFIED H1 strict: bounded healthy/degraded 200/503 schemas; secrets rejected. CHANGED 1231: without the key it answers ok, database, release, schema state and whether the scheduled jobs are running; names of missing settings, suppliers, pending-migration count and queue age need the key. `?check=scheduler` is 200 only when polling and composing both finished within 5 minutes (for an outside uptime monitor) |
 | GET | `/api/health/media` | `CRON_SECRET` (handler fail-closed) | NEW 1025-A3: ffmpeg version + bundled CJK font/BGM + 1s synthesis probe (CJK end card + ass subtitles); 200/503; `?frame=1` JPEG |
 | GET | `/api/videos` | Machine auth (Bearer PARTNER_SYNC_TOKEN; CRON_SECRET accepted until rotated), middleware-exact | PRD M0: 青砚 aivora-sync 拉成片；fail-closed，无会话回退；只给已品牌封装、非 takedown、非样片账号的成片 |

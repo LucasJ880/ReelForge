@@ -1,34 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { MapPin, Phone } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { LeadCaptureForm, LeadLocaleToggle } from "@/components/leads/lead-capture-form";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, localeFromAcceptLanguage, type Locale } from "@/i18n/config";
+import { MapPin } from "lucide-react";
+import { CallButton } from "@/components/leads/call-button";
+import { LeadCaptureForm } from "@/components/leads/lead-capture-form";
+import { LOCALE_LABELS, LOCALE_TAG, PUBLISHED_LOCALES, isLocale, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
+import { localizedPath } from "@/i18n/public-address";
+import { getServerLocale } from "@/i18n/server";
 import { getPublicLeadPage as loadPublicLeadPage, type PublicLeadPage } from "@/lib/services/lead-service";
-import { TRACKED_LINK_CODE_RE } from "@/lib/services/tracked-link-service";
+import { TRACKED_LINK_CODE_RE, leadPagePath } from "@/lib/services/tracked-link-service";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 /// generateMetadata 与页面同一次请求只查一次库
 const getPublicLeadPage = cache(loadPublicLeadPage);
 
-type PageProps = {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-};
+type Query = Record<string, string | string[] | undefined>;
+type PageProps = { params: Promise<{ slug: string }>; searchParams: Promise<Query> };
 
 /**
- * 询盘页语言：访客自己选过（cookie）为准 → 商家设的默认语言 → 浏览器语言 → 站点默认。
+ * 询盘页语言：访客在这一页上选的（?lang=）→ 商家设的默认语言 → 和全站一样（cookie → 浏览器 → 英文）。
+ * 商家设的排在 cookie 前面：客人多半没用过 Aivora，带着 cookie 来的往往是商家自己，设成法文再打开看，就该是法文。
  */
-async function resolveLocale(page: PublicLeadPage): Promise<Locale> {
-  const cookie = (await cookies()).get(LOCALE_COOKIE)?.value;
-  if (isLocale(cookie)) return cookie;
-  if (page.config.locale) return page.config.locale;
-  return localeFromAcceptLanguage((await headers()).get("accept-language")) ?? DEFAULT_LOCALE;
+async function resolveLocale(page: PublicLeadPage, query: Query): Promise<Locale> {
+  const chosen = single(query.lang);
+  return isLocale(chosen) ? chosen : (page.config.locale ?? (await getServerLocale()));
 }
 
 function single(value: string | string[] | undefined, max = 100): string | null {
@@ -37,17 +36,46 @@ function single(value: string | string[] | undefined, max = 100): string | null 
   return trimmed ? trimmed.slice(0, max) : null;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const page = await getPublicLeadPage(slug);
   if (!page) return { title: "Not found", robots: { index: false } };
-  const locale = await resolveLocale(page);
-  const copy = getGrowthCopy(locale).leadPage;
-  const business = page.businessName ?? copy.fallbackBusiness;
+  const copy = getGrowthCopy(await resolveLocale(page, await searchParams)).leadPage;
   return {
-    title: `${business} · ${page.config.headline ?? copy.metaTitle}`,
+    title: [page.businessName, page.config.headline ?? copy.metaTitle].filter(Boolean).join(" · "),
     description: page.config.intro ?? copy.defaultIntro,
   };
+}
+
+/** 换语言是几条普通链接：追踪码和 utm 一起带着；语言写在网址里，把网址转给别人，对方看到的也是这种语言。 */
+function LanguageLinks({ slug, query, current, label }: { slug: string; query: Query; current: Locale; label: string }) {
+  const hrefIn = (locale: Locale) => {
+    const kept = Object.entries(query).flatMap(([key, value]) => {
+      const text = single(value);
+      return text && key !== "lang" ? [[key, text]] : [];
+    });
+    return `${leadPagePath(slug)}?${new URLSearchParams([...kept, ["lang", locale]])}`;
+  };
+  return (
+    <nav aria-label={label} className="-mr-2 flex shrink-0 items-center">
+      {PUBLISHED_LOCALES.map((locale) => (
+        <Link
+          key={locale}
+          href={hrefIn(locale)}
+          scroll={false}
+          prefetch={false}
+          lang={LOCALE_TAG[locale].html}
+          aria-current={locale === current ? "true" : undefined}
+          className={cn(
+            "flex h-(--control-height) items-center rounded-(--radius-md) px-2 text-meta focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            locale === current ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {LOCALE_LABELS[locale]}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 /**
@@ -62,7 +90,7 @@ export default async function LeadPage({ params, searchParams }: PageProps) {
   const page = await getPublicLeadPage(slug);
   if (!page) notFound();
   const query = await searchParams;
-  const locale = await resolveLocale(page);
+  const locale = await resolveLocale(page, query);
   const growth = getGrowthCopy(locale);
   const copy = growth.leadPage;
   const business = page.businessName ?? copy.fallbackBusiness;
@@ -71,22 +99,21 @@ export default async function LeadPage({ params, searchParams }: PageProps) {
   const services = page.config.services ?? [];
 
   return (
-    <div className="gate-theme desk-canvas relative flex min-h-screen flex-col bg-background text-foreground">
+    /// 整页的 html lang 跟着访客的浏览器，这一页的语言由商家定：在这里写明，读屏才不会用英语念法文
+    <div
+      lang={LOCALE_TAG[locale].html}
+      className="gate-theme desk-canvas relative flex min-h-screen flex-col bg-background text-foreground"
+    >
       <header className="x-pane relative z-10 flex h-14 items-center justify-between gap-3 border-b px-4 sm:px-8">
         <span className="min-w-0 truncate font-heading text-subhead font-medium">{page.businessName ?? ""}</span>
-        <LeadLocaleToggle locale={locale} label={copy.switchLocale} />
+        <LanguageLinks slug={page.slug} query={query} current={locale} label={copy.language} />
       </header>
 
       <main className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-start gap-10 px-4 py-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)] lg:gap-14 lg:py-16">
         <section className="min-w-0 space-y-6">
           <h1 className="x-display text-[clamp(2rem,4.4vw,3.75rem)]">{page.config.headline ?? copy.defaultHeadline}</h1>
           <p className="max-w-[52ch] text-body leading-relaxed text-muted-foreground">{page.config.intro ?? copy.defaultIntro}</p>
-          {phone ? (
-            <Button render={<a href={`tel:${phone.replace(/[^\d+]/g, "")}`} />} variant="outline" size="lg">
-              <Phone aria-hidden />
-              {copy.callUs} · <span className="font-mono tabular-nums">{phone}</span>
-            </Button>
-          ) : null}
+          {phone ? <CallButton phone={phone} label={copy.callUs} size="lg" /> : null}
           {services.length || page.config.region ? (
             <dl className="x-wall grid-cols-1 sm:grid-cols-2">
               {services.length ? (
@@ -135,7 +162,7 @@ export default async function LeadPage({ params, searchParams }: PageProps) {
 
       <footer className="x-pane relative z-10 flex min-h-12 flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t px-4 py-2 text-meta text-muted-foreground">
         <span>{copy.poweredBy}</span>
-        <Link href="/privacy" className="hover:text-foreground">
+        <Link href={localizedPath(locale, "/privacy")} prefetch={false} className="hover:text-foreground">
           {copy.privacy}
         </Link>
       </footer>

@@ -26,16 +26,6 @@ export function formatNumber(locale: Locale, value: number, options?: Intl.Numbe
   return new Intl.NumberFormat(LOCALE_TAG[locale].html, options).format(value);
 }
 
-/** 日期：Nov 17, 2026 / 17 nov. 2026 / 2026年11月17日。时区不给就用当前环境的，服务端渲染要自己传。 */
-export function formatDate(locale: Locale, value: Date | string, timeZone?: string): string {
-  return new Intl.DateTimeFormat(LOCALE_TAG[locale].html, { dateStyle: "medium", timeZone }).format(new Date(value));
-}
-
-/** 日期加时刻：英语加拿大是 2:05 p.m.，魁北克是 14 h 05，各按当地习惯，不统一成 24 小时制。 */
-export function formatDateTime(locale: Locale, value: Date | string, timeZone?: string): string {
-  return new Intl.DateTimeFormat(LOCALE_TAG[locale].html, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value));
-}
-
 /** 「a, b and c」「a, b et c」「a、b和c」 */
 export function listOf(locale: Locale, items: readonly string[]): string {
   return new Intl.ListFormat(LOCALE_TAG[locale].html, { type: "conjunction" }).format(items);

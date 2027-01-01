@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
+import { DEFAULT_LOCALE, LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
+import { SHOWCASE_TITLES } from "../src/i18n/showcase-titles";
 import { SHOWCASE_SAMPLES, type ShowcaseSample } from "../src/lib/config/showcase-allowlist";
+import { TITLE_MAX_WIDTH, displayWidth, firstSentence } from "../src/lib/library/display-title";
 import {
   __test__ as showcaseInternals,
   isShowcaseBatchAllowed,
@@ -178,6 +181,51 @@ test("成品库：白名单有内容时只查被点名的 id，注入的行标�
   assert.deepEqual(result.rows.map((row) => [row.id, row.isShowcase, row.status]), [["batch-job-7", true, "ready"]]);
 });
 
+/** 样片账号名下做好的一单；标题是当初存进库的中文。 */
+function sampleOrder(id: string) {
+  const at = new Date("2026-07-20T10:00:00.000Z");
+  const finalVideo = { status: "READY", stitchedVideoUrl: `https://cdn.example.test/${id}.mp4`, segmentCount: 1, segments: [] };
+  const videoJobs = [{ id: `${id}-job`, status: "SUCCEEDED", lastProgress: 100, submittedAt: at, finishedAt: at }];
+  return {
+    id,
+    title: "窗帘爆款广告 · 成果前置",
+    createdAt: at,
+    updatedAt: at,
+    productInput: { rawPrompt: "窗帘" },
+    rounds: [{ angles: [{ videoBrief: { id: `${id}-brief`, status: "READY", createdAt: at, aspectRatio: "9:16", finalVideo, videoJobs, storyboardRuns: [] } }] }],
+  };
+}
+
+test("每条样片三种语言都有名字：放得下、不重名（重名会并进同一栏）、英文法文里没有汉字", () => {
+  const names = SHOWCASE_SAMPLES.filter((sample) => sample.kind === "order").map((sample) => SHOWCASE_TITLES[sample.id]);
+  for (const locale of LOCALES) {
+    for (const name of names) {
+      assert.ok(name?.[locale]?.trim(), `${locale} 缺样片名`);
+      assert.ok(displayWidth(name[locale]) <= TITLE_MAX_WIDTH, name[locale]);
+      if (locale !== "zh-CN") assert.doesNotMatch(name[locale], /\p{Script=Han}/u);
+    }
+    assert.equal(new Set(names.map((name) => firstSentence(name[locale]))).size, names.length, `${locale} 有重名`);
+  }
+});
+
+test("样片的名字跟着界面语言走：列表和片子的页面都是；没起名的照库里的标题", async (t) => {
+  withShowcaseEnv(t, undefined);
+  stubShowcaseOwner(t, "showcase-owner");
+  const named = SHOWCASE_SAMPLES[0].id;
+  const samples: ShowcaseSample[] = [{ kind: "order", id: named }, { kind: "order", id: "order-unnamed" }];
+  const orders = [sampleOrder(named), sampleOrder("order-unnamed")];
+  stubLibrarySources(t, { orders });
+  for (const locale of LOCALES) {
+    const { rows } = await loadUnifiedLibrary("viewer-1", { locale, showcaseSamples: samples });
+    assert.deepEqual(rows.map((row) => row.title), [SHOWCASE_TITLES[named][locale], "窗帘爆款广告 · 成果前置"]);
+  }
+
+  patch(t, db.deliveryOrder as unknown as Record<string, unknown>, "findFirst", async ({ where }: { where: { id: string; createdById: string } }) =>
+    where.createdById === "showcase-owner" ? orders.find((order) => order.id === where.id) ?? null : null);
+  assert.equal((await getUnifiedLibraryItem("viewer-1", named, samples))?.title, SHOWCASE_TITLES[named][DEFAULT_LOCALE]);
+  assert.equal((await getUnifiedLibraryItem("viewer-1", "order-unnamed", samples))?.title, "窗帘爆款广告 · 成果前置");
+});
+
 test("详情页：白名单为空时样片账号的订单一律 404（不再按账号放行）", async (t) => {
   withShowcaseEnv(t, undefined);
   const lookups = stubShowcaseOwner(t, "showcase-owner");
@@ -196,7 +244,10 @@ test("接线：批次详情只读展示也要命中白名单；样片标注写�
   assert.match(getPlatformCopy("zh-CN").library.showcaseBadge, /^样片$/);
   assert.match(getPlatformCopy("zh-CN").library.showcaseHint, /不计入任何读数/);
   assert.match(getPlatformCopy("en-US").library.showcaseHint, /view only, not counted anywhere/);
-  /// 与状态栏「不含示例数据」同一口径：成品库读数口径写明不含样片
+  assert.match(getPlatformCopy("fr-CA").library.showcaseHint, /à regarder seulement, sans compter dans vos chiffres/);
+  /// 样片是关联方的，三种语言都要写明关系，不能让人以为是客户的片子
+  const affiliate = { "en-US": /our affiliate SunnyShutter/, "fr-CA": /SunnyShutter, une entreprise qui nous est affiliée/, "zh-CN": /关联方 SunnyShutter/ };
+  for (const locale of LOCALES) assert.match(getPlatformCopy(locale).library.showcaseHint, affiliate[locale]);
+  /// 成品库读数口径写明不含样片。状态栏早就没了，它那句「不含示例数据」2027-01-01 随没人用的文案删掉，这里不再核对
   assert.match(getPlatformCopy("zh-CN").library.scope, /不含样片/);
-  assert.match(getPlatformCopy("zh-CN").shell.statusSource, /不含示例数据/);
 });

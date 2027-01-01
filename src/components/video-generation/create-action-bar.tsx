@@ -2,7 +2,7 @@
 
 import { Clapperboard, GalleryHorizontalEnd, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import type { CreateBusy, NextStep } from "@/lib/create/next-step";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ interface ActionCopy {
   cancelWriting: string;
 }
 
-const COPY: Localized<ActionCopy> = {
+const COPY: Record<Locale, ActionCopy> = {
   "zh-CN": {
     write: "生成脚本",
     drawing: "正在画开场画面…",
@@ -74,26 +74,50 @@ const COPY: Localized<ActionCopy> = {
     film: "Use this frame and make the video",
     generate: "Generate video",
     busy: { description: "Writing your description…", storyboard: "Writing your script…", dispatch: "Starting your video…" },
-    writeCost: "This step doesn't use a video. You see the script and opening frames first.",
+    writeCost: "This step doesn't count toward your monthly videos. You see the script and opening frames first.",
     usage: "You've used {used} of {limit} videos this month.",
     quotaHint: "This uses 1 of your {limit} videos this month ({used} used so far). You get it back if it fails or you cancel.",
     quotaUnknown: "This uses 1 of your videos this month. You get it back if it fails or you cancel.",
-    redrawCost: "Redrawing doesn't use a video.",
-    restartCost: "Starting again doesn't use a video. Your photos and description stay.",
+    redrawCost: "Redrawing doesn't count toward your monthly videos.",
+    restartCost: "Starting again doesn't count toward your monthly videos. Your photos and description stay.",
     stagesLabel: "Script progress",
     directorStages: ["Write the shot script (about 1–3 min)", "Draw the opening frames"],
     writing: {
       writing: "The AI director is studying your photos and writing the script. This usually takes 1 to 3 minutes. Please keep this page open.",
-      lost: "The connection dropped. We're looking for your script and will carry on by ourselves. No need to tap again.",
-      finding: "We're looking for the script you started and will carry on by ourselves. No need to tap again.",
+      lost: "The connection dropped. We're looking for your script and will carry on from there. No need to tap again.",
+      finding: "We're looking for the script you started and will carry on from there. No need to tap again.",
     },
     cancelWriting: "Cancel",
+  },
+  "fr-CA": {
+    write: "Écrire le scénario",
+    drawing: "Création des images d'ouverture…",
+    choose: "Choisir une image d'ouverture",
+    redraw: "Refaire cette image",
+    restart: "Commencer un nouveau scénario",
+    film: "Créer la vidéo avec cette image",
+    generate: "Créer la vidéo",
+    busy: { description: "Rédaction de la description…", storyboard: "Écriture du scénario…", dispatch: "Lancement de la vidéo…" },
+    writeCost: "Cette étape ne compte pas dans vos vidéos du mois. Vous voyez d'abord le scénario et les images d'ouverture.",
+    usage: "Vidéos utilisées ce mois-ci\u00a0: {used} sur {limit}.",
+    quotaHint: "Cette vidéo compte dans vos {limit}\u00a0vidéos du mois (utilisées jusqu'ici\u00a0: {used}). Si elle échoue ou si vous l'annulez, elle ne compte pas.",
+    quotaUnknown: "Cette vidéo compte dans vos vidéos du mois. Si elle échoue ou si vous l'annulez, elle ne compte pas.",
+    redrawCost: "Refaire une image ne compte pas dans vos vidéos du mois.",
+    restartCost: "Recommencer ne compte pas dans vos vidéos du mois. Vos photos et votre description restent.",
+    stagesLabel: "Progression du scénario",
+    directorStages: ["Écrire le scénario (environ 1 à 3\u00a0min)", "Créer les images d'ouverture"],
+    writing: {
+      writing: "Le réalisateur IA étudie vos photos et écrit le scénario. Ça prend habituellement de 1 à 3\u00a0minutes. Gardez cette page ouverte.",
+      lost: "La connexion a été coupée. Nous cherchons votre scénario et nous reprendrons à partir de là. Pas besoin d'appuyer de nouveau.",
+      finding: "Nous cherchons le scénario que vous avez commencé et nous reprendrons à partir de là. Pas besoin d'appuyer de nouveau.",
+    },
+    cancelWriting: "Annuler",
   },
 };
 
 /** 正在写脚本时的那句话：页面上看得见的和读屏念的是同一句。 */
 export function writingAnnouncement(progress: WritingProgress, locale: Locale): string {
-  return pickLocale(COPY, locale).writing[progress];
+  return COPY[locale].writing[progress];
 }
 
 /** 差东西时，按钮上写的还是补齐之后要做的那一步。 */
@@ -160,7 +184,7 @@ export function CreateActionBar({
   onAct: () => void;
   onCancelWriting: () => void;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const label = primaryLabel(step, round, copy);
   const cost = costLine(step, round, usage, copy);
   const costId = "create-cost-line";

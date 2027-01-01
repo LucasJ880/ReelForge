@@ -13,7 +13,7 @@ import type { LandingHeroScene, LandingProof } from "@/lib/config/landing-media"
 
 /// 同意文本版本：改下方 consent 文案时必须同时改版本号。
 export const PILOT_CONSENT_VERSION = "pilot-2026-10-25";
-export const LEAD_CONSENT_VERSION = "lead-2026-10-25";
+export const LEAD_CONSENT_VERSION = "lead-2027-01-01";
 
 export const LEAD_STATUSES = ["NEW", "CONTACTED", "BOOKED", "WON", "LOST"] as const;
 export type LeadStatusKey = (typeof LEAD_STATUSES)[number];
@@ -25,7 +25,7 @@ export type LeadSourceKey = (typeof LEAD_SOURCES)[number];
 export const TRACKED_LINK_CHANNELS = ["ig_bio", "google_business", "facebook", "qr", "other"] as const;
 export type TrackedLinkChannel = (typeof TRACKED_LINK_CHANNELS)[number];
 
-/// 「您从哪里看到我们」：访客自报来源，存 key，展示时再翻译。
+/// 「你从哪里看到我们」：访客自报来源，存 key，展示时再翻译。
 export const SELF_REPORTED_SOURCES = [
   "instagram",
   "facebook",
@@ -37,6 +37,13 @@ export const SELF_REPORTED_SOURCES = [
   "other",
 ] as const;
 export type SelfReportedSource = (typeof SELF_REPORTED_SOURCES)[number];
+
+const CHINESE_ONLY_SOURCES: readonly SelfReportedSource[] = ["xiaohongshu", "wechat"];
+
+/** 「从哪里看到我们」给出的选项：小红书、微信只在中文界面里列；以前存下的值照旧认得、照旧显示。 */
+export function selfReportedSourcesFor(locale: Locale): SelfReportedSource[] {
+  return SELF_REPORTED_SOURCES.filter((key) => locale === "zh-CN" || !CHINESE_ONLY_SOURCES.includes(key));
+}
 
 export const PREFERRED_TIMES = ["weekday_daytime", "weekday_evening", "weekend", "anytime"] as const;
 export type PreferredTime = (typeof PREFERRED_TIMES)[number];
@@ -140,13 +147,15 @@ interface GrowthCopy {
     metaTitle: string;
     defaultHeadline: string;
     defaultIntro: string;
+    /** 商家还没写店名时的代称，用在句子中间 */
     fallbackBusiness: string;
     callUs: string;
     services: string;
     region: string;
     poweredBy: string;
     privacy: string;
-    switchLocale: string;
+    /** 语言链接那一组的名字，给读屏用 */
+    language: string;
   };
   leadForm: {
     label: string;
@@ -164,9 +173,10 @@ interface GrowthCopy {
     submit: string;
     submitting: string;
     successBody: string;
+    nameRequired: string;
     phoneInvalid: string;
     consentRequired: string;
-    invalid: string;
+    emailInvalid: string;
     rateLimited: string;
     genericError: string;
     callFallback: string;
@@ -208,6 +218,8 @@ interface GrowthCopy {
     moveTo: string;
     conflict: string;
     actionFailed: string;
+    /** 手工登记没写客户称呼、追踪链接没起名 */
+    nameRequired: string;
     manualTitle: string;
     manualHint: string;
     /** 手工登记是商家替客户填：字段用商家的口吻，不借访客表单的「怎么称呼你」。 */
@@ -407,13 +419,13 @@ const ZH: GrowthCopy = {
     metaTitle: "预约与询价",
     defaultHeadline: "预约 · 询价",
     defaultIntro: "留下电话和想做的项目，我们会尽快联系你确认时间。",
-    fallbackBusiness: "我们",
+    fallbackBusiness: "商家",
     callUs: "直接致电",
     services: "服务项目",
     region: "服务地区",
     poweredBy: "询盘页由 Aivora 提供",
     privacy: "隐私说明",
-    switchLocale: "English",
+    language: "语言",
   },
   leadForm: {
     label: "预约表单",
@@ -422,18 +434,20 @@ const ZH: GrowthCopy = {
     email: "邮箱（选填）",
     service: "想做的项目",
     serviceOther: "其他",
-    servicePlaceholder: "例如：上门量尺、厨房翻新、定期保洁",
+    servicePlaceholder: "例如：上门量尺、定期保洁",
     preferredTime: "方便的时间（选填）",
-    source: "您从哪里看到我们（选填）",
+    source: "你从哪里看到我们（选填）",
     message: "补充说明（选填）",
     choose: "请选择",
-    consent: "我同意 {business} 用我留下的电话或邮箱联系我，处理这次预约。信息由 Aivora 代为保存，只用于这次询盘。",
+    consent:
+      "我同意把以上信息交给 {business}，由对方通过电话或邮箱联系我，处理这次询价或预约。这个页面由 Aivora 提供，信息由它代为保存，不作别的用途。",
     submit: "提交预约",
     submitting: "提交中…",
     successBody: "{business} 会尽快联系你确认时间。",
-    phoneInvalid: "请填写有效的电话号码。",
+    nameRequired: "请填写怎么称呼你。",
+    phoneInvalid: "请填写电话号码，例如 416-555-0199；有分机就写 416-555-0199 转 12。",
     consentRequired: "请先勾选同意，商家才能联系你。",
-    invalid: "有一项填得不太对，请检查后再提交。",
+    emailInvalid: "请检查邮箱地址，再提交一次。",
     rateLimited: "提交太频繁了，请过一会儿再试。",
     genericError: "没提交成功，请再试一次。",
     callFallback: "着急的话可以直接致电 {phone}。",
@@ -441,7 +455,7 @@ const ZH: GrowthCopy = {
   },
   leads: {
     title: "询盘",
-    subtitle: "每条询盘从哪来、跟进到哪一步。读数只来自询盘页、追踪链接和你手工登记的询盘，不做估算。",
+    subtitle: "看每条询盘从哪来，联系客人，再记下跟进到哪一步。",
     statsLabel: "询盘读数",
     inquiries7: "询盘 · 7 天",
     inquiriesCaption: "30 天 {n} 条",
@@ -450,10 +464,10 @@ const ZH: GrowthCopy = {
     topSource: "来源第一 · 30 天",
     topSourceCaption: "{n} 条 · 占 {pct}%",
     topSourceEmpty: "30 天内还没有询盘",
-    scope: "按提交时间滚动统计 · 同一访客 30 分钟内的点击只算一次 · 归档的询盘不计入",
+    scope: "按提交时间统计。同一个人 30 分钟内点几次只算一次；归档的询盘不计入。",
     openPage: "打开询盘页",
     listTitle: "询盘列表",
-    listHint: "最近 200 条 · 状态改动会记下时间",
+    listHint: "最近 200 条。跟进到哪一步，就把状态改到哪一步。",
     listEmpty: "还没有询盘。询盘页开通后，表单提交会自动出现在这里；电话来的可以在下面手工登记。",
     columns: {
       when: "时间",
@@ -474,6 +488,7 @@ const ZH: GrowthCopy = {
     moveTo: "改为",
     conflict: "这条询盘刚被改过，已刷新，请再操作一次。",
     actionFailed: "没改成功，请再试一次。",
+    nameRequired: "请先填写名称。",
     manualTitle: "手工登记",
     manualHint: "电话、到店或熟人介绍来的询盘",
     manualName: "客户称呼",
@@ -491,7 +506,7 @@ const ZH: GrowthCopy = {
     linkLabelPlaceholder: "例如：IG 主页链接",
     linkChannel: "渠道",
     linkDestination: "跳转到（选填）",
-    linkDestinationHint: "留空则跳到你的询盘页；外部网址只能用 Aivora 登记过的 https 域名。",
+    linkDestinationHint: "留空就跳到你的询盘页。想跳到自己的网站，先写信给我们把网址加进来（只支持 https）。",
     linkCreate: "新建链接",
     linkCreated: "已建好。",
     linkCopy: "复制",
@@ -502,11 +517,11 @@ const ZH: GrowthCopy = {
     linkClicks: "点击",
     linkToPage: "询盘页",
     qrNote: "二维码：把链接交给印刷厂或用手机生成二维码即可。",
-    destinationRejected: "这个网址不能用：只允许 Aivora 登记过的 https 商家域名。",
+    destinationRejected: "这个网址还没加进来。写信告诉我们你的网站地址（只支持 https），加好就能用。",
     pageTitle: "询盘页",
     pageAddress: "地址",
     pageNoAddress: "还没有地址",
-    pageAdminOnly: "地址与开通状态由 Aivora 管理员设置。",
+    pageAdminOnly: "要改地址或停用这个页面，写信给我们。",
     pageNotEnabledHint: "询盘页由 Aivora 开通并分配地址：点「申请开通」，我们会尽快联系你。下面的展示内容现在就能先填好。",
     pageRequest: "申请开通",
     pageRequesting: "提交中…",
@@ -515,8 +530,8 @@ const ZH: GrowthCopy = {
     pageHeadline: "页面标题",
     pageIntro: "介绍",
     pageServices: "服务项目",
-    pageServicesHint: "每行一项，最多 12 项",
-    pagePhone: "联系电话（表单出错时给访客的备用电话）",
+    pageServicesHint: "每行一项，最多 12 项，每项不超过 60 个字",
+    pagePhone: "联系电话（会显示在页面上）",
     pageRegion: "服务地区",
     pageLocale: "页面默认语言",
     pageLocaleAuto: "跟随访客",
@@ -737,16 +752,16 @@ const EN: GrowthCopy = {
     honeypot: "Leave this field empty",
   },
   leadPage: {
-    metaTitle: "Book & get a quote",
-    defaultHeadline: "Book a visit · Get a quote",
+    metaTitle: "Bookings and quotes",
+    defaultHeadline: "Book a visit or ask for a quote",
     defaultIntro: "Leave your number and tell us what you need. We'll call to confirm a time.",
-    fallbackBusiness: "our team",
+    fallbackBusiness: "the business",
     callUs: "Call us",
     services: "Services",
     region: "Service area",
     poweredBy: "Inquiry page by Aivora",
     privacy: "Privacy",
-    switchLocale: "中文",
+    language: "Language",
   },
   leadForm: {
     label: "Booking form",
@@ -755,19 +770,20 @@ const EN: GrowthCopy = {
     email: "Email (optional)",
     service: "What you need",
     serviceOther: "Something else",
-    servicePlaceholder: "e.g. blinds install, kitchen refresh, deep clean",
+    servicePlaceholder: "e.g. blinds, deep clean",
     preferredTime: "Best time to reach you (optional)",
     source: "Where did you hear about us? (optional)",
     message: "Anything else (optional)",
     choose: "Choose",
     consent:
-      "I agree that {business} may contact me by the phone or email above about this booking. Aivora stores this information on their behalf, only for this inquiry.",
-    submit: "Request booking",
+      "I agree that {business} receives these details and may call or email me about this request. Aivora, the service behind this page, stores them on their behalf and uses them for nothing else.",
+    submit: "Send my request",
     submitting: "Sending…",
-    successBody: "{business} will be in touch shortly to confirm a time.",
-    phoneInvalid: "Please enter a valid phone number.",
-    consentRequired: "Please tick the consent box so the business can contact you.",
-    invalid: "Something doesn't look right. Check the form and try again.",
+    successBody: "All set: {business} will be in touch shortly to confirm a time.",
+    nameRequired: "Enter your name.",
+    phoneInvalid: "Enter a phone number, such as 416-555-0199 or 416-555-0199 ext. 12.",
+    consentRequired: "Check the consent box so the business can contact you.",
+    emailInvalid: "Check the email address, then try again.",
     rateLimited: "Too many submissions. Try again in a little while.",
     genericError: "That didn't go through. Please try again.",
     callFallback: "In a hurry? Call {phone}.",
@@ -775,9 +791,8 @@ const EN: GrowthCopy = {
   },
   leads: {
     title: "Inquiries",
-    subtitle:
-      "Where every inquiry came from and how far it got. The numbers come only from your inquiry page, tracked links and inquiries you log; nothing is estimated.",
-    statsLabel: "Inquiry readings",
+    subtitle: "See where inquiries come from, get back to people and note where things stand.",
+    statsLabel: "Your inquiry numbers",
     inquiries7: "Inquiries · 7 days",
     inquiriesCaption: "{n} in 30 days",
     clicks7: "Clicks · 7 days",
@@ -785,10 +800,10 @@ const EN: GrowthCopy = {
     topSource: "Top source · 30 days",
     topSourceCaption: "Inquiries: {n} · {pct}%",
     topSourceEmpty: "No inquiries in 30 days",
-    scope: "Rolling windows by submission time · repeat clicks from one visitor within 30 min count once · archived inquiries excluded",
+    scope: "Counted by when people wrote. Several clicks by one person within 30 minutes count once. Archived inquiries are left out.",
     openPage: "Open inquiry page",
     listTitle: "Inquiry log",
-    listHint: "Latest 200 · status changes are time-stamped",
+    listHint: "Your latest 200. Change the status as you follow up.",
     listEmpty: "No inquiries yet. Once your inquiry page is live, form submissions land here automatically; log phone inquiries below.",
     columns: {
       when: "Time",
@@ -798,7 +813,7 @@ const EN: GrowthCopy = {
       status: "Status",
       actions: "Actions",
     },
-    selfReported: "Said: {source}",
+    selfReported: "They said: {source}",
     verified: "Verified",
     markVerified: "Mark as verified",
     unmarkVerified: "Unverify",
@@ -809,6 +824,7 @@ const EN: GrowthCopy = {
     moveTo: "Move to",
     conflict: "This inquiry was just changed. The page is up to date now; please try again.",
     actionFailed: "That didn't save. Please try again.",
+    nameRequired: "Enter a name.",
     manualTitle: "Log an inquiry",
     manualHint: "Phone calls, walk-ins and referrals",
     manualName: "Customer name",
@@ -819,14 +835,14 @@ const EN: GrowthCopy = {
     manualCreated: "Logged.",
     manualDeduped: "An inquiry with the same contact arrived in the last 7 days, so the two were merged.",
     linksTitle: "Tracked links",
-    linksHint: "One per channel: your Instagram bio, Google Business Profile, Facebook, or printed as a QR code.",
+    linksHint: "One per channel: Instagram bio, Google Business, Facebook, QR code.",
     linksEmpty: "No tracked links yet.",
     linksDisabled: "Tracked links become available once your inquiry page is live.",
     linkLabel: "Name",
     linkLabelPlaceholder: "e.g. Instagram bio link",
     linkChannel: "Channel",
     linkDestination: "Send visitors to (optional)",
-    linkDestinationHint: "Leave empty to use your inquiry page; external URLs must be on an https domain registered by Aivora.",
+    linkDestinationHint: "Leave empty to use your inquiry page. To send people to your own website, write to us first so we can allow its address (https only).",
     linkCreate: "Create link",
     linkCreated: "Created.",
     linkCopy: "Copy",
@@ -837,11 +853,11 @@ const EN: GrowthCopy = {
     linkClicks: "Clicks",
     linkToPage: "Inquiry page",
     qrNote: "QR code: hand the link to your printer or turn it into a QR code on your phone.",
-    destinationRejected: "That URL isn't allowed: only https domains registered by Aivora.",
+    destinationRejected: "We haven't allowed that address yet. Write to us to add your website (https only).",
     pageTitle: "Inquiry page",
     pageAddress: "Address",
     pageNoAddress: "No address yet",
-    pageAdminOnly: "The address and live status are set by an Aivora admin.",
+    pageAdminOnly: "To change the address or take the page down, write to us.",
     pageNotEnabledHint: "Aivora switches inquiry pages on and assigns the address: request activation and we'll be in touch. You can fill in the content below now.",
     pageRequest: "Request activation",
     pageRequesting: "Sending…",
@@ -850,8 +866,8 @@ const EN: GrowthCopy = {
     pageHeadline: "Page title",
     pageIntro: "Introduction",
     pageServices: "Services",
-    pageServicesHint: "One per line, up to 12",
-    pagePhone: "Phone (shown to visitors if the form fails)",
+    pageServicesHint: "One per line, up to 12, 60 characters each",
+    pagePhone: "Phone (shown on your page)",
     pageRegion: "Service area",
     pageLocale: "Default page language",
     pageLocaleAuto: "Follow the visitor",
@@ -1078,15 +1094,15 @@ const FR: Omit<GrowthCopy, "admin"> = {
   },
   leadPage: {
     metaTitle: "Rendez-vous et soumission",
-    defaultHeadline: "Réservez une visite ou demandez une soumission",
+    defaultHeadline: "Demandez une visite ou un prix",
     defaultIntro: "Laissez votre numéro et dites-nous ce qu'il vous faut. Nous vous appellerons pour fixer un moment.",
-    fallbackBusiness: "notre équipe",
+    fallbackBusiness: "l'entreprise",
     callUs: "Appelez-nous",
     services: "Services",
     region: "Région desservie",
     poweredBy: "Page de demandes créée avec Aivora",
     privacy: "Confidentialité",
-    switchLocale: "中文",
+    language: "Langue",
   },
   leadForm: {
     label: "Formulaire de rendez-vous",
@@ -1095,19 +1111,20 @@ const FR: Omit<GrowthCopy, "admin"> = {
     email: "Courriel (facultatif)",
     service: "Ce qu'il vous faut",
     serviceOther: "Autre chose",
-    servicePlaceholder: "p. ex. pose de stores, rénovation de cuisine, grand ménage",
+    servicePlaceholder: "p. ex. stores, ménage",
     preferredTime: "Meilleur moment pour vous joindre (facultatif)",
     source: "Comment avez-vous entendu parler de nous? (facultatif)",
     message: "Autre chose à ajouter? (facultatif)",
     choose: "Choisir",
     consent:
-      "J'accepte que {business} communique avec moi par téléphone ou par courriel au sujet de cette demande. Aivora conserve ces renseignements pour le compte de l'entreprise, uniquement pour cette demande.",
-    submit: "Demander un rendez-vous",
+      "J'accepte que {business} reçoive ces renseignements et communique avec moi par téléphone ou par courriel au sujet de cette demande. Aivora, le service qui fait fonctionner cette page, les conserve pour le compte de l'entreprise et ne s'en sert pour rien d'autre.",
+    submit: "Envoyer ma demande",
     submitting: "Envoi en cours…",
-    successBody: "{business} communiquera avec vous sous peu pour fixer un moment.",
-    phoneInvalid: "Entrez un numéro de téléphone valide.",
+    successBody: "C'est noté\u00a0: {business} communiquera avec vous sous peu pour fixer un moment.",
+    nameRequired: "Entrez votre nom.",
+    phoneInvalid: "Entrez un numéro de téléphone, p. ex. 514 555-0199 ou 514 555-0199, poste 12.",
     consentRequired: "Cochez la case de consentement pour que l'entreprise puisse vous joindre.",
-    invalid: "Un champ semble incorrect. Vérifiez le formulaire, puis réessayez.",
+    emailInvalid: "Vérifiez l'adresse courriel, puis réessayez.",
     rateLimited: "Trop de demandes en peu de temps. Réessayez un peu plus tard.",
     genericError: "La demande n'a pas été envoyée. Réessayez.",
     callFallback: "C'est urgent? Appelez au {phone}.",
@@ -1115,20 +1132,20 @@ const FR: Omit<GrowthCopy, "admin"> = {
   },
   leads: {
     title: "Demandes",
-    subtitle:
-      "D'où vient chaque demande et où elle en est. Les chiffres viennent seulement de votre page de demandes, de vos liens suivis et des demandes que vous notez; rien n'est estimé.",
-    statsLabel: "Chiffres sur les demandes",
-    inquiries7: "Demandes · 7 jours",
-    inquiriesCaption: "{n} en 30 jours",
-    clicks7: "Clics · 7 jours",
-    clicksCaption: "{n} en 30 jours · aperçus de liens exclus",
-    topSource: "Première source · 30 jours",
+    subtitle: "Voyez d'où vient chaque demande, rappelez vos clients et notez où vous en êtes.",
+    statsLabel: "Vos demandes en chiffres",
+    inquiries7: "Demandes · 7\u00a0jours",
+    inquiriesCaption: "{n} en 30\u00a0jours",
+    clicks7: "Clics · 7\u00a0jours",
+    clicksCaption: "{n} en 30\u00a0jours · aperçus de liens exclus",
+    topSource: "Source principale · 30\u00a0jours",
     topSourceCaption: "Demandes\u00a0: {n} · {pct}\u00a0%",
-    topSourceEmpty: "Aucune demande en 30 jours",
-    scope: "Périodes mobiles selon l'heure d'envoi · les clics répétés d'une même personne en 30 minutes comptent une seule fois · demandes archivées exclues",
+    topSourceEmpty: "Aucune demande en 30\u00a0jours",
+    scope:
+      "Selon la date d'envoi. Plusieurs clics d'une même personne en 30\u00a0minutes comptent pour un seul. Les demandes archivées ne sont pas comptées.",
     openPage: "Ouvrir la page de demandes",
     listTitle: "Liste des demandes",
-    listHint: "Les 200 plus récentes · chaque changement d'état est horodaté",
+    listHint: "Vos 200\u00a0demandes les plus récentes. Changez l'état à mesure que vous faites le suivi.",
     listEmpty:
       "Aucune demande pour l'instant. Une fois votre page en ligne, les formulaires envoyés s'affichent ici automatiquement; notez ci-dessous les demandes reçues par téléphone.",
     columns: {
@@ -1139,7 +1156,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
       status: "État",
       actions: "Actions",
     },
-    selfReported: "Selon la personne\u00a0: {source}",
+    selfReported: "D'après le client\u00a0: {source}",
     verified: "Vérifiée",
     markVerified: "Marquer comme vérifiée",
     unmarkVerified: "Retirer la vérification",
@@ -1150,6 +1167,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
     moveTo: "Passer à",
     conflict: "Cette demande vient d'être modifiée; la page est à jour. Réessayez.",
     actionFailed: "Le changement n'a pas été enregistré. Réessayez.",
+    nameRequired: "Entrez un nom.",
     manualTitle: "Noter une demande",
     manualHint: "Appels, visites en magasin et recommandations",
     manualName: "Nom du client",
@@ -1158,9 +1176,9 @@ const FR: Omit<GrowthCopy, "admin"> = {
     manualContactRequired: "Ajoutez un téléphone ou un courriel pour pouvoir faire un suivi.",
     manualSubmit: "Enregistrer",
     manualCreated: "Demande notée.",
-    manualDeduped: "Une demande avec les mêmes coordonnées est arrivée au cours des 7 derniers jours; les deux ont été fusionnées.",
+    manualDeduped: "Une demande avec les mêmes coordonnées est arrivée au cours des 7\u00a0derniers jours; les deux ont été fusionnées.",
     linksTitle: "Liens suivis",
-    linksHint: "Un par canal\u00a0: bio Instagram, fiche d'établissement Google, Facebook, ou imprimé en code QR.",
+    linksHint: "Un lien par canal\u00a0: bio Instagram, fiche Google, Facebook, code QR.",
     linksEmpty: "Aucun lien suivi pour l'instant.",
     linksDisabled: "Vous pourrez créer des liens suivis une fois votre page de demandes en ligne.",
     linkLabel: "Nom",
@@ -1168,7 +1186,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
     linkChannel: "Canal",
     linkDestination: "Diriger les visiteurs vers (facultatif)",
     linkDestinationHint:
-      "Laissez vide pour utiliser votre page de demandes. Une adresse externe doit être dans un domaine https enregistré par Aivora.",
+      "Laissez vide pour utiliser votre page de demandes. Pour diriger les gens vers votre site, écrivez-nous d'abord\u00a0: nous autoriserons son adresse (https seulement).",
     linkCreate: "Créer le lien",
     linkCreated: "Lien créé.",
     linkCopy: "Copier",
@@ -1179,11 +1197,11 @@ const FR: Omit<GrowthCopy, "admin"> = {
     linkClicks: "Clics",
     linkToPage: "Page de demandes",
     qrNote: "Code QR\u00a0: donnez le lien à votre imprimeur ou créez un code QR avec votre téléphone.",
-    destinationRejected: "Cette adresse n'est pas permise\u00a0: seuls les domaines https enregistrés par Aivora sont acceptés.",
+    destinationRejected: "Cette adresse n'est pas encore autorisée. Écrivez-nous pour ajouter votre site (https seulement).",
     pageTitle: "Page de demandes",
     pageAddress: "Adresse",
     pageNoAddress: "Pas encore d'adresse",
-    pageAdminOnly: "L'adresse et la mise en ligne sont gérées par l'équipe d'Aivora.",
+    pageAdminOnly: "Pour changer l'adresse ou retirer la page, écrivez-nous.",
     pageNotEnabledHint:
       "Aivora met votre page en ligne et lui attribue une adresse\u00a0: demandez l'activation et nous communiquerons avec vous. Vous pouvez déjà remplir le contenu plus bas.",
     pageRequest: "Demander l'activation",
@@ -1193,11 +1211,11 @@ const FR: Omit<GrowthCopy, "admin"> = {
     pageHeadline: "Titre de la page",
     pageIntro: "Présentation",
     pageServices: "Services",
-    pageServicesHint: "Un par ligne, 12 au maximum",
-    pagePhone: "Téléphone (affiché si le formulaire ne fonctionne pas)",
+    pageServicesHint: "Un par ligne, 12 au maximum, 60\u00a0caractères chacun",
+    pagePhone: "Téléphone (affiché sur votre page)",
     pageRegion: "Région desservie",
     pageLocale: "Langue par défaut de la page",
-    pageLocaleAuto: "Selon le visiteur",
+    pageLocaleAuto: "Selon la langue du visiteur",
     pageSave: "Enregistrer",
     pageSaved: "Enregistré.",
     saving: "Enregistrement…",
@@ -1225,7 +1243,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
   selfReported: {
     instagram: "Instagram",
     facebook: "Facebook",
-    google: "Recherche Google ou Maps",
+    google: "Google ou Google Maps",
     tiktok: "TikTok",
     xiaohongshu: "Xiaohongshu",
     wechat: "WeChat",

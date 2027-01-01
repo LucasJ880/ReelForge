@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { feedbackNextSteps } from "../src/lib/library/feedback-next-steps";
 import { applyHookAngle, detectHookAngle, HOOK_ANGLES, stripHookAngle } from "../src/lib/create/hook-angles";
+import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 
 /**
@@ -41,13 +42,14 @@ test("详情页把下一步接到页内真实的位置；评价面板只在记�
   const panel = readFileSync("src/components/library/video-feedback-panel.tsx", "utf8");
   assert.match(panel, /nextTargets && saved\?\.rating === "down" && !downDirty/);
   assert.match(panel, /data-testid="feedback-next-steps"/);
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const copy = getPlatformCopy(locale).library.feedback;
     assert.ok(copy.nextTitle.length > 0);
     assert.deepEqual(Object.keys(copy.nextSteps).sort(), ["make_another", "redo_segment", "restitch"]);
   }
   /// 只重新合成是不扣额度的：按钮上写明，商家才敢点
-  assert.match(getPlatformCopy("zh-CN").library.feedback.nextSteps.restitch, /不扣额度/);
+  const free = { "en-US": /free/, "fr-CA": /gratuit/, "zh-CN": /不扣额度/ };
+  for (const locale of LOCALES) assert.match(getPlatformCopy(locale).library.feedback.nextSteps.restitch, free[locale]);
 });
 
 test("换个开头再做一条：详情页四个入口带着 hook 回创作页，创作页把带回的描述换上这个开头", () => {
@@ -71,6 +73,6 @@ test("换个开头再做一条：详情页四个入口带着 hook 回创作页�
   const pain = applyHookAngle("这只保温杯通勤用。", "pain", "zh");
   const swapped = applyHookAngle(pain, "result", "zh");
   assert.equal(detectHookAngle(swapped), "result");
-  assert.ok(!swapped.includes(HOOK_ANGLES[0].zh.direction));
+  assert.ok(!swapped.includes(HOOK_ANGLES[0]["zh-CN"].direction));
   assert.ok(swapped.startsWith("这只保温杯通勤用。"));
 });

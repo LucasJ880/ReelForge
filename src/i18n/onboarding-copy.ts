@@ -1,9 +1,10 @@
-import { pickLocale, type Locale, type Localized } from "./config";
+import type { Locale } from "./config";
 import type { BusinessIndustry } from "@/lib/onboarding/industries";
 
 /**
- * 自助注册（补充字段）与上手向导 /app/welcome 的文案（1025 整合轮 C1）。纯数据：客户端组件可直接引用。
+ * 自助注册（补充字段）与上手向导 /app/welcome 的文案（1025 整合轮 C1），三种语言一份。纯数据：客户端组件可直接引用。
  * 不写价格、不写效果主张；试用额度的数字以服务端真实计量为准，这里只描述规则。
+ * 品牌、询盘页两步眼下没有展示（lib/onboarding/steps.ts），组件还在，文案也就一起留着。
  */
 
 /// 注册时同意的条款版本，存进注册记录：日期就是 public-copy 里两份文本的生效日期，
@@ -47,19 +48,10 @@ interface OnboardingCopy {
     readingSteps: string;
     readingQuota: string;
     readingQuotaCaption: string;
-    readingBrand: string;
-    readingBrandNone: string;
-    readingLeadPage: string;
-    leadPageOff: string;
-    leadPageRequested: string;
-    leadPageLive: string;
     scope: string;
     skip: string;
     finish: string;
     finishing: string;
-    edit: string;
-    stepLabel: string;
-    saved: string;
     failed: string;
     business: StepCopy & {
       businessName: string;
@@ -68,7 +60,6 @@ interface OnboardingCopy {
       oneLiner: string;
       oneLinerPlaceholder: string;
       save: string;
-      summary: string;
     };
     brand: StepCopy & {
       logo: string;
@@ -101,7 +92,6 @@ interface OnboardingCopy {
       call: string;
       services: string;
       region: string;
-      draftFromProfile: string;
       request: string;
       requesting: string;
       requested: string;
@@ -157,35 +147,25 @@ const ZH: OnboardingCopy = {
   },
   welcome: {
     title: "上手",
-    subtitle: "两步把你的生意和第一条视频接起来。每一步都能先跳过，之后在对应页面接着做。",
+    subtitle: "一共两步：先说说你的生意，再做第一条视频。哪一步都可以先跳过。",
     readingsLabel: "上手进度",
     readingSteps: "已完成",
     readingQuota: "本月视频额度",
     readingQuotaCaption: "提交时预占，失败与取消返还",
-    readingBrand: "品牌包",
-    readingBrandNone: "还没有",
-    readingLeadPage: "询盘页",
-    leadPageOff: "未开通",
-    leadPageRequested: "已申请",
-    leadPageLive: "已开通",
-    scope: "数据口径：本工作区实时读取；每一步做没做完，按档案和成片的真实状态判断",
+    scope: "生意资料存好、第一条视频做好，对应的那一步就算完成",
     skip: "先跳过，去创作",
     finish: "完成上手，去创作",
     finishing: "正在进入创作…",
-    edit: "修改",
-    stepLabel: "第 {n} 步",
-    saved: "已保存",
     failed: "没保存成功，请稍后再试。",
     business: {
       title: "你的生意",
-      body: "店名、行业和城市会用在你的询盘页和片尾落款上。",
+      body: "店名会显示在你的工作台上。下一步选好风格，那一句介绍会自动填进视频描述，到时候还能改。",
       businessName: "店名 / 公司名",
       website: "网站或主页（选填）",
-      websitePlaceholder: "例如：sunnyshutter.ca",
+      websitePlaceholder: "例如：yourshop.ca",
       oneLiner: "一句话介绍（选填）",
       oneLinerPlaceholder: "例如：本地定制电动卷帘与百叶窗，免费上门量尺",
       save: "保存，下一步",
-      summary: "{industry} · {city}",
     },
     brand: {
       title: "品牌",
@@ -223,7 +203,7 @@ const ZH: OnboardingCopy = {
     },
     video: {
       title: "第一条视频",
-      body: "选一种风格，上传商品实拍图；AI 先写好镜头脚本、出两张开场画面让你挑一张，再一次生成整条竖版成片，不满意随时取消。",
+      body: "选一种风格，上传商品实拍图；AI 先写好镜头脚本、出两张开场画面让你挑一张，再一次生成整条竖版成片，做好之前都能取消。",
       quota: "本月视频额度 {used} / {limit}",
       useTemplate: "用这个风格",
       openCreate: "直接去创作",
@@ -239,7 +219,6 @@ const ZH: OnboardingCopy = {
       call: "电话",
       services: "服务",
       region: "服务地区",
-      draftFromProfile: "用我的资料生成",
       request: "申请开通",
       requesting: "提交中…",
       requested: "已申请 · 我们开通后会联系你",
@@ -268,88 +247,78 @@ const ZH: OnboardingCopy = {
 
 const EN: OnboardingCopy = {
   register: {
-    lead: "Make 3 videos free: set up your workspace, then we walk you through the first steps.",
+    lead: "Make 3 videos free. Once your account is ready, we'll walk you through the first steps.",
     businessName: "Business name",
-    businessNamePlaceholder: "e.g. Cozy Nest Home",
-    industry: "What do you do?",
+    businessNamePlaceholder: "e.g. Harbourside Candles",
+    industry: "What your business does",
     industryPlaceholder: "Choose one",
     city: "City (optional)",
-    cityPlaceholder: "e.g. Vancouver",
+    cityPlaceholder: "e.g. Halifax",
     termsBefore: "I have read and agree to the ",
-    termsLink: "Terms",
+    termsLink: "Terms of Service",
     termsJoin: " and the ",
     privacyLink: "Privacy Policy",
     termsAfter: ".",
-    trialNote: "Trial: 3 videos a month, no card needed; failures and cancellations refund quota.",
+    trialNote: "Free trial: 3 videos a month, no credit card. A video that fails or that you cancel doesn't count.",
     errors: {
-      INVALID_EMAIL: "Enter a valid email.",
-      WEAK_PASSWORD: "Use at least 8 characters for the password.",
+      INVALID_EMAIL: "Enter a valid email address.",
+      WEAK_PASSWORD: "Your password needs at least 8 characters.",
       BUSINESS_REQUIRED: "Enter your business name.",
       INDUSTRY_REQUIRED: "Choose what your business does.",
-      TERMS_REQUIRED: "Please agree to the Terms and Privacy Policy first.",
-      EMAIL_TAKEN: "This email is already registered. Please sign in.",
-      RATE_LIMITED: "Too many sign-ups just now. Please try again shortly.",
-      INVALID_INPUT: "Something doesn't look right. Check the form and try again.",
+      TERMS_REQUIRED: "Tick the box to agree to the Terms of Service and the Privacy Policy.",
+      EMAIL_TAKEN: "There is already an account with this email. Sign in instead.",
+      RATE_LIMITED: "Too many sign-ups just now. Try again in a little while.",
+      INVALID_INPUT: "Something doesn't look right. Check the form, then try again.",
     },
   },
   industries: {
-    home_textiles: "Home textiles & bedding",
+    home_textiles: "Home textiles and bedding",
     baby: "Baby products",
-    beauty: "Beauty & personal care",
-    food: "Food & drinks",
-    apparel: "Apparel, shoes & bags",
+    beauty: "Beauty and personal care",
+    food: "Food and drinks",
+    apparel: "Clothing, shoes and bags",
     home_goods: "Home goods",
-    electronics: "Electronics & small appliances",
-    window_coverings: "Blinds & window coverings",
+    electronics: "Electronics and small appliances",
+    window_coverings: "Blinds and window coverings",
     renovation: "Renovation",
     cleaning: "Cleaning",
     landscaping: "Landscaping",
-    handyman: "Handyman & repairs",
+    handyman: "Handyman and repairs",
     moving: "Moving",
-    other: "Other",
+    other: "Something else",
   },
   welcome: {
     title: "Get started",
-    subtitle: "Two steps connect your business and your first video. Skip any step and pick it up later on its own page.",
-    readingsLabel: "Setup progress",
-    readingSteps: "Done",
+    subtitle: "Two short steps: tell us about your business, then make your first video. You can skip either one.",
+    readingsLabel: "Your progress",
+    readingSteps: "Steps done",
     readingQuota: "Videos this month",
-    readingQuotaCaption: "Reserved on submit; failures and cancellations refund",
-    readingBrand: "Brand kit",
-    readingBrandNone: "None yet",
-    readingLeadPage: "Inquiry page",
-    leadPageOff: "Off",
-    leadPageRequested: "Requested",
-    leadPageLive: "Live",
-    scope: "Live from this workspace; each step counts as done from the real profile and videos",
-    skip: "Skip for now, go create",
-    finish: "Finish setup, go create",
-    finishing: "Opening the studio…",
-    edit: "Edit",
-    stepLabel: "Step {n}",
-    saved: "Saved",
-    failed: "Couldn't save. Please try again.",
+    readingQuotaCaption: "Failed or cancelled videos don't count",
+    scope: "A step is done once your details are saved, or once your first video is ready",
+    skip: "Skip and create a video",
+    finish: "Finish and create a video",
+    finishing: "Opening the Create page…",
+    failed: "That didn't save. Try again.",
     business: {
       title: "Your business",
-      body: "Your name, trade and city go on your inquiry page and brand sign-off.",
+      body: "Your business name appears in your account. When you choose a style in the next step, your sentence about what you sell is already filled in, and you can still change it.",
       businessName: "Business name",
-      website: "Website or profile (optional)",
-      websitePlaceholder: "e.g. sunnyshutter.ca",
-      oneLiner: "One-line description (optional)",
-      oneLinerPlaceholder: "e.g. Custom motorized shades and blinds, free in-home measure",
+      website: "Website or social media page (optional)",
+      websitePlaceholder: "e.g. yourshop.ca",
+      oneLiner: "What you sell, in one sentence (optional)",
+      oneLinerPlaceholder: "e.g. Hand-poured soy candles in small batches, with scents from the coast",
       save: "Save and continue",
-      summary: "{industry} · {city}",
     },
     brand: {
       title: "Brand",
-      body: "Upload a logo and leave one way to reach you: the contact card at the end of every video uses it, so all your videos look the same.",
+      body: "Upload your logo and add one way to reach you. The contact card at the end of your videos uses both, so they all look like they come from you.",
       logo: "Logo",
-      logoHint: "PNG or JPG, transparent background works best",
+      logoHint: "PNG or JPG; a transparent background works best",
       uploading: "Uploading…",
       replaceLogo: "Replace",
       brandName: "Brand name",
-      contact: "Phone or messaging handle",
-      contactPlaceholder: "e.g. 604-555-0123",
+      contact: "Phone number or username",
+      contactPlaceholder: "e.g. 902-555-0123",
       cta: "Closing line",
       ctaDefaults: {
         home_textiles: "See more styles on our page",
@@ -367,51 +336,50 @@ const EN: OnboardingCopy = {
         moving: "Free moving estimate",
         other: "Call us today",
       },
-      preview: "Closing card preview",
-      previewNote: "Illustration: the real card is rendered at the video's aspect ratio",
-      save: "Save brand kit",
+      preview: "Contact card preview",
+      previewNote: "An example: the real card takes the shape of your video",
+      save: "Save brand package",
       logoRequired: "Upload a logo first.",
-      ready: "Brand kit “{name}” is ready",
+      ready: "Brand package “{name}” is ready",
       manage: "Edit on the Brand page",
     },
     video: {
-      title: "First video",
-      body: "Pick a style and upload real photos of your product. The AI writes the shot script and two opening frames for you to pick from, then renders the whole vertical video in one go. Cancel any time.",
-      quota: "Videos this month {used} / {limit}",
+      title: "Your first video",
+      body: "Pick a style and add real photos of your product. Our AI director writes the script and proposes two opening frames. You choose one, and the whole vertical video is made in one go. You can cancel until it's ready.",
+      quota: "Videos used this month: {used} of {limit}",
       useTemplate: "Use this style",
-      openCreate: "Go to the studio",
-      started: "Your first video is generating",
+      openCreate: "Start without choosing a style",
+      started: "Your first video is being made",
       done: "Your first video is ready",
       library: "Open the library",
     },
     leadPage: {
       title: "Inquiry page",
-      body: "The page where customers leave their number, with every inquiry's source logged. Preview it, then ask us to switch it on — we assign the address and get in touch.",
+      body: "The page where customers leave their number. Each inquiry says where it came from. Look at the preview, then ask us to turn the page on: we'll choose its address and get in touch.",
       preview: "Inquiry page preview",
-      previewNote: "Illustration: once live, visitors see this content",
-      call: "Call",
+      previewNote: "An example of what visitors will see",
+      call: "Phone",
       services: "Services",
       region: "Service area",
-      draftFromProfile: "Fill from my profile",
-      request: "Request activation",
+      request: "Ask to turn it on",
       requesting: "Sending…",
-      requested: "Requested · we'll get in touch once it's live",
-      live: "Live",
+      requested: "Request sent. We'll get in touch once the page is on.",
+      live: "On",
       manage: "Inquiry page settings",
-      defaultHeadline: "{business} · Book an in-home visit",
+      defaultHeadline: "{business} · Book a visit",
       defaultServices: {
-        home_textiles: ["Bedding", "Blankets", "Towels", "Wholesale & custom"],
-        baby: ["Bibs", "Swaddles", "Baby clothes", "Wholesale & custom"],
+        home_textiles: ["Bedding", "Blankets", "Towels", "Wholesale and custom"],
+        baby: ["Bibs", "Swaddles", "Baby clothes", "Wholesale and custom"],
         beauty: ["Skincare", "Makeup", "Personal care"],
         food: ["Snacks", "Drinks", "Gift boxes"],
-        apparel: ["Womenswear", "Menswear", "Shoes & accessories"],
+        apparel: ["Womenswear", "Menswear", "Shoes and accessories"],
         home_goods: ["Storage", "Kitchenware", "Decor"],
         electronics: ["Small appliances", "Accessories"],
         window_coverings: ["Motorized shades", "Blinds", "Zebra blinds", "Custom drapery"],
-        renovation: ["Kitchen remodels", "Bathroom remodels", "Flooring", "Whole-home renovation"],
+        renovation: ["Kitchens", "Bathrooms", "Flooring", "Whole-home renovation"],
         cleaning: ["Regular cleaning", "Deep cleaning", "Move-out cleaning"],
         landscaping: ["Garden design", "Lawn care", "Fences and paths"],
-        handyman: ["Plumbing and electrical", "Fixture installation", "Furniture assembly"],
+        handyman: ["Plumbing and electrical", "Light fixtures", "Furniture assembly"],
         moving: ["Local moves", "Long-distance moves", "Packing"],
         other: ["In-home services"],
       },
@@ -419,8 +387,150 @@ const EN: OnboardingCopy = {
   },
 };
 
-const ONBOARDING_COPY: Localized<OnboardingCopy> = { "zh-CN": ZH, "en-US": EN };
+const FR: OnboardingCopy = {
+  register: {
+    lead: "Créez 3\u00a0vidéos gratuitement. Une fois votre compte prêt, nous vous guiderons pour les premiers pas.",
+    businessName: "Nom de l'entreprise",
+    businessNamePlaceholder: "p. ex. Savonnerie Belle-Vague",
+    industry: "Ce que fait votre entreprise",
+    industryPlaceholder: "Choisir",
+    city: "Ville (facultatif)",
+    cityPlaceholder: "p. ex. Rimouski",
+    termsBefore: "J'ai lu et j'accepte les ",
+    termsLink: "Conditions d'utilisation",
+    termsJoin: " et la ",
+    privacyLink: "Politique de confidentialité",
+    termsAfter: ".",
+    trialNote: "Essai gratuit\u00a0: 3\u00a0vidéos par mois, sans carte de crédit. Une vidéo qui échoue ou que vous annulez ne compte pas.",
+    errors: {
+      INVALID_EMAIL: "Entrez une adresse courriel valide.",
+      WEAK_PASSWORD: "Votre mot de passe doit avoir au moins 8\u00a0caractères.",
+      BUSINESS_REQUIRED: "Entrez le nom de votre entreprise.",
+      INDUSTRY_REQUIRED: "Choisissez ce que fait votre entreprise.",
+      TERMS_REQUIRED: "Cochez la case pour accepter les Conditions d'utilisation et la Politique de confidentialité.",
+      EMAIL_TAKEN: "Un compte existe déjà avec ce courriel. Connectez-vous plutôt.",
+      RATE_LIMITED: "Trop d'inscriptions en ce moment. Réessayez un peu plus tard.",
+      INVALID_INPUT: "Un champ semble incorrect. Vérifiez le formulaire, puis réessayez.",
+    },
+  },
+  industries: {
+    home_textiles: "Linge de maison et literie",
+    baby: "Produits pour bébés",
+    beauty: "Beauté et soins personnels",
+    food: "Aliments et boissons",
+    apparel: "Vêtements, chaussures et sacs",
+    home_goods: "Articles pour la maison",
+    electronics: "Électronique et petits électroménagers",
+    window_coverings: "Stores et habillage de fenêtres",
+    renovation: "Rénovation",
+    cleaning: "Entretien ménager",
+    landscaping: "Aménagement paysager",
+    handyman: "Petits travaux et réparations",
+    moving: "Déménagement",
+    other: "Autre chose",
+  },
+  welcome: {
+    title: "Premiers pas",
+    subtitle: "Deux courtes étapes\u00a0: parlez-nous de votre entreprise, puis créez votre première vidéo. Vous pouvez sauter l'une ou l'autre.",
+    readingsLabel: "Où vous en êtes",
+    readingSteps: "Étapes terminées",
+    readingQuota: "Vidéos ce mois-ci",
+    readingQuotaCaption: "Une vidéo ratée ou annulée ne compte pas",
+    scope: "Une étape est terminée quand vos renseignements sont enregistrés ou que votre première vidéo est prête",
+    skip: "Passer et créer une vidéo",
+    finish: "Terminer et créer une vidéo",
+    finishing: "Ouverture de la page Créer…",
+    failed: "L'enregistrement n'a pas fonctionné. Réessayez.",
+    business: {
+      title: "Votre entreprise",
+      body: "Le nom de votre entreprise s'affiche dans votre compte. Quand vous choisirez un style à l'étape suivante, votre phrase sur ce que vous vendez sera déjà là, et vous pourrez encore la modifier.",
+      businessName: "Nom de l'entreprise",
+      website: "Site Web ou page de réseau social (facultatif)",
+      websitePlaceholder: "p. ex. votreboutique.ca",
+      oneLiner: "Ce que vous vendez, en une phrase (facultatif)",
+      oneLinerPlaceholder: "p. ex. Savons doux faits à la main en petites quantités, aux parfums du fleuve",
+      save: "Enregistrer et continuer",
+    },
+    brand: {
+      title: "Marque",
+      body: "Téléversez votre logo et ajoutez une façon de vous joindre. La carte de coordonnées à la fin de vos vidéos reprend les deux\u00a0: on voit tout de suite qu'elles viennent de vous.",
+      logo: "Logo",
+      logoHint: "PNG ou JPG; un fond transparent, c'est l'idéal",
+      uploading: "Téléversement…",
+      replaceLogo: "Remplacer",
+      brandName: "Nom de la marque",
+      contact: "Téléphone ou nom d'utilisateur",
+      contactPlaceholder: "p. ex. 418\u00a0555-0123",
+      cta: "Phrase de fin",
+      ctaDefaults: {
+        home_textiles: "Voyez d'autres modèles sur notre page",
+        baby: "Voyez d'autres modèles sur notre page",
+        beauty: "Apprenez-en plus sur notre page",
+        food: "Commandez sur notre page",
+        apparel: "Voyez d'autres modèles sur notre page",
+        home_goods: "Voyez-en plus sur notre page",
+        electronics: "Apprenez-en plus sur notre page",
+        window_coverings: "Prise de mesures gratuite à domicile",
+        renovation: "Soumission gratuite à domicile",
+        cleaning: "Réservez un ménage",
+        landscaping: "Évaluation gratuite sur place",
+        handyman: "Réservez une réparation",
+        moving: "Estimation gratuite",
+        other: "Appelez-nous",
+      },
+      preview: "Aperçu de la carte de coordonnées",
+      previewNote: "Un exemple\u00a0: la vraie carte prend le format de votre vidéo",
+      save: "Enregistrer la trousse de marque",
+      logoRequired: "Téléversez d'abord un logo.",
+      ready: "La trousse de marque «\u00a0{name}\u00a0» est prête",
+      manage: "Modifier à la page Marque",
+    },
+    video: {
+      title: "Votre première vidéo",
+      body: "Choisissez un style et ajoutez de vraies photos de votre produit. Notre réalisateur IA écrit le scénario et propose deux images d'ouverture. Vous en choisissez une, et la vidéo verticale est créée d'un seul coup. Vous pouvez l'annuler tant qu'elle n'est pas prête.",
+      quota: "Vidéos utilisées ce mois-ci\u00a0: {used} sur {limit}",
+      useTemplate: "Choisir ce style",
+      openCreate: "Commencer sans choisir de style",
+      started: "Votre première vidéo est en création",
+      done: "Votre première vidéo est prête",
+      library: "Ouvrir la bibliothèque",
+    },
+    leadPage: {
+      title: "Page de demandes",
+      body: "C'est la page où vos clients laissent leur numéro. Pour chaque demande, vous voyez d'où elle vient. Regardez l'aperçu, puis demandez-nous de l'activer\u00a0: nous choisirons son adresse et nous vous écrirons.",
+      preview: "Aperçu de la page de demandes",
+      previewNote: "Un exemple de ce que verront vos visiteurs",
+      call: "Téléphone",
+      services: "Services",
+      region: "Région desservie",
+      request: "Demander l'activation",
+      requesting: "Envoi en cours…",
+      requested: "C'est envoyé. Nous vous écrirons quand la page sera en ligne.",
+      live: "En ligne",
+      manage: "Réglages de la page de demandes",
+      defaultHeadline: "{business} · Prenez rendez-vous",
+      defaultServices: {
+        home_textiles: ["Literie", "Couvertures", "Serviettes", "Vente en gros et sur mesure"],
+        baby: ["Bavoirs", "Couvertures d'emmaillotage", "Vêtements pour bébés", "Vente en gros et sur mesure"],
+        beauty: ["Soins de la peau", "Maquillage", "Soins personnels"],
+        food: ["Collations", "Boissons", "Boîtes-cadeaux"],
+        apparel: ["Vêtements pour femmes", "Vêtements pour hommes", "Chaussures et accessoires"],
+        home_goods: ["Rangement", "Articles de cuisine", "Décoration"],
+        electronics: ["Petits électroménagers", "Accessoires"],
+        window_coverings: ["Toiles motorisées", "Stores", "Toiles alternées", "Rideaux sur mesure"],
+        renovation: ["Cuisines", "Salles de bain", "Planchers", "Rénovation complète"],
+        cleaning: ["Ménage régulier", "Grand ménage", "Ménage de déménagement"],
+        landscaping: ["Aménagement de jardins", "Entretien de pelouse", "Clôtures et allées"],
+        handyman: ["Plomberie et électricité", "Pose de luminaires", "Assemblage de meubles"],
+        moving: ["Déménagement local", "Déménagement longue distance", "Emballage"],
+        other: ["Services à domicile"],
+      },
+    },
+  },
+};
+
+const ONBOARDING_COPY: Record<Locale, OnboardingCopy> = { "en-US": EN, "fr-CA": FR, "zh-CN": ZH };
 
 export function getOnboardingCopy(locale: Locale): OnboardingCopy {
-  return pickLocale(ONBOARDING_COPY, locale);
+  return ONBOARDING_COPY[locale];
 }

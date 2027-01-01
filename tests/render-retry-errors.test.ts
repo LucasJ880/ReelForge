@@ -13,7 +13,9 @@ import { GET as renderStatus } from "../src/app/api/briefs/[id]/render-status/ro
 import { refundFailedBrief } from "../src/lib/services/quota-refund-service";
 import { __test__ as videoTest } from "../src/lib/services/video-service";
 import { customerErrorText } from "../src/lib/api/customer-error-text";
+import { SEGMENT_REDO_NOTE_MAX } from "../src/lib/video-generation/segment-redo";
 import { LOCALES } from "../src/i18n/config";
+import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
 import { chargedAmount, filmInProgress, installFilmDb } from "./helpers/film-db";
 
 /**
@@ -135,6 +137,28 @@ test("P05-D：jobId 不属于该 brief → 404 RESOURCE_NOT_FOUND", async (t) =>
   assert.equal(response.status, 404);
   const body = await contractBody(response);
   assert.equal(body.code, "RESOURCE_NOT_FOUND");
+});
+
+test("重拍的要求写得太长 → 400，而且说得出是太长了（只有 VALIDATION_FAILED 的话，页面只会说「缺点东西」）", async (t) => {
+  signIn(t);
+  patch(t, db.videoBrief, {
+    findUnique: async () => ({
+      id: "brief-1",
+      persona: "PERSONAL",
+      contentAngle: { round: { deliveryOrder: { createdById: "customer-1" } } },
+    }),
+  });
+  const response = await request("brief-1", {
+    redoSegment: { segmentIndex: 0, promptOverride: "x".repeat(SEGMENT_REDO_NOTE_MAX + 1) },
+  });
+  assert.equal(response.status, 400);
+  const payload = (await response.json()) as Record<string, unknown>;
+  assert.equal(payload.code, "VALIDATION_FAILED");
+  assert.equal(payload.action, "fix_request");
+  assert.equal(payload.reason, "REDO_NOTE_TOO_LONG");
+  for (const locale of LOCALES) {
+    assert.equal(customerErrorText(payload, locale, ""), CUSTOMER_ERROR_COPY[locale].REDO_NOTE_TOO_LONG);
+  }
 });
 
 test("上一次的结果查不到 → 503，不重新提交、不补扣；供应商恢复后再点，只提交一次、只补扣一次", async (t) => {

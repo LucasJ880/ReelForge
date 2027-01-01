@@ -3,10 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BGM_CATALOG, type BgmTrackId } from "@/lib/video-generation/bgm-catalog";
+import type { Locale } from "@/i18n/config";
+import { BGM_CATALOG, bgmTrackText, type BgmTrackId } from "@/lib/video-generation/bgm-catalog";
+
+const COPY: Record<Locale, { play: string; stop: string }> = {
+  "en-US": { play: "Listen", stop: "Stop" },
+  "fr-CA": { play: "Écouter", stop: "Arrêter" },
+  "zh-CN": { play: "试听", stop: "停止" },
+};
 
 /**
- * 选配乐（2026-11-10）：创作页「更多设置」与成片详情「换字幕 / BGM / 落款」共用。
+ * 选配乐（2026-11-10）：成片详情「换字幕 / BGM / 落款」用（创作页 2026-11-17 起不摆曲库）。
  * 曲目从目录（bgm-catalog）列出来，不再手写两个 option；选中的那首写一句气质说明，能试听的给一个试听钮。
  * 试听只在浏览器里放 public 下的同一个文件——听到的就是会混进成片的那一首（成片里音量更小、口播时会让开）。
  */
@@ -14,21 +21,22 @@ export function BgmPicker({
   value,
   onChange,
   disabled = false,
-  english,
+  locale,
   selectClassName,
   id,
 }: {
   value: BgmTrackId;
   onChange: (next: BgmTrackId) => void;
   disabled?: boolean;
-  english: boolean;
+  locale: Locale;
   selectClassName: string;
   id?: string;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const selected = BGM_CATALOG.find((track) => track.id === value) ?? BGM_CATALOG[0];
-  const mood = selected.mood[english ? "en" : "zh"];
+  const { mood } = bgmTrackText(selected, locale);
+  const copy = COPY[locale];
 
   /// 换了曲目或组件卸载：正在放的那首停掉
   useEffect(() => {
@@ -63,7 +71,7 @@ export function BgmPicker({
       >
         {BGM_CATALOG.map((track) => (
           <option key={track.id} value={track.id}>
-            {english ? track.en : track.zh}
+            {bgmTrackText(track, locale).name}
           </option>
         ))}
       </select>
@@ -74,7 +82,7 @@ export function BgmPicker({
             <>
               <Button type="button" variant="outline" size="xs" disabled={disabled} aria-pressed={playing} onClick={togglePreview} data-testid="bgm-preview">
                 {playing ? <Square aria-hidden /> : <Play aria-hidden />}
-                {playing ? (english ? "Stop" : "停止") : english ? "Preview" : "试听"}
+                {playing ? copy.stop : copy.play}
               </Button>
               {/* key 跟着曲目换：换曲后是一个新的 audio，不会接着放上一首 */}
               <audio key={selected.id} ref={audioRef} src={selected.previewUrl} preload="none" onEnded={() => setPlaying(false)} />

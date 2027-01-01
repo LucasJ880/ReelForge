@@ -174,13 +174,17 @@ export function draftBelongsToPage(draft: CreateDraft, pageOrigin: string): bool
   return draft.origin === pageOrigin || (pageOrigin === "blank" && !draft.origin.startsWith("machine:"));
 }
 
+/** 地址里、设备上存着的台词语言：只认这三个写法，一个字不差；别的一律当没写。 */
+export function knownSpokenLanguage(value: unknown): SpokenLanguage | null {
+  return SPOKEN_LANGUAGES.find((language) => language === value) ?? null;
+}
+
 const SPOKEN_CHOICE_PREFIX = "aivora.spoken-language.v1:";
 
 /** 上一次亲手选的台词语言：下一条片从它开始。 */
 export function loadSpokenLanguageChoice(storage: DeviceStorage, userId: string): SpokenLanguage | null {
   try {
-    const stored = storage.getItem(SPOKEN_CHOICE_PREFIX + userId);
-    return SPOKEN_LANGUAGES.find((language) => language === stored) ?? null;
+    return knownSpokenLanguage(storage.getItem(SPOKEN_CHOICE_PREFIX + userId));
   } catch {
     return null;
   }

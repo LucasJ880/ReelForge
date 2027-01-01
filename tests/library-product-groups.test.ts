@@ -96,5 +96,6 @@ test("存过的商品：描述怎么写都归到这件商品下面，栏名用�
 test("台词的引号跟着台词的语言走，和界面语言无关", () => {
   assert.equal(quoteSpokenLine("辅食一漏，又换衣？"), "「辅食一漏，又换衣？」");
   assert.equal(quoteSpokenLine("Mornings feel rushed?"), "“Mornings feel rushed?”");
-  assert.equal(quoteSpokenLine("Une longue journée ?"), "« Une longue journée ? »");
+  /// 2027-01-01：法语引号里面的两个空格是不换行的，引号不会单独掉到下一行
+  assert.equal(quoteSpokenLine("Une longue journée ?"), "«\u00a0Une longue journée ?\u00a0»");
 });

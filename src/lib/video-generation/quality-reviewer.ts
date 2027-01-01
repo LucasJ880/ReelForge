@@ -267,7 +267,7 @@ export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview 
     warnings.push({
       severity: "warning",
       code: planningDegradationIssueCode(stage),
-      message: planningDegradationNotice(stage, "en"),
+      message: planningDegradationNotice(stage, "en-US"),
     });
   }
 

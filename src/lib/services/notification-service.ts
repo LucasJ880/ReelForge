@@ -1,9 +1,11 @@
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import type { Locale } from "@/i18n/config";
-import { getGrowthCopy, labelFor } from "@/i18n/growth-copy";
+import { fillGrowth, getGrowthCopy, labelFor } from "@/i18n/growth-copy";
+import { getInquiryEmailCopy } from "@/i18n/inquiry-email-copy";
 import { getPasswordResetCopy } from "@/i18n/password-reset-copy";
 import { contactEmail, founderNotifyEmail } from "@/lib/config/contact";
+import { accountLocale } from "@/lib/services/account-locale-service";
 import { markCapability } from "@/lib/services/capability-status-service";
 
 /**
@@ -15,6 +17,8 @@ import { markCapability } from "@/lib/services/capability-status-service";
  *  - 发送成功才写 notifiedAt（条件更新，重复调用不重复写）；任何失败都只记日志、绝不抛出——
  *    表单提交永远不被邮件拖住（路由里用 runAfterResponse 在响应之后跑）。
  *  - 这里的三种正文只用纯文本：不带样式，也就不会把颜色字面量带进源码。
+ *  - 给客户的信只用一种语言：询盘用商家账号记下的语言（没记过用英文），密码重置用他申请时那个页面的语言。
+ *    给创始人的两封是内部信，中英都写。
  */
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -115,10 +119,10 @@ async function resendErrorName(response: Response): Promise<string | null> {
   return typeof body?.name === "string" ? body.name : null;
 }
 
-function lines(entries: Array<[string, string | null | undefined]>): string {
+function lines(entries: Array<[string, string | null | undefined]>, template = "{label}: {value}"): string {
   return entries
-    .filter(([, value]) => Boolean(value && value.trim()))
-    .map(([label, value]) => `${label}: ${value}`)
+    .filter((entry): entry is [string, string] => Boolean(entry[1]?.trim()))
+    .map(([label, value]) => fillGrowth(template, { label, value }))
     .join("\n");
 }
 
@@ -151,7 +155,7 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
         source: true,
         notifiedAt: true,
         trackedLink: { select: { label: true, channel: true } },
-        workspace: { select: { name: true, owner: { select: { email: true, disabledAt: true } } } },
+        workspace: { select: { name: true, owner: { select: { id: true, email: true, disabledAt: true } } } },
       },
     });
     if (!lead) return { sent: false, reason: "not_found" };
@@ -159,38 +163,38 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
 
     if (lead.workspace.owner.disabledAt) return await noticeInquiryWaiting(lead, config, env, deps);
 
-    /// 邮件双语：商家可能用中文或英文界面，标签两种都写
-    const zh = getGrowthCopy("zh-CN");
-    const en = getGrowthCopy("en-US");
+    const locale = await accountLocale(lead.workspace.owner.id);
+    const copy = getInquiryEmailCopy(locale);
+    const words = getGrowthCopy(locale);
     const source = lead.trackedLink
-      ? `${zh.sources.tracked_link} / ${en.sources.tracked_link} · ${lead.trackedLink.label}${
-          lead.trackedLink.channel ? ` (${labelFor(en.channels, lead.trackedLink.channel)})` : ""
-        }`
-      : `${labelFor(zh.sources, lead.source) ?? lead.source} / ${labelFor(en.sources, lead.source) ?? lead.source}`;
+      ? [words.sources.tracked_link, lead.trackedLink.label, labelFor(words.channels, lead.trackedLink.channel)]
+          .filter(Boolean)
+          .join(" · ")
+      : labelFor(words.sources, lead.source);
     const base = appBaseUrl(env);
     const text = [
-      `新询盘 / New inquiry · ${lead.workspace.name}`,
+      fillGrowth(copy.heading, { business: lead.workspace.name }),
       "",
-      lines([
-        ["姓名 / Name", lead.name],
-        ["电话 / Phone", lead.phone],
-        ["邮箱 / Email", lead.email],
-        ["项目 / Request", lead.serviceInterest],
-        ["方便时间 / Best time", labelFor(en.preferredTimes, lead.preferredTime)],
-        ["自报来源 / Heard via", labelFor(en.selfReported, lead.selfReportedSource)],
-        ["来源 / Source", source],
-        ["留言 / Message", lead.message],
-      ]),
-      "",
-      base ? `${base}/app/leads` : "",
-    ]
-      .join("\n")
-      .trim();
+      lines(
+        [
+          [copy.name, lead.name],
+          [copy.phone, lead.phone],
+          [copy.email, lead.email],
+          [copy.request, lead.serviceInterest],
+          [copy.preferredTime, labelFor(words.preferredTimes, lead.preferredTime)],
+          [copy.heardFrom, labelFor(words.selfReported, lead.selfReportedSource)],
+          [copy.source, source],
+          [copy.message, lead.message],
+        ],
+        copy.line,
+      ),
+      ...(base ? ["", copy.open, `${base}/app/leads`] : []),
+    ].join("\n");
 
     const ok = await sendEmail(
       {
         to: [lead.workspace.owner.email],
-        subject: `新询盘 New inquiry: ${lead.name}${lead.serviceInterest ? ` · ${lead.serviceInterest}` : ""}`,
+        subject: [fillGrowth(copy.subject, { name: lead.name }), lead.serviceInterest].filter(Boolean).join(" · "),
         text,
       },
       config,
@@ -320,33 +324,25 @@ export async function notifyPilotApplication(applicationId: string, deps: Notify
   }
 }
 
-/**
- * 密码重置邮件正文（纯文本、中英双语）：申请时界面用的语言排在前面，另一种语言跟在后面，
- * 两段都带链接——收件人不管看哪一段都能直接点。
- */
+/** 密码重置邮件（纯文本）：用他申请时那个页面的语言写。 */
 export function passwordResetEmailMessage(input: {
   link: string;
   locale: Locale;
   expiresInMinutes: number;
   contact: string;
 }): { subject: string; text: string } {
-  const order: Locale[] = input.locale !== "zh-CN" ? ["en-US", "zh-CN"] : ["zh-CN", "en-US"];
-  const minutes = String(input.expiresInMinutes);
-  const blocks = order.map((locale) => {
-    const copy = getPasswordResetCopy(locale).email;
-    return [
+  const copy = getPasswordResetCopy(input.locale).email;
+  return {
+    subject: copy.subject,
+    text: [
       copy.intro,
       "",
-      copy.action.replace("{minutes}", minutes),
+      copy.action.replace("{minutes}", String(input.expiresInMinutes)),
       input.link,
       "",
       copy.ignore,
       copy.help.replace("{contact}", input.contact),
-    ].join("\n");
-  });
-  return {
-    subject: order.map((locale) => getPasswordResetCopy(locale).email.subject).join(" / "),
-    text: blocks.join("\n\n--\n\n"),
+    ].join("\n"),
   };
 }
 

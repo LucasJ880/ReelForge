@@ -4,6 +4,9 @@ import { createRequire } from "node:module";
 import test, { type TestContext } from "node:test";
 import { FinalVideoStatus, VideoBriefStatus, VideoJobStatus } from "@prisma/client";
 import { NextRequest } from "next/server";
+import { LOCALES } from "../src/i18n/config";
+import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
+import { customerErrorText } from "../src/lib/api/customer-error-text";
 import { db } from "../src/lib/db";
 import { __test__ as authTest } from "../src/lib/auth";
 import { POST as renderRetry } from "../src/app/api/briefs/[id]/render-retry/route";
@@ -329,9 +332,16 @@ test("render-retry 路由：旧 Runway 视频的 redoSegment / all / jobId 都�
 
   for (const body of [{ redoSegment: { segmentIndex: 0 } }, { all: true }, { jobId: "job-1" }]) {
     const response = await retryRequest(body);
-    const payload = (await response.json()) as { code: string; error: string; retryable: boolean; action: string };
+    const payload = (await response.json()) as { code: string; reason: string; error: string; retryable: boolean; action: string };
     assert.equal(response.status, 409, JSON.stringify(body));
     assert.equal(payload.code, "INVALID_STATE");
+    /// 2027-01-01：页面按码说话。只有 INVALID_STATE 会说成「刚刚变了，请刷新」，而这条片刷新多少次都重拍不了
+    assert.equal(payload.reason, "REDO_NOT_AVAILABLE");
+    for (const locale of LOCALES) {
+      const shown = customerErrorText(payload, locale, "");
+      assert.equal(shown, CUSTOMER_ERROR_COPY[locale].REDO_NOT_AVAILABLE);
+      assert.notEqual(shown, CUSTOMER_ERROR_COPY[locale].INVALID_STATE);
+    }
     assert.equal(payload.error, RETIRED_VIDEO_ROUTE_REGENERATION_MESSAGE);
     assert.equal(payload.retryable, false);
     assert.equal(payload.action, "refresh_status");

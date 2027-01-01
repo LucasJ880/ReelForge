@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { LOCALE_LABELS, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
+import { PHONE_MAX_LENGTH } from "@/lib/leads/phone";
 import { Field, FormAlert, NativeSelect } from "./form-fields";
 import { sendJson } from "./leads-api";
 
@@ -99,7 +100,7 @@ export function LeadPageSettings({
         <dd className="flex min-w-0 flex-wrap items-center gap-3">
           {pageUrl ? (
             <>
-              <span className="truncate font-mono text-data text-foreground">{pageUrl}</span>
+              <span className="min-w-0 break-all font-mono text-data text-foreground">{pageUrl}</span>
               {enabled ? (
                 <a
                   href={pageUrl}
@@ -138,7 +139,7 @@ export function LeadPageSettings({
             <Input id="page-headline" value={form.headline} onChange={set("headline")} placeholder={growth.leadPage.defaultHeadline} maxLength={120} />
           </Field>
           <Field id="page-phone" label={copy.pagePhone}>
-            <Input id="page-phone" type="tel" value={form.phone} onChange={set("phone")} maxLength={32} />
+            <Input id="page-phone" type="tel" value={form.phone} onChange={set("phone")} maxLength={PHONE_MAX_LENGTH} />
           </Field>
           <Field id="page-region" label={copy.pageRegion}>
             <Input id="page-region" value={form.region} onChange={set("region")} maxLength={80} />

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { zhCN } from "../src/i18n/dictionaries/zh-CN";
-import { enUS } from "../src/i18n/dictionaries/en-US";
+import { LOCALES, type Locale } from "../src/i18n/config";
+import { getDictionary } from "../src/i18n/dictionaries";
 
 /** 统一 platform page 不得硬编码旧 B 端页头。 */
 const FORBIDDEN_HARDCODED = [
@@ -57,14 +57,14 @@ test("platform locale: 页面源码不得残留旧 B 端英文页头", () => {
   }
 });
 
-test("platform locale: 一级区导航中英文均存在且语义不同", () => {
-  assert.equal(zhCN.shell.platformNav.library, "成品库");
-  assert.equal(enUS.shell.platformNav.library, "Video library");
-  assert.notEqual(zhCN.shell.platformNav.batches, enUS.shell.platformNav.batches);
-  assert.notEqual(zhCN.shell.platformNav.products, enUS.shell.platformNav.products);
-  /// 「本周内容」「战绩」两页 2026-11-16 删除，导航名也随之拿掉
-  for (const nav of [zhCN.shell.platformNav, enUS.shell.platformNav] as Array<Record<string, string>>) {
-    assert.equal("plan" in nav, false);
-    assert.equal("wins" in nav, false);
+test("platform locale: 导航名三种语言各一套，和手机底栏、指南里叫的是同一个名字", () => {
+  const nav = (locale: Locale) => getDictionary(locale).shell.platformNav;
+  /// 2027-01-01：英文从 Video library / Brands 改成 Library / Brand——手机底栏和指南里一直这么叫，一样东西只用一个名字
+  assert.deepEqual([nav("en-US").library, nav("en-US").products, nav("en-US").brands], ["Library", "Products", "Brand"]);
+  assert.deepEqual([nav("fr-CA").library, nav("fr-CA").products, nav("fr-CA").brands], ["Bibliothèque", "Produits", "Marque"]);
+  assert.deepEqual([nav("zh-CN").library, nav("zh-CN").products, nav("zh-CN").brands], ["成品库", "商品", "品牌"]);
+  /// 「本周内容」「战绩」2026-11-16、批量生产与模板库 2026-11-17 删除，导航名也随之拿掉
+  for (const locale of LOCALES) {
+    assert.deepEqual(Object.keys(nav(locale)).sort(), ["brands", "create", "guide", "leads", "library", "products"]);
   }
 });

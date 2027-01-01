@@ -38,7 +38,6 @@ import {
   validateIdempotencyKey,
 } from "@/lib/services/video-dispatch-idempotency";
 import { deriveBusinessStatus } from "@/lib/video-generation/business-status";
-import { deriveBusinessOrderTitle } from "@/lib/video-generation/business-display-title";
 import {
   unifiedVideoGenerationRequestSchema,
   videoGenerationPlanSchema,
@@ -290,6 +289,7 @@ export async function executeVideoDispatch({
         message: "这一轮故事板是旧版本做的，不能再用来出片。请回创作页重新生成一轮（商品图和描述都还在）。",
         retryable: false,
         action: "fix_request",
+        reason: "SCRIPT_RESTART_NEEDED",
       });
     }
     plan = await buildPlan(request, { director: { job: directorScript.job } });
@@ -820,6 +820,10 @@ export async function executeVideoDispatch({
     return leaveForSweep();
   }
 
+  /// 标题就是商家自己写的第一行：存进库的名字不替他翻译、不套我们的话，页面再按需要截短（display-title.ts）。
+  /// 手写的请求可能只有空白，而没有标题的片成品库不收，做好了也找不到：那就用脚本自己的片名
+  const orderTitle = firstLine(request.rawPrompt) || directorScript.job.title;
+
   /// 单次「事务：创建 DeliveryOrder + Round + ContentAngle + VideoBrief」，
   /// 供 batch 循环复用。batchIndex > 0 时永远新建 order（多支成片各自独立）。
   async function createBriefTransaction(batchIndex: number) {
@@ -828,26 +832,14 @@ export async function executeVideoDispatch({
         batchIndex === 0 ? (request.deliveryOrderId ?? null) : null;
 
       if (!orderId) {
-        const baseTitle =
-          request.userType !== "personal"
-            ? deriveBusinessOrderTitle({
-                rawPrompt: request.rawPrompt,
-                language: request.language,
-                brandKit: request.brandKit,
-                durationSec: request.selectedDuration,
-                platform: request.platform,
-              })
-            : firstLine(request.rawPrompt) || "Untitled video";
-        const orderTitle =
-          batchCount > 1 ? `${baseTitle}（第 ${batchIndex + 1} 支）` : baseTitle;
-
         const order = await tx.deliveryOrder.create({
           data: {
             title: orderTitle,
             status: DeliveryOrderStatus.ROUND_ACTIVE,
             productCategory: "unified_input",
             targetPlatform: plan.inputClassification.targetPlatform,
-            targetCountry: countryFromLanguage(request.language ?? "en"),
+            /// 先服务加拿大的商家。只存着：没有页面读它，也不发给供应商
+            targetCountry: "CA",
             targetLanguage: simpleLanguageCode(request.language ?? "en"),
             productInput: {
               source: "unified_input",
@@ -1141,33 +1133,11 @@ export async function executeVideoDispatch({
   }
 }
 
+/** 商家描述的第一行（跳过开头的空行），最多 200 字。按整字截：表情切成两半，数据库收不下。 */
 function firstLine(text: string): string {
-  const t = text.trim();
-  if (!t) return "";
-  return t.split("\n")[0].slice(0, 200);
+  return Array.from(text.trim().split("\n", 1)[0].trim()).slice(0, 200).join("");
 }
 
 function simpleLanguageCode(lang: string): string {
   return lang.split("-")[0].toLowerCase();
-}
-
-function countryFromLanguage(lang: string): string {
-  const parts = lang.split("-");
-  if (parts.length === 2) return parts[1].toUpperCase();
-  switch (parts[0].toLowerCase()) {
-    case "zh":
-      return "CN";
-    case "en":
-      return "US";
-    case "fr":
-      return "FR";
-    case "de":
-      return "DE";
-    case "ja":
-      return "JP";
-    case "es":
-      return "ES";
-    default:
-      return "US";
-  }
 }

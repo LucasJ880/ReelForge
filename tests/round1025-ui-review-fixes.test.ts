@@ -160,7 +160,7 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   const film = { kind: "film", frameId: "f0" } as const;
   /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成脚本」（方案在里面一并出）
   assert.match(textOf(renderActionBar({ usage })), /不占额度.*本月已用 12 \/ 30 条。 生成脚本$/);
-  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't use a video.*You've used 12 of 30 videos this month\. Write the script$/);
+  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't count toward your monthly videos.*You've used 12 of 30 videos this month\. Write the script$/);
   assert.match(textOf(renderActionBar({ usage, step: film, round: "open" })), /^提交时预占 1 条额度，失败与取消自动返还：本月已用 12 \/ 30 条。 用这一张，生成视频$/);
   assert.match(
     textOf(renderActionBar({ usage, step: film, round: "open", locale: "en-US" })),
@@ -171,8 +171,14 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   /// 条数来自真实读数；那句话放得下（可以折行），以前在手机上被截掉后半句
   assert.match(read("src/components/video-generation/streamlined-video-studio.tsx"), /\{ used: readings\.quotaUsed, limit: readings\.quotaLimit \}/);
   assert.doesNotMatch(tagOf(renderActionBar({ usage }), 'data-testid="cost-line"'), /truncate|line-clamp|whitespace-nowrap/);
-  /// 读数注册表：英文口径与中文一致（取消也返还）
-  assert.equal(READINGS.monthlyQuota.formula["en-US"], "Used (incl. in progress) ÷ plan limit · UTC month · failures and cancels refunded");
+  /// 读数注册表：三种语言的口径一致——正在做的也算，没做成和取消的都不算。
+  /// 2027-01-01：英文从一行算式（÷、UTC month、refunded）改成两句人话，这里跟着改成核对意思
+  const counted = {
+    "en-US": [/including those being made/, /fail or that you cancel don't count/],
+    "fr-CA": [/y compris celles en création/, /échouent ou que vous annulez ne comptent pas/],
+    "zh-CN": [/含生成中/, /失败与取消返还/],
+  };
+  for (const locale of LOCALES) for (const rule of counted[locale]) assert.match(READINGS.monthlyQuota.formula[locale], rule);
 });
 
 /* ── LENS-9 暂停横幅不露工程词 ──────────────────────────────────────── */

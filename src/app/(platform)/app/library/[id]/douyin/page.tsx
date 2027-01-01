@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { QuoteHeader } from "@/components/exchange/quote-header";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { DouyinPublishKit } from "@/components/library/douyin-publish-kit";
-import { getDouyinKitCopy } from "@/i18n/douyin-kit-copy";
+import { DOUYIN_KIT_COPY as copy } from "@/i18n/douyin-kit-copy";
 import { getServerLocale } from "@/i18n/server";
 import { brandEndCardEntryEnabledFor } from "@/lib/brand/brand-end-card-policy";
 import { isDouyinMatrixAccount } from "@/lib/brand/douyin-matrix-access";
@@ -28,15 +28,16 @@ export const dynamic = "force-dynamic";
  * 抖音发布包（成品库 → 成片 → 抖音发布包）：一条已成片的单条视频发抖音要用的全部东西。
  * 左边是原成片，右边三段：标题正文话题 → 导出素材（发布版成片 + 封面）→ 发布登记。
  * 只对本人的成片开放（样片、还没成片的都 404）。矩阵账号判定在这里做完，面板只拿布尔值。
+ * 只有中文界面有这一页；别的语言送回成片页，那里有「发布这条片」。
  */
 export default async function DouyinPublishKitPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   const { id } = await params;
   if (!session?.user?.id) redirect(`/login?from=/app/library/${id}/douyin`);
+  const locale = await getServerLocale();
+  if (locale !== "zh-CN") redirect(`/app/library/${id}`);
   const context = await loadDouyinKitContext(session.user.id, id);
   if (!context) notFound();
-  const locale = await getServerLocale();
-  const copy = getDouyinKitCopy(locale);
   const matrixAccount = await isDouyinMatrixAccount(session.user.id);
   const endCard = brandEndCardEntryEnabledFor({ matrixAccount });
 

@@ -8,8 +8,9 @@ import { NextRequest } from "next/server";
 
 import { db } from "../src/lib/db";
 import { middleware } from "../src/middleware";
+import { getAuthCopy } from "../src/i18n/auth-copy";
+import { LOCALES } from "../src/i18n/config";
 import { getPasswordResetCopy } from "../src/i18n/password-reset-copy";
-import { getPlatformCopy } from "../src/i18n/platform-copy";
 import {
   PASSWORD_BCRYPT_COST,
   PASSWORD_MAX_LENGTH,
@@ -38,6 +39,8 @@ import {
 } from "../src/lib/services/password-reset-service";
 import { POST as postResetRequest } from "../src/app/api/auth/password-reset/request/route";
 import { POST as postResetConfirm } from "../src/app/api/auth/password-reset/confirm/route";
+
+const CJK = /[㐀-鿿！-｠　-〿]/;
 
 /**
  * 1025 整合轮 · 密码找回。全部不连库、不发信：
@@ -917,7 +920,9 @@ test("申请路由：注册过 / 没注册 / 已停用 → 同样的 200；只�
   assert.equal(call.url, "https://api.resend.com/emails");
   const payload = JSON.parse(String(call.init.body)) as { to: string[]; subject: string; text: string };
   assert.deepEqual(payload.to, ["owner@sunnyshutter.ca"]);
-  assert.equal(payload.subject, "Reset your Aivora password / 重置你的 Aivora 密码");
+  /// 2027-01-01：信只用申请时那个页面的语言写。原来中英两段叠在一起，法语商家打开先看到的是看不懂的两种话
+  assert.equal(payload.subject, "Reset your Aivora password");
+  assert.doesNotMatch(payload.text, CJK);
   const token = /reset-password\?token=([A-Za-z0-9_-]{43})/.exec(payload.text)?.[1];
   assert.ok(token, "the email carries the reset link");
   assert.ok(payload.text.includes(`https://app.aivora.test/reset-password?token=${token}`));
@@ -1051,8 +1056,6 @@ test("middleware：/forgot-password、/reset-password 与两个接口匿名可�
 
 /* ── 文案与邮件 ─────────────────────────────────────────────────────── */
 
-const CJK = /[㐀-鿿！-｠　-〿]/;
-
 function keyShape(value: unknown): unknown {
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, inner]) => [key, keyShape(inner)]));
@@ -1070,57 +1073,60 @@ function entries(value: unknown, path = ""): Array<[string, string]> {
 
 const placeholders = (text: string) => [...text.matchAll(/\{[a-z]+\}/g)].map((match) => match[0]).sort();
 
-test("文案：中英结构一致、全部非空、英文无中文；占位符两种语言逐条对得上", () => {
-  const zh = getPasswordResetCopy("zh-CN");
+test("文案：三种语言结构一致、全部非空、英法文里没有中文；占位符逐条对得上", () => {
   const en = getPasswordResetCopy("en-US");
-  assert.deepEqual(keyShape(en), keyShape(zh));
-  const zhEntries = new Map(entries(zh));
-  for (const [path, text] of entries(en)) {
-    assert.ok(text.trim().length > 0, `en${path} is empty`);
-    assert.doesNotMatch(text, CJK, `en${path}: ${text}`);
-    const zhText = zhEntries.get(path) ?? "";
-    assert.ok(zhText.trim().length > 0, `zh${path} is empty`);
-    assert.deepEqual(placeholders(text), placeholders(zhText), `placeholders differ at ${path}`);
+  for (const locale of LOCALES) {
+    const copy = getPasswordResetCopy(locale);
+    assert.deepEqual(keyShape(copy), keyShape(en), locale);
+    const english = new Map(entries(en));
+    for (const [path, text] of entries(copy)) {
+      assert.ok(text.trim().length > 0, `${locale}${path} is empty`);
+      if (locale !== "zh-CN") assert.doesNotMatch(text, CJK, `${locale}${path}: ${text}`);
+      assert.deepEqual(placeholders(text), placeholders(english.get(path) ?? ""), `placeholders differ at ${locale}${path}`);
+    }
   }
   assert.deepEqual(placeholders(en.email.help), ["{contact}"]);
   assert.deepEqual(placeholders(en.forgot.sent), ["{minutes}"]);
 
-  const zhAuth = getPlatformCopy("zh-CN").auth;
-  const enAuth = getPlatformCopy("en-US").auth;
-  assert.equal(zhAuth.forgotPassword, "忘记密码？");
-  assert.equal(enAuth.forgotPassword, "Forgot password?");
-  for (const text of [enAuth.forgotPassword, enAuth.passwordResetDone]) assert.doesNotMatch(text, CJK);
-  assert.ok(zhAuth.passwordResetDone.length > 0);
+  assert.equal(getAuthCopy("zh-CN").forgotPassword, "忘记密码？");
+  assert.equal(getAuthCopy("en-US").forgotPassword, "Forgot password?");
+  assert.equal(getAuthCopy("fr-CA").forgotPassword, "Mot de passe oublié?");
+  assert.ok(LOCALES.every((locale) => getAuthCopy(locale).passwordResetDone.length > 0));
 });
 
 test("申请页的回执是中性的：不说「没找到账号」，也不说「已发送到你的邮箱」", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const forgot = getPasswordResetCopy(locale).forgot;
     const neutral = `${forgot.sent}${forgot.sentHint}`;
-    assert.doesNotMatch(neutral, /不存在|没有找到|未注册|not found|no account|doesn't exist|does not exist/i);
+    assert.doesNotMatch(
+      neutral,
+      /不存在|没有找到|未注册|not found|no account|doesn't exist|does not exist|introuvable|aucun compte|n'existe pas/i,
+      locale,
+    );
   }
   assert.match(getPasswordResetCopy("en-US").forgot.sent, /^If that email has an Aivora account/);
+  assert.match(getPasswordResetCopy("fr-CA").forgot.sent, /^Si ce courriel correspond à un compte Aivora/);
   assert.match(getPasswordResetCopy("zh-CN").forgot.sent, /^如果这个邮箱注册过 Aivora/);
 });
 
-test("重置邮件：中英双语、两段都带链接、按申请时的语言排序、主题没有换行", () => {
+/// 2027-01-01：以前中英两段叠着写，现在一封信只用申请时那个页面的语言
+test("重置邮件：只用申请时那个页面的语言写，链接只出现一次，主题没有换行", () => {
   const link = `https://app.aivora.test/reset-password?token=${TOKEN_A.token}`;
-  const en = passwordResetEmailMessage({ link, locale: "en-US", expiresInMinutes: 30, contact: "help@aivora.test" });
-  const zh = passwordResetEmailMessage({ link, locale: "zh-CN", expiresInMinutes: 30, contact: "help@aivora.test" });
-  const enIntro = getPasswordResetCopy("en-US").email.intro;
-  const zhIntro = getPasswordResetCopy("zh-CN").email.intro;
-
-  assert.equal(en.subject, "Reset your Aivora password / 重置你的 Aivora 密码");
-  assert.equal(zh.subject, "重置你的 Aivora 密码 / Reset your Aivora password");
-  assert.doesNotMatch(en.subject + zh.subject, /[\r\n]/);
-  assert.ok(en.text.indexOf(enIntro) < en.text.indexOf(zhIntro));
-  assert.ok(zh.text.indexOf(zhIntro) < zh.text.indexOf(enIntro));
-  for (const message of [en, zh]) {
-    assert.equal(message.text.split(link).length - 1, 2, "the link appears in both language blocks");
+  const subjects: string[] = [];
+  for (const locale of LOCALES) {
+    const message = passwordResetEmailMessage({ link, locale, expiresInMinutes: 30, contact: "help@aivora.test" });
+    subjects.push(message.subject);
+    assert.doesNotMatch(message.subject, /[\r\n]/);
+    assert.ok(message.text.startsWith(getPasswordResetCopy(locale).email.intro), locale);
+    for (const other of LOCALES.filter((entry) => entry !== locale)) {
+      assert.ok(!message.text.includes(getPasswordResetCopy(other).email.ignore), `${locale} email also speaks ${other}`);
+    }
+    assert.equal(message.text.split(link).length - 1, 1, "one link");
     assert.match(message.text, /30/);
     assert.match(message.text, /help@aivora\.test/);
     assert.doesNotMatch(message.text, /\{minutes\}|\{contact\}/);
   }
+  assert.deepEqual(subjects, ["Reset your Aivora password", "Réinitialisez votre mot de passe Aivora", "重置你的 Aivora 密码"]);
 });
 
 test("sendPasswordResetEmail：没配只记日志；Resend 拒收 / 网络异常都不抛", async () => {

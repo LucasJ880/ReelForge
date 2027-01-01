@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { BRAND_END_CARD_ENTRY_ENABLED } from "../src/lib/brand/brand-end-card-policy";
 import { ONBOARDING_STEP_ORDER } from "../src/lib/onboarding/steps";
+import { LOCALES } from "../src/i18n/config";
 import { getOnboardingCopy } from "../src/i18n/onboarding-copy";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
 import { filmRequest } from "../src/lib/create/creation-request";
@@ -14,8 +15,8 @@ import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
  * 守住三件事：创作页默认干净视频且那一步不渲染、成品库不再给封装入口、任何对外文案不再承诺品牌尾卡。
  */
 
-const LOCALES = ["zh-CN", "en-US"] as const;
-const END_CARD_PROMISE = /品牌片尾|品牌尾卡|结尾的联系卡|brand end card|contact card at the end/i;
+const END_CARD_PROMISE =
+  /品牌片尾|品牌尾卡|结尾的联系卡|brand end card|contact card at the end|carte de coordonnées/i;
 
 test("尾卡入口关着：创作页默认干净视频，那一步与摘要行都不渲染", async () => {
   assert.equal(BRAND_END_CARD_ENTRY_ENABLED, false);
@@ -50,7 +51,7 @@ test("上手引导：生意 → 第一条视频，不再要 logo，文案不再�
   for (const locale of LOCALES) {
     const copy = getOnboardingCopy(locale).welcome;
     assert.doesNotMatch(`${copy.subtitle} ${copy.business.body} ${copy.scope}`, END_CARD_PROMISE, locale);
-    assert.doesNotMatch(copy.subtitle, /三步|Three steps/, locale);
+    assert.doesNotMatch(copy.subtitle, /三步|Three (short )?steps|Trois (courtes )?étapes/, locale);
   }
   const page = await readFile("src/app/(platform)/app/welcome/page.tsx", "utf8");
   assert.match(page, /ONBOARDING_STEP_ORDER\.filter\(\(key\) => state\.steps\[key\] === "done"\)/);
@@ -71,6 +72,6 @@ test("对外文案不再承诺品牌尾卡：首页、登录页、使用指南�
     /// 品牌篇改讲「logo 跟着商品走」，主行动去创作页而不是去设置品牌包
     const brand = guideArticle("brand", locale);
     assert.equal(brand?.href, "/app/create");
-    assert.doesNotMatch(brand?.title ?? "", /品牌包|Brand pack/);
+    assert.doesNotMatch(brand?.title ?? "", /品牌包|Brand pack|trousse de marque/i);
   }
 });

@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n/useTranslation";
-import { getPlatformCopy } from "@/i18n/platform-copy";
+import { getAuthCopy } from "@/i18n/auth-copy";
+import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import { AuthTransitionScreen } from "@/components/auth/auth-transition-screen";
 import { customerErrorText } from "@/lib/api/customer-error-text";
 import { safeReturnPath } from "@/lib/safe-return-path";
@@ -22,7 +23,7 @@ import { safeReturnPath } from "@/lib/safe-return-path";
 export default function LoginPage() {
   const router = useRouter();
   const { locale } = useTranslation();
-  const copy = getPlatformCopy(locale).auth;
+  const copy = getAuthCopy(locale);
   const searchParams = useSearchParams();
   /// 会话过期由 SessionExpiryWatcher / middleware 带过来，登录页负责解释原因，
   /// 否则用户只会看到「莫名其妙又要登录一次」。
@@ -52,7 +53,7 @@ export default function LoginPage() {
       }
       router.replace(from);
     } catch {
-      setError(copy.networkError);
+      setError(CUSTOMER_ERROR_COPY[locale].NETWORK_ERROR);
       setLoading(false);
     }
   }
@@ -66,8 +67,8 @@ export default function LoginPage() {
     <>
       {loading ? (
         <AuthTransitionScreen
-          label={copy.preparingStudio}
-          studio={copy.studio}
+          label={copy.opening}
+          tagline={copy.tagline}
         />
       ) : null}
       <CardHeader className="border-b border-border pb-5">
@@ -103,7 +104,7 @@ export default function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
               required
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={copy.emailPlaceholder}
               aria-invalid={Boolean(error)}
             />
           </div>

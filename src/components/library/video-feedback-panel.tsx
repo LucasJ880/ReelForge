@@ -217,6 +217,8 @@ export function VideoFeedbackPanel({
                   key={step}
                   size="sm"
                   variant="outline"
+                  /// 这一列只有 320px 宽，法语的几句放不下一行：折行，不把整页顶出横向滚动
+                  className="h-auto min-h-(--control-height) max-w-full py-2 text-left text-balance whitespace-normal"
                   data-next-step={step}
                   render={target.startsWith("#") ? <a href={target} /> : <Link href={target} />}
                 >

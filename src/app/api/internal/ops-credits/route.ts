@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOperator } from "@/lib/api-auth";
+import { customerApiError } from "@/lib/contracts/customer-api";
 import { db } from "@/lib/db";
 import { opsCreditsResponseSchema } from "@/lib/contracts/ops-credits";
 import {
@@ -56,7 +57,7 @@ export async function GET() {
     const upstream = error instanceof ShuyuApiError;
     if (!upstream) console.error("[GET /api/internal/ops-credits]", error);
     return NextResponse.json(
-      { ok: false, error: "积分信息暂不可用" },
+      customerApiError({ code: "SERVICE_UNAVAILABLE", message: "积分信息暂不可用", retryable: true, action: "retry" }),
       { status: upstream ? 502 : 500 },
     );
   }

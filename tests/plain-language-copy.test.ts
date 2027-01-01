@@ -60,13 +60,13 @@ test("页面、指南、能力状态里不说「故事板」：那是内部叫�
   const offenders: string[] = [];
   for (const file of [...sources, "src/lib/guide/guide-articles.ts", "src/lib/capabilities/registry.ts"]) {
     const text = await readFile(file, "utf8");
-    if (!/故事板|storyboards?\b/i.test(text)) continue;
+    if (!/故事板|storyboards?\b|sc[ée]narimages?/i.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const visit = (node: import("typescript").Node): void => {
       if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) {
         /// 一个词的是标识（data-testid、网址、状态名），带空格的才是给人看的句子
         const sentence = node.text.trim();
-        if (/故事板/.test(sentence) || (/\bstoryboards?\b/i.test(sentence) && /[A-Za-z] [A-Za-z]/.test(sentence))) offenders.push(`${file}: ${sentence.slice(0, 80)}`);
+        if (/故事板|sc[ée]narimages?/i.test(sentence) || (/\bstoryboards?\b/i.test(sentence) && /\p{L} \p{L}/u.test(sentence))) offenders.push(`${file}: ${sentence.slice(0, 80)}`);
       }
       ts.forEachChild(node, visit);
     };

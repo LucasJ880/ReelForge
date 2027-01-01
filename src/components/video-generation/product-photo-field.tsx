@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { FieldNote } from "@/components/video-generation/create-fields";
 import { reveal } from "@/components/video-generation/reveal";
 import { photoCanRetry, photoRoom, type PhotoSlot, type ProductPhotos } from "@/components/video-generation/use-product-photos";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
-import { plural, type PluralForms } from "@/i18n/format";
+import { formatNumber, plural, type PluralForms } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
 import { MAX_PRODUCT_IMAGES, PRODUCT_IMAGES_USED, PRODUCT_PHOTO_ACCEPT } from "@/lib/create/product-photo";
 import { cn } from "@/lib/utils";
@@ -77,11 +77,35 @@ const EN: PhotoCopy = {
   othersFine: "The other photos are fine.",
   leftOut: { one: "You can use up to {max} photos. {n} was left out.", other: "You can use up to {max} photos. {n} were left out." },
   rights: "Only use photos you have the right to use, including the people in them.",
-  missing: "Add at least one photo of your product. Your video is filmed from it.",
+  missing: "Add at least one photo of your product. Your video is made from it.",
   pending: "Your photos are still uploading. Tap again when they're done.",
 };
 
-const COPY: Localized<PhotoCopy> = { "zh-CN": ZH, "en-US": EN };
+const FR: PhotoCopy = {
+  title: "Photos du produit",
+  count: "{count} sur {max}",
+  hint: "Ajoutez-en au moins une. De face, de côté et de près, c'est l'idéal.",
+  onlyFirst: "Seules les {max}\u00a0premières photos servent. Retirez celles dont vous n'avez pas besoin, et les suivantes prendront leur place.",
+  addFirst: "Ajouter des photos du produit",
+  addMore: "En ajouter",
+  uploading: "Photos téléversées\u00a0: {done} sur {total}",
+  photo: "Photo du produit {n} sur {total}",
+  remove: "Retirer la photo du produit {n}",
+  removeFile: "Retirer {name}",
+  retry: "Réessayer",
+  retryAll: "Tout réessayer",
+  failed: { one: "{n}\u00a0photo n'a pas été téléversée.", other: "{n}\u00a0photos n'ont pas été téléversées." },
+  othersFine: "Les autres sont bien là.",
+  leftOut: {
+    one: "Vous pouvez utiliser jusqu'à {max}\u00a0photos. {n} a été laissée de côté.",
+    other: "Vous pouvez utiliser jusqu'à {max}\u00a0photos. {n} ont été laissées de côté.",
+  },
+  rights: "N'utilisez que des photos que vous avez le droit d'utiliser, avec l'accord des personnes qu'on y voit.",
+  missing: "Ajoutez au moins une photo de votre produit. C'est la base de votre vidéo.",
+  pending: "Vos photos sont encore en cours de téléversement. Appuyez de nouveau quand elles seront prêtes.",
+};
+
+const COPY: Record<Locale, PhotoCopy> = { "en-US": EN, "fr-CA": FR, "zh-CN": ZH };
 
 /**
  * 商品照片这一格：每张传好就出现，传的时候看得到进度，坏的那张单独列出来、能单独再试，不影响别的。
@@ -99,7 +123,7 @@ export function ProductPhotoField({
   missing: "none" | "pending" | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const { slots } = photos;
   const failed = slots.filter((slot) => slot.problem);
   const shown = slots.filter((slot) => !slot.problem);
@@ -149,6 +173,7 @@ export function ProductPhotoField({
           <PhotoTile
             key={slot.key}
             slot={slot}
+            locale={locale}
             label={interpolate(copy.photo, { n: index + 1, total: shown.length })}
             removeLabel={interpolate(copy.remove, { n: index + 1 })}
             disabled={disabled}
@@ -241,12 +266,14 @@ export function ProductPhotoField({
 
 function PhotoTile({
   slot,
+  locale,
   label,
   removeLabel,
   disabled,
   onRemove,
 }: {
   slot: PhotoSlot;
+  locale: Locale;
   label: string;
   removeLabel: string;
   disabled: boolean;
@@ -272,7 +299,7 @@ function PhotoTile({
           className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-foreground"
         >
           <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
-          <span className="font-mono text-data tabular-nums">{slot.progress}%</span>
+          <span className="font-mono text-data tabular-nums">{formatNumber(locale, slot.progress / 100, { style: "percent" })}</span>
         </span>
       ) : null}
       {/* 手指按得准的是整个 44px，看得见的只有里面那一小块 */}

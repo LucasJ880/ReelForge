@@ -1,8 +1,8 @@
 /**
  * 「片子做好了 / 没做成」这两封邮件，以及「不再收到这类邮件」那一页的文案。
  *
- * 邮件语言单独成一组、不跟界面的 LOCALES 走：界面还没有法语时，邮件就已经可以是法语。
- * 口径：只说这一条片，不带任何推广；失败那封等额度真的退回之后才发，所以能直说「没有用掉额度」。
+ * 邮件语言单独成一组：先看账号用哪种界面语言（en-US），没记过再看这条片说哪种语言（en-CA），两边写法不同。
+ * 口径：只说这一条片，不带任何推广；失败那封等额度真的退回之后才发，所以能直说「不占这个月的条数」。
  * 占位符 {title} / {contact} 由调用方替换。法语按魁北克的写法：问号前不空格，冒号前和 « » 里用不换行空格。
  */
 export const EMAIL_LOCALES = ["en-CA", "fr-CA", "zh-CN"] as const;
@@ -40,7 +40,7 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     failed: {
       subject: "Your video could not be made: {title}",
       heading: "This video could not be made",
-      body: "Something went wrong while we were making “{title}”. It did not use up a credit: anything taken for it is back in your account. You can try again from the video’s page. Your photos and your text are still there.",
+      body: "Something went wrong while we were making “{title}”. It doesn't count toward your monthly videos. You can try again from the video's page. Your photos and your text are still there.",
       action: "Open it and try again",
     },
     footer: {
@@ -66,9 +66,9 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
       action: "Ouvrir votre vidéo",
     },
     failed: {
-      subject: "Votre vidéo n’a pas pu être créée\u00a0: {title}",
-      heading: "Cette vidéo n’a pas pu être créée",
-      body: "Un problème est survenu pendant la création de la vidéo «\u00a0{title}\u00a0». Elle ne vous a pas coûté de crédit\u00a0: tout crédit utilisé est de retour dans votre compte. Vous pouvez réessayer à partir de la page de la vidéo. Vos photos et votre texte y sont toujours.",
+      subject: "Votre vidéo n'a pas pu être créée\u00a0: {title}",
+      heading: "Cette vidéo n'a pas pu être créée",
+      body: "Un problème est survenu pendant la création de la vidéo «\u00a0{title}\u00a0». Elle ne compte pas dans vos vidéos du mois. Vous pouvez réessayer à partir de la page de la vidéo. Vos photos et votre texte y sont toujours.",
       action: "Ouvrir et réessayer",
     },
     footer: {
@@ -78,12 +78,12 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     },
     page: {
       title: "Courriels sur vos vidéos",
-      receiving: "Nous vous écrivons quand une vidéo est prête ou n’a pas pu être créée. Vous pouvez arrêter ces courriels ici. Toutes vos vidéos restent dans votre bibliothèque.",
+      receiving: "Nous vous écrivons quand une vidéo est prête ou n'a pas pu être créée. Vous pouvez arrêter ces courriels ici. Toutes vos vidéos restent dans votre bibliothèque.",
       turnOff: "Arrêter ces courriels",
       stopped: "Ces courriels sont arrêtés. Toutes vos vidéos sont encore dans votre bibliothèque, et vous recevrez toujours les courriels que vous demandez, comme la réinitialisation du mot de passe.",
       turnOn: "Les recevoir de nouveau",
-      invalid: "Ce lien ne fonctionne plus. Écrivez à {contact} à partir de l’adresse qui reçoit les courriels et nous les arrêterons pour vous.",
-      notSaved: "Nous n’avons pas pu enregistrer ce choix. Réessayez dans une minute ou écrivez à {contact} et nous le ferons pour vous.",
+      invalid: "Ce lien ne fonctionne plus. Écrivez à {contact} à partir de l'adresse qui reçoit les courriels et nous les arrêterons pour vous.",
+      notSaved: "Nous n'avons pas pu enregistrer ce choix. Réessayez dans une minute ou écrivez à {contact} et nous le ferons pour vous.",
     },
   },
   "zh-CN": {

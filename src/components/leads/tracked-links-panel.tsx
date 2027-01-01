@@ -60,7 +60,7 @@ export function TrackedLinksPanel({
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setNotice(null);
-    if (!label.trim()) return setNotice({ tone: "error", text: growth.leadForm.invalid });
+    if (!label.trim()) return setNotice({ tone: "error", text: copy.nameRequired });
     setBusy(true);
     const result = await sendJson("/api/leads/links", "POST", {
       label,
@@ -114,7 +114,7 @@ export function TrackedLinksPanel({
             const url = `${baseUrl}/t/${link.code}`;
             return (
               <li key={link.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3">
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 grow basis-52 space-y-1">
                   <p className="truncate text-body font-medium">
                     {link.label}
                     <span className="ml-2 text-meta font-normal text-muted-foreground">{labelFor(growth.channels, link.channel)}</span>

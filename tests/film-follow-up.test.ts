@@ -6,8 +6,9 @@ import {
   reconcileVideoJob,
 } from "../src/lib/services/video-service";
 import { evaluateDispatchBreaker } from "../src/lib/services/dispatch-breaker";
-import { filmFollowState, filmFollowText } from "../src/lib/video-generation/film-follow-state";
+import { filmFollowState } from "../src/lib/video-generation/film-follow-state";
 import { LOCALES } from "../src/i18n/config";
+import { getFilmPageCopy } from "../src/i18n/film-page-copy";
 import { filmInProgress, filmsInProgress, installFilmDb, type FilmDb, type FilmStore } from "./helpers/film-db";
 
 /**
@@ -164,7 +165,8 @@ test("what the merchant is told while waiting exists in every language", () => {
   ];
   assert.deepEqual(states, ["progress_unreachable", "restarted", "failure_unconfirmed"]);
   assert.equal(filmFollowState({ ...running, status: "FAILED", pollErrors: 9 }), null);
-  for (const locale of LOCALES) for (const state of states) assert.ok(filmFollowText(state!, locale).length > 10);
+  /// 2027-01-01：这三句搬进成片页的文案表，页面读的就是这里（以前那份只有中英文，法语界面会看到英文）
+  for (const locale of LOCALES) for (const state of states) assert.ok(getFilmPageCopy(locale).waiting.follow[state!].length > 10);
 });
 
 test("the breaker counts failures that a newer attempt has already replaced", async (t) => {

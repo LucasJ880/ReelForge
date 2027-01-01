@@ -64,6 +64,42 @@ test("存品牌包：数据库报错只进日志", async (t) => {
   assert.ok(logged.mock.calls.some((call) => (call.arguments as unknown[]).includes(raw)));
 });
 
+test("封装成片：被拒绝的请求也只回码和对应的那句话，不再是一句英文内部说明", async (t) => {
+  signedIn(t);
+  let found: { brandPackage?: object; brief?: object; job?: object } = {};
+  patch(t, db.workspaceBrandPackage, { findFirst: async () => found.brandPackage ?? null });
+  patch(t, db.videoBrief, { findFirst: async () => found.brief ?? null });
+  patch(t, db.videoJob, { findFirst: async () => found.job ?? null });
+  const wrap = (body: object) => POST(request("POST", body));
+  const ours = { brandPackageId: "pkg-1" };
+  const elsewhere = "https://elsewhere.test/file";
+
+  await assertAnswer(await wrap({ ...ours, briefId: "brief-1" }), 404, "NOT_FOUND");
+  await assertAnswer(await wrap({ clientProfileId: "sunnyshutter", briefId: "brief-1" }), 403, "FORBIDDEN");
+  await assertAnswer(await wrap({ custom: { brandName: "Shop", logoUrl: elsewhere }, briefId: "brief-1" }), 400, "VALIDATION_FAILED");
+
+  found = { brandPackage: { id: "pkg-1" } };
+  for (const incomplete of [
+    { ...ours, aspectRatio: "sideways" },
+    { briefId: "brief-1" },
+    ours,
+    { ...ours, briefId: "brief-1", videoJobId: "job-1" },
+    { ...ours, sourceVideoUrl: elsewhere },
+  ]) {
+    await assertAnswer(await wrap(incomplete), 400, "VALIDATION_FAILED");
+  }
+  await assertAnswer(await wrap({ ...ours, briefId: "someone-elses" }), 404, "NOT_FOUND");
+  await assertAnswer(await wrap({ ...ours, videoJobId: "someone-elses" }), 404, "NOT_FOUND");
+
+  found = {
+    ...found,
+    brief: { id: "brief-1", finalVideoUrl: null, finalVideo: null },
+    job: { id: "job-1", status: "RENDERING", outputVideoUrl: null, templateSnapshot: null },
+  };
+  await assertAnswer(await wrap({ ...ours, briefId: "brief-1" }), 409, "INVALID_STATE");
+  await assertAnswer(await wrap({ ...ours, videoJobId: "job-1" }), 409, "INVALID_STATE");
+});
+
 test("封装成片：取不到文件、合成失败都只回一句话", async (t) => {
   const logged = signedIn(t);
   patch(t, db.videoBrief, {

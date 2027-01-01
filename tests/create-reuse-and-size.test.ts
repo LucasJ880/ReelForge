@@ -129,6 +129,16 @@ test("商品尺寸：补一行、换一行、清空就去掉；描述为空不�
   const english = applyProductSize(base, "about 8 cm across", "en");
   assert.equal(detectProductSize(english), "about 8 cm across");
   assert.equal(applyProductSize(english, "高 20 厘米", "zh"), `${base}\n商品实际大小：高 20 厘米`);
+  /// 2027-01-01：法语片的那一行用法语写，冒号前是不断行空格；三种语言写的都认得、互相换得掉
+  const french = applyProductSize(english, "environ 8 cm de large", "fr");
+  assert.equal(french, `${base}\nDimensions réelles du produit\u00a0: environ 8 cm de large`);
+  assert.equal(detectProductSize(french), "environ 8 cm de large");
+  assert.equal(applyProductSize(french, "about 8 cm across", "en"), english);
+  assert.equal(applyProductSize(sized, "environ 8 cm de large", "fr"), french);
+  /// 商家手改过的冒号：前面是普通空格、没有空格，都还是那一行
+  for (const colon of [" :", ":", "\u202f:"]) {
+    assert.equal(stripProductSize(`${base}\nDimensions réelles du produit${colon} 8 cm`), base, JSON.stringify(colon));
+  }
   /// 加上去会超上限：原样返回
   const nearLimit = "字".repeat(3995);
   assert.equal(applyProductSize(nearLimit, "直径约 8 厘米", "zh"), nearLimit);
@@ -172,7 +182,8 @@ test("创作页接线：空白页才摆最近的商品；进度分段跟着真�
   /// 尺寸写成描述最后一行，用台词的语言写（脚本照着它写），不跟界面语言走
   assert.match(
     readFileSync("src/components/video-generation/more-options.tsx", "utf8"),
-    /onPromptChange\(applyProductSize\(prompt, size, spokenLanguage === "zh-CN" \? "zh" : "en"\)\)/,
+    /// 2027-01-01：法语片有自己的一行了，按表取，不再是「中文，否则英文」
+    /onPromptChange\(applyProductSize\(prompt, size, SIZE_LANGUAGE\[spokenLanguage\]\)\)/,
   );
   for (const component of components) {
     assert.doesNotMatch(component, /import (?!type )[^;]*from "@\/lib\/services\//, "客户端组件不引服务端模块");

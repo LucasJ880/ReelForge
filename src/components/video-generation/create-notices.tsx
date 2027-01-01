@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { QuotaNextSteps } from "@/components/quota/quota-next-steps";
-import { pickLocale, type Locale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import type { CreateNotice } from "@/lib/create/create-notice";
 import { sessionExpiredLoginUrl } from "@/lib/exchange/pulse";
 
-const COPY: Localized<{ quotaUsedUp: string; signIn: string; library: string; contact: string }> = {
+const COPY: Record<Locale, { quotaUsedUp: string; signIn: string; library: string; contact: string }> = {
   "zh-CN": {
     quotaUsedUp: "这个月的视频条数用完了。",
     signIn: "重新登录",
@@ -20,6 +20,12 @@ const COPY: Localized<{ quotaUsedUp: string; signIn: string; library: string; co
     signIn: "Sign in again",
     library: "Open your library",
     contact: "Email us",
+  },
+  "fr-CA": {
+    quotaUsedUp: "Il ne vous reste aucune vidéo ce mois-ci.",
+    signIn: "Se reconnecter",
+    library: "Ouvrir votre bibliothèque",
+    contact: "Nous écrire",
   },
 };
 
@@ -38,7 +44,7 @@ export function CreateNotices({
   locale: Locale;
   contactEmail: string | null;
 }) {
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   return (
     <>
       {notice ? (

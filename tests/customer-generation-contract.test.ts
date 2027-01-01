@@ -137,7 +137,7 @@ test("Phase 2 contract: quota exhaustion is fail-closed with a customer recovery
   assert.deepEqual(json, {
     ok: false,
     code: "QUOTA_EXCEEDED",
-    /// 审计 A7：额度用完给真实下一步（陪跑试点 / 联系邮箱），不再只写「下月再试」
+    /// 审计 A7：额度用完给真实下一步（试点 / 联系邮箱），不再只写「下月再试」
     error: userMessageForQuota("SEEDANCE_SEGMENT"),
     resource: "VIDEO_GENERATION",
     used: 60,
@@ -148,7 +148,7 @@ test("Phase 2 contract: quota exhaustion is fail-closed with a customer recovery
   });
   assert.doesNotMatch(JSON.stringify(json), /SEEDANCE/);
   assert.match(json.error, /^本月 AI 画面生成额度已用完。/);
-  assert.match(json.error, /申请陪跑试点/);
+  assert.match(json.error, /申请 30 天试点/);
   assert.doesNotMatch(json.error, /下月再试|用量与账单/);
 });
 

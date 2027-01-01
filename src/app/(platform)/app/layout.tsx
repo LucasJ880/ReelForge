@@ -1,11 +1,14 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { PlatformShell } from "@/components/platform/platform-shell";
+import { getServerLocale } from "@/i18n/server";
 import { authOptions } from "@/lib/auth";
 import { isInternalRole } from "@/lib/auth-role-policy";
 import { db } from "@/lib/db";
+import { keepFirstAccountLocale } from "@/lib/services/account-locale-service";
 import { loadPulse } from "@/lib/services/exchange-readings";
 import { getCapabilities } from "@/lib/services/capability-status-service";
+import { runAfterResponse } from "@/lib/services/notification-service";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +20,9 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?from=/app");
   const userId = session.user.id;
+  const locale = await getServerLocale();
+  /// 以前注册的账号没记过语言：记下他现在看到的这一种，邮件才知道用哪种写；已经有的不动
+  runAfterResponse(() => keepFirstAccountLocale(userId, locale));
   const [workspace, pulse, capabilities] = await Promise.all([
     /// 2026-10-28 /persona 选择页删除后，无身份类型、没有工作区的存量账号会直接进 /app：
     /// 补建一个入门版默认工作区（与注册时同一形状），不再 500。

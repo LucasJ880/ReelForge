@@ -4,13 +4,13 @@ import { useState } from "react";
 import { Flag, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { pickLocale, type Localized } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import { useTranslation } from "@/i18n/useTranslation";
 import { cn } from "@/lib/utils";
 
 const REASONS = ["QUALITY_FAILURE", "UNSAFE_CONTENT", "IP_OR_BRAND", "PRIVACY", "MISLEADING", "OTHER"] as const;
 
-const COPY: Localized<{
+const COPY: Record<Locale, {
   open: string;
   title: string;
   hint: string;
@@ -57,13 +57,31 @@ const COPY: Localized<{
     submitted: "Report sent. Our team will look at it.",
     failed: "That didn't send. Try again.",
   },
+  "fr-CA": {
+    open: "Signaler un contenu",
+    title: "Signaler cette vidéo",
+    hint: "Choisissez une raison. En cas d'urgence, notre équipe peut retirer une vidéo sur-le-champ; le signalement, lui, est conservé.",
+    reason: "Raison",
+    reasons: {
+      QUALITY_FAILURE: "Problème grave dans la vidéo",
+      UNSAFE_CONTENT: "Contenu dangereux",
+      IP_OR_BRAND: "Droit d'auteur ou marque",
+      PRIVACY: "Vie privée",
+      MISLEADING: "Contenu trompeur",
+      OTHER: "Autre chose",
+    },
+    details: "Précisions (facultatif)",
+    submit: "Envoyer le signalement",
+    submitted: "Signalement envoyé. Notre équipe va l'examiner.",
+    failed: "Le signalement n'a pas été envoyé. Réessayez.",
+  },
 };
 
 const FIELD_CLASS = "w-full rounded-(--radius-sm) border border-border bg-secondary px-3 text-body";
 
 export function ReportContentButton({ briefId }: { briefId: string }) {
   const { locale } = useTranslation();
-  const copy = pickLocale(COPY, locale);
+  const copy = COPY[locale];
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

@@ -1,16 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  PILOT_APPLY_HREF,
-  quotaContactHref,
-  quotaNextStepsCopy,
-  type QuotaCopyLocale,
-} from "@/lib/quota-next-steps";
+import type { Locale } from "@/i18n/config";
+import { PILOT_APPLY_HREF, QUOTA_NEXT_STEPS, quotaContactHref } from "@/lib/quota-next-steps";
 import { cn } from "@/lib/utils";
 
 /**
- * 额度用完时的两个真实入口（2026-10-25 审计 A7）：申请陪跑试点（首页那张申请表）与联系我们。
+ * 额度用完时的两个真实入口（2026-10-25 审计 A7）：申请试点（首页那张申请表）与联系我们。
  *
  * 邮箱由服务端页面用 contactEmail()（src/lib/config/contact.ts）取好、以 props 传进来——
  * 客户端组件不读环境变量、不 import 服务端模块（铁律 #5）。没拿到邮箱就只给试点入口，不猜地址。
@@ -21,11 +17,11 @@ export function QuotaNextSteps({
   contactEmail,
   className,
 }: {
-  locale: QuotaCopyLocale;
+  locale: Locale;
   contactEmail?: string | null;
   className?: string;
 }) {
-  const copy = quotaNextStepsCopy(locale);
+  const copy = QUOTA_NEXT_STEPS[locale];
   const email = contactEmail?.trim() || null;
   return (
     <div

@@ -53,7 +53,8 @@ export function ConfirmDialog({
           <DialogTitle className="leading-snug">{title}</DialogTitle>
           <DialogDescription className="text-pretty">{description}</DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        {/* 法语的按钮字多：放不下就换行，不顶出框 */}
+        <DialogFooter className="sm:flex-wrap">
           <DialogClose render={<Button type="button" variant="outline" disabled={busy} />}>{cancelLabel}</DialogClose>
           <Button
             type="button"

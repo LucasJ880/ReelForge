@@ -4,14 +4,20 @@ import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { SignoffPreview } from "../src/components/brand/signoff-preview";
-import { SIGNOFF_BRAND_MAX, signoffGeometry, signoffTextLimit } from "../src/lib/video-generation/brand-signoff";
+import { SIGNOFF_BRAND_MAX, SIGNOFF_CTA_MAX, signoffGeometry, signoffTextLimit } from "../src/lib/video-generation/brand-signoff";
 import { FONT_LINE_HEIGHT_EM } from "../src/lib/video-generation/burned-text";
 
 /**
  * 2026-11-10：品牌页原来只有两列输入框，填完不知道成片上长什么样。
  * 预览按合成器同一套版式画（同一个 signoffGeometry），并如实标注哪些字段会进视频。
  */
-const copy = { title: "片尾落款预览", hint: "示意", scene: "最后一个镜头", empty: "先填品牌名", trimmed: "会被截掉" };
+const copy = {
+  title: "片尾落款预览",
+  hint: "示意",
+  scene: "最后一个镜头",
+  empty: "先填品牌名",
+  tooLong: { brand: "品牌名最多 {n} 个字", cta: "行动指引最多 {n} 个字" },
+};
 const render = (props: { brandName: string; cta: string; logoUrl: string }) =>
   renderToStaticMarkup(createElement(SignoffPreview, { ...props, copy }));
 
@@ -42,18 +48,27 @@ test("位置和字号用合成器同一套版式，不另起一套数字", () =>
   const source = readFileSync("src/components/brand/signoff-preview.tsx", "utf8");
   assert.match(source, /signoffGeometry\(\{ \.\.\.FRAME, brandName: brand, cta: action \}\)/);
   assert.match(source, /signoffLogoGeometry\(\{ \.\.\.FRAME, text \}\)/);
+  assert.match(source, /useLogoPlate\(logoUrl\)/, "底板是白是深，和合成同一条规则（signoffLogoPlate）");
   assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|rgb\(/, "颜色只用 token");
 });
 
-test("超过落款字数上限：只画得下的部分，并写明；中文和外文各按各的上限", () => {
+/// 2027-01-01：原来只说「会被截掉」，已经不对——创作页根本收不下超长的字。现在说清是哪一行、最多几个字
+test("超过落款字数上限：只画得下的部分，并写明是哪一行、最多几个字；中文和外文各按各的上限", () => {
   const shown = (brandName: string) => {
     const html = render({ brandName, cta: "", logoUrl: "" });
-    return { characters: Array.from(html).filter((character) => character === brandName[0]).length, trimmed: /会被截掉/.test(html) };
+    return {
+      characters: Array.from(html).filter((character) => character === brandName[0]).length,
+      limit: Number(/品牌名最多 (\d+) 个字/.exec(html)?.[1] ?? 0),
+    };
   };
   const chinese = signoffTextLimit("brand", "超");
-  assert.deepEqual(shown("超".repeat(chinese + 6)), { characters: chinese, trimmed: true });
-  assert.deepEqual(shown("超".repeat(chinese)), { characters: chinese, trimmed: false });
-  assert.deepEqual(shown("Ö".repeat(SIGNOFF_BRAND_MAX + 6)), { characters: SIGNOFF_BRAND_MAX, trimmed: true });
+  assert.deepEqual(shown("超".repeat(chinese + 6)), { characters: chinese, limit: chinese });
+  assert.deepEqual(shown("超".repeat(chinese)), { characters: chinese, limit: 0 });
+  assert.deepEqual(shown("Ö".repeat(SIGNOFF_BRAND_MAX + 6)), { characters: SIGNOFF_BRAND_MAX, limit: SIGNOFF_BRAND_MAX });
+
+  const longLine = render({ brandName: "NORDA", cta: "a".repeat(SIGNOFF_CTA_MAX + 1), logoUrl: "" });
+  assert.match(longLine, new RegExp(`行动指引最多 ${SIGNOFF_CTA_MAX} 个字`));
+  assert.doesNotMatch(longLine, /品牌名最多/);
 });
 
 test("品牌表单：预览吃的是正在填的草稿；如实写明哪些字段会进视频", () => {

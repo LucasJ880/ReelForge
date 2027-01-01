@@ -137,7 +137,7 @@ test("dry-run：Shuyu Image 2 提交、轮询与输出下载全程走本地 mock
     resolution: "1K",
   });
   assert.match(submitted.externalTaskId, /^mock_shuyu_image_/);
-  assert.equal(submitted.planSnapshot.family, "gpt-image-2");
+  assert.equal(submitted.planSnapshot.family, "GPT Image 2");
 
   const polled = await pollShuyuImageTask(submitted.externalTaskId);
   assert.equal(polled.status, "succeeded");

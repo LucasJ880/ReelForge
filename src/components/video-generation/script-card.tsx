@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FIELD_CLASS, FieldNote, SPEECH_FIT_TONE } from "@/components/video-generation/create-fields";
-import { bringIntoView } from "@/components/video-generation/reveal";
+import { bringIntoView } from "@/components/ui/reveal";
 import type { Locale } from "@/i18n/config";
 import { plural, quoted, type PluralForms } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
@@ -271,7 +271,7 @@ function LineEditor({
       </FieldNote>
       {error ? <FieldNote id={`${LINE_EDIT_ID}-error`} tone="error">{error}</FieldNote> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" size="sm" disabled={problem !== null || saving}>
+        <Button type="submit" variant="secondary" size="sm" disabled={problem !== null} busy={saving}>
           {saving ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           {copy.save}
         </Button>

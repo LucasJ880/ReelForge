@@ -88,7 +88,7 @@ export function DescriptionField({
           focusableWhenDisabled
           onClick={onDraft}
           data-testid="prompt-draft"
-          className="-mr-3 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:text-iris"
+          className="-mr-3 data-disabled:pointer-events-auto data-disabled:cursor-not-allowed [&_svg]:text-iris"
         >
           {drafting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <PenLine aria-hidden />}
           {drafting ? copy.writing : value.trim() ? copy.polish : copy.write}

@@ -2,7 +2,7 @@
 export const bringIntoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: "nearest" });
 
 /**
- * 把页面滚到某一处；`focus` 时焦点也带过去（大按钮带商家去补差的那一项）。
+ * 把页面滚到某一处；`focus` 时焦点也带过去（带商家去补差的、改错的那一项）。
  * 等两帧再找：那一处可能正是刚刚才展开、或者刚解锁的。
  */
 export function reveal(id: string, { focus = false, block = "start" }: { focus?: boolean; block?: ScrollLogicalPosition } = {}): void {

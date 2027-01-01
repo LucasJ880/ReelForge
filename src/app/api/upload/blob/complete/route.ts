@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
 import { quotaErrorResponse } from "@/lib/api-quota";
+import type { CustomerErrorTextCode } from "@/i18n/error-copy";
 import { customerApiError } from "@/lib/contracts/customer-api";
 import {
   uploadBlobSuccess,
@@ -10,6 +11,7 @@ import { cleanCopyPathname } from "@/lib/services/direct-upload-service";
 import {
   createOwnedMediaAsset,
   findOwnedMediaAssetByStorageKey,
+  UnreadableImageError,
   type MediaAssetRecord,
 } from "@/lib/services/media-asset-service";
 import { assertQuotaForSession } from "@/lib/services/quota-service";
@@ -94,15 +96,20 @@ function errorResponse(args: {
   code: "VALIDATION_FAILED" | "ASSET_MISSING" | "STORAGE_UNAVAILABLE" | "QUOTA_CHECK_UNAVAILABLE" | "SERVICE_UNAVAILABLE";
   message: string;
   action: "fix_request" | "replace_asset" | "retry" | "wait";
+  /** 页面按它说得更细：见 uploadFailureCode */
+  reason?: CustomerErrorTextCode;
 }) {
   return NextResponse.json(
-    customerApiError({
-      code: args.code,
-      message: args.message,
-      /// 与 customer-api 的恢复语义表一致：只有「重试 / 稍等」是可重试的
-      retryable: args.action === "retry" || args.action === "wait",
-      action: args.action,
-    }),
+    {
+      ...customerApiError({
+        code: args.code,
+        message: args.message,
+        /// 与 customer-api 的恢复语义表一致：只有「重试 / 稍等」是可重试的
+        retryable: args.action === "retry" || args.action === "wait",
+        action: args.action,
+      }),
+      ...(args.reason ? { reason: args.reason } : {}),
+    },
     { status: args.status },
   );
 }
@@ -249,6 +256,15 @@ export function createUploadCompletePostHandler(
       const raced = await findRegistered();
       if (raced) return assetResponse(raced);
       await discardAll();
+      if (error instanceof UnreadableImageError) {
+        return errorResponse({
+          status: 415,
+          code: "VALIDATION_FAILED",
+          message: "这张图片读不出来，文件可能已经损坏。请换一张，或重新导出后再传。",
+          action: "fix_request",
+          reason: "FILE_DAMAGED",
+        });
+      }
       console.error("[upload/blob/complete] asset persistence failed", {
         name: error instanceof Error ? error.name : "UnknownError",
       });

@@ -74,6 +74,8 @@ export interface CreateDraftContent {
   roundId: string | null;
   prompt: string;
   photos: StoredPhoto[];
+  /** 还没传完的照片有几张：文件只在当时那一页手里，页面关了就没了，回来时要说一声 */
+  unfinishedPhotos: number;
   options: CreateOptions;
 }
 
@@ -121,6 +123,7 @@ const draftSchema = z.object({
     )
     .max(MAX_PRODUCT_IMAGES)
     .catch([]),
+  unfinishedPhotos: z.number().int().min(0).max(MAX_PRODUCT_IMAGES).catch(0),
   options: optionsSchema.catch(DEFAULTS),
 });
 
@@ -146,7 +149,7 @@ export function saveCreateDraft(
   content: CreateDraftContent,
   now = Date.now(),
 ): void {
-  if (!content.prompt.trim() && content.photos.length === 0) {
+  if (!content.prompt.trim() && content.photos.length === 0 && content.unfinishedPhotos === 0) {
     clearCreateDraft(storage, userId);
     return;
   }

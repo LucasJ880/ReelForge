@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { ImagePlus, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldNote } from "@/components/video-generation/create-fields";
-import { reveal } from "@/components/video-generation/reveal";
+import { reveal } from "@/components/ui/reveal";
 import { photoCanRetry, photoRoom, type PhotoSlot, type ProductPhotos } from "@/components/video-generation/use-product-photos";
 import type { Locale } from "@/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";

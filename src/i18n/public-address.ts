@@ -44,11 +44,13 @@ export function readPublicAddress(
 /**
  * 换成另一种语言之后该去的网址。语言写在地址里的（/fr/privacy，或邮件里来的 ?lang=fr-CA），
  * 光刷新出来的还是原来那种：前一种换成新语言的地址，后一种把参数去掉，改按刚记下的选择来。
+ * 登录之后的页面不动：那里的 ?lang= 说的是片子用哪种语言念（/app/create?retry=…&lang=fr-CA），
+ * 去掉它就成了另一张表单，商家刚改好的描述也就不见了。
  */
 export function addressAfterSwitch(href: string, next: Locale): string {
   const url = new URL(href);
   const address = readPublicAddress(url.pathname, LOCALES);
   if (address?.locale) url.pathname = localizedPath(next, address.page);
-  url.searchParams.delete("lang");
+  if (!url.pathname.startsWith("/app/")) url.searchParams.delete("lang");
   return url.href;
 }

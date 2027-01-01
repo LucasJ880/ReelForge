@@ -126,7 +126,7 @@ export function ResetPasswordForm({
 
             {error ? <FormAlert tone="error">{error}</FormAlert> : null}
 
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button type="submit" busy={loading} className="w-full">
               {loading ? (
                 <Loader2 className="animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden />
               ) : null}

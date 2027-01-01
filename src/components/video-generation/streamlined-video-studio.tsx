@@ -11,6 +11,7 @@ import {
   CREATE_BUTTON_ID,
   CreateActionBar,
   WRITING_ID,
+  orderLostAnnouncement,
   writingAnnouncement,
   type WritingProgress,
 } from "@/components/video-generation/create-action-bar";
@@ -25,7 +26,7 @@ import {
 import { CreateNotices, UsedUpNotice } from "@/components/video-generation/create-notices";
 import { DESCRIPTION_ID, DescriptionField } from "@/components/video-generation/description-field";
 import { FirstRunOnboardingDialog } from "@/components/video-generation/first-run-onboarding-dialog";
-import { MoreOptions, SIGNOFF_BRAND_ID, SIGNOFF_CTA_ID } from "@/components/video-generation/more-options";
+import { MoreOptions, optionsInUse, SIGNOFF_BRAND_ID, SIGNOFF_CTA_ID } from "@/components/video-generation/more-options";
 import { ADD_PHOTOS_ID, PHOTOS_ID, ProductPhotoField } from "@/components/video-generation/product-photo-field";
 import {
   DraftRestoredNote,
@@ -33,7 +34,7 @@ import {
   ResumeOffer,
   type LibraryNoteKind,
 } from "@/components/video-generation/resume-notes";
-import { reveal } from "@/components/video-generation/reveal";
+import { reveal } from "@/components/ui/reveal";
 import { RoundSummary, WorkflowRail } from "@/components/video-generation/round-overview";
 import { LINE_EDIT_ID } from "@/components/video-generation/script-card";
 import {
@@ -54,7 +55,7 @@ import { shouldResetDispatchAttempt } from "@/lib/api/customer-video-dispatch-re
 import { BRAND_END_CARD_ENTRY_ENABLED } from "@/lib/brand/brand-end-card-policy";
 import { featureGate, type PublicCapabilities } from "@/lib/capabilities/registry";
 import { noticeFromError, noticeFromPayload, type CreateNotice } from "@/lib/create/create-notice";
-import { filmRequest, postTarget, storyboardRequestBody, type CreationContent } from "@/lib/create/creation-request";
+import { filmRequest, storyboardRequestBody, type CreationContent } from "@/lib/create/creation-request";
 import { deviceStorage } from "@/lib/create/device-storage";
 import {
   loadDismissedStoryboardRunIds,
@@ -114,9 +115,6 @@ interface StudioCopy {
   spokenIn: Record<SpokenLanguage, string>;
   scriptPaused: string;
   moreOptions: string;
-  /** 收起来时也看得到哪几样开着 */
-  switchedOn: string;
-  more: { captions: string; logo: string; aiLabel: string; endCard: string };
   finishingHint: string;
   draftNeedsInput: string;
   draftNeedsUpload: string;
@@ -148,8 +146,6 @@ const ZH_COPY: StudioCopy = {
   spokenIn: { "en-CA": "新片的台词用英语。", "fr-CA": "新片的台词用法语。", "zh-CN": "新片的台词用普通话。" },
   scriptPaused: "AI 写作暂停，现在写不了脚本；恢复后自动启用。",
   moreOptions: "更多设置",
-  switchedOn: "已开：{list}",
-  more: { captions: "字幕", logo: "右上角 Logo", aiLabel: "AI 生成标注", endCard: "片尾落款" },
   finishingHint: "画面已经定了。字幕、右上角 Logo 和片尾落款，在点「生成视频」之前都还能在「更多设置」里改。",
   draftNeedsInput: "先放一张商品图，或者写几个字，AI 才知道写什么。",
   draftNeedsUpload: "照片还在上传，传好一张就能写了。",
@@ -191,8 +187,6 @@ const EN_COPY: StudioCopy = {
   },
   scriptPaused: "AI writing is paused, so scripts can't be written right now. It comes back by itself.",
   moreOptions: "More options",
-  switchedOn: "On: {list}",
-  more: { captions: "captions", logo: "corner logo", aiLabel: "AI label", endCard: "end card" },
   finishingHint: "The shots are set. You can still change the captions, corner logo and end card under More options until you make the video.",
   draftNeedsInput: "Add a product photo or write a few words first, so the AI knows what to write about.",
   draftNeedsUpload: "Your photos are still uploading. Try again when the first one is done.",
@@ -234,8 +228,6 @@ const FR_COPY: StudioCopy = {
   },
   scriptPaused: "L'écriture par IA est en pause; impossible d'écrire un scénario pour l'instant. Elle reprendra toute seule.",
   moreOptions: "Plus d'options",
-  switchedOn: "Inclus\u00a0: {list}",
-  more: { captions: "sous-titres", logo: "logo en coin", aiLabel: "mention IA", endCard: "carte de fin" },
   finishingHint: "Les plans sont fixés. Avant de créer la vidéo, vous pouvez encore changer les sous-titres, le logo en coin et la carte de fin dans «\u00a0Plus d'options\u00a0».",
   draftNeedsInput: "Ajoutez d'abord une photo du produit ou écrivez quelques mots, pour que l'IA sache de quoi parler.",
   draftNeedsUpload: "Vos photos sont encore en cours de téléversement. Réessayez dès que la première est prête.",
@@ -327,6 +319,8 @@ export function StreamlinedVideoStudio({
 
   const [busy, setBusy] = useState<CreateBusy | null>(null);
   const [writing, setWriting] = useState<WritingProgress>("writing");
+  /// 提交出片时网断了，正在等它恢复
+  const [orderLost, setOrderLost] = useState(false);
   const [notice, setNotice] = useState<CreateNotice | null>(null);
   /// 按了大按钮却还差的那一项：补上了提示就自己消失
   const [askedFor, setAskedFor] = useState<MissingItem | null>(null);
@@ -497,6 +491,7 @@ export function StreamlinedVideoStudio({
     let current = run;
     if (!current) return;
     setBusy("dispatch");
+    setOrderLost(false);
     try {
       if (round.lineEdit) current = await round.saveLine();
       if (!current) {
@@ -520,7 +515,7 @@ export function StreamlinedVideoStudio({
     const body = JSON.stringify({ request: filmRequest(content, { hasLogo: logoUrl !== null, endCardPackage }), storyboardRunId });
     const attempt = attemptFor(loadStoredAttempt(deviceStorage(), attemptKey(FILM_ATTEMPT)), body);
     keepAttempt(FILM_ATTEMPT, attempt);
-    const payload = await requestFilm<CustomerVideoDispatchResponse>({ key: attempt.key, body });
+    const payload = await requestFilm<CustomerVideoDispatchResponse>({ key: attempt.key, body, onConnection: setOrderLost });
     if (!payload.ok) {
       if (shouldResetDispatchAttempt(payload)) keepAttempt(FILM_ATTEMPT, null);
       setNotice(noticeFromPayload(payload, locale, copy.filmFailed));
@@ -726,17 +721,13 @@ export function StreamlinedVideoStudio({
       round={run === null ? "none" : run.status === "APPROVED" ? "approved" : "open"}
       usage={usage}
       writing={writing}
+      orderLost={orderLost}
       locale={locale}
       onAct={act}
       onCancelWriting={cancelWriting}
     />
   );
-  const switchedOn = [
-    options.captionsEnabled && copy.more.captions,
-    options.cornerLogo && logoUrl && copy.more.logo,
-    postTarget(options).aiLabel && copy.more.aiLabel,
-    options.signoffEnabled && copy.more.endCard,
-  ].filter(Boolean);
+  const inUse = optionsInUse(options, { hasLogo: logoUrl !== null, scriptWritten: run !== null }, locale);
   const moreOptions = (
     <div className="space-y-2">
       <Button
@@ -749,9 +740,7 @@ export function StreamlinedVideoStudio({
       >
         <span>
           {copy.moreOptions}{" "}
-          {switchedOn.length > 0 ? (
-            <span className="ml-1 text-meta font-normal text-muted-foreground">{interpolate(copy.switchedOn, { list: switchedOn.join(" · ") })}</span>
-          ) : null}
+          {inUse ? <span className="ml-1 text-meta font-normal text-muted-foreground" data-testid="options-in-use">{inUse}</span> : null}
         </span>
         <ChevronDown className={cn("transition-transform duration-fast motion-reduce:transition-none", moreOpen && "rotate-180")} aria-hidden />
       </Button>
@@ -800,7 +789,13 @@ export function StreamlinedVideoStudio({
       />
       {/* 写脚本、画画面都要等：进展有了变化就念一句 */}
       <p role="status" className="sr-only">
-        {busy === "storyboard" ? writingAnnouncement(writing, locale) : run ? openingFramesAnnouncement(run, locale) : ""}
+        {busy === "storyboard"
+          ? writingAnnouncement(writing, locale)
+          : busy === "dispatch" && orderLost
+            ? orderLostAnnouncement(locale)
+            : run
+              ? openingFramesAnnouncement(run, locale)
+              : ""}
       </p>
 
       <section aria-labelledby="create-hero-title" className="mx-auto w-full max-w-[52.5rem] space-y-4 md:pt-4">
@@ -834,7 +829,7 @@ export function StreamlinedVideoStudio({
                 }}
               />
             ) : form.restored ? (
-              <DraftRestoredNote locale={locale} disabled={busy !== null} onStartOver={startOver} />
+              <DraftRestoredNote locale={locale} disabled={busy !== null} broughtBack={!form.empty} lostPhotos={form.lostPhotos} onStartOver={startOver} />
             ) : loadedFrom && (broughtIn > 0 || spokenIn) ? (
               <p role="status" className="text-pretty text-meta text-success" data-testid="prefill-assets-notice">
                 {broughtIn === 0

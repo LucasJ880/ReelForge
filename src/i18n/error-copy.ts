@@ -66,6 +66,7 @@ const zhCN = {
   UPLOAD_STALLED: "上传卡住了，一直没有进展。请检查网络后再试。",
   FILE_TOO_LARGE: "文件太大了，请压缩后再传。",
   FILE_TYPE_NOT_SUPPORTED: "这种格式用不了，请换 JPG、PNG 或 WebP。",
+  FILE_DAMAGED: "这张照片打不开，可能存坏了。请换一张，或者重新导出一次再传。",
   FILE_HEIC:
     "这是 iPhone 的 HEIC 照片，我们读不了。打开它截个图、传截图就行，或者导出成 JPG。以后想直接拍成 JPG：设置 → 相机 → 格式 → 兼容性最佳。",
   UPLOAD_QUOTA_EXCEEDED: "这个月的上传空间用完了。可以先用已经传好的图；要再传请联系我们。",
@@ -144,6 +145,7 @@ const enUS: ErrorCopy = {
   UPLOAD_STALLED: "The upload got stuck. Check your internet and try again.",
   FILE_TOO_LARGE: "That file is too big. Try a smaller version.",
   FILE_TYPE_NOT_SUPPORTED: "We can't use that format. Choose a JPG, PNG or WebP photo.",
+  FILE_DAMAGED: "We can't open this photo. The file may be damaged. Choose another one, or export it again.",
   FILE_HEIC:
     "This is an iPhone HEIC photo, which we can't read. Take a screenshot of it and upload that, or export it as JPG. To take JPG photos from now on: Settings, Camera, Formats, Most Compatible.",
   UPLOAD_QUOTA_EXCEEDED: "You've used this month's upload space. You can go on with the photos already here; contact us if you need more.",
@@ -190,6 +192,7 @@ const frCA: ErrorCopy = {
   UPLOAD_STALLED: "Le téléversement est bloqué. Vérifiez votre accès Internet, puis réessayez.",
   FILE_TOO_LARGE: "Ce fichier est trop volumineux. Essayez une version plus légère.",
   FILE_TYPE_NOT_SUPPORTED: "Ce format n'est pas pris en charge. Choisissez une photo JPG, PNG ou WebP.",
+  FILE_DAMAGED: "Impossible d'ouvrir cette photo\u00a0: le fichier est peut-être endommagé. Choisissez-en une autre, ou exportez-la de nouveau.",
   DEMO_BLOCKED: "Le compte de démonstration permet seulement de regarder. Créez votre propre compte pour aller plus loin.",
   SIGN_IN_THROTTLED:
     "Trop d'essais. Attendez 15\u00a0minutes, ou choisissez un nouveau mot de passe avec «\u00a0Mot de passe oublié?\u00a0».",

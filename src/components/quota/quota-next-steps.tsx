@@ -5,6 +5,9 @@ import type { Locale } from "@/i18n/config";
 import { PILOT_APPLY_HREF, QUOTA_NEXT_STEPS, quotaContactHref } from "@/lib/quota-next-steps";
 import { cn } from "@/lib/utils";
 
+/// 360px 宽的手机上，法语那颗按钮和邮箱各自都比提醒框宽：折行，不伸到框外面去
+const WRAPS = "h-auto min-h-(--control-height) max-w-full py-1.5 text-left whitespace-normal";
+
 /**
  * 额度用完时的两个真实入口（2026-10-25 审计 A7）：申请试点（首页那张申请表）与联系我们。
  *
@@ -29,15 +32,17 @@ export function QuotaNextSteps({
       data-testid="quota-next-steps"
     >
       <span className="text-muted-foreground">{copy.lead}</span>
-      <Button render={<Link href={PILOT_APPLY_HREF} />} variant="outline" size="xs">
+      <Button render={<Link href={PILOT_APPLY_HREF} />} variant="outline" size="xs" className={WRAPS}>
         {copy.pilot}
         <ArrowRight aria-hidden />
       </Button>
       {email ? (
-        <Button render={<a href={quotaContactHref(email, locale)} />} variant="ghost" size="xs">
+        <Button render={<a href={quotaContactHref(email, locale)} />} variant="ghost" size="xs" className={WRAPS}>
           <Mail aria-hidden />
-          {copy.contact}
-          <span className="font-mono text-data text-muted-foreground">{email}</span>
+          <span className="min-w-0">
+            {copy.contact}{" "}
+            <span className="font-mono text-data wrap-anywhere text-muted-foreground">{email}</span>
+          </span>
         </Button>
       ) : null}
     </div>

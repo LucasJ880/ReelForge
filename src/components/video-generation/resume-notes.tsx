@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/config";
+import { plural, type PluralForms } from "@/i18n/format";
 import { libraryHeadline } from "@/lib/library/display-title";
 
 interface ResumeCopy {
@@ -13,6 +14,8 @@ interface ResumeCopy {
   apply: string;
   dismiss: string;
   restored: string;
+  /** 当时还没传完的照片带不回来 */
+  lostPhotos: PluralForms;
   startOver: string;
   library: Record<LibraryNoteKind, string>;
   openLibrary: string;
@@ -33,6 +36,7 @@ const COPY: Record<Locale, ResumeCopy> = {
     apply: "接着做那一份",
     dismiss: "不用了",
     restored: "上次没做完的内容已经带回来了。",
+    lostPhotos: { other: "有 {n} 张照片当时还没传完，请重新加上。" },
     startOver: "重新开始",
     library: {
       filmed: "你上一条视频已经提交好了，在成品库里。",
@@ -51,6 +55,10 @@ const COPY: Record<Locale, ResumeCopy> = {
     apply: "Pick it up",
     dismiss: "No thanks",
     restored: "We brought back what you were working on.",
+    lostPhotos: {
+      one: "{n} photo hadn't finished uploading. Add it again.",
+      other: "{n} photos hadn't finished uploading. Add them again.",
+    },
     startOver: "Start over",
     library: {
       filmed: "Your last video was submitted. You'll find it in your library.",
@@ -69,6 +77,10 @@ const COPY: Record<Locale, ResumeCopy> = {
     apply: "Reprendre ce scénario",
     dismiss: "Non merci",
     restored: "Nous avons repris votre travail là où vous l'aviez laissé.",
+    lostPhotos: {
+      one: "{n}\u00a0photo n'était pas encore téléversée; ajoutez-la de nouveau.",
+      other: "{n}\u00a0photos n'étaient pas encore téléversées; ajoutez-les de nouveau.",
+    },
     startOver: "Recommencer à zéro",
     library: {
       filmed: "Votre dernière vidéo est lancée. Vous la trouverez dans votre bibliothèque.",
@@ -136,7 +148,20 @@ export function LibraryNote({ kind, locale }: { kind: LibraryNoteKind; locale: L
 }
 
 /** 草稿接回来了：说一声，旁边就是「重新开始」。 */
-export function DraftRestoredNote({ locale, disabled, onStartOver }: { locale: Locale; disabled: boolean; onStartOver: () => void }) {
+export function DraftRestoredNote({
+  locale,
+  disabled,
+  broughtBack,
+  lostPhotos,
+  onStartOver,
+}: {
+  locale: Locale;
+  disabled: boolean;
+  /** 带回来了字或者照片；一样都没有，就只说没传完的那几张 */
+  broughtBack: boolean;
+  lostPhotos: number;
+  onStartOver: () => void;
+}) {
   const copy = COPY[locale];
   return (
     <Note
@@ -148,7 +173,8 @@ export function DraftRestoredNote({ locale, disabled, onStartOver }: { locale: L
         </Button>
       }
     >
-      {copy.restored}
+      {broughtBack ? <span>{copy.restored} </span> : null}
+      {lostPhotos > 0 ? <span className="text-foreground">{plural(locale, lostPhotos, copy.lostPhotos)}</span> : null}
     </Note>
   );
 }

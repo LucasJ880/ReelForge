@@ -207,7 +207,7 @@ test("B2.6 登录门：口号与首页同一定位（不再「赛出赢家」）
   assert.doesNotMatch(cta, /variant=\{/);
   assert.ok(read("src/components/landing/showroom-landing.tsx").includes('id="pilot-apply"'), "首页确有试点申请锚点");
   const login = read("src/app/(auth)/login/page.tsx");
-  assert.match(login, /<Button type="submit" disabled=\{loading\} className="w-full">/);
+  assert.match(login, /<Button type="submit" busy=\{loading\} className="w-full">/);
   assert.match(login, /href="\/register"/);
   /// 登录后默认直达创作页（RF-009：不多一跳重定向）；新注册的人由注册页直接进 /app/welcome。
   /// 2027-01：去处改由 safeReturnPath 统一决定（地址栏的 from 只放行站内工作台），缺省仍是创作页

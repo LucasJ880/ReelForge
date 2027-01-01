@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
-import { useProductPhotos } from "@/components/video-generation/use-product-photos";
+import { photoCanRetry, useProductPhotos } from "@/components/video-generation/use-product-photos";
 import type { Locale } from "@/i18n/config";
 import {
   clearCreateDraft,
@@ -58,6 +58,9 @@ export function useCreateForm({
   const [lastLanguage, setLastLanguage] = useState<SpokenLanguage | null>(null);
   const touch = useCallback(() => setTouched(true), []);
   const photos = useProductPhotos(initial.photos, touch);
+  const unfinishedPhotos = photos.slots.filter((slot) => !slot.asset && (slot.problem === null || photoCanRetry(slot))).length;
+  /// 草稿接回来时，有几张照片当时还没传完
+  const [lostPhotos, setLostPhotos] = useState(0);
 
   useEffect(() => {
     if (!touched) return;
@@ -72,9 +75,10 @@ export function useCreateForm({
         width: width ?? null,
         height: height ?? null,
       })),
+      unfinishedPhotos,
       options,
     });
-  }, [options, origin, photos.assets, prompt, roundId, touched, userId]);
+  }, [options, origin, photos.assets, prompt, roundId, touched, unfinishedPhotos, userId]);
 
   /** 整张表单换上这份内容。 */
   function replaceContent(content: CreateFormContent) {
@@ -105,6 +109,7 @@ export function useCreateForm({
     };
     replaceContent(content);
     setRestored(true);
+    setLostPhotos(draft.unfinishedPhotos);
     setOpened({ ...content, roundId: draft.roundId });
   });
   useEffect(() => onOpen(), []);
@@ -148,6 +153,8 @@ export function useCreateForm({
     opened,
     /** 草稿是刚接回来的 */
     restored,
+    /** 当时还没传完、得重新加的照片有几张；商家又加了照片就不再提 */
+    lostPhotos: photos.slots.length > (opened?.photos.length ?? 0) ? 0 : lostPhotos,
     /** 这次打开页面之后动过手 */
     touched,
     touch,

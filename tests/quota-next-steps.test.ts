@@ -74,6 +74,10 @@ test("入口组件：申请试点链到首页的申请表，叫法和首页那�
     for (const text of [words.lead, words.pilot, words.contact]) assert.ok(withEmail.includes(text), `${locale}: ${text}`);
     assert.ok(withEmail.includes(`href="${quotaContactHref("founder@aivora.test", locale)}"`), locale);
 
+    /// 手机上这两枚按钮的字比一行长（法语最长）：折行，不把页面顶出横向滚动
+    assert.equal(withEmail.match(/whitespace-normal/gu)?.length, 2, locale);
+    assert.doesNotMatch(withEmail, /whitespace-nowrap/u, locale);
+
     const withoutEmail = renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale }));
     assert.ok(withoutEmail.includes(`href="${PILOT_APPLY_HREF}"`), locale);
     assert.doesNotMatch(withoutEmail, /mailto:/, locale);

@@ -37,6 +37,8 @@ interface ActionCopy {
   directorStages: readonly string[];
   writing: Record<WritingProgress, string>;
   cancelWriting: string;
+  /** 提交出片时网断了 */
+  orderLost: string;
 }
 
 const COPY: Record<Locale, ActionCopy> = {
@@ -64,6 +66,7 @@ const COPY: Record<Locale, ActionCopy> = {
       finding: "正在找你刚才那份脚本，找到就接着往下走，不用再点。",
     },
     cancelWriting: "取消",
+    orderLost: "网络断了。连上之后会自动接着提交，只会做一条，不用再点。",
   },
   "en-US": {
     write: "Write the script",
@@ -88,6 +91,7 @@ const COPY: Record<Locale, ActionCopy> = {
       finding: "We're looking for the script you started and will carry on from there. No need to tap again.",
     },
     cancelWriting: "Cancel",
+    orderLost: "The connection dropped. We'll finish this as soon as it's back, and only one video will be made. No need to tap again.",
   },
   "fr-CA": {
     write: "Écrire le scénario",
@@ -112,12 +116,18 @@ const COPY: Record<Locale, ActionCopy> = {
       finding: "Nous cherchons le scénario que vous avez commencé et nous reprendrons à partir de là. Pas besoin d'appuyer de nouveau.",
     },
     cancelWriting: "Annuler",
+    orderLost: "La connexion a été coupée. Nous terminerons dès qu'elle sera rétablie, et une seule vidéo sera créée. Pas besoin d'appuyer de nouveau.",
   },
 };
 
 /** 正在写脚本时的那句话：页面上看得见的和读屏念的是同一句。 */
 export function writingAnnouncement(progress: WritingProgress, locale: Locale): string {
   return COPY[locale].writing[progress];
+}
+
+/** 提交出片时断了网：页面自己会接着交，得说一声，不然只看到按钮一直在转。 */
+export function orderLostAnnouncement(locale: Locale): string {
+  return COPY[locale].orderLost;
 }
 
 /** 差东西时，按钮上写的还是补齐之后要做的那一步。 */
@@ -172,6 +182,7 @@ export function CreateActionBar({
   round,
   usage,
   writing,
+  orderLost = false,
   locale,
   onAct,
   onCancelWriting,
@@ -180,6 +191,8 @@ export function CreateActionBar({
   round: RoundPhase;
   usage: { used: number; limit: number } | null;
   writing: WritingProgress;
+  /** 正在提交出片，网断了 */
+  orderLost?: boolean;
   locale: Locale;
   onAct: () => void;
   onCancelWriting: () => void;
@@ -196,7 +209,9 @@ export function CreateActionBar({
         data-testid="streamlined-generate-bar"
         className="flex flex-col gap-2 md:flex-row md:items-center md:justify-end md:gap-4"
       >
-        {cost ? (
+        {orderLost && step.kind === "wait" && step.what === "dispatch" ? (
+          <p data-testid="order-lost" className="min-w-0 flex-1 text-pretty text-meta text-gold">{copy.orderLost}</p>
+        ) : cost ? (
           <p id={costId} data-testid="cost-line" className="min-w-0 flex-1 text-pretty text-meta tabular-nums text-muted-foreground">{cost}</p>
         ) : null}
         <Button
@@ -206,7 +221,7 @@ export function CreateActionBar({
           focusableWhenDisabled
           aria-describedby={cost ? costId : undefined}
           onClick={onAct}
-          className="h-auto min-h-(--control-height) w-full whitespace-normal px-4 py-2 text-center data-disabled:cursor-progress data-disabled:opacity-70 md:w-auto md:min-w-52"
+          className="h-auto min-h-(--control-height) w-full whitespace-normal px-4 py-2 text-center data-disabled:pointer-events-auto data-disabled:cursor-progress data-disabled:opacity-70 md:w-auto md:min-w-52"
         >
           <StepIcon step={step} round={round} />
           {label}

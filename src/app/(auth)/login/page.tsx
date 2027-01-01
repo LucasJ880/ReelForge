@@ -142,7 +142,7 @@ export default function LoginPage() {
           ) : null}
 
           {/* 登录页的主行动就是登录（C1）：左栏的「申请试点」是描边，一屏只有一枚实心主钮 */}
-          <Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" busy={loading} className="w-full">
             {loading ? (
               <Loader2
                 className="animate-spin motion-reduce:animate-none"

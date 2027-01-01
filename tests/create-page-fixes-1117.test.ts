@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import React from "react";
-import { ResumeOffer } from "../src/components/video-generation/resume-notes";
+import { DraftRestoredNote, ResumeOffer } from "../src/components/video-generation/resume-notes";
 import { addressWithoutResume, decideStoryboardResume, formMatchesRound } from "../src/lib/create/storyboard-resume";
 import { renderApp, textOf } from "./helpers/create-page";
 
@@ -143,4 +143,19 @@ test("品牌包存成默认后，页面上别的工作区品牌包不再标「�
   /// 服务端本来就只留一个默认（同一个事务里先把别的取消）
   const service = readFileSync("src/lib/services/workspace-brand-package-service.ts", "utf8");
   assert.match(service, /where: \{ workspaceId: workspace\.id, isDefault: true \},\s+data: \{ isDefault: false \},/);
+});
+
+test("刷新之后草稿接回来了，没传完的照片回不来：说清差几张，别的没带回来就不说带回来了", () => {
+  const note = (locale: "zh-CN" | "en-US" | "fr-CA", lostPhotos: number, broughtBack = true) =>
+    textOf(renderApp(locale, React.createElement(DraftRestoredNote, { locale, disabled: false, broughtBack, lostPhotos, onStartOver: () => {} })));
+  for (const [locale, restored, one, several] of [
+    ["zh-CN", "上次没做完的内容已经带回来了。", "有 1 张照片当时还没传完，请重新加上。", "有 3 张照片当时还没传完，请重新加上。"],
+    ["en-US", "We brought back what you were working on.", "1 photo hadn't finished uploading. Add it again.", "3 photos hadn't finished uploading. Add them again."],
+    ["fr-CA", "Nous avons repris votre travail", "1 photo n'était pas encore téléversée", "3 photos n'étaient pas encore téléversées"],
+  ] as const) {
+    assert.ok(note(locale, 1).includes(restored) && note(locale, 1).includes(one), note(locale, 1));
+    assert.ok(note(locale, 3).includes(several), note(locale, 3));
+    assert.ok(!note(locale, 0).includes(one.slice(-12)), locale);
+    assert.ok(!note(locale, 1, false).includes(restored) && note(locale, 1, false).includes(one), locale);
+  }
 });

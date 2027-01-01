@@ -12,12 +12,13 @@ import {
   RateLimitExceededError,
   assertQuotaRemainingForSession,
 } from "../src/lib/services/quota-service";
-import type { MediaAssetRecord } from "../src/lib/services/media-asset-service";
+import { createOwnedMediaAsset, UnreadableImageError, type MediaAssetRecord } from "../src/lib/services/media-asset-service";
 import {
   signDirectUploadTicket,
   verifyDirectUploadTicket,
 } from "../src/lib/upload/direct-upload-ticket";
 import { uploadBlobQuotaErrorSchema, uploadTicketResponseSchema } from "../src/lib/contracts/upload-blob";
+import { uploadFailureCode } from "../src/lib/upload/blob-xhr";
 
 /**
  * 2026-10-30 CEO 演示翻车：商品图上传「上传失败 (413)」。Vercel 函数请求体上限 4.5MB，
@@ -350,6 +351,28 @@ test("complete：签名不对、额度不够、入库失败都删掉对象，不
   const persistFailsResponse = await persistFails.handler(complete(validTicket()));
   assert.equal(persistFailsResponse.status, 503);
   assert.equal(persistFails.calls.at(-1), "delete:uploads/unified-input/fixed-id.png");
+});
+
+test("complete：照片坏了读不出来，说是照片的问题、请换一张，不让人去查网络再重试；对象删掉", async () => {
+  /// 真的读一遍：文件头是 PNG，里面什么都没有
+  const damaged = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(64).fill(7)]);
+  await assert.rejects(
+    createOwnedMediaAsset({ userId: USER, storageKey: "k", url: "https://blob.example/k", mimeType: "image/png", bytes: damaged }),
+    UnreadableImageError,
+  );
+
+  const { handler, calls } = completeHandler({
+    bytes: damaged,
+    persist: async () => {
+      throw new UnreadableImageError();
+    },
+  });
+  const response = await handler(complete(validTicket()));
+  assert.equal(response.status, 415);
+  const body = (await response.json()) as { code: string; reason: string; retryable: boolean };
+  assert.deepEqual([body.code, body.reason, body.retryable], ["VALIDATION_FAILED", "FILE_DAMAGED", false]);
+  assert.ok(calls.includes("delete:uploads/unified-input/fixed-id.png"));
+  assert.equal(uploadFailureCode(response.status, body), "FILE_DAMAGED", "页面拿到的就是这一句");
 });
 
 test("complete：并发重放撞唯一键时返回已登记的那条，对象不能删", async () => {

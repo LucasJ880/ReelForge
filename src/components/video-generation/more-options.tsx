@@ -9,6 +9,7 @@ import { PostTargetField } from "@/components/video-generation/create-choices";
 import { SelectField, TextField, ToggleField, type FieldOption } from "@/components/video-generation/create-fields";
 import type { Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
+import { interpolate } from "@/i18n/translate";
 import type { CreateOptions } from "@/lib/create/create-draft";
 import { postTarget } from "@/lib/create/creation-request";
 import { HOOK_ANGLES, type HookAngleId } from "@/lib/create/hook-angles";
@@ -46,6 +47,8 @@ interface OptionsCopy {
   aiLabel: string;
   aiLabelHint: string;
   aiLabelDouyin: string;
+  /** 收起来时那一行 */
+  inUse: { style: string; opening: string; ownScript: string; on: string; captions: string; logo: string; aiLabel: string; endCard: string };
 }
 
 const COPY: Record<Locale, OptionsCopy> = {
@@ -68,6 +71,16 @@ const COPY: Record<Locale, OptionsCopy> = {
     aiLabel: "在画面角上标出「AI 生成」",
     aiLabelHint: "TikTok、Instagram、YouTube 都要求标明 AI 做的视频。打开后左上角会有一行小字；发布时还要在平台里打开它自己的 AI 声明。",
     aiLabelDouyin: "发抖音的片子一定要带，已经替你打开。",
+    inUse: {
+      style: "模板：{name}",
+      opening: "开头：{name}",
+      ownScript: "用你自己的口播稿",
+      on: "已开：{list}",
+      captions: "字幕",
+      logo: "右上角 Logo",
+      aiLabel: "AI 生成标注",
+      endCard: "片尾落款",
+    },
   },
   "en-US": {
     style: "Creative template",
@@ -88,6 +101,16 @@ const COPY: Record<Locale, OptionsCopy> = {
     aiLabel: "Show an “AI-generated” label in the video",
     aiLabelHint: "TikTok, Instagram and YouTube want AI videos labelled. This adds small text in the top-left corner. When you post, also turn on the app's own AI setting.",
     aiLabelDouyin: "Douyin requires this label, so it is on for you.",
+    inUse: {
+      style: "Template: {name}",
+      opening: "Opening: {name}",
+      ownScript: "Your own script",
+      on: "On: {list}",
+      captions: "captions",
+      logo: "corner logo",
+      aiLabel: "AI label",
+      endCard: "end card",
+    },
   },
   "fr-CA": {
     style: "Style de vidéo",
@@ -108,8 +131,47 @@ const COPY: Record<Locale, OptionsCopy> = {
     aiLabel: "Afficher la mention «\u00a0Généré par IA\u00a0» dans la vidéo",
     aiLabelHint: "TikTok, Instagram et YouTube demandent d'identifier les vidéos faites avec l'IA. Cette option ajoute un petit texte dans le coin supérieur gauche. Au moment de publier, activez aussi le réglage IA de l'application.",
     aiLabelDouyin: "Douyin exige cette mention; elle est activée pour vous.",
+    inUse: {
+      style: "Style\u00a0: {name}",
+      opening: "Ouverture\u00a0: {name}",
+      ownScript: "Votre propre texte",
+      on: "Inclus\u00a0: {list}",
+      captions: "sous-titres",
+      logo: "logo en coin",
+      aiLabel: "mention IA",
+      endCard: "carte de fin",
+    },
   },
 };
+
+/**
+ * 收起来时那一行：商家挑的风格和开头、自己写的口播稿，还有开着的几样。
+ * 从首页的模板、「换个开头」点进来的，这里不写就像没选上；自己写的稿子决定每一句台词，藏着不提会带进商家没想到的片里。
+ * 脚本写好之后，前三样已经定在脚本里、改不了了，就不再提。
+ */
+export function optionsInUse(
+  options: CreateOptions,
+  { hasLogo, scriptWritten }: { hasLogo: boolean; scriptWritten: boolean },
+  locale: Locale,
+): string {
+  const copy = COPY[locale].inUse;
+  const style = scriptWritten ? null : directorStyle(options.styleTemplateId);
+  const opening = scriptWritten ? null : HOOK_ANGLES.find((angle) => angle.id === options.openingAngle);
+  const on = [
+    options.captionsEnabled && copy.captions,
+    options.cornerLogo && hasLogo && copy.logo,
+    postTarget(options).aiLabel && copy.aiLabel,
+    options.signoffEnabled && copy.endCard,
+  ].filter(Boolean);
+  return [
+    style && interpolate(copy.style, { name: directorStyleText(style, locale).name }),
+    opening && interpolate(copy.opening, { name: opening[locale].label }),
+    !scriptWritten && options.voiceoverScript.trim() && copy.ownScript,
+    on.length > 0 && interpolate(copy.on, { list: on.join(" · ") }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 interface FinishingProps {
   options: CreateOptions;

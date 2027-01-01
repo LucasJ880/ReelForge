@@ -201,7 +201,7 @@ export default function RegisterPage() {
 
           {error ? <FormAlert tone="error">{error}</FormAlert> : null}
 
-          <Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" busy={loading} className="w-full">
             {loading ? (
               <Loader2
                 className="animate-spin motion-reduce:animate-none"

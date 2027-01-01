@@ -38,9 +38,9 @@ const FINISHING: CreateOptions = {
 
 test("收尾设置跟描述在同一份草稿里：一起回来（勾好的右上角 Logo 刷新后还在），换一条片或清除后不回来", () => {
   const storage = memoryStorage();
-  saveCreateDraft(storage, "u", { origin: "blank", roundId: null, prompt: " 婴儿纱布口水巾 ", photos: [], options: FINISHING });
+  saveCreateDraft(storage, "u", { origin: "blank", roundId: null, prompt: " 婴儿纱布口水巾 ", photos: [], unfinishedPhotos: 0, options: FINISHING });
   assert.deepEqual(loadCreateDraft(storage, "u")?.options, FINISHING);
-  saveCreateDraft(storage, "u", { origin: "blank", roundId: null, prompt: "毛毯", photos: [], options: DEFAULT_CREATE_OPTIONS });
+  saveCreateDraft(storage, "u", { origin: "blank", roundId: null, prompt: "毛毯", photos: [], unfinishedPhotos: 0, options: DEFAULT_CREATE_OPTIONS });
   const next = loadCreateDraft(storage, "u");
   assert.equal(next?.prompt, "毛毯");
   assert.equal(next?.options.cornerLogo, false);

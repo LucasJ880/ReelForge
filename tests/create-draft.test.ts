@@ -31,6 +31,7 @@ const CONTENT: CreateDraftContent = {
   roundId: "run-1",
   prompt: "Muslin baby bibs, three in a pack.",
   photos: [{ id: "asset-1", url: "https://blob.example.com/bib.jpg", mimeType: "image/jpeg", width: 1200, height: 1600 }],
+  unfinishedPhotos: 2,
   /// 每一项都和缺省值不一样：漏存哪一项，下面第一条测试就会红
   options: {
     durationSec: 30,
@@ -66,14 +67,22 @@ test("存下来的每一项原样回来，只回给同一个账号", () => {
 
 test("一个字没写、一张图没传就不留草稿；清空之后原来那份也去掉", () => {
   const storage = memoryStorage();
-  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "", photos: [] }, NOW);
+  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "", photos: [], unfinishedPhotos: 0 }, NOW);
   assert.equal(storage.map.size, 0);
   saveCreateDraft(storage, "user-1", CONTENT, NOW);
-  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "   ", photos: [] }, NOW);
+  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "   ", photos: [], unfinishedPhotos: 0 }, NOW);
   assert.equal(storage.map.size, 0);
   saveCreateDraft(storage, "user-1", CONTENT, NOW);
   clearCreateDraft(storage, "user-1");
   assert.equal(loadCreateDraft(storage, "user-1", NOW), null);
+});
+
+test("照片还没传完页面就关了：文件带不回来，草稿里记着差几张；以前存的草稿没有这一项，当作没有", () => {
+  const storage = memoryStorage();
+  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "", photos: [], unfinishedPhotos: 3 }, NOW);
+  assert.equal(loadCreateDraft(storage, "user-1", NOW)?.unfinishedPhotos, 3, "只加了照片、还没写字也留着");
+  storage.setItem(CREATE_DRAFT_STORAGE_PREFIX + "user-1", JSON.stringify({ origin: "blank", savedAt: NOW, prompt: CONTENT.prompt, photos: [] }));
+  assert.equal(loadCreateDraft(storage, "user-1", NOW)?.unfinishedPhotos, 0);
 });
 
 test("放了两周以上的草稿不再接回来", () => {

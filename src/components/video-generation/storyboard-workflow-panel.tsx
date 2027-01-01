@@ -6,7 +6,7 @@ import { Check, ChevronRight, ImageIcon, Info, Loader2, Plus, RefreshCw, X } fro
 import { StatusTick } from "@/components/exchange/status-tick";
 import { Button } from "@/components/ui/button";
 import { FIELD_CLASS, FieldNote } from "@/components/video-generation/create-fields";
-import { bringIntoView, reveal } from "@/components/video-generation/reveal";
+import { bringIntoView, reveal } from "@/components/ui/reveal";
 import { ScriptCard } from "@/components/video-generation/script-card";
 import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";

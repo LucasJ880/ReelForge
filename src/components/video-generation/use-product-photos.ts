@@ -22,7 +22,7 @@ export interface PhotoSlot {
 /// 同时传两张：手机网慢时第一张也出得快，网快时一组图不用排长队
 const PARALLEL_UPLOADS = 2;
 /// 文件本身用不了的，再传一次也没用
-const NOT_RETRYABLE: readonly CustomerErrorTextCode[] = ["FILE_HEIC", "FILE_TYPE_NOT_SUPPORTED", "FILE_TOO_LARGE"];
+const NOT_RETRYABLE: readonly CustomerErrorTextCode[] = ["FILE_HEIC", "FILE_TYPE_NOT_SUPPORTED", "FILE_TOO_LARGE", "FILE_DAMAGED"];
 
 export function photoCanRetry(slot: PhotoSlot): boolean {
   return slot.problem !== null && !NOT_RETRYABLE.includes(slot.problem);

@@ -11,6 +11,7 @@ import { isDemoAccountEmail } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import {
   createOwnedMediaAsset,
+  UnreadableImageError,
   type MediaAssetRecord,
 } from "@/lib/services/media-asset-service";
 import {
@@ -351,7 +352,8 @@ export async function uploadMachineAssetWithDeps(
         mimeType,
         bytes,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof UnreadableImageError) throw uploadError(415, "VALIDATION_FAILED", NOT_AN_IMAGE_MESSAGE, "fix_request");
       throw uploadError(503, "SERVICE_UNAVAILABLE", "素材登记暂不可用，请稍后重试。", "retry", true);
     }
     assetPersisted = true;

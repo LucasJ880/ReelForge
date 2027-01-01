@@ -12,7 +12,7 @@ import {
   type MachineAssetUploadRecord,
   type MachineAssetUser,
 } from "../src/lib/services/machine-asset-upload-service";
-import type { MediaAssetRecord } from "../src/lib/services/media-asset-service";
+import { UnreadableImageError, type MediaAssetRecord } from "../src/lib/services/media-asset-service";
 import { QuotaExceededError, RateLimitExceededError } from "../src/lib/services/quota-service";
 import { PublicFetchError } from "../src/lib/upload/public-url-fetch";
 
@@ -86,6 +86,8 @@ function harness(options: {
   quotaError?: Error;
   rateLimitAfter?: number;
   createAssetFails?: boolean;
+  /** 文件头像图片、里面读不出来 */
+  damaged?: boolean;
   storageUnconfigured?: boolean;
 } = {}): Harness {
   const claims = new Map<string, MachineAssetUploadRecord>();
@@ -172,6 +174,7 @@ function harness(options: {
     },
     async createOwnedMediaAsset(input) {
       if (options.createAssetFails) throw new Error("db down");
+      if (options.damaged) throw new UnreadableImageError();
       const asset: MediaAssetRecord = {
         id: `asset_${++sequence}`,
         userId: input.userId,
@@ -399,6 +402,21 @@ test("登记失败 → 删掉刚存的对象，503，占位放掉，同键可重
     assert.equal(state.stored.length, 1);
     assert.deepEqual(state.deleted, state.stored);
     assert.equal(state.claims.get(`${USER_ID}:key-1`)!.claimedAt.getTime(), 0);
+  } finally {
+    restore();
+  }
+});
+
+test("图片坏了读不出来 → 415，不让机器一直重试；存下的对象删掉", async () => {
+  const restore = withMachineEnv();
+  try {
+    const state = harness({ damaged: true });
+    const response = await handlerFor(state)(jsonRequest({ sourceUrl: URL_A }));
+    assert.equal(response.status, 415);
+    const error = (await response.json()) as { code: string; retryable: boolean };
+    assert.equal(error.code, "VALIDATION_FAILED");
+    assert.equal(error.retryable, false);
+    assert.deepEqual(state.deleted, state.stored);
   } finally {
     restore();
   }

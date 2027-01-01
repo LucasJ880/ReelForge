@@ -379,9 +379,10 @@ export async function requestRound<Run extends { id: string }>(
 /**
  * 提交出片，一直等到服务端给出明确答复（成了或没成都原样返回）。
  * 「还在处理」不是答复：接着用同一把键问，等来的就是原来那次的结果，带着这条片的地址。除非服务端说那次已经中断了。
+ * `onConnection`：没等到答复（多半是网断了）报 true，又通了报 false——页面据此说一声，不让人对着一个转个不停的按钮。
  */
 export async function requestFilm<Payload extends { ok: boolean }>(
-  submission: { key: string; body: string },
+  submission: { key: string; body: string; onConnection?: (lost: boolean) => void },
   env: RequestEnvironment = browser,
 ): Promise<Payload> {
   const startedAt = env.now();
@@ -394,11 +395,13 @@ export async function requestFilm<Payload extends { ok: boolean }>(
         body: submission.body,
         signal: AbortSignal.timeout(DISPATCH_POST_TIMEOUT_MS),
       });
+      submission.onConnection?.(false);
       const payload = (await response.json().catch(() => null)) as (Payload & FailurePayload) | null;
       const working = payload?.code === "REQUEST_IN_PROGRESS" && payload.reason !== "DISPATCH_INTERRUPTED";
       if (payload && (last || !working)) return payload;
     } catch {
       // 网断了：同一把键再交一次，服务端收到过就会把原来的结果还回来
+      submission.onConnection?.(true);
     }
     if (last) throw new CustomerFacingError("NETWORK_ERROR");
     await env.sleep(Math.min(post * 2_000, 8_000));

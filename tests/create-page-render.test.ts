@@ -3,14 +3,17 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import React from "react";
 import { DescriptionField } from "../src/components/video-generation/description-field";
+import { optionsInUse } from "../src/components/video-generation/more-options";
 import { LibraryNote } from "../src/components/video-generation/resume-notes";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
 import { plural } from "../src/i18n/format";
 import { DEFAULT_CREATE_OPTIONS, type CreateOptions } from "../src/lib/create/create-draft";
 import { noticeFromError, noticeFromPayload } from "../src/lib/create/create-notice";
+import { HOOK_ANGLES } from "../src/lib/create/hook-angles";
 import { RequestRefused } from "../src/lib/create/round-request";
 import { spokenLineProblem, typedSpokenLine } from "../src/lib/create/spoken-line";
+import { DIRECTOR_STYLES, directorStyleText } from "../src/lib/video-generation/director-line-policy";
 import {
   count,
   createPageSource,
@@ -149,6 +152,26 @@ test("读屏和键盘：每个控件都有名字，标签和说明都指得到�
   }
 });
 
+/// 从首页的模板、「换个开头」点进来，收起来的那一行以前只写着「字幕」，看着像没选上；自己写的稿子藏着不提，会整篇带进下一条片
+test("收起来的那行设置：写出选了什么风格、哪种开头、用没用自己的口播稿；脚本写好之后这三样不再提", () => {
+  const [style, angle] = [DIRECTOR_STYLES[0]!, HOOK_ANGLES[0]!];
+  const chosen = { ...DEFAULT_CREATE_OPTIONS, styleTemplateId: style.id, openingAngle: angle.id, voiceoverScript: "Try it once.", cornerLogo: true };
+  for (const locale of LOCALES) {
+    const fixed = [directorStyleText(style, locale).name, angle[locale].label];
+    const before = optionsInUse(chosen, { hasLogo: true, scriptWritten: false }, locale);
+    const after = optionsInUse(chosen, { hasLogo: true, scriptWritten: true }, locale);
+    for (const name of fixed) assert.ok(before.includes(name) && !after.includes(name), `${locale} ${name}: ${before} / ${after}`);
+    assert.ok(before.endsWith(after) && after.length > 0, "开着的几样前后一样");
+    assert.ok(before.length > optionsInUse({ ...chosen, voiceoverScript: " " }, { hasLogo: true, scriptWritten: false }, locale).length, "自己写的稿子也写出来");
+    /// 品牌里没有 Logo：开关开着也不算
+    assert.ok(after.length > optionsInUse(chosen, { hasLogo: false, scriptWritten: true }, locale).length, locale);
+    const page = renderCreatePage(locale, filled(chosen));
+    for (const name of fixed) assert.ok(textOf(page).includes(name), `${locale} 页面上少了 ${name}`);
+  }
+  /// 一样都没开：不留一行空话
+  assert.equal(optionsInUse({ ...DEFAULT_CREATE_OPTIONS, captionsEnabled: false }, { hasLogo: false, scriptWritten: false }, "en-US"), "");
+});
+
 /// 2027-01-01 真浏览器里按键盘走出来的：取消写脚本、重新开始、去掉一张照片之后，焦点都掉回了页面最上面
 test("按完自己就没了的按钮：焦点交给接下来用得着的地方；正在润色的那枚点不动，但焦点还在它身上", () => {
   const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
@@ -255,6 +278,13 @@ test("大按钮和它旁边那句话：每一步写的都是按下去真会发�
   const writing = bar({ step: { kind: "wait", what: "storyboard" } });
   assert.match(writing, /usually takes 1 to 3 minutes\. Please keep this page open\. Cancel$/);
   assert.match(bar({ step: { kind: "wait", what: "storyboard" }, writing: "lost" }), /The connection dropped\. .*No need to tap again\./);
+  /// 提交出片时网断了：页面自己会接着交，说清楚只做一条；别的时候不说
+  for (const locale of LOCALES) {
+    const waiting = renderActionBar({ locale, step: { kind: "wait", what: "dispatch" }, orderLost: true });
+    assert.ok(waiting.includes('data-testid="order-lost"') && !waiting.includes('data-testid="cost-line"'), locale);
+    assert.ok(!renderActionBar({ locale, step: { kind: "submit" }, round: "approved", orderLost: true }).includes("order-lost"), locale);
+  }
+  assert.match(bar({ step: { kind: "wait", what: "dispatch" }, orderLost: true }), /The connection dropped\. .*only one video will be made\. No need to tap again\./);
   /// 忙的时候点不动，但焦点还留在它身上，读屏听得到正在做什么
   const busy = tagOf(renderActionBar({ step: { kind: "wait", what: "dispatch" } }), 'id="platform-primary-generate"');
   assert.match(busy, /aria-disabled="true"/);

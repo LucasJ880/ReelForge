@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Button } from "../src/components/ui/button";
 
 function walk(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
@@ -46,6 +49,17 @@ test("键盘焦点看得见：outline-none 会把后面的 focus-visible:outline
   assert.deepEqual(silent, []);
   /// 提示条里的按钮：组件自带的焦点圈是一圈黑影，深色条上看不见
   assert.match(readFileSync("src/components/ui/sonner.tsx", "utf8"), /actionButton: "focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-ring/);
+});
+
+/// 原生的 disabled 一打开，焦点就掉到页面最上面；正在做事的按钮用 busy
+test("正在做事的按钮：再点没反应，焦点还在它身上；真按不得的才用原生的 disabled", () => {
+  const button = (props: React.ComponentProps<typeof Button>) => renderToStaticMarkup(React.createElement(Button, props, "Save"));
+  const busy = button({ busy: true });
+  assert.match(busy, /aria-disabled="true"/);
+  assert.match(busy, / data-disabled=""/, "样子跟着变淡");
+  assert.doesNotMatch(busy, / disabled=""/);
+  assert.match(button({ disabled: true }), / disabled=""/);
+  assert.doesNotMatch(button({ busy: false }), /disabled=""|aria-disabled/);
 });
 
 test("literal DOM colors stay in the single token source", () => {

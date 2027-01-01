@@ -66,6 +66,8 @@ test("换语言：地址里写明语言的换到新语言的地址，别的地�
     ["/app/library/abc?tab=captions", "/app/library/abc?tab=captions"],
     /// 邮件里来的链接用参数写明语言：不去掉的话，菜单点了没有用
     ["/privacy/film-emails?t=user.sig&lang=fr-CA", "/privacy/film-emails?t=user.sig"],
+    /// 创作页的 lang 说的是片子用哪种语言念：去掉就成了另一张表单，改好的描述也就没了
+    ["/app/create?retry=order-1&lang=fr-CA", "/app/create?retry=order-1&lang=fr-CA"],
   ];
   for (const [from, to] of cases) assert.equal(addressAfterSwitch(ORIGIN + from, "en-US"), ORIGIN + to, from);
 });

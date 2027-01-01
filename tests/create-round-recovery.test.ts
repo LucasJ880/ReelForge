@@ -381,7 +381,10 @@ test("提交出片时断线：同一把键、同样的内容再交，直到服�
       { body: accepted },
     ],
   });
-  assert.deepEqual(await requestFilm({ key: "film-1", body: "{}" }, net.env), accepted);
+  const connection: boolean[] = [];
+  const order = { key: "film-1", body: "{}", onConnection: (lost: boolean) => void connection.push(lost) };
+  assert.deepEqual(await requestFilm(order, net.env), accepted);
+  assert.deepEqual(connection, [true, false, false], "断了告诉页面，又通了也告诉一声");
   assert.deepEqual(net.posts().map((call) => [call.url, call.key, call.body]), [
     ["/api/video-generation/dispatch", "film-1", "{}"],
     ["/api/video-generation/dispatch", "film-1", "{}"],

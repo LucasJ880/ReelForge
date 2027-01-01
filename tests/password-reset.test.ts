@@ -1193,7 +1193,7 @@ test("登录页：「忘记密码？」在密码框下、提交钮之上；提�
   const login = read("src/app/(auth)/login/page.tsx");
   const passwordInput = login.indexOf('id="password"');
   const forgotLink = login.indexOf('href="/forgot-password"');
-  const submit = login.indexOf('<Button type="submit" disabled={loading} className="w-full">');
+  const submit = login.indexOf('<Button type="submit" busy={loading} className="w-full">');
   assert.ok(passwordInput > 0 && forgotLink > passwordInput && submit > forgotLink);
   assert.match(login, /\{copy\.forgotPassword\}/);
   /// 回到哪里改由 safeReturnPath 判（只认站内工作台的路径），默认落点仍是创作页

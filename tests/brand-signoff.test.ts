@@ -261,7 +261,9 @@ test("界面：默认不带；落款有变化才提交；预填只取商家自�
   assert.match(form, /useState\(Boolean\(savedSignoff\?\.enabled\)\)/);
   assert.match(form, /\.\.\.\(signoffChanged\s*\? \{\s*signoff: \{\s*enabled: signoffEnabled,\s*brandName: signoffBrand\.trim\(\),\s*cta: signoffCta\.trim\(\) \|\| null,/);
   assert.match(form, /\.\.\.\(signoffLogo && logoAvailable \? \{ logo: true \} : \{\}\)/);
-  assert.match(form, /disabled=\{unchanged \|\| submitting \|\| pending \|\| signoffInvalid\}/);
+  /// 没改动、或落款填得不对就按不下去；正在提交、正在更新时用 busy 等着（焦点不丢）
+  assert.match(form, /const locked = submitting \|\| updating;/);
+  assert.match(form, /disabled=\{!locked && \(unchanged \|\| signoffInvalid\)\} busy=\{locked \|\| refreshing\}/);
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   assert.match(detail, /packages\.filter\(\(entry\) => entry\.scope === "workspace"\)/);
   const pipeline = await readFile("src/lib/media/stitch-pipeline.ts", "utf8");

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { storyboardErrorResponse } from "@/lib/api/storyboard-error-response";
 import { requireAuth } from "@/lib/api-auth";
-import {
-  approveStoryboard,
-  StoryboardRequestError,
-} from "@/lib/video-generation/storyboard-service";
+import { approveStoryboard } from "@/lib/video-generation/storyboard-service";
 
 /** 请求体可以不带；带的话只认 `frameId`：几张开场画面里选的是哪一张。 */
 async function readChosenFrameId(req: NextRequest): Promise<string | null> {
@@ -27,12 +25,6 @@ export async function POST(
     });
     return NextResponse.json({ ok: true, run });
   } catch (error) {
-    if (error instanceof StoryboardRequestError) {
-      return NextResponse.json(
-        { ok: false, code: error.code, error: error.message },
-        { status: error.status },
-      );
-    }
-    throw error;
+    return storyboardErrorResponse(error, "approve");
   }
 }

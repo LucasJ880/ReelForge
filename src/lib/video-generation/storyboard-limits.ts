@@ -1,0 +1,175 @@
+/**
+ * 写脚本、出开场画面这一步的限流。片子条数（月度额度）要到派发才扣，管不到这里，可这一步同样花真钱。
+ *
+ * 四道，任何一道没放行，前面已经占的名额都还回去：
+ * - 每个账号每月能开几轮（按档位，STORYBOARD_ROUNDS_PER_MONTH）；
+ * - 所有试用账号一天合起来能画几张（TRIAL_OPENING_FRAMES_PER_DAY）——挡批量注册的账号；
+ * - 每个账号每小时能开几轮、能重画几次——挡浏览器循环和误点。
+ *
+ * 只数商家在页面上直接点的；机器开拍另有每周上限。前两道和别的月度额度一样：本地不开、内部账号不计。
+ */
+import {
+  STORYBOARD_ROUNDS_PER_MONTH,
+  TRIAL_OPENING_FRAMES_PER_DAY,
+} from "@/lib/config/quota-tiers";
+import {
+  currentUsagePeriodKey,
+  isQuotaEnforced,
+  resolveQuotaPlan,
+} from "@/lib/services/quota-service";
+import {
+  bumpRateLimit,
+  dailyWindowKey,
+  hourlyWindowKey,
+  RateLimitExceededError,
+  releaseRateLimit,
+} from "@/lib/services/rate-limit-service";
+import { DIRECTOR_OPENING_CANDIDATES } from "@/lib/video-generation/director-line";
+import { StoryboardRequestError } from "@/lib/video-generation/storyboard-request-error";
+
+const CREATE_PER_HOUR_DEFAULT = 10;
+const FRAME_REGENERATE_PER_HOUR_DEFAULT = 30;
+const TRIAL_FRAMES_BUCKET = "storyboard-trial-frames:all";
+
+type StoryboardPaidAction = "create" | "frame-regenerate";
+
+interface Meter {
+  bucket: string;
+  window: string;
+  max: number;
+  /// 这一下占几个名额
+  units: number;
+  refusal: () => StoryboardRequestError;
+}
+
+function limitFromEnv(name: string, fallback: number, bounds: { min: number; max: number }): number {
+  const configured = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(configured) && configured >= bounds.min ? Math.min(configured, bounds.max) : fallback;
+}
+
+function hourlyMeter(action: StoryboardPaidAction, userId: string): Meter {
+  const max =
+    action === "create"
+      ? limitFromEnv("STORYBOARD_CREATE_RATE_LIMIT_PER_HOUR", CREATE_PER_HOUR_DEFAULT, { min: 1, max: 500 })
+      : limitFromEnv("STORYBOARD_FRAME_REGEN_RATE_LIMIT_PER_HOUR", FRAME_REGENERATE_PER_HOUR_DEFAULT, { min: 1, max: 500 });
+  return {
+    bucket: `storyboard-${action}:user:${userId}`,
+    window: hourlyWindowKey(),
+    max,
+    units: 1,
+    refusal: () =>
+      new StoryboardRequestError(
+        action === "create"
+          ? `一小时内最多发起 ${max} 轮故事板。已生成的故事板都还在，请稍后再开新的一轮。`
+          : `一小时内最多重做 ${max} 次分镜，请稍后再试；已生成的画面都会保留。`,
+        "RATE_LIMITED",
+        429,
+      ),
+  };
+}
+
+async function longTermMeters(action: StoryboardPaidAction, userId: string): Promise<Meter[]> {
+  const plan = await resolveQuotaPlan(userId);
+  const meters: Meter[] = [];
+  if (action === "create") {
+    const max = limitFromEnv(`STORYBOARD_MONTHLY_LIMIT_${plan.toUpperCase()}`, STORYBOARD_ROUNDS_PER_MONTH[plan], {
+      min: 1,
+      max: 100_000,
+    });
+    meters.push({
+      bucket: `storyboard-month:user:${userId}`,
+      window: currentUsagePeriodKey(),
+      max,
+      units: 1,
+      refusal: () =>
+        new StoryboardRequestError(
+          `这个月的 ${max} 轮脚本用完了，下个月自动恢复；急用请联系我们。`,
+          "STORYBOARD_LIMIT_REACHED",
+          429,
+        ),
+    });
+  }
+  if (plan === "trial") {
+    meters.push({
+      bucket: TRIAL_FRAMES_BUCKET,
+      window: dailyWindowKey(),
+      max: limitFromEnv("TRIAL_OPENING_FRAMES_PER_DAY", TRIAL_OPENING_FRAMES_PER_DAY, { min: 0, max: 100_000 }),
+      units: action === "create" ? DIRECTOR_OPENING_CANDIDATES : 1,
+      refusal: () =>
+        new StoryboardRequestError(
+          "试用账号今天合用的出图名额用完了，没有扣额度。请明天再试；急用请联系我们。",
+          "STORYBOARD_LIMIT_REACHED",
+          429,
+          { reason: "TRIAL_DAILY_LIMIT" },
+        ),
+    });
+  }
+  return meters;
+}
+
+/** 名额还不上不能盖住真正要说的话：只记日志。 */
+async function giveBack(taken: ReadonlyArray<Pick<Meter, "bucket" | "window">>): Promise<void> {
+  for (const { bucket, window } of taken) {
+    await releaseRateLimit(bucket, window).catch((error: unknown) => {
+      console.warn("[storyboard-limit] failed to give a slot back (ignored)", bucket, (error as Error).message);
+    });
+  }
+}
+
+export interface StoryboardSlots {
+  /**
+   * 写手没写成：不是商家的错，页面上让他「再点一次」，这一轮的名额全还。还也有上限——一小时里没写成的次数
+   * 超过每小时能开的轮数就不再还，防止有人拿必然失败的请求反复白调模型。
+   */
+  giveBackAfterFailure: () => Promise<void>;
+  /**
+   * 一张都没去画（重画被拒、脚本还在写就取消了）：所有试用账号合用的那份还回去，不然一个账号反复点，
+   * 就能把大家当天的名额占光。这个账号自己每月、每小时的照数。
+   */
+  giveBackSharedFrames: () => Promise<void>;
+}
+
+/** 占名额；放行就返回「还回去」的两种办法，没放行就抛给人看的那句话。 */
+export async function takeStoryboardSlots(input: {
+  userId: string;
+  action: StoryboardPaidAction;
+  /// 内部账号（isQuotaExemptSession）：不计每月与试用合计，每小时的照计
+  quotaExempt?: boolean;
+}): Promise<StoryboardSlots> {
+  const { userId, action } = input;
+  const hourly = hourlyMeter(action, userId);
+  const meters = [
+    ...(isQuotaEnforced() && !input.quotaExempt ? await longTermMeters(action, userId) : []),
+    hourly,
+  ];
+  const taken: Meter[] = [];
+  for (const meter of meters) {
+    for (let unit = 0; unit < meter.units; unit += 1) {
+      try {
+        await bumpRateLimit(meter.bucket, meter.window, meter.max);
+        taken.push(meter);
+      } catch (error) {
+        const refused = error instanceof RateLimitExceededError;
+        /// 计数是先加后判：被拒的那一下也已经加上去了，一起还
+        await giveBack(refused ? [...taken, meter] : taken);
+        if (!refused) throw error;
+        console.warn("[storyboard-limit] refused", { bucket: meter.bucket, window: meter.window, max: meter.max, userId });
+        throw meter.refusal();
+      }
+    }
+  }
+  return {
+    giveBackSharedFrames: () => giveBack(taken.filter((meter) => meter.bucket === TRIAL_FRAMES_BUCKET)),
+    giveBackAfterFailure: async () => {
+      try {
+        await bumpRateLimit(`storyboard-${action}-failed:user:${userId}`, hourly.window, hourly.max);
+      } catch (error) {
+        if (!(error instanceof RateLimitExceededError)) {
+          console.warn("[storyboard-limit] failed to count a failed round (ignored)", (error as Error).message);
+        }
+        return;
+      }
+      await giveBack(taken);
+    },
+  };
+}

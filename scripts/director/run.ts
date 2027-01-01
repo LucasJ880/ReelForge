@@ -20,13 +20,15 @@
  *   npm run director -- draft tmp/director/blanket-auto-01 --from tmp/director/blanket-auto-01/brief.json
  *   npm run director -- draft tmp/director/blanket-auto-01 --from tmp/director/blanket-auto-01/brief.json --confirm-spend
  *   npm run director -- draft tmp/director/<任务名> --from brief.json --style tpl_emotion_story   （风格卡：和线上「创意模板」同一张表）
+ *   npm run director -- draft tmp/director/<任务名> --from brief.json --language fr-CA --opening pain   （台词语言、开场：和创作页同一组选项）
  *   npm run director -- check tmp/director/zebra-blind-01
  *   npm run director -- frames tmp/director/zebra-blind-01 --confirm-spend
  *   npm run director -- select tmp/director/zebra-blind-01 --frame opening --variant 2
  *   npm run director -- video tmp/director/zebra-blind-01 --confirm-spend --max-points 2000
  *
  * brief.json 是一份 DirectorWriterInput：{ "productName", "description", "sellingPoints", "productSize", "photos": [{ "id", "url" }],
- * "durationSec": 15 | 30, "aspectRatio", "voiceLanguage", "genre", "brandName", "cta" }。photos 的 url 可以是 https 地址，
+ * "durationSec": 15 | 30, "aspectRatio", "spokenLanguage": "en-CA" | "fr-CA" | "zh-CN", "genre", "brandName", "cta" }，
+ * 另外认 "style"（风格 id）和 "opening"（pain | result | detail | contrast）。photos 的 url 可以是 https 地址，
  * 也可以是本地图片（相对任务目录或仓库根目录；发给模型时转成内嵌图，写进 job.json 的仍是这个路径）。
  * 写手的模型缺省是 director 档（gpt-5.6-sol），OPENAI_DIRECTOR_WRITER_MODEL 可以换一个来对比。
  * 出片缺省 Seedance 2.5 · 720P（按时长取最便宜的一档）；--resolution 1080P 才用 1080P。
@@ -35,8 +37,10 @@
  * 提交确认未知的用同一个幂等键重投。绝不碰数据库（DATABASE_URL 换成连不上的地址）。
  */
 import { execFileSync } from "node:child_process";
+import { HOOK_ANGLE_IDS, type HookAngleId } from "@/lib/create/hook-angles";
 import { DIRECTOR_STYLES, directorStyle } from "@/lib/video-generation/director-line-policy";
-import { directorStyleBrief } from "@/lib/video-generation/director-style-briefs";
+import { DIRECTOR_OPENING_BRIEFS, directorStyleBrief } from "@/lib/video-generation/director-style-briefs";
+import { normalizeSpokenLanguage, SPOKEN_LANGUAGE_PROFILES, SPOKEN_LANGUAGES } from "@/lib/video-generation/spoken-language";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
@@ -48,6 +52,7 @@ import {
   cornerLogoGeometry,
   directorParts,
   directorRequestKey,
+  directorSpokenLanguage,
   directorSpokenLines,
   initialDirectorState,
   lintDirectorJob,
@@ -55,7 +60,7 @@ import {
   nextDirectorVideoStep,
   openAiFrameSize,
   parseDirectorJob,
-  partScript,
+  partLines,
   rankDirectorVideoPlans,
   reviewFrameTimes,
   scriptSpeechWords,
@@ -70,10 +75,10 @@ import {
 } from "../lib/director-plan";
 import {
   DIRECTOR_WRITER_PHOTOS_MAX,
-  DIRECTOR_WRITER_SYSTEM_PROMPT,
   buildDirectorWriterUserMessage,
   compactDirectorJob,
   directorWriterInputSchema,
+  directorWriterSystemPrompt,
   writeDirectorJob,
   type DirectorWriterCompleter,
   type DirectorWriterInput,
@@ -85,6 +90,8 @@ const NO_DATABASE_URL = "postgresql://director-no-db@127.0.0.1:9/none";
 const FRAME_MODEL = "gpt-image-2";
 const FRAME_IMAGES_MAX_DEFAULT = 8;
 const VIDEO_POLL_MS = 15_000;
+/// 字幕的时间是按什么排的（合成器报回来的 captionSource）
+const CAPTION_TIMING: Record<string, string> = { speech: "跟着识别到的人声", script: "按脚本的镜头时间" };
 /// Shuyu 约两成的片要 30–67 分钟（11-10 实测），一次最多守 75 分钟；到点放下，重跑接着查
 const VIDEO_POLL_DEADLINE_MS = 75 * 60_000;
 
@@ -701,11 +708,11 @@ async function commandReview(workspace: Workspace, flags: Flags): Promise<void> 
     const wav = join(reviewDir, "speech.wav");
     execFileSync(ffmpegBin(), ["-v", "error", "-y", "-i", source, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav]);
     const { transcribeSpeechWithOpenAi } = await import("@/lib/providers/openai-transcription");
-    const language = lines.some((line) => /[㐀-鿿]/u.test(line.text)) ? "zh" : "en";
+    const language = directorSpokenLanguage(job);
     const words = await transcribeSpeechWithOpenAi({ audioPath: wav, language });
     rmSync(wav, { force: true });
     console.log(`[director] 脚本台词：${lines.map((line) => line.text).join(" ")}`);
-    if (words) console.log(`[director] 识别到的：${words.map((word) => word.text).join(language === "zh" ? "" : " ")}`);
+    if (words) console.log(`[director] 识别到的：${words.map((word) => word.text).join(language === "zh-CN" ? "" : " ")}`);
     else console.log("[director] 语音识别用不了（密钥没有 whisper-1 权限，或没识别出来）：台词念得对不对要人听");
   }
   console.log("[director] 下一步：导演逐张看抽帧（商品走样、正脸、每个镜头是不是脚本写的那样、死黑 / 偏色），没问题再 post");
@@ -727,7 +734,7 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
   const platform = flag(flags, "platform");
   const lines = directorSpokenLines(job);
   const parts = directorParts(job);
-  const language = lines.some((line) => /[㐀-鿿]/u.test(line.text)) ? "zh-CN" : "en-US";
+  const language = directorSpokenLanguage(job);
   const workRoot = join(workspace.dir, "post-work");
   rmSync(workRoot, { recursive: true, force: true });
   mkdirSync(workRoot, { recursive: true });
@@ -760,9 +767,8 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
         "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", source,
       ]);
     }
-    const script = captions ? partScript(lines, part) : "";
-    const scriptWords = scriptSpeechWords(lines, part);
-    let timing = "没有字幕";
+    /// 一句台词一行：字幕不会把两个镜头的话并成一条（和线上合成同一个做法）
+    const script = captions ? partLines(lines, part).map((line) => line.text).join("\n") : "";
     const composed = await composeTimeline({
       clips: [{ path: source, intendedDurationSec: null, trimToFit: false, role: "ai_generated" }],
       aspectRatio: job.aspectRatio,
@@ -775,14 +781,9 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
         captions: { enabled: Boolean(script), style: "plain", language, position: "bottom", exportSrt: true },
         ...(signoff ? { signoff: { enabled: true, brandName: signoff.brandName, cta: signoff.cta ?? null, logo: Boolean(signoffLogoPath) } } : {}),
       },
-      /// 字幕时间：能识别就跟着人声走；识别不了（现在的密钥没有 whisper-1）按脚本里每句台词所在的镜头推
-      transcribeSpeech: script
-        ? async ({ audioPath, language: spoken }) => {
-            const heard = useRecognition ? await transcribeSpeechWithOpenAi({ audioPath, language: spoken }) : null;
-            timing = heard ? "跟着识别到的人声" : "按脚本的镜头时间估（没有语音识别）";
-            return heard ?? scriptWords;
-          }
-        : null,
+      /// 字幕时间：识别到人声、又和台词对得上就跟着人声走；不然按脚本里每句台词所在的镜头推
+      scriptSpeechWords: scriptSpeechWords(lines, part),
+      transcribeSpeech: script && useRecognition ? transcribeSpeechWithOpenAi : null,
       platform: platform ?? null,
       signoffLogoPath,
       ...(flags["ai-badge"] ? { aiBadge: true } : platform ? {} : { aiBadge: false }),
@@ -804,7 +805,8 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
       execFileSync(ffmpegBin(), [
         "-v", "error", "-y", "-i", composed.videoPath, "-loop", "1", "-i", cornerLogoPath,
         "-filter_complex", cornerLogoFilter({ geometry, tone: job.post?.logoTone ?? "light" }),
-        "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", output,
+        "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-g", "48", "-c:a", "copy", "-movflags", "+faststart", output,
       ]);
       cornerLogo = true;
     } else {
@@ -812,7 +814,7 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
     }
     if (composed.srtPath) copyFileSync(composed.srtPath, output.replace(/\.mp4$/u, ".srt"));
     const applied = [
-      composed.applied.captions ? `字幕（${timing}${composed.captionSource && composed.captionSource !== "speech" ? "；对齐没成，按字数摊的" : ""}）` : null,
+      composed.applied.captions ? `字幕（${CAPTION_TIMING[composed.captionSource ?? ""] ?? "按字数摊的"}）` : null,
       composed.applied.signoff ? `片尾落款「${signoff?.brandName}」${composed.applied.signoffLogo ? "（带 Logo）" : ""}` : null,
       cornerLogo ? `${job.post?.logoPosition === "top-left" ? "左上角" : "右上角"} Logo` : null,
       composed.applied.aiBadge ? "AI 生成角标" : null,
@@ -837,9 +839,14 @@ async function commandDraft(jobDir: string | null, flags: Flags): Promise<void> 
   const jobFile = join(dir, "job.json");
   const briefFile = [resolve(REPO, from), join(dir, from)].find((candidate) => existsSync(candidate));
   if (!briefFile) fail(`找不到 ${from}（按仓库根目录和任务目录都找过）`);
-  let input: DirectorWriterInput;
+  let input: ReturnType<typeof directorWriterInputSchema.parse>;
   try {
-    const raw = JSON.parse(readFileSync(briefFile, "utf8")) as DirectorWriterInput & { style?: string };
+    const raw = JSON.parse(readFileSync(briefFile, "utf8")) as DirectorWriterInput & {
+      style?: string;
+      opening?: string;
+      /// 2026-12-31 之前的 brief.json 里台词语言叫这个名字，值也写得随意（zh / en-US）
+      voiceLanguage?: string;
+    };
     /// 风格卡（和线上「创意模板」同一张表，director-line-policy.ts）：brief.json 里写 "style": "tpl_emotion_story"，
     /// 或命令行 --style <id>。它定片种，并把那一套拍法要求交给写手；不写 = 自动匹配。
     const styleId = flag(flags, "style") ?? raw.style ?? null;
@@ -847,10 +854,20 @@ async function commandDraft(jobDir: string | null, flags: Flags): Promise<void> 
     if (styleId && !style) {
       fail(`没有 ${styleId} 这种风格。可选：${DIRECTOR_STYLES.map((entry) => `${entry.id}（${entry.zh}）`).join("、")}`);
     }
-    const { style: _style, ...rest } = raw;
-    void _style;
-    input = style ? { ...rest, genre: rest.genre ?? style.genre, styleBrief: rest.styleBrief ?? directorStyleBrief(style.id) ?? undefined } : rest;
-    directorWriterInputSchema.parse(input);
+    const opening = flag(flags, "opening") ?? raw.opening ?? null;
+    if (opening && !(HOOK_ANGLE_IDS as readonly string[]).includes(opening)) {
+      fail(`没有 ${opening} 这种开场。可选：${HOOK_ANGLE_IDS.join("、")}`);
+    }
+    const language = flag(flags, "language") ?? raw.spokenLanguage ?? raw.voiceLanguage;
+    const spokenLanguage = normalizeSpokenLanguage(language) ?? undefined;
+    if (language && !spokenLanguage) fail(`台词不支持 ${language}。可选：${SPOKEN_LANGUAGES.join("、")}`);
+    input = directorWriterInputSchema.parse({
+      ...raw,
+      spokenLanguage,
+      ...(style ? { genre: raw.genre ?? style.genre, styleBrief: raw.styleBrief ?? directorStyleBrief(style.id) } : {}),
+      ...(opening ? { openingBrief: raw.openingBrief ?? DIRECTOR_OPENING_BRIEFS[opening as HookAngleId] } : {}),
+    });
+    console.log(`[director] 台词：${SPOKEN_LANGUAGE_PROFILES[input.spokenLanguage].promptName}${spokenLanguage ? "" : "（brief 里没写，按描述猜的；不对就用 --language 指定）"}`);
     if (style) console.log(`[director] 风格：${style.zh}（${style.id}）`);
   } catch (error) {
     fail(`${relative(REPO, briefFile)} 不合格：\n${errorText(error)}`);
@@ -860,11 +877,12 @@ async function commandDraft(jobDir: string | null, flags: Flags): Promise<void> 
   const chain = directorWriterModelChain();
   const sources = input.photos.slice(0, DIRECTOR_WRITER_PHOTOS_MAX).map((photo) => photo.url.trim());
   const local = sources.filter((source) => !/^https:\/\//iu.test(source));
+  const systemPrompt = directorWriterSystemPrompt(input.spokenLanguage, input.cardLanguage);
   const userMessage = buildDirectorWriterUserMessage(input);
   const exists = existsSync(jobFile);
   console.log(`[director] 导演写手：模型 ${chain[0]}${chain.length > 1 ? `（不可用时依次回退 ${chain.slice(1).join(" → ")}）` : ""}`);
   console.log(`[director] 图片 ${sources.length} 张${input.photos.length > sources.length ? `（给了 ${input.photos.length} 张，只用前 ${sources.length} 张）` : ""}${local.length > 0 ? `，其中 ${local.length} 张是本地文件，发送时转成内嵌图` : ""}`);
-  console.log(`[director] 系统提示词 ${DIRECTOR_WRITER_SYSTEM_PROMPT.length} 字，用户消息 ${userMessage.length} 字；不合格会带着原稿再问，最多 3 次调用`);
+  console.log(`[director] 系统提示词 ${systemPrompt.length} 字，用户消息 ${userMessage.length} 字；不合格会带着原稿再问，最多 3 次调用`);
   if (!flags["confirm-spend"]) {
     console.log(`\n-- 用户消息\n${userMessage}\n`);
     if (exists) console.log(`[director] 注意：${relative(REPO, jobFile)} 已经存在，正式跑要加 --force 才覆盖`);
@@ -893,7 +911,8 @@ async function commandDraft(jobDir: string | null, flags: Flags): Promise<void> 
     complete,
     jobId,
     onAttempt: ({ attempt, outcome, problems }) => {
-      console.log(`[director] 第 ${attempt} 稿：${outcome === "clean" ? "合格" : outcome === "invalid" ? "交回来的不是合格的草稿" : "送回去改"}`);
+      const verdict = { clean: "合格", invalid: "交回来的不是合格的草稿", send_back: "送回去改", failed: "这一次调用没成" }[outcome];
+      console.log(`[director] 第 ${attempt} 稿：${verdict}`);
       for (const problem of problems) console.log(`   · ${problem}`);
     },
   });

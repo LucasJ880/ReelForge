@@ -1,0 +1,19 @@
+REFERENCES: image 1 = product shape, slat spacing and fabric texture; ignore its background; image 2 = bottom rail and chain detail only; ignore the hand holding it; image 3 = the exact opening frame: the video starts on this image; keep its setting, props and light throughout.
+
+Vertical 9:16, 15 seconds. A hand opens a zebra blind in a quiet living room and morning light sweeps in. Photorealistic handheld commercial, natural morning daylight, shallow depth of field.
+
+OPENING STATE: The blind is lowered with slats closed; a hand rests on the chain, the room is dim and warm.
+
+TIMELINE:
+Shot 1 (0-2s): The hand pulls the chain down slowly and the slats rotate open. Space: Window fills the frame, sofa edge at lower left, hand enters from the right. Framing: Medium shot, window centered, chain on the right third. Camera: Locked off with a slight handheld breathing. Light: Warm backlight through the fabric, soft shadows on the wall. Sound: The voice says "一拉就亮！"
+Shot 2 (2-4s): The hand pulls the chain down slowly and the slats rotate open. Framing: Medium shot, window centered, chain on the right third. Camera: Locked off with a slight handheld breathing. Sound: A crisp click on the beat.
+Shot 3 (4-7s): The hand pulls the chain down slowly and the slats rotate open. Framing: Medium shot, window centered, chain on the right third. Camera: Locked off with a slight handheld breathing. Sound: The voice says "柔光不刺眼。"
+Shot 4 (7-10s): The hand pulls the chain down slowly and the slats rotate open. Framing: Medium shot, window centered, chain on the right third. Camera: Locked off with a slight handheld breathing. Sound: Fabric swish on the beat.
+Shot 5 (10-13s): The hand pulls the chain down slowly and the slats rotate open. Framing: Medium shot, window centered, chain on the right third. Camera: Locked off with a slight handheld breathing. Sound: The voice says "白天夜晚随你调。" then "Day or night."
+Shot 6 (13-15s): The hand pulls the chain down slowly and the slats rotate open. Framing: Medium shot, window centered, chain on the right third. Camera: Locked off with a slight handheld breathing. Sound: The voice says "现在下单。"
+
+AUDIO: Voice: a calm adult female voice speaking Mandarin, close-mic and unhurried. Music: upbeat pop beat around 120 bpm with claps and plucked bass. Mix: the voice is clean and prominent, music sits lower under it.
+
+END STATE: The blind is open with even light bands, the hand has left the frame, the room is bright.
+
+THROUGHOUT: the slat count and spacing stay exactly as in image 1; No subtitles, no captions, no on-screen text.

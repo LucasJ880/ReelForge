@@ -381,13 +381,17 @@ async function createJsonCompletion(
   request: JsonCompletionRequest,
   answerTokens: number,
   label: string,
+  signal?: AbortSignal,
 ): Promise<{ data: unknown; raw: string; tokenUsage: TokenUsage | null }> {
   const send = (budget: number) =>
-    openai.chat.completions.create({
-      ...request,
-      response_format: { type: "json_object" },
-      ...buildTokenLimitParam(request.model, budget),
-    });
+    openai.chat.completions.create(
+      {
+        ...request,
+        response_format: { type: "json_object" },
+        ...buildTokenLimitParam(request.model, budget),
+      },
+      signal ? { signal } : undefined,
+    );
 
   let budget = completionTokenBudget(request.model, answerTokens);
   let response = await send(budget);
@@ -504,6 +508,8 @@ export interface VisionAnalyzeOptions {
   tier?: "vision" | "fast" | "director";
   /** 点名一个模型排在这一档回退链的最前：只给这一次调用换模型，不动这一档的其他调用方。 */
   model?: string;
+  /** 调用方等不下去时用它把请求停掉（不停的话模型照样写完、照样计费）。 */
+  signal?: AbortSignal;
 }
 
 export const VISION_DEFAULT_DETAIL: NonNullable<VisionAnalyzeOptions["detail"]> = "low";
@@ -624,6 +630,7 @@ async function analyzeImagesOnce(
     },
     options.maxTokens ?? VISION_DEFAULT_MAX_TOKENS,
     "视觉分析",
+    options.signal,
   );
 
   return {

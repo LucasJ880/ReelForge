@@ -8,6 +8,8 @@ process.env.LLM_FORCE_MOCK = "true";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
+import { storyboardRequestBody } from "../src/lib/create/creation-request";
 import {
   DIRECTOR_LINE_MAX_PHOTOS,
   DIRECTOR_OPENING_CANDIDATES,
@@ -20,7 +22,6 @@ import {
   directorScriptView,
   directorVideoPrompt,
   directorVideoReferenceUrls,
-  directorVoiceLanguage,
   isStoredDirectorScript,
   packDirectorScript,
   readStoredDirectorScript,
@@ -84,6 +85,7 @@ function job(durationSec: 15 | 30 = 15) {
     genre: "fmcg",
     productType: "soft",
     aspectRatio: "9:16",
+    spokenLanguage: "zh-CN",
     durationSec,
     references: [
       { id: "photo-1", source: PHOTO_A, kind: "product", role: "the three triangular gauze baby bibs; ignore the background" },
@@ -279,8 +281,21 @@ test("字幕：口播稿是脚本里的台词连起来；没有语音识别时�
   assert.ok(words[0]!.startMs >= 0 && words[0]!.endMs <= 2_000);
   assert.ok(words.at(-1)!.startMs >= 12_000 && words.at(-1)!.endMs <= 15_000);
   assert.ok(!words.some((word) => word.startMs >= 8_000 && word.startMs < 10_000));
-  assert.equal(directorVoiceLanguage("婴儿纱布口水巾，三条一包"), "zh-CN");
-  assert.equal(directorVoiceLanguage("Gauze baby bibs, pack of three"), "en-US");
+});
+
+test("台词语言存在记录这一层、不写进 job（回滚到旧版本还读得出来）；旧记录没存就按台词认，en-US 当加拿大英语读", () => {
+  const record = JSON.parse(JSON.stringify(stored())) as Record<string, unknown>;
+  assert.equal(record.spokenLanguage, "zh-CN");
+  assert.equal("spokenLanguage" in (record.job as object), false, "旧版本解析 job 是严格的：多一个字段整份脚本就读不出来");
+  const read = readStoredDirectorScript(record);
+  assert.equal(read?.spokenLanguage, "zh-CN");
+  assert.equal(read?.job.spokenLanguage, "zh-CN");
+
+  const old = { ...record };
+  delete old.spokenLanguage;
+  assert.equal(readStoredDirectorScript(old)?.job.spokenLanguage, "zh-CN");
+  assert.equal(readStoredDirectorScript({ ...record, spokenLanguage: "en-US" })?.job.spokenLanguage, "en-CA");
+  assert.equal(readStoredDirectorScript({ ...record, spokenLanguage: "fr-CA" })?.job.spokenLanguage, "fr-CA");
 });
 
 test("给商家看的每镜一句话随脚本存、随摘要出；旧脚本没有就是 null（界面退回英文原文）", () => {
@@ -295,9 +310,9 @@ test("给商家看的每镜一句话随脚本存、随摘要出；旧脚本没�
   assert.deepEqual(old?.shotNotes, [null, null, null, null, null, null]);
   const short = readStoredDirectorScript({ ...JSON.parse(JSON.stringify(record)), shotNotes: ["只有一条", "  "] });
   assert.deepEqual(short?.shotNotes, ["只有一条", null, null, null, null, null]);
-  /// 面板：有说明显示说明，没有才显示英文原文
-  const panel = readFileSync("src/components/video-generation/storyboard-workflow-panel.tsx", "utf8");
-  assert.match(panel, /\{shot\.note \?\? shot\.action\}/);
+  /// 镜头卡（2026-12-31 从故事板面板拆出来的那张）：有说明显示说明，没有才显示英文原文
+  const card = readFileSync("src/components/video-generation/script-card.tsx", "utf8");
+  assert.match(card, /\{shot\.note \?\? shot\.action\}/);
 });
 
 test("导演线路的配乐随片子出：曲库不再混进去，创作页也不摆曲库、声音风格和「生成口播稿」", async () => {
@@ -311,11 +326,11 @@ test("导演线路的配乐随片子出：曲库不再混进去，创作页也�
   const controls = readFileSync("src/components/video-generation/audio-caption-controls.tsx", "utf8");
   assert.match(controls, /data-testid="director-script-input"/);
   assert.doesNotMatch(controls, /BgmPicker|Music2|VOICE_OPTIONS|生成口播稿/, "创作页不摆曲库、声音风格和「生成口播稿」");
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  /// 只有商家自己写的口播稿才交给 AI 照着排；没写就是空，AI 按商品自己写台词
-  assert.match(studio, /const narration = voiceoverScript\.trim\(\);/);
-  assert.match(studio, /voiceoverScript: initialVoiceoverScript\.trim\(\),/);
-  assert.match(studio, /index === 2 \? copy\.directorStepScript : index === 3 \? copy\.directorStepApprove : step/);
+  /// 只有商家自己写的口播稿才交给 AI 照着排；没写就不带，AI 按商品自己写台词（2026-12-31 请求体从页面搬进 creation-request）
+  const body = (voiceoverScript: string) =>
+    storyboardRequestBody({ prompt: "三条装口水巾", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript }, spokenLanguage: "zh-CN" }, null);
+  assert.equal("voiceoverScript" in body("  "), false);
+  assert.equal(body(" 漏了也不怕。 ").voiceoverScript, "漏了也不怕。");
 });
 
 // ---------------------------------------------------------------------------
@@ -524,6 +539,7 @@ function captureRunCreate(t: TestContext): Array<Record<string, unknown>> {
       { id: "asset-2", url: PHOTO_B, mimeType: "image/jpeg", userId: "owner-1" },
     ],
   });
+  patch(t, db.workspaceBrandPackage as unknown as Record<string, unknown>, { findFirst: async () => null });
   return created;
 }
 
@@ -619,6 +635,30 @@ test("建故事板：写手没写成 → 明说、不建 run、不退回老的�
     (error: unknown) => error instanceof StoryboardRequestError && error.code === "VALIDATION_FAILED" && /模板已经下线/.test(error.message),
   );
   assert.equal(writerCalls, 1, "下线的老模板当场拒绝，不叫写手");
+});
+
+test("请求里没带品牌名：写手拿到商家自己默认品牌包里的名字，好避开它；带了就听请求的；读不到照常写", async (t) => {
+  t.after(() => storyboardTest.__setRuntimeDependenciesForTests(null));
+  const names: unknown[] = [];
+  storyboardTest.__setRuntimeDependenciesForTests({
+    writeDirectorScript: async (input) => {
+      names.push(input.brandName);
+      return { ok: false, cause: "stop here" };
+    },
+  });
+  captureRunCreate(t);
+  const lookups: Array<{ where: Record<string, unknown> }> = [];
+  const answers = [async () => ({ brandName: "Hive Home" }), async () => null, async () => Promise.reject(new Error("connection reset"))];
+  patch(t, db.workspaceBrandPackage as unknown as Record<string, unknown>, {
+    findFirst: async (args: { where: Record<string, unknown> }) => answers[lookups.push(args) - 1]!(),
+  });
+  for (const extra of [{}, {}, {}, { brandName: "Atelier Rive" }]) {
+    await assert.rejects(createStoryboardRun({ ...RUN_INPUT, ...extra, idempotencyKey: `brand-${names.length}` }));
+  }
+  assert.deepEqual(names, ["Hive Home", null, null, "Atelier Rive"]);
+  assert.equal(lookups.length, 3, "请求里带了就不查");
+  /// 全局包是别家客户的品牌，不能算成这位商家的
+  assert.deepEqual([lookups[0]!.where.isGlobal, lookups[0]!.where.OR], [false, [{ workspace: { ownerId: "owner-1" } }]]);
 });
 
 test("脚本里一句台词都没有（静物、沉浸声音这类风格）：音轨仍是模型原生的——曲库不混进去、标上 nativeMusic，口播关着", async () => {

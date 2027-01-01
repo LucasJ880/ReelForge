@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
+import { storyboardRequestBody } from "../src/lib/create/creation-request";
+import { attemptFor } from "../src/lib/create/stored-attempt";
 import {
   SHOT_CARD_LINE_PREFIX,
   formatShotCard,
@@ -291,10 +294,13 @@ test("P0 派发：30 秒第二段从换地点那一帧开场——段首换地�
   assert.match(out, /^SCENE GEOMETRY LOCK: keep one physically coherent location/m);
 });
 
-test("P0 接线：创作台把口播稿带给故事板但不算进提交指纹；service 只交给镜头卡设计，不进幂等哈希", async () => {
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /const fingerprint = JSON\.stringify\(storyboardBody\);/);
-  assert.match(studio, /body: JSON\.stringify\(narration \? \{ \.\.\.storyboardBody, voiceoverScript: narration \} : storyboardBody\)/);
+/// 2026-12-31 改了：创作台的提交指纹就是整份请求体，口播稿也在里面。以前不算，改了稿子再点，回放的还是照旧稿写的那一份
+test("P0 接线：创作台把口播稿带给故事板，改了稿子就是新的一次提交；service 只交给写手，不进幂等哈希", async () => {
+  const body = (voiceoverScript: string) =>
+    JSON.stringify(storyboardRequestBody({ prompt: "通勤保温杯", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript }, spokenLanguage: "zh-CN" }, null));
+  const first = attemptFor(null, body("早上那口水还是热的。"));
+  assert.equal(attemptFor(first, body("早上那口水还是热的。")).key, first.key);
+  assert.notEqual(attemptFor(first, body("一路都不漏。")).key, first.key);
   const service = await readFile("src/lib/video-generation/storyboard-service.ts", "utf8");
   assert.match(service, /voiceoverScript: input\.voiceoverScript \?\? null,/);
   const hash = service.slice(service.indexOf("function requestHash("), service.indexOf("function resolveStoryboardPersonImages"));

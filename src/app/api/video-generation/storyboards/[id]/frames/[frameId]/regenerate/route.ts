@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { storyboardErrorResponse } from "@/lib/api/storyboard-error-response";
 import { requireAuth } from "@/lib/api-auth";
-import {
-  regenerateStoryboardFrame,
-  StoryboardRequestError,
-} from "@/lib/video-generation/storyboard-service";
+import { isQuotaExemptSession } from "@/lib/services/quota-service";
+import { regenerateStoryboardFrame } from "@/lib/video-generation/storyboard-service";
 import {
   STORYBOARD_FRAME_DIRECTION_MAX,
   STORYBOARD_FRAME_SOURCE_ASSETS_MAX,
@@ -67,20 +66,18 @@ export function createFrameRegeneratePostHandler(
         frameId,
         promptOverride: parsed.data.promptOverride || undefined,
         sourceAssetIds: parsed.data.sourceAssetIds,
-        // 用户点「重做这一帧」：计入每小时限流；单帧另有重做次数上限。
+        // 用户点「重做这一帧」：计入限流；单帧另有重做次数上限。
         userInitiated: true,
+        quotaExempt: isQuotaExemptSession(guard.session),
       });
       return NextResponse.json({ ok: true, run });
     } catch (error) {
-      if (error instanceof StoryboardRequestError) {
-        return NextResponse.json(
-          { ok: false, code: error.code, error: error.message },
-          { status: error.status },
-        );
-      }
-      throw error;
+      return storyboardErrorResponse(error, "regenerate");
     }
   };
 }
+
+/// 在请求里等出图服务受理，再加上写库断线时的重试
+export const maxDuration = 120;
 
 export const POST = createFrameRegeneratePostHandler();

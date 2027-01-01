@@ -24,6 +24,9 @@ test("the storyboard collection route exposes an owner-scoped resume entry point
   );
   assert.match(route, /export async function GET/);
   assert.match(route, /findResumableStoryboardRunForUser\(guard\.session\.user\.id\)/);
+  /// 脚本还在写就取消：页面手上只有幂等键，按本人的账号找
+  assert.match(route, /export async function DELETE/);
+  assert.match(route, /cancelStoryboardSubmission\(guard\.session\.user\.id, idempotencyKey\)/);
 
   const service = await readFile(
     new URL("../src/lib/video-generation/storyboard-service.ts", import.meta.url),

@@ -49,6 +49,25 @@ export const QUOTA_LIMITS: Record<
 };
 
 /**
+ * 每个账号一个月能开几轮脚本（一轮 = 一份镜头脚本 + 两张开场画面，约 100 点）。片子的条数管不到这一步：
+ * 以前只按小时限流，一个免费账号一晚上就能把大家共用的出图余额用完。
+ * 付费档留足余地（平均每条片三轮），试用 3 条片给 10 轮。可用 STORYBOARD_MONTHLY_LIMIT_<档位> 覆盖。
+ */
+export const STORYBOARD_ROUNDS_PER_MONTH: Record<QuotaPlanId, number> = {
+  trial: 10,
+  starter: 90,
+  studio: 600,
+  free: 90,
+  pro: 600,
+};
+
+/**
+ * 所有试用账号一天合起来最多画几张开场画面（一轮两张，重画一张算一张），约 5,800 点。
+ * 挡的是批量注册：单个账号的上限挡不住一百个账号。可用 TRIAL_OPENING_FRAMES_PER_DAY 覆盖，0 = 试用出图先停。
+ */
+export const TRIAL_OPENING_FRAMES_PER_DAY = 120;
+
+/**
  * 试用的确定性信号：注册路由把 AdminUser.subscriptionTier 写成 "trial"。
  *
  * 为什么不是 Workspace.planId = "trial"：planId 外键指向 PlanEntitlement，

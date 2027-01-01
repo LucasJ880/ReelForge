@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   buildFramePrompt,
@@ -20,12 +21,12 @@ import {
   scriptSpeechWords,
   selectedFrameVariant,
   sheetGrid,
-  spokenLoad,
   videoReferenceOrder,
   DIRECTOR_VIDEO_PROMPT_MAX,
   type DirectorPriceEntry,
   type DirectorVideoAttempt,
 } from "../src/lib/video-generation/director-plan";
+import { spokenLength } from "../src/lib/video-generation/spoken-language";
 
 /**
  * 导演线路（2026-11-16）：Claude 写镜头脚本 → OpenAI gpt-image-2 出故事板 → Shuyu Seedance 出片。
@@ -246,10 +247,21 @@ test("快销广告按节奏查：钩子 2 秒内、镜头够多够短、有配�
   assert.match(buildVideoPrompt(fast), /AUDIO: Voice: .*\. Music: upbeat pop beat around 120 bpm.*\. Mix: /);
 });
 
+test("普通话的出片提示词和 11-17 锁定时的一字不差：改动先拿英语、法语的片试，别碰甲方认可过的", () => {
+  const approved = (name: string) => readFileSync(`tests/fixtures/director-film-prompts/${name}.zh.txt`, "utf8");
+  assert.equal(buildVideoPrompt(parsed()), approved("zebra-15s"));
+  assert.equal(buildVideoPrompt(parseDirectorJob(fmcgJob())), approved("fmcg-15s"));
+  /// 脚本里记下了语言也一样
+  assert.equal(buildVideoPrompt(parsed({ spokenLanguage: "zh-CN" })), approved("zebra-15s"));
+  const english = buildVideoPrompt(parsed({ spokenLanguage: "en-CA" }));
+  assert.match(english, /image 3 = the exact opening frame the video starts on; setting, props and light stay until a shot changes them\./);
+  assert.match(english, /Off-screen voice-over in Canadian English/);
+});
+
 test("口播念不念得完：中文每秒 4.5 个字封顶、英文每秒 3 个词；有台词没写 voice 要提醒", () => {
-  assert.deepEqual(spokenLoad('The voice says "一面细绒，一面羊羔绒。" softly'), { cjk: 9, words: 0 });
-  assert.deepEqual(spokenLoad('He says "Six hours on the trail. Still hot."'), { cjk: 0, words: 7 });
-  assert.deepEqual(spokenLoad("Room tone only."), { cjk: 0, words: 0 });
+  /// 数台词的办法搬进了 spoken-language.ts（创作页改台词时也用它）；这里守住原来那几句的数法没变
+  assert.equal(spokenLength("一面细绒，一面羊羔绒。", "zh-CN").units, 9);
+  assert.equal(spokenLength("Six hours on the trail. Still hot.", "en-CA").units, 7);
   const base = job();
   const video = base.video as Record<string, unknown> & { shots: Array<Record<string, unknown>> };
   const crammed = { ...video.shots[0], sound: 'The voice says "这条毯子一面是细绒一面是羊羔绒，冬天裹上特别暖和，现在下单还有优惠。"' };
@@ -638,11 +650,14 @@ test("角标 Logo：默认右上角、透明、浅色；图形标小、带字的
   assert.equal(withLogo.post?.logoPosition, "top-right");
   assert.equal(withLogo.post?.logoTone, "light");
   assert.equal(withLogo.post?.captions, true, "带 Logo 的交付默认也带字幕");
-  /// 图形标（方形）：竖片宽 12% 左右
-  assert.deepEqual(cornerLogoGeometry(1080, 1920), { logoWidth: 132, logoHeight: 132, x: 900, y: 120 });
-  assert.deepEqual(cornerLogoGeometry(1080, 1920, "top-left"), { logoWidth: 132, logoHeight: 132, x: 48, y: 120 });
+  /// 图形标（方形）：竖片宽 12% 左右。2026-12-31 有意改：以前 y 是 120，在平台顶部的页签底下；
+  /// 现在竖片让开顶部 15%、右侧 18%、左侧 6%，横片和方片不变
+  assert.deepEqual(cornerLogoGeometry(1080, 1920), { logoWidth: 132, logoHeight: 132, x: 754, y: 288 });
+  assert.deepEqual(cornerLogoGeometry(1080, 1920, "top-left"), { logoWidth: 132, logoHeight: 132, x: 65, y: 288 });
   /// 带字的横排标（3.3 : 1）
-  assert.deepEqual(cornerLogoGeometry(1080, 1920, "top-right", 3.3), { logoWidth: 302, logoHeight: 92, x: 730, y: 120 });
+  assert.deepEqual(cornerLogoGeometry(1080, 1920, "top-right", 3.3), { logoWidth: 302, logoHeight: 92, x: 584, y: 288 });
+  assert.deepEqual(cornerLogoGeometry(1920, 1080), { logoWidth: 146, logoHeight: 146, x: 1716, y: 54 });
+  assert.deepEqual(cornerLogoGeometry(1080, 1080), { logoWidth: 82, logoHeight: 82, x: 966, y: 54 });
   const wide = cornerLogoGeometry(1920, 1080);
   assert.ok(wide.x + wide.logoWidth < 1920 && wide.x > 1920 / 2 && wide.y > 0 && wide.logoWidth % 2 === 0);
   assert.throws(() => parseDirectorJob(fmcgJob({ post: { logo: "x.png", logoPosition: "bottom" } })));
@@ -653,7 +668,7 @@ test("角标 Logo：默认右上角、透明、浅色；图形标小、带字的
   assert.match(light, /negate/);
   assert.match(light, /color=c=0xFFFFFF:s=164x164/);
   assert.match(light, /color=c=0x000000/);
-  assert.match(light, /overlay=x=884:y=104:shortest=1,format=yuv420p\[v\]$/);
+  assert.match(light, /overlay=x=738:y=272:shortest=1,format=yuv420p\[v\]$/);
   assert.doesNotMatch(light, /drawbox|white@/);
   assert.match(cornerLogoFilter({ geometry, tone: "dark" }), /color=c=0x2F4657/);
 });

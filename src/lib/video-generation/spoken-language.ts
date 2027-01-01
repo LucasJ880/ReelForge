@@ -26,7 +26,7 @@ export interface SpokenLanguageProfile {
 export const SPOKEN_LANGUAGE_PROFILES: Record<SpokenLanguage, SpokenLanguageProfile> = {
   "en-CA": {
     promptName: "Canadian English",
-    accent: "a natural Canadian English accent",
+    accent: "a natural Canadian accent",
     unit: "word",
     comfortablePerSec: 2.5,
     maxPerSec: 3,
@@ -34,7 +34,7 @@ export const SPOKEN_LANGUAGE_PROFILES: Record<SpokenLanguage, SpokenLanguageProf
   },
   "fr-CA": {
     promptName: "Québec French",
-    accent: "a natural Québec French accent, not a France accent",
+    accent: "a natural Québec accent, not a France one",
     unit: "word",
     comfortablePerSec: 2.3,
     maxPerSec: 2.8,
@@ -150,8 +150,8 @@ export function spokenLineFit(text: string, language: SpokenLanguage, seconds: n
   const { units, syllables } = spokenLength(text, language);
   if (units === 0) return "ok";
   if (seconds <= 0) return "too_long";
-  /// 三四个词的短句差一个词就翻脸不合理：上限多给半个词
-  if (units > seconds * profile.maxPerSec + 0.5) return "too_long";
+  /// 短句全是短词时按词数算会冤枉（"Rinse it cool, use it again." 六个词才七个音节，1.75 秒说得完）：上限多给一个词
+  if (units > seconds * profile.maxPerSec + 1) return "too_long";
   if (profile.maxSyllablesPerSec !== null && syllables > seconds * profile.maxSyllablesPerSec + 1) return "too_long";
   return units > seconds * profile.comfortablePerSec + 0.5 ? "tight" : "ok";
 }

@@ -98,6 +98,7 @@ export class OpenAiProvider implements AiProvider {
       maxTokens: options.maxTokens,
       tier: options.tier,
       model: options.model,
+      signal: options.signal,
     });
   }
 

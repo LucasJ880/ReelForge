@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MoreOptions } from "@/components/video-generation/more-options";
+import { DEFAULT_CREATE_OPTIONS } from "@/lib/create/create-draft";
+import { storyboardRequestBody } from "@/lib/create/creation-request";
 import { HOOK_ANGLES, applyHookAngle, detectHookAngle, stripHookAngle } from "@/lib/create/hook-angles";
 
 /**
@@ -42,17 +46,31 @@ test("商家自己写的内容一个字不动（包括中间的换行）", () =>
   assert.equal(stripHookAngle(withAngle), story);
 });
 
-test("创作页：描述写了才出现「换个开头」；点了改描述并让旧方案作废；故事板出来后不再出现", async () => {
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /stripHookAngle\(rawPrompt\)\.length >= 8 \? \(/);
-  assert.match(studio, /data-testid="hook-angles"/);
-  assert.match(
-    studio,
-    /setRawPrompt\(applyHookAngle\(rawPrompt, active \? null : angle\.id, english \? "en" : "zh"\)\);\s*invalidatePlan\(\);/,
-  );
-  const hookRow = studio.indexOf('data-testid="hook-angles"');
-  const guard = studio.lastIndexOf("{!storyboard ? (", hookRow);
-  assert.ok(guard > 0 && hookRow - guard < 1200, "「换个开头」在「还没有故事板」的分支里");
+/// 2026-12-31 改了：以前创作页把那一句补进描述里，写手常常没当回事；现在单独一栏交给写手，描述一个字不动
+test("创作页：选的开场单独交给 AI 导演，描述一个字不动；没选就不带；脚本写好之后不再出现", () => {
+  const body = (openingAngle: "detail" | null) =>
+    storyboardRequestBody({ prompt: STORY, photos: [], options: { ...DEFAULT_CREATE_OPTIONS, openingAngle }, spokenLanguage: "zh-CN" }, null);
+  assert.equal(body("detail").openingAngle, "detail");
+  assert.equal(body("detail").prompt, STORY);
+  assert.equal("openingAngle" in body(null), false);
+
+  const settings = (scriptWritten: boolean) =>
+    renderToStaticMarkup(
+      React.createElement(MoreOptions, {
+        options: DEFAULT_CREATE_OPTIONS,
+        spokenLanguage: "zh-CN",
+        locale: "zh-CN",
+        disabled: false,
+        logoUrl: null,
+        brandNameMissing: false,
+        onChange: () => {},
+        scriptWritten,
+        prompt: STORY,
+        onPromptChange: () => {},
+      }),
+    );
+  assert.match(settings(false), /data-testid="hook-angles"/);
+  assert.doesNotMatch(settings(true), /data-testid="hook-angles"/);
 });
 
 test("压测脚本出的片带「开头钩子（痛点开场）：」引子：也认得出、去掉时不留半截；引子后面跟着商家自己的字就不动", () => {

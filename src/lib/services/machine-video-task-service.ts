@@ -5,6 +5,7 @@ import {
   type MachineVideoCreateRequest,
   type MachineVideoTaskView,
 } from "@/lib/contracts/machine-video-api";
+import { readSpokenLanguageNote, withSpokenLanguageNote } from "@/lib/create/spoken-language-note";
 import { isDemoAccountEmail } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/lib/services/media-asset-service";
 import { projectMachineVideoTask } from "@/lib/services/machine-video-task-status";
 import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
+import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 export class MachineVideoTaskError extends Error {
   readonly status: number;
@@ -210,7 +212,7 @@ export async function createMachineVideoTaskWithStore(
     userId: input.userId,
     idempotencyKey: input.idempotencyKey,
     requestHash,
-    prompt: input.request.prompt.trim(),
+    prompt: withSpokenLanguageNote(input.request.prompt.trim(), input.request.spokenLanguage),
     voiceoverScript: input.request.voiceoverScript?.trim() || null,
     durationSec: input.request.durationSec,
     aspectRatio: input.request.aspectRatio,
@@ -430,6 +432,8 @@ export async function readMachineVideoTask(
 
 export async function readMachineVideoTaskPrefill(userId: string, taskId: string): Promise<{
   prompt: string;
+  /// 创建任务时指定的台词语言；没指定 → null，由创作页按自己的规则选
+  spokenLanguage: SpokenLanguage | null;
   voiceoverScript: string | null;
   durationSec: number;
   aspectRatio: "9:16" | "16:9" | "1:1";
@@ -452,8 +456,10 @@ export async function readMachineVideoTaskPrefill(userId: string, taskId: string
     return null;
   }
   if (task.durationSec !== 15 && task.durationSec !== 30 && task.durationSec !== 60) return null;
+  const { description, spokenLanguage } = readSpokenLanguageNote(task.prompt);
   return {
-    prompt: task.prompt,
+    prompt: description,
+    spokenLanguage,
     voiceoverScript: task.voiceoverScript,
     durationSec: task.durationSec,
     aspectRatio: task.aspectRatio,

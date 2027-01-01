@@ -7,6 +7,7 @@
  * 导演线路 = 一份镜头脚本 → 一张开场帧 → 一次生成整条片（15 / 30 秒都是一次），和 Claude 这边的
  * `npm run director` 用的是同一套规则与同一个提示词拼法（director-plan.ts）。
  */
+import type { CustomerErrorTextCode } from "@/i18n/error-copy";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /** 商家的描述最短 / 最长多少字：创作页提前提示，接口用同一条规则拒绝。 */
@@ -22,7 +23,7 @@ export const DIRECTOR_LINE_TEMPLATE_ID = "tpl_ecommerce_fmcg";
  * 这个文件会进浏览器，而那些要求是我们的出片配方，放在只在服务端用的 director-style-briefs.ts（按 id 对应）。「自动匹配」不在这张表里：
  * 那是不给要求，由写手按商品自己定。老的 34 个模板（另一套做法）已经下线。
  *
- * 现在 20 种，分五组。分类参照了 Shuyu 创作台公开的预设与方法清单（商品卖点可视化、开箱与首次体验、促销信息短片、
+ * 现在 21 种，分五组。分类参照了 Shuyu 创作台公开的预设与方法清单（商品卖点可视化、开箱与首次体验、促销信息短片、
  * 生活方式场景广告、自然口播测评、配饰与穿搭质感广告、关系短剧、日常轻喜剧——它自己注明改编自 Topview / SeaArt / iart 等开源方法），
  * 再补上常见的带货拍法。只取分类和做法，拍法要求是我们按自己的导演规则写的，没有搬原文。
  *
@@ -92,17 +93,17 @@ export const DIRECTOR_STYLES: readonly DirectorStyle[] = [
     id: "tpl_unboxing_pov",
     zh: "开箱上手",
     en: "Unboxing in hand",
-    hintZh: "第一人称拿到手：拆开、摸一摸、第一次用，像买家自己拍的",
-    hintEn: "First-person in hand: open it, feel it, use it for the first time, like a buyer's own clip",
+    hintZh: "第一人称拿到手：拆开、摸一摸、第一次用，像手机随手拍的",
+    hintEn: "First-person in hand: open it, feel it, use it for the first time, like a quick phone clip",
     genre: "fmcg",
     group: "sell",
   },
   {
     id: "tpl_proof_demo",
-    zh: "卖点实测",
-    en: "Proof test",
-    hintZh: "只证明一个卖点：一个一眼看懂的小测试，一镜到底拍完",
-    hintEn: "Prove one claim with one simple test, filmed in a single unbroken shot",
+    zh: "功能演示",
+    en: "Feature demo",
+    hintZh: "只讲一个功能：当面用一次，一镜到底看得清",
+    hintEn: "One feature, shown working once in a single unbroken shot",
     genre: "fmcg",
     group: "sell",
   },
@@ -135,10 +136,10 @@ export const DIRECTOR_STYLES: readonly DirectorStyle[] = [
   },
   {
     id: "tpl_ugc_review",
-    zh: "真实测评",
-    en: "Honest review",
-    hintZh: "像买家自己拍的分享：第一人称旁白，边用边说真实感受",
-    hintEn: "Like a buyer's own share: first-person voice-over, saying what it is like while using it",
+    zh: "细看一遍",
+    en: "Closer look",
+    hintZh: "两只手把商品里外看一遍：一个镜头看一处，最后说适合谁",
+    hintEn: "Two hands go over the product up close, one detail per shot, then who it suits",
     genre: "fmcg",
     group: "seed",
   },
@@ -296,6 +297,14 @@ export const DIRECTOR_LINE_BLOCKER_MESSAGE: Record<DirectorLineBlocker, string> 
   duration: "现在只做 15 秒和 30 秒的片，请改一下时长。",
   person_reference: "现在不支持主播参考图，请去掉后再提交。",
   template: "这个模板已经下线，请在「创意模板」里换一种风格，或用「自动匹配」。",
+};
+
+/** 同一件事的错误码：界面按自己的语言说（error-copy）。上面那几句中文留给旧页面和机器接口。 */
+export const DIRECTOR_LINE_BLOCKER_REASON: Record<DirectorLineBlocker, CustomerErrorTextCode> = {
+  no_product_photo: "NO_PRODUCT_PHOTO",
+  duration: "DURATION_NOT_SUPPORTED",
+  person_reference: "PERSON_REFERENCE_NOT_SUPPORTED",
+  template: "STYLE_NOT_AVAILABLE",
 };
 
 /** 给故事板面板看的脚本摘要：一句话梗概、场景卡、每个镜头做什么、哪句台词在哪个镜头。 */

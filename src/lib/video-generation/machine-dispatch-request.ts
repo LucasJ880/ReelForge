@@ -1,3 +1,4 @@
+import { readSpokenLanguageNote } from "@/lib/create/spoken-language-note";
 import { detectScriptLanguage } from "@/lib/video-generation/detect-script-language";
 import { toOwnedCreationRequest, type OwnedUnifiedVideoGenerationRequest } from "@/types/video-generation";
 
@@ -35,10 +36,12 @@ export function buildMachineDispatchRequest(task: MachineDispatchTaskInput): Own
   if (task.aspectRatio !== "9:16" && task.aspectRatio !== "16:9" && task.aspectRatio !== "1:1") {
     throw new MachineDispatchRequestError("unsupported aspect ratio");
   }
-  const rawPrompt = task.prompt.trim();
-  const locale = detectScriptLanguage(rawPrompt, MACHINE_FALLBACK_LOCALE);
+  /// 指定了台词语言的任务：语言以它为准，那一行记号不进标题和成品库
+  const { description, spokenLanguage } = readSpokenLanguageNote(task.prompt);
+  const rawPrompt = description.trim();
+  const locale = spokenLanguage ?? detectScriptLanguage(rawPrompt, MACHINE_FALLBACK_LOCALE);
   const script = task.voiceoverScript?.trim() ?? "";
-  const scriptLanguage = detectScriptLanguage(script, locale);
+  const scriptLanguage = spokenLanguage ?? detectScriptLanguage(script, locale);
   const assetIds = [...new Set(task.assetIds)];
   return toOwnedCreationRequest({
     userType: "platform",

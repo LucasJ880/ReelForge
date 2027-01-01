@@ -3,7 +3,7 @@
  * 用 director 档的回退链（缺省 gpt-5.6-sol）。`OPENAI_DIRECTOR_WRITER_MODEL` 可以只给写手换一个模型做对比
  * （例：gpt-6-astra），不影响别的阶段。
  *
- * 单独放一个文件：director-writer.ts 不引它，单测不会碰到网络。**现在只有 `npm run director -- draft` 用它**，线上流程还没接。
+ * 单独放一个文件：director-writer.ts 不引它，单测不会碰到网络。线上建故事板与 `npm run director -- draft` 用的都是它。
  *
  * JSON 模式、推理模型的思考余量、截断时上限翻倍再问一次、「模型不存在 / 没权限」才换下一个、OpenAI 拉图超时由服务端
  * 转成内嵌图重试、能力状态回写——都是 `analyzeImages` 本来就有的，这里不重写。它一次最多看 8 张图，正好是写手的上限。
@@ -34,7 +34,7 @@ export function directorWriterModelChain(): string[] {
 
 /** 给 `writeDirectorJob` 用的真实模型调用。每次成功后把实际用的模型写在返回函数的 `model` 上。 */
 export function createOpenAiDirectorCompleter(options: OpenAiDirectorCompleterOptions = {}): DirectorWriterCompleter {
-  const complete: DirectorWriterCompleter = async ({ system, user, images }) => {
+  const complete: DirectorWriterCompleter = async ({ system, user, images, signal }) => {
     const result = await getAiProvider().analyzeImages({
       imageUrls: images,
       system,
@@ -43,6 +43,7 @@ export function createOpenAiDirectorCompleter(options: OpenAiDirectorCompleterOp
       maxTokens: options.answerTokens ?? DIRECTOR_WRITER_ANSWER_TOKENS,
       tier: "director",
       model: writerModelOverride(),
+      signal,
     });
     complete.model = result.modelUsed;
     return result.data;

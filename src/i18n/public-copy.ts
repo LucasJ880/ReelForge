@@ -110,7 +110,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "How long we keep it",
         body: paragraphs(
           "We do not delete your account, files, scripts or videos automatically. They are kept until you ask us to delete them. Removing something in the app hides it; it does not erase it.",
-          "Only two things are removed on their own: files whose upload was never completed, about a day later, and the counters we use to prevent abuse, once they have not changed for 30 days.",
+          "Only two things are removed on their own: files whose upload was never completed, about a day later, and the counters we use to prevent abuse, once they have not changed for 31 days.",
           "When we delete an account, we keep the dates, usage and cost of its videos and the record of the terms you accepted, without your name, email or content. Copies in backups and technical logs last a little longer, until they are overwritten.",
         ),
       },
@@ -262,7 +262,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "Combien de temps nous les gardons",
         body: paragraphs(
           "Nous ne supprimons pas automatiquement votre compte, vos fichiers, vos scénarios ni vos vidéos. Ils sont gardés jusqu'à ce que vous nous demandiez de les supprimer. Retirer un élément dans l'application le masque, mais ne l'efface pas.",
-          "Deux choses seulement sont supprimées d'elles-mêmes\u00a0: les fichiers dont le téléversement n'a jamais été terminé, environ un jour plus tard, et les compteurs qui servent à prévenir les abus, quand ils n'ont pas changé depuis 30 jours.",
+          "Deux choses seulement sont supprimées d'elles-mêmes\u00a0: les fichiers dont le téléversement n'a jamais été terminé, environ un jour plus tard, et les compteurs qui servent à prévenir les abus, quand ils n'ont pas changé depuis 31 jours.",
           "Quand nous supprimons un compte, nous gardons les dates, l'utilisation et le coût des vidéos, ainsi que la trace des conditions acceptées, sans votre nom, votre courriel ni votre contenu. Des copies restent un peu plus longtemps dans les sauvegardes et les journaux techniques, jusqu'à ce qu'elles soient remplacées.",
         ),
       },
@@ -412,7 +412,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "保存多久",
         body: paragraphs(
           "我们不会自动删除你的账号、文件、脚本和视频，它们会一直保存，直到你要求我们删除。在产品里移除一样东西，只是不再显示，并没有删掉。",
-          "只有两样会自动清掉：没传完的文件，大约一天后；防滥用的计数，30 天没有变化之后。",
+          "只有两样会自动清掉：没传完的文件，大约一天后；防滥用的计数，31 天没有变化之后。",
           "删除账号时，我们会留下做过视频的日期、用量和成本，以及你同意过哪一版条款的记录，里面没有你的名字、邮箱和内容。备份和技术日志里的副本会再留一小段时间，直到被覆盖。",
         ),
       },

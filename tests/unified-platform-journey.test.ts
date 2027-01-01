@@ -3,7 +3,7 @@ import test from "node:test";
 import { access, readFile } from "node:fs/promises";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
 import { filmRequest } from "../src/lib/create/creation-request";
-import { PLATFORM_PRIMARY_NAV, platformPathAfterGeneration } from "../src/lib/platform-routes";
+import { PLATFORM_PRIMARY_NAV } from "../src/lib/platform-routes";
 import { PHOTO } from "./helpers/create-page";
 
 /// PRD v3.3 O1 起「本周内容」是新定位的主入口，排在最前：
@@ -24,7 +24,6 @@ test("Phase1 unified journey：一级区只有一套 /app 路径", () => {
   for (const gone of ["/app/plan", "/app/wins", "/app/racing", "/app/create/images"]) {
     assert.ok(!PLATFORM_PRIMARY_NAV.map((item): string => item.href).includes(gone), `${gone} 已删除，不能回到导航`);
   }
-  assert.equal(platformPathAfterGeneration("order 1"), "/app/library?highlight=order%201");
 });
 
 test("Phase1 unified journey：各一级区页面与批次/成品详情均存在", async () => {

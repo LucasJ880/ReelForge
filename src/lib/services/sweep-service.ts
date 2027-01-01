@@ -50,9 +50,7 @@ import { CUSTOMER_CANCELLED_CLASS } from "./single-video-cancel-service";
  *     → FAILED + userSafeError。用户点「重试」时 retryFailedVideoJob 会先查
  *       Provider 真实状态：若其实已成功则直接翻正、不重复扣费（既有双保险）。
  *     → 例外：批次里排队等槽位的行（QUEUED + 未提交 + 批次仍活跃）不吃
- *       createdAt 兜底——大批次低并发下队尾等一小时是健康状态，0803 v2 轮
- *       19 条零提交阵亡即此误判。它们的生命周期归 processBatchTick 管
- *       （故事板死局落地 / 熔断 / 取消），绝对上限仍然兜底。
+ *       createdAt 兜底。批量生产 2026-11-17 下线，只可能是以前留下的行；绝对上限仍然兜底。
  *     → 排队豁免、timeoutAt 缺失兜底、绝对上限、「已提交先对账」闸门一律按
  *       这一轮起点 COALESCE(availableAt, createdAt) 计时：重试只刷新 availableAt，
  *       老批次「重试全部」后的第 2、3 波不能按首轮 createdAt 一出生就被判死。
@@ -282,8 +280,8 @@ function roundStartedAt(job: { availableAt: Date | null; createdAt: Date }): Dat
   return job.availableAt ?? job.createdAt;
 }
 
-/// 排队等槽位的批次行：QUEUED、从未开始提交、批次仍活跃。这是健康状态而不是
-/// 孤儿——它们的生命周期归 processBatchTick 管，sweep 只在绝对上限后兜底。
+/// 排队等槽位的批次行（批量生产 2026-11-17 下线，只可能是以前留下的）：QUEUED、从未开始提交、
+/// 批次仍活跃。sweep 只在绝对上限后兜底。
 /// 显式判 batchJobId 非空：关系过滤是 LEFT JOIN，单条任务那一侧全是 NULL；
 /// 不依赖 Prisma 关系过滤的 SQL 细节，整段条件对单条任务也确定为 false，
 /// 套进 NOT 之后确定为 true（单条任务照常吃超时兜底）。
@@ -310,7 +308,7 @@ function activeBatchQueueWhere(
   };
 }
 
-/// 停在「提交中」、没有任务号的单条任务（批量任务有自己的租约回收）。
+/// 停在「提交中」、没有任务号的单条任务。
 function lostSubmissionsWhere(now: Date): Prisma.VideoJobWhereInput {
   const cutoff = new Date(now.getTime() - LOST_SUBMISSION_MS);
   return {
@@ -902,10 +900,7 @@ export const __test__ = {
   joblessBriefSweepSince,
   videoJobSweepEligibilityWhere,
   activeBatchQueueWhere,
-  timedOutJobsWhere,
   orphanFinalVideoWhere,
   awaitingStitchCandidateWhere,
   joblessSelfServeBriefWhere,
-  lostSubmissionsWhere,
-  unsettledBriefWhere,
 };

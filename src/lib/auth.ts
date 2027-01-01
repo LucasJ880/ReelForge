@@ -106,11 +106,6 @@ export async function loadAccountStatus(
   return status;
 }
 
-/** 停用 / 改角色之后调用：本实例立刻按新状态复核，不等 5 分钟。 */
-export function forgetAccountStatus(userId: string): void {
-  accountStatusCache.delete(userId);
-}
-
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({

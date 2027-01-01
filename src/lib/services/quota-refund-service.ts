@@ -34,9 +34,9 @@ import {
  *   标记；打标 CAS、计量递减与负数流水在同一个 Serializable 事务里提交。
  * - 截止：只处理 QUOTA_REFUND_CUTOFF（默认上线日）之后才进入终态的条目，历史不追溯。
  * - 已返还的条目再重试：先按最近一次正向记录的数额补扣，扣不到就拒绝重试
- *   （见 requeueRefundedBatchJob / rechargeRefundedBriefForSession）。
+ *   （见 rechargeRefundedBriefForSession）。
  *
- * 返还由清扫器末尾的 reconcileUndeliveredQuotaRefunds 做，不进 processBatchTick 热路径；
+ * 返还由清扫器末尾的 reconcileUndeliveredQuotaRefunds 做；
  * 单条出错只记日志、不影响其它条目，也不会抛进清扫器。
  */
 
@@ -415,77 +415,6 @@ export class QuotaRechargeUnavailableError extends Error {
     super(message);
     this.name = "QuotaRechargeUnavailableError";
   }
-}
-
-/**
- * 把一条已返还额度的失败批量任务翻回排队：先补扣它最近一次被返还的额度，
- * 再执行调用方给的 CAS 重置（requeue 的 where 必须带上传入的 refundedAt，
- * data 必须把 quotaRefundedAt 置空），两者同一个 Serializable 事务——
- * 不会出现「扣了没排上」或「排上了没扣」。
- *
- * - 额度不足抛 QuotaExceededError（事务回滚，任务保持 FAILED）。
- * - 豁免会话 / 未开启计量：不补扣，仍允许重试；流水净额保持 ≤ 0，再失败只打标记。
- * - 没有会话（脚本）且需要补扣：抛 QuotaRechargeUnavailableError，拒绝重试。
- */
-export async function requeueRefundedBatchJob(params: {
-  session?: Session | null;
-  userId: string;
-  batchId: string;
-  jobId: string;
-  requeue: (
-    tx: Prisma.TransactionClient,
-    state: { refundedAt: Date | null },
-  ) => Promise<number>;
-}): Promise<{ requeued: boolean; recharged: boolean }> {
-  const meteringOn = isQuotaEnforced();
-  const enforce =
-    meteringOn && !!params.session && !isQuotaExemptSession(params.session);
-  const plan = enforce ? await resolveQuotaPlan(params.userId) : null;
-  const periodKey = currentUsagePeriodKey();
-  return runSerializableQuotaTransaction(async (tx) => {
-    const job = await tx.videoJob.findFirst({
-      where: { id: params.jobId, batchJobId: params.batchId },
-      select: { quotaRefundedAt: true },
-    });
-    if (!job) return { requeued: false, recharged: false };
-
-    const recharge = job.quotaRefundedAt
-      ? planLedgerRecharge(
-          await loadBatchItemLedger(tx, {
-            userId: params.userId,
-            batchId: params.batchId,
-            jobId: params.jobId,
-          }),
-        )
-      : [];
-    if (recharge.length > 0 && meteringOn && !params.session) {
-      throw new QuotaRechargeUnavailableError();
-    }
-
-    const requeued = await params.requeue(tx, {
-      refundedAt: job.quotaRefundedAt,
-    });
-    if (requeued !== 1) return { requeued: false, recharged: false };
-
-    if (recharge.length > 0 && enforce && plan) {
-      await chargeMetersInTransaction(tx, {
-        userId: params.userId,
-        plan,
-        periodKey,
-        items: recharge.map((item) => ({
-          resource: item.resource,
-          amount: item.amount,
-          metadata: {
-            batchId: params.batchId,
-            videoJobId: params.jobId,
-            phase: QUOTA_LEDGER_PHASE.batchRetryRecharge,
-          },
-        })),
-      });
-      return { requeued: true, recharged: true };
-    }
-    return { requeued: true, recharged: false };
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1286,7 +1215,7 @@ export interface QuotaRefundReconcileResult {
  */
 export async function reconcileUndeliveredQuotaRefunds(
   now = new Date(),
-  options: { batchLimit?: number; briefLimit?: number; redoLimit?: number; cutoff?: Date } = {},
+  options: { cutoff?: Date } = {},
 ): Promise<QuotaRefundReconcileResult> {
   const cutoff = options.cutoff ?? quotaRefundCutoff();
   const result: QuotaRefundReconcileResult = {
@@ -1300,7 +1229,7 @@ export async function reconcileUndeliveredQuotaRefunds(
   };
 
   try {
-    const batchLimit = options.batchLimit ?? 40;
+    const batchLimit = 40;
     const pendingRefundWhere: Prisma.VideoJobWhereInput = {
       status: { in: [...UNDELIVERED_JOB_STATUSES] },
       quotaRefundedAt: null,
@@ -1373,7 +1302,7 @@ export async function reconcileUndeliveredQuotaRefunds(
       },
       select: { id: true },
       orderBy: { updatedAt: "asc" },
-      take: options.briefLimit ?? 20,
+      take: 20,
     });
     for (const brief of briefs) {
       try {
@@ -1421,7 +1350,7 @@ export async function reconcileUndeliveredQuotaRefunds(
       },
       select: { id: true },
       orderBy: { updatedAt: "asc" },
-      take: options.redoLimit ?? 20,
+      take: 20,
     });
     for (const candidate of candidates) {
       try {
@@ -1443,12 +1372,3 @@ export async function reconcileUndeliveredQuotaRefunds(
 
   return result;
 }
-
-export const __test__ = {
-  successBodyBriefIds,
-  linkBriefDispatchRequest,
-  loadBatchItemLedger,
-  loadBriefLedger,
-  DISPATCH_IN_FLIGHT_MS,
-  RECENT_RECHARGE_GRACE_MS,
-};

@@ -40,5 +40,3 @@ export function machineAuthFailure(req: NextRequest): NextResponse | null {
   }
   return null;
 }
-
-export const __test__ = { constantTimeEqual };

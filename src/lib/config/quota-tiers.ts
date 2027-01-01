@@ -28,7 +28,6 @@ const STUDIO_LIMITS: Record<UsageResource, number> = {
 /**
  * 试用档（D5）：只收紧两个真金白银的计量——视频条数与 AI 画面段数；
  * 方案预览与上传流量照 starter，不让试用账号连「看一眼方案」都做不了。
- * 产品图与内容计划不走月度计量，而是按小时限流（paid-action-rate-limit）。
  */
 const TRIAL_LIMITS: Record<UsageResource, number> = {
   ...STARTER_LIMITS,
@@ -108,11 +107,3 @@ export const REGISTER_RATE_LIMIT = {
   perIpPerHour: 8,
   perEmailPerDay: 3,
 } as const;
-
-export const USAGE_RESOURCE_LABELS: Record<UsageResource, string> = {
-  VIDEO_DISPATCH: "视频生成次数",
-  PLAN_PREVIEW: "方案预览次数",
-  BLOB_UPLOAD_BYTES: "素材上传流量",
-  SEEDANCE_SEGMENT: "AI 画面段数",
-  DIGITAL_HUMAN_AD: "数字人探店广告",
-};

@@ -579,6 +579,7 @@ export function restitchDefaultsFor(postProduction: unknown, options: { director
     captions: parsed.data.captions,
     bgm: parsed.data.audio.bgm,
     signoff: parsed.data.signoff ?? null,
+    cornerLogo: parsed.data.cornerLogo === true,
     /// 这条片自带模型原生配的音乐（导演线路）：表单不再摆曲库
     nativeMusic: parsed.data.audio.nativeMusic === true || options.directorLine === true,
   };

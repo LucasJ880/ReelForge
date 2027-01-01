@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FONT_LINE_HEIGHT_EM, isMostlyCjk, layoutBurnedText } from "@/lib/video-generation/burned-text";
+import { burnedText, FONT_LINE_HEIGHT_EM, isMostlyCjk, layoutBurnedText } from "@/lib/video-generation/burned-text";
 import { captionMarginsFor } from "@/lib/video-generation/platform-safe-zone";
 
 /**
@@ -59,19 +59,24 @@ export const signoffSettingsSchema = z
 
 export type SignoffSettings = z.infer<typeof signoffSettingsSchema>;
 
+/** 商家写的字原样上屏，只去掉会被 ASS 当成指令的字符、换行，和字体画不出来的字；一个都不剩就是空的。 */
+function signoffText(text: string | null | undefined): string {
+  return burnedText((text ?? "").replace(/[{}\\\r\n]/gu, "")).trim();
+}
+
 /** 这两行字能不能落款：创作页边填边提示，提交时用同一条规则。null = 可以。 */
 export function signoffTextProblem(
   brandName: string,
   cta?: string | null,
 ): "brand_missing" | "brand_too_long" | "cta_too_long" | null {
-  if (!brandName.trim()) return "brand_missing";
+  if (!signoffText(brandName)) return "brand_missing";
   if (!fitsSignoff("brand", brandName)) return "brand_too_long";
   return fitsSignoff("cta", cta ?? "") ? null : "cta_too_long";
 }
 
-/** 要不要烧：开着、且品牌名不为空。 */
+/** 要不要烧：开着，而且写了画得出来的字。 */
 export function signoffActive(signoff: SignoffSettings | null | undefined): signoff is SignoffSettings {
-  return Boolean(signoff?.enabled && signoff.brandName.trim());
+  return Boolean(signoff?.enabled && (signoffText(signoff.brandName) || signoffText(signoff.cta)));
 }
 
 /**
@@ -96,6 +101,22 @@ export function signoffAfterSpeech(
   return { ...window, startSec: Math.min(latest, Math.max(window.startSec, speechEndSec)) };
 }
 
+/** 看完一行字大约要多久：外文一个字符 60 毫秒，中文一个字 150 毫秒，最少 1.2 秒 */
+const readingMs = (text: string) => Math.max(1_200, Array.from(text).length * (isMostlyCjk(text) ? 150 : 60));
+
+/**
+ * 商家没写行动指引时，落款的第二行放什么：最后一句台词（多半正是「现在就下单」）的字幕让落款挤得来不及看，
+ * 就放在这一行接着给人看。来得及看的、落款放不下的，第二行照旧空着。
+ */
+export function spokenCtaForSignoff(
+  lastCaption: { text: string; startMs: number; endMs: number } | undefined,
+  signoffStartMs: number,
+): string | null {
+  if (!lastCaption || lastCaption.endMs <= signoffStartMs) return null;
+  const text = lastCaption.text.replace(/\n/gu, isMostlyCjk(lastCaption.text) ? "" : " ");
+  return signoffStartMs - lastCaption.startMs < readingMs(text) && fitsSignoff("cta", text) ? text : null;
+}
+
 export interface SignoffLine {
   /** 已经断好行、换掉画不好的字符 */
   lines: string[];
@@ -118,11 +139,6 @@ export interface SignoffGeometry {
 /** 字可以缩到这个比例，好让一行字还是一行；再长就折成两行 */
 const SIGNOFF_MIN_SCALE = 0.72;
 
-/** 商家写的字原样上屏，只去掉会被 ASS 当成指令的字符与换行。 */
-export function sanitizeSignoffText(text: string): string {
-  return text.replace(/[{}\\\r\n]/gu, "").trim();
-}
-
 /**
  * 落款的版式：坐在底部字幕的位置上（落款出来时字幕已经收掉），和字幕同一条中线、同一条底线，
  * 不往上压到画面中间的商品，也不落进平台的按钮和文案区。太长的字先缩一点、再折成两行，不出安全区。
@@ -139,13 +155,13 @@ export function signoffGeometry(args: {
   const margins = captionMarginsFor({ ...args, position: "bottom" });
   const padding = Math.round(shortSide * 0.017);
   const roomPx = args.width - margins.marginL - margins.marginR - padding * 2;
-  const line = (text: string, size: number): SignoffLine => {
+  const line = (text: string | null | undefined, size: number): SignoffLine => {
     const fontSize = Math.round(shortSide * size);
-    const { lines, scale } = layoutBurnedText(sanitizeSignoffText(text), (roomPx * FONT_LINE_HEIGHT_EM) / fontSize, SIGNOFF_MIN_SCALE);
+    const { lines, scale } = layoutBurnedText(signoffText(text), (roomPx * FONT_LINE_HEIGHT_EM) / fontSize, SIGNOFF_MIN_SCALE);
     return { lines, fontSize: Math.floor(fontSize * scale) };
   };
   const brand = line(args.brandName, 0.085);
-  const cta = args.cta?.trim() ? line(args.cta, 0.058) : null;
+  const cta = signoffText(args.cta) ? line(args.cta, 0.058) : null;
   const y = args.height - margins.marginV - padding;
   const textHeight = brand.lines.length * brand.fontSize + (cta ? cta.lines.length * cta.fontSize : 0);
   return {
@@ -254,7 +270,7 @@ export function renderSignoffAss(args: {
 }): string {
   const { brand, cta, padding, x, y } = args.geometry;
   const text = [
-    `{\\b1}${brand.lines.join("\\N")}{\\b0}`,
+    ...(brand.lines.length > 0 ? [`{\\b1}${brand.lines.join("\\N")}{\\b0}`] : []),
     ...(cta ? [`{\\fs${cta.fontSize}}${cta.lines.join("\\N")}`] : []),
   ].join("\\N");
   return `[Script Info]

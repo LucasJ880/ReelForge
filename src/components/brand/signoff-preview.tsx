@@ -51,6 +51,8 @@ export function SignoffPreview({
   const { text: brand, tooLong: brandTooLong } = clip("brand", brandName);
   const { text: action, tooLong: actionTooLong } = clip("cta", cta);
   const text = signoffGeometry({ ...FRAME, brandName: brand, cta: action });
+  /// 品牌名里没有画得出来的字（空着，或者只写了韩文、表情）就没有落款
+  const drawn = text.brand.lines.length > 0;
   const logo = signoffLogoGeometry({ ...FRAME, text });
   const logoPlate = useLogoPlate(logoUrl);
   /// 画面尺寸 → 预览里的比例：位置用百分比，字号 / 内边距用容器宽度单位（预览多宽都按 1080 等比缩）
@@ -73,7 +75,7 @@ export function SignoffPreview({
         aria-hidden="true"
       >
         <p className="absolute inset-x-3 top-[38%] text-center text-data text-tertiary">{copy.scene}</p>
-        {brand ? (
+        {drawn ? (
           <>
             {logoUrl ? (
               <div
@@ -105,7 +107,7 @@ export function SignoffPreview({
           </>
         ) : null}
       </div>
-      <p className="text-pretty text-data text-tertiary">{brand ? (brandTooLong ?? actionTooLong ?? copy.hint) : copy.empty}</p>
+      <p className="text-pretty text-data text-tertiary">{drawn ? (brandTooLong ?? actionTooLong ?? copy.hint) : copy.empty}</p>
     </figure>
   );
 }

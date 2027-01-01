@@ -386,18 +386,28 @@ export function planCaptionCues(args: {
   };
 }
 
+/** 落款接手之前，最后一条字幕至少放这么久：一句价格、一句「现在就下单」看得完 */
+const LAST_CAPTION_MS = 1_500;
+
 /**
- * 片尾落款占的就是字幕的位置：烧进画面的字幕在落款出现时收掉。最后一条因此短到读不完，就让它早一点出来，
- * 前面的跟着让（字幕文件不受影响，照原来的时间）。
+ * 片尾落款占的就是字幕的位置：烧进画面的字幕在落款出现时收掉。最后一条因此来不及看完，就让它早一点出来，
+ * 前面的跟着让，每条至少留 0.7 秒（字幕文件不受影响，照原来的时间）。
+ * lastStaysOnCard：最后一句接着写在落款里，不用提早。
  */
-export function clearCaptionsForSignoff(cues: ReadonlyArray<CaptionCue>, signoffStartMs: number): CaptionCue[] {
+export function clearCaptionsForSignoff(
+  cues: ReadonlyArray<CaptionCue>,
+  signoffStartMs: number,
+  lastStaysOnCard = false,
+): CaptionCue[] {
   const cleared = [...cues];
   let limitMs = signoffStartMs;
+  let neededMs = lastStaysOnCard ? MIN_READABLE_CUE_MS : LAST_CAPTION_MS;
   for (let index = cleared.length - 1; index >= 0 && cleared[index].endMs > limitMs; index--) {
-    const startMs = Math.max(0, Math.min(cleared[index].startMs, limitMs - MIN_READABLE_CUE_MS));
+    const startMs = Math.max(0, Math.min(cleared[index].startMs, limitMs - neededMs));
     /// 起止动过了，逐词时间就对不上了：整句显示
     cleared[index] = { ...cleared[index], startMs, endMs: limitMs, words: undefined };
     limitMs = startMs;
+    neededMs = MIN_READABLE_CUE_MS;
   }
   return cleared.filter((cue) => cue.endMs > cue.startMs);
 }
@@ -921,6 +931,8 @@ function ffmpegNumber(value: number): string {
 const LOUDNESS_TARGET_LUFS = -16;
 /** 比这还轻的是空音轨或底噪，不是声音 */
 const SILENT_BELOW_LUFS = -50;
+/** 曲库的曲子在片尾用这么久收住（秒） */
+const BGM_FADE_OUT_SEC = 0.8;
 /** 最多抬这么多：很轻的声音里底噪占得多，抬过头噪声就跟着响了 */
 const AMBIENT_MAX_GAIN_DB = 24;
 
@@ -969,10 +981,11 @@ export function buildAudioFilterPlan(options: {
   const sourceIndex = options.sourceAudioInputIndex ?? 0;
   const source = options.sourceAudioLabel ?? `[${sourceIndex}:a]`;
   const bgmIndex = options.bgmInputIndex ?? 1;
-  const trim =
-    options.durationSec && options.durationSec > 0
-      ? `,atrim=end=${ffmpegNumber(options.durationSec)}`
-      : "";
+  const { durationSec = 0 } = options;
+  /// 曲子比片子长：截到片尾，最后收一下，不突然断掉
+  const trim = durationSec > 0 ? `,atrim=end=${ffmpegNumber(durationSec)}` : "";
+  const fadeOut =
+    durationSec > BGM_FADE_OUT_SEC ? `,afade=t=out:st=${ffmpegNumber(durationSec - BGM_FADE_OUT_SEC)}:d=${BGM_FADE_OUT_SEC}` : "";
   const normalize = `loudnorm=I=${LOUDNESS_TARGET_LUFS}:TP=-1.5:LRA=11`;
 
   if (!hasBgm && !options.hasNativeAudio) {
@@ -986,7 +999,7 @@ export function buildAudioFilterPlan(options: {
     };
   }
 
-  const bgmChain = `[${bgmIndex}:a]volume=${ffmpegNumber(volume)}${trim},asetpts=PTS-STARTPTS[bgm]`;
+  const bgmChain = `[${bgmIndex}:a]volume=${ffmpegNumber(volume)}${trim},asetpts=PTS-STARTPTS${fadeOut}[bgm]`;
   if (!options.hasNativeAudio) {
     return {
       filterComplex: `${bgmChain};[bgm]${normalize}[aout]`,

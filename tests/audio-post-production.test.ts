@@ -55,6 +55,7 @@ test("FFmpeg plan ducks licensed BGM under native speech", () => {
   assert.match(plan.filterComplex, /sidechaincompress/);
   assert.match(plan.filterComplex, /volume=0\.25/);
   assert.match(plan.filterComplex, /atrim=end=8/);
+  assert.match(plan.filterComplex, /afade=t=out:st=7\.2:d=0\.8/);
   assert.match(plan.filterComplex, /loudnorm=I=-16:TP=-1\.5/);
   assert.deepEqual(plan.bgmInputArgs, ["-stream_loop", "-1"]);
 });

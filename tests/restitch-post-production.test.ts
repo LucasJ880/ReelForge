@@ -20,7 +20,9 @@ import {
   toUnifiedLibraryRow,
 } from "../src/lib/services/unified-library-service";
 import {
+  mergeRestitchPatch,
   parseRestitchPatch,
+  restitchPatchIsNoop,
   RestitchRejectedError,
 } from "../src/lib/video-generation/restitch-patch";
 import { POST as renderRetry } from "../src/app/api/briefs/[id]/render-retry/route";
@@ -126,6 +128,20 @@ type UpdateManyCall = { where: Record<string, unknown>; data: Record<string, unk
 // ---------------------------------------------------------------------------
 // 1. 入口：只放行 captions / bgm；CAS READY → PENDING；零生成计费
 // ---------------------------------------------------------------------------
+
+test("右上角的 Logo 可以单独换上、撤下；没提到它的改动照旧留着", () => {
+  const withLogo = mergeRestitchPatch(BASE_PLAN, parseRestitchPatch({ cornerLogo: true }));
+  assert.deepEqual(withLogo, { ...BASE_PLAN, cornerLogo: true });
+  assert.equal(restitchPatchIsNoop(BASE_PLAN, withLogo), false);
+  assert.equal(mergeRestitchPatch(withLogo, parseRestitchPatch({ bgm: { trackId: "wholesome", volume: 0.2 } })).cornerLogo, true);
+  const without = mergeRestitchPatch(withLogo, parseRestitchPatch({ cornerLogo: false }));
+  assert.equal("cornerLogo" in without, false);
+  assert.equal(restitchPatchIsNoop(withLogo, without), false);
+  assert.ok(restitchPatchIsNoop(BASE_PLAN, mergeRestitchPatch(BASE_PLAN, parseRestitchPatch({ cornerLogo: false }))), "本来就没挂");
+  for (const bad of [{ cornerLogo: "https://example.com/logo.png" }, { cornerLogo: undefined }, {}]) {
+    assert.throws(() => parseRestitchPatch(bad), (error: unknown) => error instanceof RestitchRejectedError && error.code === "VALIDATION_FAILED");
+  }
+});
 
 test("parseRestitchPatch：只放行 captions / bgm，带口播一律 INVALID_STATE，其它不合法 VALIDATION_FAILED", () => {
   const ok = parseRestitchPatch({ bgm: { trackId: "wholesome", volume: 0.2 } });
@@ -802,7 +818,8 @@ test("成品库契约：canRestitch = READY + 有后期快照 + 不是直接复�
   const ephemeral = structuredClone(base) as unknown as { rounds: Array<{ angles: Array<{ videoBrief: { videoJobs: Array<{ outputVideoUrl: string }> } }> }> };
   ephemeral.rounds[0].angles[0].videoBrief.videoJobs[1].outputVideoUrl = "https://tos.example.com/seg1.mp4?X-Tos-Expires=86400";
   assert.equal(toUnifiedLibraryRow(ephemeral as unknown as Input)?.canRestitch, false, "段原片是临时签名地址");
-  assert.deepEqual(restitchDefaultsFor(BASE_PLAN), { captions: BASE_PLAN.captions, bgm: BASE_PLAN.audio.bgm, signoff: null, nativeMusic: false });
+  assert.deepEqual(restitchDefaultsFor(BASE_PLAN), { captions: BASE_PLAN.captions, bgm: BASE_PLAN.audio.bgm, signoff: null, cornerLogo: false, nativeMusic: false });
+  assert.equal(restitchDefaultsFor({ ...BASE_PLAN, cornerLogo: true })?.cornerLogo, true);
   /// 导演线路的片自带模型配的音乐：表单据此不再摆曲库
   assert.equal(restitchDefaultsFor({ ...BASE_PLAN, audio: { ...BASE_PLAN.audio, nativeMusic: true } })?.nativeMusic, true);
   assert.equal(restitchDefaultsFor({ broken: true }), null);

@@ -16,6 +16,8 @@ import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
 import { FilmWaiting } from "@/components/library/film-waiting";
 import { MakingProcessTimeline } from "@/components/library/making-process-timeline";
 import { PostVideoPanel } from "@/components/library/post-video-panel";
+import { RestitchForm } from "@/components/library/restitch-form";
+import { ShareVideoButton } from "@/components/library/share-video-button";
 import { FILM_FAILURE_CAUSES, FILM_RETRY_BLOCKS } from "@/lib/library/film-failure";
 import { buildFilmPost } from "@/lib/library/post-text";
 import { deriveMakingProcess } from "@/lib/services/unified-library-service";
@@ -345,6 +347,60 @@ test("接线：成片页按状态分块、动作按 retryBlocked / 语言来；�
   const share = readFileSync("src/components/library/share-video-button.tsx", "utf8");
   assert.match(share, /navigator\.canShare\(\{ files:/u, "支持分享文件才摆出来");
   assert.match(share, /if \(!supported\) return downloadInstead;/u, "不支持就是原来的下载");
+});
+
+test("换了一条成片，分享按钮手里的旧文件就作废（手机上先取文件、第二下才分享）", () => {
+  const button = (videoUrl: string) =>
+    ShareVideoButton({ videoUrl, filename: "Clay mug.mp4", copy: {} as never, download: null, downloadInstead: null });
+  assert.notEqual(button("https://blob.example/old.mp4").key, button("https://blob.example/new.mp4").key);
+});
+
+test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，勾没勾照这条片的来；落款里上不了画面的字先说出来", () => {
+  const form = (locale: Locale, over: { cornerLogo?: boolean; logoUrl?: string | null; brandName?: string } = {}) => {
+    const copy = getPlatformCopy(locale).library;
+    return render(
+      locale,
+      React.createElement(RestitchForm, {
+        briefId: "brief-1",
+        locale,
+        defaults: {
+          captions: { enabled: true, style: "plain", language: "en-CA", position: "bottom", exportSrt: true },
+          bgm: { trackId: "none", volume: 0 },
+          nativeMusic: true,
+          signoff: { enabled: true, brandName: over.brandName ?? "Maple & Clay", cta: "Shop online 🎁" },
+          cornerLogo: over.cornerLogo,
+        },
+        signoffSuggestion: { brandName: "Maple & Clay", cta: null, logoUrl: over.logoUrl === undefined ? "https://blob.example/logo.png" : over.logoUrl },
+        signoffCopy: copy.signoff,
+        copy: {
+          title: copy.restitchTitle,
+          hint: copy.restitchHint,
+          submit: copy.restitchSubmit,
+          submitting: copy.restitchSubmitting,
+          started: copy.restitchStarted,
+          failed: copy.restitchFailed,
+          repackageHint: copy.restitchRepackageHint,
+        },
+      }),
+    );
+  };
+  const corner = (html: string) => /data-testid="restitch-corner-logo"[\s\S]*?<\/label>/u.exec(html)?.[0] ?? "";
+  for (const [locale, toggle, left] of [
+    ["en-US", "Logo in the top-right corner", "Can't be shown in the video, so it is left out:"],
+    ["fr-CA", "Logo dans le coin supérieur droit", "Ne peut pas s'afficher dans la vidéo et sera retiré\u00a0:"],
+    ["zh-CN", "右上角挂 Logo", "片子里显示不出来，会去掉："],
+  ] as const) {
+    const html = form(locale);
+    assert.ok(corner(html).includes(toggle), locale);
+    assert.ok(html.includes(left) && html.includes(">🎁</bdi>"), locale);
+    assert.equal(html.split(left).length, 2, "品牌名没有问题，只提醒一次");
+  }
+  assert.doesNotMatch(corner(form("en-US")), /checked/u);
+  assert.match(corner(form("en-US", { cornerLogo: true })), /checked/u);
+  assert.equal(corner(form("en-US", { logoUrl: null })), "", "没有 Logo 图，挂不了");
+  /// 一个字都画不出来的品牌名：提醒去掉了什么，并且要求填一个
+  const korean = form("en-US", { brandName: "서울마트" });
+  assert.ok(korean.includes(">서울마트</bdi>") && korean.includes(getPlatformCopy("en-US").library.signoff.brandRequired));
 });
 
 test("成品库的组件不把接口原文直接显示出来：那是中文的，也可能带内部说法", () => {

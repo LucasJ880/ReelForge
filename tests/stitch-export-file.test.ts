@@ -11,7 +11,7 @@ import sharp from "sharp";
 import { aiBadgeGeometry } from "@/lib/compliance/ai-generated-badge";
 import { runFfmpeg } from "@/lib/media/ffmpeg-bin";
 import { composeTimeline, stitchKeyframeArgs, StitchCompositionError } from "@/lib/media/stitch-pipeline";
-import { ambientLoudnessFilter } from "@/lib/video-generation/audio-post-production";
+import { ambientLoudnessFilter, buildAudioFilterPlan } from "@/lib/video-generation/audio-post-production";
 import { signoffGeometry, signoffLogoGeometry } from "@/lib/video-generation/brand-signoff";
 import { cornerLogoGeometry } from "@/lib/video-generation/director-plan";
 import type { PostProductionPlan } from "@/types/video-generation";
@@ -175,6 +175,19 @@ test("有台词、音轨却是静音的片：按没有人声报错，不交一�
   assert.ok(level !== null && level > -22, `素材约 -43 dB，成片 ${level} dB`);
 });
 
+test("曲库的配乐在片尾收住，不突然断掉", async (t) => {
+  if (!(await ffmpegUsable())) return t.skip("ffmpeg not installed");
+  const out = path.join(workspace(t, "export-music-end"), "music.wav");
+  const plan = buildAudioFilterPlan({ bgmVolume: 0.3, hasNativeAudio: false, bgmInputIndex: 0, durationSec: 6 });
+  await runFfmpeg(
+    [...QUIET_FFMPEG, "-f", "lavfi", "-i", "sine=frequency=440", "-filter_complex", plan.filterComplex, "-map", plan.outputLabel!, "-t", "6", out],
+    { timeoutMs: 30_000 },
+  );
+  const level = (fromSec: number) => toneMeanVolumeDb(out, 440, { fromSec, durationSec: 0.1 });
+  const [playing, ending] = [await level(4.5), await level(5.88)];
+  assert.ok(playing !== null && ending !== null && ending < playing - 12, `中间 ${playing} dB，最后 ${ending} dB`);
+});
+
 /** ASS / SRT 的时间 → 毫秒 */
 const clockMs = (stamp: string) => {
   const [hours, minutes, seconds] = stamp.replace(",", ".").split(":").map(Number);
@@ -255,32 +268,55 @@ test("一条完整的导演线路成片：落款等台词说完、字幕让位�
   assert.deepEqual([stitchKeyframeArgs("24"), stitchKeyframeArgs("30000/1001")], [["-g", "48"], ["-g", "60"]]);
 });
 
-test("字幕选在顶部、又带「AI 生成」角标和右上 Logo：字幕排在它们下面，不叠在一起", async (t) => {
+test("字幕在顶上：排在「AI 生成」角标和右上 Logo 下面，落款出来时照常放完；字幕在底部：让给落款，来不及看的那句放进落款", async (t) => {
   if (!(await ffmpegUsable()) || !(await ffmpegHasLibass())) return t.skip("ffmpeg with libass not installed");
   if (!useBundledCjkFont(t)) return t.skip("bundled CJK font package not installed");
-  const dir = workspace(t, "export-top-captions");
+  const dir = workspace(t, "export-caption-positions");
   const clip = path.join(dir, "clip.mp4");
   await runFfmpeg(
-    [...QUIET_FFMPEG, "-f", "lavfi", "-i", "color=black:s=360x640:r=24:d=1", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", ...ENCODE, clip],
+    [...QUIET_FFMPEG, "-f", "lavfi", "-i", "color=black:s=360x640:r=24:d=6", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", ...ENCODE, clip],
     { timeoutMs: 30_000 },
   );
-  const workDir = path.join(dir, "work");
-  await composeTimeline({
-    clips: [{ path: clip, intendedDurationSec: 1, trimToFit: true, role: "ai_generated" }],
-    aspectRatio: "9:16",
-    postProduction: {
-      audio: { ...SILENT_FILM.audio, voiceover: { ...SILENT_FILM.audio.voiceover, enabled: true, script: "Warm feet all day." } },
-      captions: { ...SILENT_FILM.captions, enabled: true, position: "top" },
-      aiLabel: true,
-      cornerLogo: true,
-    },
-    workDir,
-  });
-  const style = readFileSync(path.join(workDir, "captions.ass"), "utf8").split("\n").find((line) => line.startsWith("Style: Captions,"))!;
-  const captionTop = Number(style.split(",")[21]);
+  /// 竖着的 Logo（宽是高的一半）：挂在角上占得更高
+  const cornerLogoAspect = 0.5;
+  const compose = async (position: "top" | "bottom") => {
+    const workDir = path.join(dir, position);
+    await composeTimeline({
+      clips: [{ path: clip, intendedDurationSec: 6, trimToFit: true, role: "ai_generated" }],
+      aspectRatio: "9:16",
+      postProduction: {
+        audio: { ...SILENT_FILM.audio, voiceover: { ...SILENT_FILM.audio.voiceover, enabled: true, script: "Warm feet all day.\nOrder yours today." } },
+        captions: { ...SILENT_FILM.captions, enabled: true, position },
+        aiLabel: true,
+        cornerLogo: true,
+        signoff: { enabled: true, brandName: "Maple & Main" },
+      },
+      /// 最后一句 4.0–5.2 秒；落款等不到它说完，4.8 秒就得出来
+      scriptSpeechWords: [
+        ["Warm", 300], ["feet", 700], ["all", 1_100], ["day.", 1_500],
+        ["Order", 4_000], ["yours", 4_400], ["today.", 4_800],
+      ].map(([text, startMs]) => ({ text: String(text), startMs: Number(startMs), endMs: Number(startMs) + 400 })),
+      cornerLogoAspect,
+      workDir,
+    });
+    const captions = path.join(workDir, "captions.ass");
+    const style = readFileSync(captions, "utf8").split("\n").find((line) => line.startsWith("Style: Captions,"))!;
+    const [card] = dialoguesIn(path.join(workDir, "brand-signoff.ass"));
+    assert.ok(Math.abs(card.startMs - 4_800) <= 20, `落款 ${card.startMs}ms 出现`);
+    return { card, last: dialoguesIn(captions).at(-1)!, marginV: Number(style.split(",")[21]) };
+  };
+
+  const top = await compose("top");
   const frame = { width: 1080, height: 1920 };
   const badge = aiBadgeGeometry({ ...frame, text: "AI-generated" });
-  const logo = cornerLogoGeometry(frame.width, frame.height);
-  assert.ok(captionTop > badge.y + badge.fontSize + badge.padding, `字幕从 ${captionTop} 开始，角标到 ${badge.y + badge.fontSize + badge.padding}`);
-  assert.ok(captionTop > logo.y + logo.logoHeight, `字幕从 ${captionTop} 开始，Logo 到 ${logo.y + logo.logoHeight}`);
+  const logo = cornerLogoGeometry(frame.width, frame.height, "top-right", cornerLogoAspect);
+  assert.ok(logo.logoHeight > cornerLogoGeometry(frame.width, frame.height).logoHeight);
+  assert.ok(top.marginV > badge.y + badge.fontSize + badge.padding, `字幕从 ${top.marginV} 开始，角标到 ${badge.y + badge.fontSize + badge.padding}`);
+  assert.ok(top.marginV > logo.y + logo.logoHeight, `字幕从 ${top.marginV} 开始，Logo 到 ${logo.y + logo.logoHeight}`);
+  assert.ok(top.last.endMs >= 5_200, `最后一条字幕 ${top.last.endMs}ms 就没了`);
+  assert.doesNotMatch(top.card.text, /Order yours/u, "画面顶上还放着，落款里不重复");
+
+  const bottom = await compose("bottom");
+  assert.equal(bottom.last.endMs, bottom.card.startMs);
+  assert.match(bottom.card.text, /Maple & Main.*Order yours today\.$/u);
 });

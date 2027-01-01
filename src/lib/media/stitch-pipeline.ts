@@ -46,6 +46,7 @@ import {
   signoffLogoGeometry,
   signoffLogoPlate,
   signoffWindow,
+  spokenCtaForSignoff,
   type SignoffLogoGeometry,
   type SignoffLogoPlate,
 } from "@/lib/video-generation/brand-signoff";
@@ -587,6 +588,8 @@ export interface ComposeTimelineInput {
    * 不传 / 落款没开 = 不叠。图片由调用方按成片主人取（见 stitch-composer），这里只管叠。
    */
   signoffLogoPath?: string | null;
+  /** 合成之后右上角会再挂一个 Logo：它的宽高比（宽 ÷ 高）。顶部字幕从它下面排起；没有就不留地方。 */
+  cornerLogoAspect?: number | null;
   /**
    * 常驻「AI生成」角标的显式开关：true / false 以它为准；不传 = 按平台与部署开关决定
    *（见 compliance/ai-generated-badge 的 shouldBurnAiBadge）。快照里 aiLabel 开着（商家自己勾的）一定烧。
@@ -737,7 +740,7 @@ async function collectSpeechWords(args: {
 /** 左上的「AI 生成」角标、右上的 Logo 占到画面多高的地方：顶部字幕从它们下面排起。 */
 function topCornersBottom(args: {
   badge: Parameters<typeof aiBadgeGeometry>[0] | null;
-  cornerLogo: boolean | undefined;
+  cornerLogoAspect: number | null | undefined;
   width: number;
   height: number;
 }): number {
@@ -746,8 +749,8 @@ function topCornersBottom(args: {
     const { y, fontSize, padding } = aiBadgeGeometry(args.badge);
     bottoms.push(y + fontSize + padding);
   }
-  if (args.cornerLogo) {
-    const { y, logoHeight } = cornerLogoGeometry(args.width, args.height);
+  if (args.cornerLogoAspect) {
+    const { y, logoHeight } = cornerLogoGeometry(args.width, args.height, "top-right", args.cornerLogoAspect);
     bottoms.push(y + logoHeight);
   }
   return bottoms.length > 0 ? Math.max(...bottoms) + Math.round(args.height * 0.01) : 0;
@@ -927,6 +930,7 @@ export async function composeTimeline(
   /// 落款平时占的时间；最后一句台词还没说完就往后让（字幕排好了才知道）
   const signoffSlot = signoffActive(signoff) ? signoffWindow(totalSec, captionWindowSec) : null;
   let signoffSpan = signoffSlot;
+  let signoffCta = signoff?.cta;
 
   const burnBadge =
     postProduction?.aiLabel === true || shouldBurnAiBadge({ platform: input.platform, explicit: input.aiBadge });
@@ -983,7 +987,17 @@ export async function composeTimeline(
       scriptWords: input.scriptSpeechWords,
     });
     captionSource = source;
-    if (signoffSlot) signoffSpan = signoffAfterSpeech(signoffSlot, (speechEndMs ?? 0) / 1_000);
+    let burnedCues = cues;
+    if (signoffSlot) {
+      signoffSpan = signoffAfterSpeech(signoffSlot, (speechEndMs ?? 0) / 1_000);
+      /// 字幕在画面顶上时和落款不挨着，照常放完；别的位置落款一出来就收掉
+      if (postProduction.captions.position !== "top") {
+        const signoffStartMs = Math.round(signoffSpan.startSec * 1_000);
+        const lastLine = signoffCta?.trim() ? null : spokenCtaForSignoff(cues.at(-1), signoffStartMs);
+        signoffCta = lastLine ?? signoffCta;
+        burnedCues = clearCaptionsForSignoff(cues, signoffStartMs, lastLine !== null);
+      }
+    }
     if (input.transcribeSpeech) {
       console.log(`[captions] timing source=${source}${speechWords ? ` (${speechWords.length} spoken words)` : " (no usable speech timing)"}`);
     }
@@ -992,13 +1006,13 @@ export async function composeTimeline(
       input.aspectRatio === "16:9" || input.aspectRatio === "1:1" ? input.aspectRatio : "9:16";
     await writeFile(
       assPath,
-      renderAssCaptions(signoffSpan ? clearCaptionsForSignoff(cues, Math.round(signoffSpan.startSec * 1_000)) : cues, {
+      renderAssCaptions(burnedCues, {
         aspectRatio,
         position: postProduction.captions.position,
         style: postProduction.captions.style,
         language: postProduction.captions.language,
         platform: input.platform ?? null,
-        topInset: topCornersBottom({ badge: burnBadge ? badge : null, cornerLogo: postProduction.cornerLogo, width, height }),
+        topInset: topCornersBottom({ badge: burnBadge ? badge : null, cornerLogoAspect: input.cornerLogoAspect, width, height }),
       }),
       "utf8",
     );
@@ -1044,7 +1058,7 @@ export async function composeTimeline(
       height,
       platform: input.platform,
       brandName: signoff.brandName,
-      cta: signoff.cta,
+      cta: signoffCta,
     });
     await writeFile(signoffPath, renderSignoffAss({ width, height, geometry, ...signoffSpan }), "utf8");
     signoffAss = { path: signoffPath, fontsDir: fontDir };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   buildDeterministicCues,
@@ -13,6 +14,7 @@ import {
   layoutBurnedText,
   splitSpokenLine,
   textWidthEm,
+  undrawableText,
 } from "@/lib/video-generation/burned-text";
 
 /**
@@ -65,6 +67,14 @@ test("价格、单位、缩写、门牌不拆开：不管一行多宽，也不�
     ["Yours today for $ 1,299.99 delivered, or 20 % less for pairs.", ["$ 1,299.99", "20 %"]],
     ["Was $1,499.99, now $1,299.99, and only at our St. Catharines store.", ["$1,499.99", "$1,299.99", "St. Catharines"]],
     ["Every 12 x 16 in frame ships free.", ["12 x 16 in"]],
+    /// 日期、地名：2026-12 以前「Order by Dec. / 15 for Christmas」断成两条
+    ["Order by Dec. 15 to get it in time for Christmas!", ["Dec. 15"]],
+    ["Our winter sale ends January 15, or while stock lasts.", ["January 15"]],
+    ["Open Sun. Jan. 10 from 9 a.m. to 5 p.m. at both stores.", ["Sun. Jan. 10", "9 a.m.", "5 p.m."]],
+    ["Commandez avant le 24 déc. 2026 pour Noël, ou passez le 1er janvier.", ["24 déc. 2026", "1er janvier"]],
+    ["Ouvert sam. 10 janv. dès 9 h, au 4500 boul. Saint-Laurent.", ["sam. 10 janv.", "9 h", "boul. Saint-Laurent"]],
+    ["Au coin de la rue Rachel et de l'av. du Parc, à Montréal.", ["av. du"]],
+    ["Visit our shops in Mt. Pleasant and Ft. Langley this weekend.", ["Mt. Pleasant", "Ft. Langley"]],
   ];
   for (const [line, atoms] of cases) {
     for (let width = 8; width <= 24; width += 0.5) {
@@ -78,6 +88,15 @@ test("价格、单位、缩写、门牌不拆开：不管一行多宽，也不�
       }
     }
   }
+});
+
+test("省名、时间结尾的一句话照样断在句末；名字里的首字母不当句末", () => {
+  assert.deepEqual(captions("Made in small batches in B.C. Order yours today!"), ["Made in small batches in B.C.", "Order yours today!"]);
+  assert.deepEqual(captions("Straight from P.E.I. Taste the difference!"), ["Straight from P.E.I.", "Taste the difference!"]);
+  assert.deepEqual(captions("We close at 9 p.m. Come and see us in store today."), ["We close at 9 p.m.", "Come and see us in store today."]);
+  assert.deepEqual(captions("Jusqu'au 30 nov. Faites vite, il en reste peu!"), ["Jusqu'au 30 nov.", "Faites vite, il en reste peu!"]);
+  assert.deepEqual(layoutBurnedText("Open until 9 p.m. Saturday and Sunday this week.", 15).lines, ["Open until 9 p.m. Saturday", "and Sunday this week."]);
+  assert.deepEqual(layoutBurnedText("Ask for the L.L. Bean-style tote in spruce green.", 15).lines, ["Ask for the L.L. Bean-style", "tote in spruce green."]);
 });
 
 test("一条最多两行、不出界、一个字不丢；一个特别长的词缩小字号", () => {
@@ -112,12 +131,60 @@ test("中文照旧断在标点和词之间；虚词不打头", () => {
   }
 });
 
-test("弯引号、弯撇号、省略号烧成直的（中文字体把它们画成一个汉字宽）；中文里的引号不动；表情符号去掉", () => {
+test("弯引号、弯撇号、省略号烧成直的（中文字体把它们画成一个汉字宽）；中文里的引号不动", () => {
   assert.equal(burnedText("L’été, c’est “doux”…"), 'L\'été, c\'est "doux"...');
   assert.equal(burnedText("这就是“一裹就暖”……"), "这就是“一裹就暖”……");
   assert.equal(burnedText("这件 It’s Warm 毛毯真的很暖"), "这件 It's Warm 毛毯真的很暖");
-  assert.equal(burnedText("Order now 🎁❤️").trim(), "Order now");
 });
+
+test("字体里没有的表情、韩文、印地文、阿拉伯文不烧成方框：有长得像的换一个，没有的去掉，不留多余的空格", () => {
+  const cases: Array<[string, string]> = [
+    ["Warm all winter ❄️ and cozy! 🧣", "Warm all winter and cozy!"],
+    ["Made with ❤️ in Vancouver", "Made with ♥ in Vancouver"],
+    ["⭐⭐⭐⭐⭐ 4.9 on Google", "★★★★★ 4.9 on Google"],
+    ["✅ Free shipping, 🎁 gift wrap", "✓ Free shipping, gift wrap"],
+    ["Order now 👉🏽👉🏽", "Order now"],
+    ["서울마트 Seoul Mart", "Seoul Mart"],
+    ["Kimchi (김치), ready to eat", "Kimchi (), ready to eat"],
+    ["𝓜𝓪𝓹𝓵𝓮 & Clay", "Maple & Clay"],
+    ["这杯咖啡☕真香", "这杯咖啡真香"],
+    ["मसाला", ""],
+  ];
+  for (const [text, shown] of cases) assert.equal(burnedText(text), shown, text);
+  /// 表单里先说出来会去掉哪些：能顶替的、不占地方的不算
+  assert.deepEqual(undrawableText("서울마트 Seoul Mart 🎁 ❤️ ✅ L’été"), ["서울마트", "🎁"]);
+  assert.deepEqual(undrawableText("حلال Halal حلال"), ["حلال"]);
+  for (const text of ["", "Maple & Clay™", "Phở Đặc Biệt", "枫叶小铺 · 抹茶ラーメン", "𝓜𝓪𝓹𝓵𝓮"]) assert.deepEqual(undrawableText(text), [], text);
+});
+
+test("换过之后还留在画面上的每一个字符，打包的两份字体都有", () => {
+  const fonts = ["400Regular/NotoSansSC_400Regular.ttf", "700Bold/NotoSansSC_700Bold.ttf"].map((file) =>
+    fontCharacters(readFileSync(require.resolve(`@expo-google-fonts/noto-sans-sc/${file}`))),
+  );
+  const missing = new Set<string>();
+  for (let code = 0x20; code < 0x33480; code++) {
+    if (code >= 0xd800 && code <= 0xdfff) continue;
+    for (const shown of burnedText(String.fromCodePoint(code))) {
+      if (shown !== "\n" && !fonts.every((font) => font.has(shown.codePointAt(0)!))) missing.add(shown);
+    }
+  }
+  assert.deepEqual([...missing], []);
+});
+
+/** 字体文件里有哪些字符（cmap 表第 12 种格式：一段一段连续的编号）。 */
+function fontCharacters(font: Buffer): Set<number> {
+  const tables = Array.from({ length: font.readUInt16BE(4) }, (_, index) => 12 + index * 16);
+  const cmap = font.readUInt32BE(tables.find((at) => font.toString("latin1", at, at + 4) === "cmap")! + 8);
+  const subtables = Array.from({ length: font.readUInt16BE(cmap + 2) }, (_, index) => cmap + font.readUInt32BE(cmap + 8 + index * 8));
+  const segmented = subtables.find((at) => font.readUInt16BE(at) === 12);
+  assert.ok(segmented, "字体没有第 12 种格式的 cmap");
+  const characters = new Set<number>();
+  for (let group = 0; group < font.readUInt32BE(segmented + 12); group++) {
+    const at = segmented + 16 + group * 12;
+    for (let code = font.readUInt32BE(at); code <= font.readUInt32BE(at + 4); code++) characters.add(code);
+  }
+  return characters;
+}
 
 test("字体里没有的字母换成不带附加符号的，不烧成方框；法语、越南语的重音都留着", () => {
   assert.equal(burnedText("Šárka Kołaczki Şimşek Țara LOUŸS"), "Sárka Kolaczki Simsek Tara LOUYS");

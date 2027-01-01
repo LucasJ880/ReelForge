@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Captions, Loader2, Music2, Stamp } from "lucide-react";
 import { LogoThumb } from "@/components/brand/logo-thumb";
+import { UnshownText } from "@/components/brand/unshown-text";
 import { Button } from "@/components/ui/button";
 import {
   CAPTION_STYLE_OPTIONS,
@@ -23,7 +24,7 @@ import type {
 import { BgmPicker } from "@/components/video-generation/bgm-picker";
 
 /**
- * 成品库详情 · P05-B 只重拼：READY 成片换字幕样式 / 位置 / BGM。
+ * 成品库详情 · P05-B 只重拼：READY 成片换字幕样式 / 位置 / BGM / 右上角 Logo / 片尾落款。
  *
  * 复用 AudioCaptionControls 的字幕样式 / 位置 / BGM 子集（同一份选项与样式类），不放口播：
  * 改口播稿要重新生成，不是重拼。提交到 render-retry 的 { restitch } 分支，零生成计费；
@@ -36,6 +37,8 @@ export interface RestitchDefaults {
   nativeMusic?: boolean;
   /** 这条成片现在的片尾落款；没设过 = null */
   signoff?: { enabled: boolean; brandName: string; cta?: string | null; logo?: boolean } | null;
+  /** 右上角现在挂没挂 Logo */
+  cornerLogo?: boolean;
 }
 
 export type SignoffCopy = {
@@ -67,6 +70,7 @@ const LABELS: Record<Locale, {
   nativeMusic: string;
   music: string;
   volume: string;
+  cornerLogo: string;
 }> = {
   "zh-CN": {
     captions: "字幕",
@@ -76,6 +80,7 @@ const LABELS: Record<Locale, {
     nativeMusic: "这条片的配乐是随画面一起配好的，这里不用另选。",
     music: "背景音乐",
     volume: "音乐音量",
+    cornerLogo: "右上角挂 Logo",
   },
   "en-US": {
     captions: "Captions",
@@ -85,6 +90,7 @@ const LABELS: Record<Locale, {
     nativeMusic: "This video's music was made together with the footage, so there is no track to pick here.",
     music: "Background music",
     volume: "Music volume",
+    cornerLogo: "Logo in the top-right corner",
   },
   "fr-CA": {
     captions: "Sous-titres",
@@ -94,6 +100,7 @@ const LABELS: Record<Locale, {
     nativeMusic: "La musique de cette vidéo a été créée en même temps que les images; il n'y a donc pas de piste à choisir ici.",
     music: "Musique de fond",
     volume: "Volume de la musique",
+    cornerLogo: "Logo dans le coin supérieur droit",
   },
 };
 
@@ -142,6 +149,7 @@ export function RestitchForm({
   /// Logo：只有自己的品牌包里有 Logo 才给这个选项；用哪张图由服务端按账号取，这里只传一个开关
   const logoAvailable = Boolean(signoffSuggestion?.logoUrl);
   const [signoffLogo, setSignoffLogo] = useState(Boolean(savedSignoff?.logo) && logoAvailable);
+  const [cornerLogo, setCornerLogo] = useState(Boolean(defaults.cornerLogo));
   const signoffEffect = (enabled: boolean, brand: string, cta: string | null | undefined, logo: boolean) =>
     enabled && brand.trim() ? `${brand.trim()}\n${cta?.trim() ?? ""}\n${logo ? "logo" : ""}` : "off";
   const signoffChanged =
@@ -160,6 +168,7 @@ export function RestitchForm({
     captionPosition === defaults.captions.position &&
     bgmTrackId === defaults.bgm.trackId &&
     bgmVolume === defaults.bgm.volume &&
+    cornerLogo === Boolean(defaults.cornerLogo) &&
     !signoffChanged;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -180,6 +189,7 @@ export function RestitchForm({
               position: captionPosition,
             },
             bgm: { trackId: bgmTrackId, volume: bgmTrackId === "none" ? 0 : bgmVolume },
+            cornerLogo,
             /// 落款有变化才带上（没动过的老成片不平白多一个键）
             ...(signoffChanged
               ? {
@@ -309,6 +319,25 @@ export function RestitchForm({
         </>
       )}
 
+      {logoAvailable ? (
+        <label
+          className="flex min-h-(--control-height) cursor-pointer items-center justify-between gap-4 border-t border-border pt-3 text-body text-foreground"
+          data-testid="restitch-corner-logo"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <LogoThumb url={signoffSuggestion?.logoUrl ?? ""} />
+            {labels.cornerLogo}
+          </span>
+          <input
+            type="checkbox"
+            checked={cornerLogo}
+            disabled={submitting}
+            className="size-4 shrink-0 accent-primary"
+            onChange={(event) => setCornerLogo(event.target.checked)}
+          />
+        </label>
+      ) : null}
+
       {/* 片尾落款：最后两秒在画面上压品牌名 + 行动指引；每条片子单独勾，默认不带 */}
       <div className="flex min-w-0 flex-col gap-3 border-t border-border pt-3" data-testid="restitch-signoff">
         <label className="flex min-h-(--control-height) cursor-pointer items-center justify-between gap-4 text-body text-foreground">
@@ -339,6 +368,7 @@ export function RestitchForm({
                 className={SELECT_CLASS}
                 onChange={(event) => setSignoffBrand(event.target.value)}
               />
+              <UnshownText text={signoffBrand} locale={locale} />
               {brandProblem ? (
                 <span id="restitch-signoff-brand-problem" role="alert" className="mt-1.5 block text-pretty font-normal text-danger">{brandProblem}</span>
               ) : null}
@@ -355,6 +385,7 @@ export function RestitchForm({
                 className={SELECT_CLASS}
                 onChange={(event) => setSignoffCta(event.target.value)}
               />
+              <UnshownText text={signoffCta} locale={locale} />
               {ctaProblem ? (
                 <span id="restitch-signoff-cta-problem" role="alert" className="mt-1.5 block text-pretty font-normal text-danger">{ctaProblem}</span>
               ) : null}

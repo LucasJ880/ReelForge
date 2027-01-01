@@ -23,6 +23,7 @@ import {
   signoffTextLimit,
   signoffTextProblem,
   signoffWindow,
+  spokenCtaForSignoff,
 } from "@/lib/video-generation/brand-signoff";
 import { clearCaptionsForSignoff, type CaptionCue } from "@/lib/video-generation/audio-post-production";
 import { FONT_LINE_HEIGHT_EM, textWidthEm } from "@/lib/video-generation/burned-text";
@@ -163,19 +164,48 @@ test("落款等最后一句台词说完再出来，但至少留 1.2 秒；说得
   assert.deepEqual(signoffAfterSpeech(window, 14.9), { startSec: 15 - SIGNOFF_MIN_DURATION_SEC, endSec: 15 }, "说到片尾也要留出看清的时间");
 });
 
-test("落款出现时字幕收掉；被截得太短的最后一条早一点出来，不闪一下", () => {
+test("落款出现时字幕收掉；最后一条来不及看的早一点出来，至少 1.5 秒，前面的跟着让", () => {
   const cue = (index: number, startMs: number, endMs: number): CaptionCue => ({ index, text: `第${index}句`, startMs, endMs });
-  const cues = [cue(1, 0, 6_000), cue(2, 6_000, 12_000), cue(3, 12_000, 15_000)];
-  const cleared = clearCaptionsForSignoff(cues, 12_800);
-  assert.deepEqual(cleared.map(({ startMs, endMs }) => [startMs, endMs]), [[0, 6_000], [6_000, 12_000], [12_000, 12_800]]);
-  /// 最后一条只剩 0.3 秒：往前挪够 0.7 秒，前一条让出来
-  const late = clearCaptionsForSignoff([cue(1, 0, 6_000), cue(2, 6_000, 12_500), cue(3, 12_500, 15_000)], 12_800);
-  assert.deepEqual(late.map(({ startMs, endMs }) => [startMs, endMs]), [[0, 6_000], [6_000, 12_100], [12_100, 12_800]]);
+  const spans = (cues: CaptionCue[]) => cues.map(({ startMs, endMs }) => [startMs, endMs]);
+  const cues = [cue(1, 0, 6_000), cue(2, 6_000, 11_000), cue(3, 11_000, 15_000)];
+  assert.deepEqual(spans(clearCaptionsForSignoff(cues, 12_800)), [[0, 6_000], [6_000, 11_000], [11_000, 12_800]]);
+  /// 13 秒才说最后一句、13.8 秒落款就得出来：2026-12 只放 0.8 秒，一句价格都看不完
+  const late = [cue(1, 0, 6_000), cue(2, 11_000, 13_000), cue(3, 13_000, 15_000)];
+  assert.deepEqual(spans(clearCaptionsForSignoff(late, 13_800)), [[0, 6_000], [11_000, 12_300], [12_300, 13_800]]);
+  /// 前一条本来就短：也往前挪，留够 0.7 秒
+  const crowded = [cue(1, 0, 6_000), cue(2, 12_200, 13_000), cue(3, 13_000, 15_000)];
+  assert.deepEqual(spans(clearCaptionsForSignoff(crowded, 13_800)), [[0, 6_000], [11_600, 12_300], [12_300, 13_800]]);
+  /// 最后一句接着写在落款里：和声音对着放就好
+  assert.deepEqual(spans(clearCaptionsForSignoff(late, 13_800, true)), [[0, 6_000], [11_000, 13_000], [13_000, 13_800]]);
   /// 动过时间的那条按整句显示；没碰到落款的原样
   const words = [{ text: "第1句", startMs: 0, endMs: 900 }];
   const timed = clearCaptionsForSignoff([{ ...cue(1, 0, 1_000), words }, { ...cue(2, 12_500, 15_000), words }], 12_800);
   assert.deepEqual(timed.map((entry) => entry.words), [words, undefined]);
   assert.deepEqual(clearCaptionsForSignoff(cues, 15_000), cues, "字幕本来就先结束的不动");
+});
+
+test("没写行动指引：最后一句台词的字幕让落款挤得来不及看，就接着放在落款的第二行", () => {
+  const last = { text: "Order yours today\nat maplemain.ca.", startMs: 12_500, endMs: 14_600 };
+  assert.equal(spokenCtaForSignoff(last, 13_200), "Order yours today at maplemain.ca.");
+  assert.equal(spokenCtaForSignoff({ ...last, text: "今天下单\n明天就到。" }, 13_400), "今天下单明天就到。");
+  assert.equal(spokenCtaForSignoff({ ...last, startMs: 10_000 }, 13_200), null, "已经放了三秒，看完了");
+  assert.equal(spokenCtaForSignoff(last, 14_600), null, "说完才出落款，字幕没被截");
+  assert.equal(spokenCtaForSignoff({ ...last, text: "Order yours today at maplemain.ca and get free shipping anywhere in Canada." }, 13_200), null, "落款放不下");
+  assert.equal(spokenCtaForSignoff(undefined, 13_200), null);
+});
+
+test("品牌名里没有一个字画得出来：当作没填；老片的快照里有，就只出行动指引，不空一行", () => {
+  assert.equal(signoffTextProblem("서울마트"), "brand_missing");
+  assert.equal(signoffTextProblem("🎁 {}"), "brand_missing");
+  assert.equal(signoffTextProblem("Seoul Mart 서울마트"), null);
+  const stored = signoffSettingsSchema.parse({ enabled: true, brandName: "서울마트", cta: "Order at seoulmart.ca 🎁" });
+  assert.equal(signoffActive({ ...stored, cta: "🎁" }), false);
+  assert.ok(signoffActive(stored));
+  const geometry = signoffGeometry({ ...PORTRAIT, brandName: stored.brandName, cta: stored.cta });
+  const event = renderSignoffAss({ ...PORTRAIT, geometry, startSec: 12.8, endSec: 15 }).split("\n").find((line) => line.startsWith("Dialogue:"))!;
+  assert.match(event, /\\fad\(250,0\)\}\{\\fs\d+\}Order at seoulmart\.ca$/);
+  const withBrand = signoffGeometry({ ...PORTRAIT, brandName: "Seoul Mart", cta: stored.cta });
+  assert.ok(geometry.y === withBrand.y && geometry.plateTop > withBrand.plateTop, "少一行，底板就矮一行");
 });
 
 test("合成滤镜串：没勾落款时与之前逐字节一致；勾了就在字幕与角标之后再叠一层", () => {
@@ -369,9 +399,6 @@ test("落款带 Logo：只是一个开关，图片由服务端按成片主人取
   assert.equal(await resolveSignoffLogoUrl(logo, null), null);
   const composer = await readFile("src/lib/services/stitch-composer.ts", "utf8");
   assert.match(composer, /\.filter\(\(entry\) => entry\.scope === "workspace"\)/, "只取自己工作区的品牌包，不取全局包");
-  const service = await readFile("src/lib/services/stitch-service.ts", "utf8");
-  assert.match(service, /\[".png", ".jpg", ".jpeg", ".webp"\]\.includes\(logoExt\)/);
-  assert.match(service, /sign-off logo download failed; composing without it/);
   const pipeline = await readFile("src/lib/media/stitch-pipeline.ts", "utf8");
   /// Logo 输入必须排在 BGM 之前（BGM 约定是最后一个输入）
   assert.ok(pipeline.indexOf("input.signoffLogoPath);") < pipeline.indexOf("bgmInputIndex: effects.bgmPath ? nextInput : undefined"));

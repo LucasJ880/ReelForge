@@ -39,23 +39,65 @@ export function frenchSpacing(text: string): string {
 /** 弯引号、弯撇号、省略号换成直的。 */
 const straightened = (text: string) => text.replace(/[’‘ʼ]/gu, "'").replace(/[“”„]/gu, '"').replace(/…/gu, "...");
 
-/// 打包的字体里没有的欧洲字母（Ÿ、Š、ş、ł、ț……）烧出来是打叉的方框，换成不带附加符号的那个字母。
-/// 法语其余的重音字母、越南语和拼音的字母它都有
-const UNDRAWABLE_LATIN = /(?![ĀāĂăĐđĒēĚěĨĩĪīŃńŇňŌōŎŏŒœŨũŪūŬŭ])[\u0100-\u017F\u0200-\u024F]/gu;
-const PLAIN_LETTERS: Record<string, string> = { Ł: "L", ł: "l", ı: "i" };
-const plainLetter = (letter: string) => PLAIN_LETTERS[letter] ?? letter.normalize("NFD")[0];
+/// 打包的字体画得出来的字符（十六进制区间）。别的烧出来是打叉的方框；列在这里的字体都有，测试拿字体文件核对
+const DRAWABLE = [
+  "20-7e a0-103 110-113 11a-11b 128-12b 143-144 147-148 14c-14f 152-153 168-16d 1a0-1a1 1af-1b0 1cd-1dc 1ea0-1ef9", // 英语、法语、越南语、拼音
+  "391-3a1 3a3-3a9 3b1-3c9 401 410-44f 451", // 希腊语、俄语
+  "2010-2016 2018-201a 201c-201e 2020-2022 2025-2027 2030 2032-2033 2039-203c 2047-2049", // 标点
+  "20a9 20ab-20ac 2103 2109 2113 2116 2122 2160-216b 2190-2199 2460-2473 25a0-25a1 25b2-25b3 25bc-25bd 25cb 25cf", // 货币、单位、序号、箭头
+  "2605-2606 2640 2642 2660-2667 2669-266d 2713", // 星、心、音符、勾
+  "3000-3020 3041-3096 3099-30ff 3105-3129 31a0-31ba 3400-4db5 4e00-9fef ff01-ff5e ffe0-ffe6", // 中文、日文假名、注音、全角
+]
+  .join(" ")
+  .replace(/[0-9a-f]+/gu, "\\u{$&}")
+  .replaceAll(" ", "");
+const UNDRAWABLE = new RegExp(`[^\\n${DRAWABLE}]`, "gu");
+const isDrawable = (text: string) => text.search(UNDRAWABLE) < 0;
+
+const STAND_INS: Record<string, string> = { Ł: "L", ł: "l", ı: "i", "❤": "♥", "✔": "✓", "✅": "✓", "⭐": "★" };
+
+/** 字体没有的字符用什么顶替：长得最像的那个（Š → S、社交平台上粘来的花体 𝓜 → M）；没有就是 null，只能去掉。 */
+function standIn(character: string): string | null {
+  const candidates = [STAND_INS[character], character.normalize("NFKC"), character.normalize("NFD")[0]];
+  return candidates.find((candidate) => candidate && isDrawable(candidate)) ?? null;
+}
+
+/// 零宽的连接符、变体选择符、附加符号：本来就不占地方
+const INVISIBLE = /^[\p{Cf}\p{M}]$/u;
+const DROPPED = "\uFFFC";
+const DROPPED_RUN = new RegExp(`[^\\S\\n]*(?:${DROPPED}[^\\S\\n]*)+`, "gu");
+
+/** 去掉的字符两边的空格：词与词之间留一个；句首、句尾、标点前、中文里不留。 */
+function closeGap(run: string, offset: number, text: string): string {
+  const before = text[offset - 1];
+  const after = text[offset + run.length];
+  if (!before || !after || /[\n(«]/u.test(before)) return "";
+  if (/[\n.,;:!?)»…]/u.test(after)) return run.endsWith("\u00A0") ? "\u00A0" : "";
+  return /\s/u.test(run) || !hasCjk(before + after) ? " " : "";
+}
 
 /**
  * 上屏之前换掉字体画不好的字符：打包的是一份中文字体，弯引号、弯撇号、省略号都画成一个汉字那么宽
- * （L’été 中间空出一大截），表情符号和少数欧洲字母它没有、会烧成方框。只用在烧进画面的字上，字幕文件里保留原文。
+ * （L’été 中间空出一大截），表情符号、少数欧洲字母、韩文印地文阿拉伯文这些它没有、会烧成方框。
+ * 只用在烧进画面的字上，字幕文件里保留原文。
  */
 export function burnedText(text: string): string {
   const drawable = text
     .normalize("NFC")
-    .replace(/[\p{Emoji_Presentation}❤✔✖\uFE0F\u200D]/gu, "")
     .replace(/[\u202F\u2009\u200A\u2007]/gu, "\u00A0")
-    .replace(UNDRAWABLE_LATIN, plainLetter);
+    .replace(UNDRAWABLE, (character) => standIn(character) ?? (INVISIBLE.test(character) ? "" : DROPPED))
+    .replace(DROPPED_RUN, closeGap);
   return isMostlyCjk(drawable) ? drawable.replace(/(?<=\p{Script=Latin})[’‘](?=\p{Script=Latin})/gu, "'") : straightened(drawable);
+}
+
+/** 这段字里上不了画面的部分（字体没有、也没有东西能顶替）：给表单提示用，按先后、不重复。 */
+export function undrawableText(text: string): string[] {
+  const runs = [""];
+  for (const character of text.normalize("NFC")) {
+    if (isDrawable(character) || standIn(character)) runs.push("");
+    else runs[runs.length - 1] += character;
+  }
+  return [...new Set(runs.filter((run) => Array.from(run).some((character) => !INVISIBLE.test(character))))];
 }
 
 // ---------------------------------------------------------------------------
@@ -111,9 +153,26 @@ interface Piece {
 
 const NEVER = Number.POSITIVE_INFINITY;
 
-/** 后面跟着号码 / 人名 / 地名才完整的缩写 */
-const LEADS_TO_NUMBER = /^["'«(]*(?:no|nos|n°)\.?$/iu;
-const LEADS_TO_NAME = /^["'«(]*(?:(?:[Dd]r|[Mm]rs?|[Mm]s|[Pp]rof|[Ss]te?|[Ss]ts|[Vv]ol|[Ee]xt|[Aa]pt|[Ee]nv|[Aa]pprox)\.|(?:[Mm]mes?|[Mm]lles?|MM)\.?|\p{Lu}\.)$/u;
+/** 月份，写全的和缩写的（Dec.、déc.） */
+const MONTH =
+  "(?:jan(?:uary|v(?:ier)?)?|feb(?:ruary)?|févr(?:ier)?|mar(?:ch|s)?|apr(?:il)?|avr(?:il)?|may|mai|june?|juin|july?|juil(?:let)?|" +
+  "aug(?:ust)?|août|sept?(?:ember|embre)?|oct(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|déc(?:embre)?)\\.?";
+/** 后面跟着号码 / 日期 / 人名 / 地名才完整的词和缩写 */
+const LEADS_TO_NUMBER = new RegExp(`^["'«(]*(?:(?:no|nos|n°)\\.?|art\\.|p\\.|${MONTH})$`, "iu");
+const LEADS_TO_DATE = /^["'«(]*(?:mon|tues?|wed|thurs?|fri|sat|sun|lun|mar|mer|jeu|ven|sam|dim)\.$/iu;
+const STARTS_DATE = new RegExp(`^(?:\\d|${MONTH}$)`, "iu");
+/** 月份前面的日子（24 déc.、1er janvier） */
+const DAY = /^["'«(]*\d{1,2}(?:er|st|nd|rd|th)?$/iu;
+const IS_MONTH = new RegExp(`^${MONTH}[,;:!?)]*$`, "iu");
+const LEADS_TO_NAME =
+  /^["'«(]*(?:(?:[Dd]r|[Mm]rs?|[Mm]s|[Pp]rof|[Ss]te?|[Ss]ts|Mt|Ft|Pt|[Vv]ol|[Ee]xt|[Aa]pt|[Ee]nv|[Aa]pprox|vs)\.|(?:[Mm]mes?|[Mm]lles?|MM)\.?|\p{Lu}\.)$/u;
+/** 写在街名前面的（boul. Saint-Laurent、av. du Parc） */
+const LEADS_TO_STREET = /^["'«(]*(?:l['’])?(?:av|boul|ch|rte)\.$/iu;
+/** 名字里连写的首字母（L.L. Bean、J.P. Wiser's）；省名（made in B.C.）常在句末，不算 */
+const INITIALS = /^["'«(]*(?!(?:B\.C|P\.E\.I|N\.[BSL]|N\.W\.T|U\.S(?:\.A)?|U\.K|D\.C)\.)(?:\p{Lu}\.){2,}$/u;
+/** 9 p.m. Saturday 说的是一个时间；9 p.m. Come and see us 是两句话 */
+const HALF_DAY = /\b[ap]\.m\.$/iu;
+const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun)(?:[a-z]*day)?[.,;:!?]*$/iu;
 /** 跟在名字后面的街道、公司后缀（King St.、Home Goods Co.） */
 const ENDS_NAME = /^(?:St|Ave?|Blvd|Boul|Rd|Dr|Ln|Hwy|Inc|Ltd|Ltée|Co|Corp|Jr|Sr)\.?[,.;:!?]*$/u;
 /** 跟在数字后面的单位 */
@@ -143,10 +202,14 @@ function breakCost(word: string, next: string): number {
   if (/\d$/u.test(word) && (/^\d/u.test(next) || UNIT.test(next))) return NEVER;
   if (/^(?:[x×h]|n°)$/iu.test(word) && /^\d/u.test(next)) return NEVER;
   if (LEADS_TO_NUMBER.test(word) && /^#?\d/u.test(next)) return NEVER;
+  if (LEADS_TO_DATE.test(word) && STARTS_DATE.test(next)) return NEVER;
+  if (DAY.test(word) && IS_MONTH.test(next)) return NEVER;
   if (LEADS_TO_NAME.test(word) && /^["'«(]*[\p{Lu}\d]/u.test(next)) return NEVER;
+  if (LEADS_TO_STREET.test(word)) return NEVER;
   if (/^["'«(]*\p{Lu}.*[\p{L}\d]$/u.test(word) && ENDS_NAME.test(next)) return NEVER;
 
   const nextIsLowercase = /^["'«(]*\p{Ll}/u.test(next);
+  if (INITIALS.test(word) || (HALF_DAY.test(word) && WEEKDAY.test(next))) return 3;
   if (/[.!?…]["'»)]*$/u.test(word) && !nextIsLowercase) return 0;
   if (/[,;:!?–—]["'»)]*$/u.test(word)) return 1;
   if (STARTS_PHRASE.has(functionWord(word)) || LEADS_ON.has(functionWord(word))) return 6;

@@ -506,28 +506,77 @@ export function cornerLogoGeometry(
 }
 
 /**
- * 把白底深色线稿的 Logo 变成透明角标并叠到画面上的滤镜串（纯函数）。输入 0 是成片，输入 1 是循环的 Logo 图。
- * 线稿越深越不透明；填成一个颜色（浅色标 = 白，深色标 = 藏青），底下垫一圈模糊的反色边，亮暗画面都读得出来。
+ * 角标怎么画：luma = 白底深色线稿，越深越不透明；alpha = 透明底的图形或字，按它自己的透明度取形状（这两种都染成一个颜色）；
+ * original = 照原来的颜色放。
+ */
+export type CornerLogoMask = "luma" | "alpha" | "original";
+
+/**
+ * 看像素定角标怎么画（RGBA，一格四个数，一行 width 格）。染成一个颜色之后还认得出来的才染：填满颜色的圆徽章、
+ * 底色不是白的方图，字和图案都在色块里面，染完只剩一块白，所以照原来的颜色放。
+ */
+export function cornerLogoMask(rgba: ArrayLike<number>, width: number): CornerLogoMask {
+  const height = Math.floor(rgba.length / 4 / width);
+  const channel = (x: number, y: number, c: number) => rgba[(y * width + x) * 4 + c]!;
+  const colours = [0, 1, 2];
+  let clear = 0;
+  let outline = 0;
+  let inside = 0;
+  let rim = 0;
+  let whiteRim = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const alpha = channel(x, y, 3);
+      if (alpha < 128) clear += 1;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+        rim += 1;
+        if (colours.every((c) => channel(x, y, c) >= 240)) whiteRim += 1;
+      }
+      /// 隔一格比：边缘多半有一格过渡色，挨着比会把一条边看淡
+      for (const [nextX, nextY] of [[x + 2, y], [x, y + 2]] as const) {
+        if (nextX >= width || nextY >= height) continue;
+        const nextAlpha = channel(nextX, nextY, 3);
+        if (alpha < 128 !== nextAlpha < 128) outline += 1;
+        else if (Math.min(alpha, nextAlpha) >= 250 && colours.some((c) => Math.abs(channel(x, y, c) - channel(nextX, nextY, c)) > 48)) inside += 1;
+      }
+    }
+  }
+  /// 透明底：里面的线条有外轮廓的一半长，染成一色就丢了要紧的东西。两种颜色的字不算，字和字之间本来就是透明的
+  if (clear > width * height * 0.002) return inside > outline * 0.5 ? "original" : "alpha";
+  return whiteRim >= rim * 0.9 ? "luma" : "original";
+}
+
+/**
+ * 把 Logo 变成角标并叠到画面上的滤镜串（纯函数）。输入 0 是成片，输入 1 是循环的 Logo 图。染色的填成一个颜色
+ *（浅色标 = 白，深色标 = 藏青）；不管染不染，底下都垫一圈模糊的反色边，亮暗画面都读得出来。
  */
 export function cornerLogoFilter(args: {
   geometry: { logoWidth: number; logoHeight: number; x: number; y: number };
   tone: "light" | "dark";
-  /// 图形的形状从哪来：luma（缺省）= 白底深色线稿，越深越不透明；alpha = 本来就是透明底的 PNG，按它自己的透明度取形状
-  mask?: "luma" | "alpha";
+  /// 缺省 luma
+  mask?: CornerLogoMask;
 }): string {
   const { logoWidth, logoHeight, x, y } = args.geometry;
   const pad = 16;
   const size = `${logoWidth + pad * 2}x${logoHeight + pad * 2}`;
+  const padded = `pad=${logoWidth + pad * 2}:${logoHeight + pad * 2}:${pad}:${pad}`;
+  const scaled = `[1:v]scale=${logoWidth}:${logoHeight}:flags=lanczos`;
   const fill = args.tone === "light" ? "0xFFFFFF" : "0x2F4657";
   const edge = args.tone === "light" ? "0x000000" : "0xFFFFFF";
   const edgeGain = args.tone === "light" ? 0.9 : 1.2;
+  const mark =
+    args.mask === "original"
+      ? [`${scaled},format=rgba,${padded}:color=black@0,split=2[lmark][lshape]`, `[lshape]alphaextract[lb]`]
+      : [
+          args.mask === "alpha"
+            ? `${scaled},format=rgba,alphaextract,format=gray,${padded}:black,split=2[la][lb]`
+            : `${scaled},format=gray,negate,lutyuv=y='clip(val*2.2,0,255)',${padded}:black,split=2[la][lb]`,
+          `color=c=${fill}:s=${size},format=rgb24[lfill]`,
+          `[la]lutyuv=y='val*0.92'[lalpha]`,
+          `[lfill][lalpha]alphamerge[lmark]`,
+        ];
   return [
-    args.mask === "alpha"
-      ? `[1:v]scale=${logoWidth}:${logoHeight}:flags=lanczos,format=rgba,alphaextract,format=gray,pad=${logoWidth + pad * 2}:${logoHeight + pad * 2}:${pad}:${pad}:black,split=2[la][lb]`
-      : `[1:v]scale=${logoWidth}:${logoHeight}:flags=lanczos,format=gray,negate,lutyuv=y='clip(val*2.2,0,255)',pad=${logoWidth + pad * 2}:${logoHeight + pad * 2}:${pad}:${pad}:black,split=2[la][lb]`,
-    `color=c=${fill}:s=${size},format=rgb24[lfill]`,
-    `[la]lutyuv=y='val*0.92'[lalpha]`,
-    `[lfill][lalpha]alphamerge[lmark]`,
+    ...mark,
     `color=c=${edge}:s=${size},format=rgb24[efill]`,
     `[lb]gblur=sigma=4,lutyuv=y='clip(val*${edgeGain},0,255)'[ealpha]`,
     `[efill][ealpha]alphamerge[ledge]`,

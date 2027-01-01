@@ -18,17 +18,7 @@ function canShareVideo(): boolean {
 
 const noChanges = () => () => {};
 
-/**
- * 成片怎么拿走：手机上把 MP4 交给系统的分享面板（存到相册、TikTok、Instagram、信息都在里面），下载退成次要；
- * 不支持的设备就是原来的下载按钮。两种下载按钮都由服务端渲染好传进来，这里只选一个。
- */
-export function ShareVideoButton({
-  videoUrl,
-  filename,
-  copy,
-  download,
-  downloadInstead,
-}: {
+interface ShareVideoButtonProps {
   videoUrl: string;
   filename: string;
   copy: FilmPageCopy["share"];
@@ -36,7 +26,18 @@ export function ShareVideoButton({
   download: ReactNode;
   /** 不能分享时的主按钮 */
   downloadInstead: ReactNode;
-}) {
+}
+
+/**
+ * 成片怎么拿走：手机上把 MP4 交给系统的分享面板（存到相册、TikTok、Instagram、信息都在里面），下载退成次要；
+ * 不支持的设备就是原来的下载按钮。两种下载按钮都由服务端渲染好传进来，这里只选一个。
+ * 重新合成、重拍之后换了一条片：手里那份旧文件和旧提示一起作废（key）。
+ */
+export function ShareVideoButton(props: ShareVideoButtonProps) {
+  return <ShareButton key={props.videoUrl} {...props} />;
+}
+
+function ShareButton({ videoUrl, filename, copy, download, downloadInstead }: ShareVideoButtonProps) {
   const supported = useSyncExternalStore(noChanges, canShareVideo, () => false);
   const file = useRef<File | null>(null);
   const [busy, setBusy] = useState(false);

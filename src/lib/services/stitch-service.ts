@@ -21,6 +21,7 @@ import {
 } from "@/lib/video-generation/brief-delivery-state";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
 import { BRIEF_STITCH_FAILED_MESSAGE, isClipUnusable } from "@/lib/video-generation/stitch-failure";
+import { fetchBrandLogo, type BrandLogo } from "@/lib/media/brand-logo";
 import { downloadToFile } from "@/lib/media/clip-download";
 import { isEphemeralSignedUrl } from "@/lib/media/ephemeral-url";
 
@@ -1611,51 +1612,30 @@ export interface ComposedTimelineUrls {
 }
 
 /**
- * 右上角 Logo（2026-11-17，和导演线路的 `post` 同一套版式）：把品牌 Logo 变成一个透明的单色图形角标，全程挂在右上角。
- * 透明底的 PNG 按它自己的透明度取形状；白底深色线稿按深浅取形状（白底变透明）。返回叠好的文件；
- * 格式不支持、下载失败、ffmpeg 出错都返回原片路径并记一条日志——角标是点缀，不能让成片失败。
+ * 右上角 Logo（2026-11-17，和导演线路的 `post` 同一套版式）：把品牌 Logo 变成一个角标，全程挂在右上角。
+ * 返回叠好的文件；ffmpeg 出错就返回原片路径并记一条日志——角标是点缀，不能让成片失败。
  */
 async function overlayCornerLogo(args: {
   finalVideoId: string;
   videoPath: string;
-  logoUrl: string;
+  logo: BrandLogo;
   durationSec: number;
   tmpDir: string;
   budget?: MediaBudget;
 }): Promise<string> {
-  const ext = (path.extname(safePathFromUrl(args.logoUrl) ?? "") || "").toLowerCase();
-  if (![".png", ".jpg", ".jpeg", ".webp"].includes(ext)) {
-    console.warn("[stitch] corner logo format not supported; composing without it", { finalVideoId: args.finalVideoId, ext: ext || "(none)" });
-    return args.videoPath;
-  }
   try {
-    const logoPath = path.join(args.tmpDir, `corner-logo${ext}`);
-    await downloadToFile(args.logoUrl, logoPath, { index: 0, budget: args.budget, once: true });
-    const [video, logo] = await Promise.all([probeClip(args.videoPath, args.budget), probeClip(logoPath, args.budget)]);
-    /// 透明底还是白底：把透明度通道缩成一个像素看平均值，明显小于 255 就是透明底
-    let mask: "luma" | "alpha" = "luma";
-    try {
-      const alphaProbe = path.join(args.tmpDir, "corner-logo-alpha.gray");
-      await runStitchStep(
-        ["-y", "-loglevel", "error", "-i", logoPath, "-vf", "format=rgba,alphaextract,scale=1:1:flags=area", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", alphaProbe],
-        { step: "probe", label: "corner logo alpha", mediaSec: 1, budget: args.budget },
-      );
-      const average = (await readFile(alphaProbe))[0];
-      if (typeof average === "number" && average < 245) mask = "alpha";
-    } catch {
-      mask = "luma";
-    }
+    const video = await probeClip(args.videoPath, args.budget);
     const geometry = cornerLogoGeometry(
       video.width ?? 1080,
       video.height ?? 1920,
       "top-right",
-      logo.width && logo.height ? logo.width / logo.height : 1,
+      args.logo.width / args.logo.height,
     );
     const output = path.join(args.tmpDir, "with-corner-logo.mp4");
     await runStitchStep(
       [
-        "-y", "-loglevel", "error", "-i", args.videoPath, "-loop", "1", "-i", logoPath,
-        "-filter_complex", cornerLogoFilter({ geometry, tone: "light", mask }),
+        "-y", "-loglevel", "error", "-i", args.videoPath, "-loop", "1", "-i", args.logo.path,
+        "-filter_complex", cornerLogoFilter({ geometry, tone: "light", mask: args.logo.mask }),
         "-map", "[v]", "-map", "0:a?",
         "-c:v", "libx264", "-preset", STITCH_X264_PRESET, "-crf", STITCH_VIDEO_CRF, "-pix_fmt", "yuv420p",
         /// 和合成那一遍一样每 2 秒一个关键帧：拖进度条、平台再压一次都靠它
@@ -1773,38 +1753,21 @@ export async function composeAndPersistTimeline(params: {
       });
     }
 
-    /// 落款 Logo 是点缀：格式不支持或下载失败都只是不带它，成片与落款文字不受影响
-    let signoffLogoPath: string | null = null;
-    if (params.signoffLogoUrl) {
-      const logoExt = (path.extname(safePathFromUrl(params.signoffLogoUrl) ?? "") || "").toLowerCase();
-      if ([".png", ".jpg", ".jpeg", ".webp"].includes(logoExt)) {
-        const localLogo = path.join(tmpDir, `signoff-logo${logoExt}`);
-        try {
-          await downloadToFile(params.signoffLogoUrl, localLogo, {
-            index: params.clips.length,
-            budget: params.budget,
-            once: true,
-          });
-          signoffLogoPath = localLogo;
-        } catch (error) {
-          console.warn("[stitch] sign-off logo download failed; composing without it", {
-            finalVideoId: params.finalVideoId,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      } else {
-        console.warn("[stitch] sign-off logo format not supported; composing without it", {
-          finalVideoId: params.finalVideoId,
-          ext: logoExt || "(none)",
-        });
-      }
-    }
+    /// Logo 是点缀：下载失败、图读不了都只是不带它，成片与落款文字不受影响。落款和角标多半是同一张图，只取一次
+    const logoFrom = (url: string | null | undefined, name: string) =>
+      url ? fetchBrandLogo(url, { finalVideoId: params.finalVideoId, workDir: tmpDir, name, budget: params.budget }) : null;
+    const signoffLogo = await logoFrom(params.signoffLogoUrl, "signoff-logo");
+    const cornerLogo =
+      params.cornerLogoUrl && params.cornerLogoUrl === params.signoffLogoUrl
+        ? signoffLogo
+        : await logoFrom(params.cornerLogoUrl, "corner-logo");
 
     const composed = await composeTimeline({
       clips: localClips,
       aspectRatio: params.aspectRatio,
       postProduction: params.postProduction ?? null,
-      signoffLogoPath,
+      signoffLogoPath: signoffLogo?.path ?? null,
+      cornerLogoAspect: cornerLogo && cornerLogo.width / cornerLogo.height,
       captionWindowSec: params.captionWindowSec ?? null,
       voiceoverChunks: params.voiceoverChunks ?? null,
       /// 字幕按谁的时间排，由管线定：识别到的人声（缺省关，CAPTION_SPEECH_ALIGN=on 才识别）→ 脚本里每句台词的时间
@@ -1827,11 +1790,11 @@ export async function composeAndPersistTimeline(params: {
     await params.checkpoint?.();
     /// 右上角 Logo：合成之后再叠一道（合成器里的 Logo 位只管片尾落款）。任何一步失败都只是不带角标
     let finalVideoPath = composed.videoPath;
-    if (params.cornerLogoUrl) {
+    if (cornerLogo) {
       finalVideoPath = await overlayCornerLogo({
         finalVideoId: params.finalVideoId,
         videoPath: composed.videoPath,
-        logoUrl: params.cornerLogoUrl,
+        logo: cornerLogo,
         durationSec: composed.durationSec,
         tmpDir,
         budget: params.budget,

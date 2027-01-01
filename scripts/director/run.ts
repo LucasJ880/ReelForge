@@ -38,6 +38,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { HOOK_ANGLE_IDS, type HookAngleId } from "@/lib/create/hook-angles";
+import { readBrandLogo } from "@/lib/media/brand-logo";
 import { DIRECTOR_STYLES, directorStyle } from "@/lib/video-generation/director-line-policy";
 import { DIRECTOR_OPENING_BRIEFS, directorStyleBrief } from "@/lib/video-generation/director-style-briefs";
 import { normalizeSpokenLanguage, SPOKEN_LANGUAGE_PROFILES, SPOKEN_LANGUAGES } from "@/lib/video-generation/spoken-language";
@@ -739,20 +740,16 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
   rmSync(workRoot, { recursive: true, force: true });
   mkdirSync(workRoot, { recursive: true });
   const useRecognition = !flags["script-timing"];
-  /// 角标 Logo：全程挂在一角（缺省右上）
-  let cornerLogoPath: string | null = null;
-  if (job.post?.logo) {
-    const logo = await loadImage(workspace, job.post.logo);
-    cornerLogoPath = join(workRoot, `corner-logo.${logo.mimeType === "image/png" ? "png" : logo.mimeType === "image/webp" ? "webp" : "jpg"}`);
-    writeFileSync(cornerLogoPath, logo.bytes);
-  }
-  /// 落款 Logo：只认本地图片文件（合成器要的是文件路径）；转成 png 放进工作目录
-  let signoffLogoPath: string | null = null;
-  if (signoff?.logo) {
-    const logo = await loadImage(workspace, signoff.logo);
-    signoffLogoPath = join(workRoot, `signoff-logo.${logo.mimeType === "image/png" ? "png" : logo.mimeType === "image/webp" ? "webp" : "jpg"}`);
-    writeFileSync(signoffLogoPath, logo.bytes);
-  }
+  /// 和线上同一步：先整理成一张小图，读不了就在这里报错
+  const prepareLogo = async (source: string | undefined, name: string) => {
+    if (!source) return null;
+    const original = join(workRoot, `${name}.source`);
+    writeFileSync(original, (await loadImage(workspace, source)).bytes);
+    return readBrandLogo(original, workRoot, name);
+  };
+  /// 角标：全程挂在一角（缺省右上）
+  const cornerLogo = await prepareLogo(job.post?.logo, "corner-logo");
+  const signoffLogo = await prepareLogo(signoff?.logo, "signoff-logo");
 
   for (const part of parts) {
     const suffix = parts.length > 1 ? `-part${part.index}` : "";
@@ -779,36 +776,34 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
           bgm: { trackId: "none", volume: 0 },
         },
         captions: { enabled: Boolean(script), style: "plain", language, position: "bottom", exportSrt: true },
-        ...(signoff ? { signoff: { enabled: true, brandName: signoff.brandName, cta: signoff.cta ?? null, logo: Boolean(signoffLogoPath) } } : {}),
+        ...(signoff ? { signoff: { enabled: true, brandName: signoff.brandName, cta: signoff.cta ?? null, logo: Boolean(signoffLogo) } } : {}),
       },
       /// 字幕时间：识别到人声、又和台词对得上就跟着人声走；不然按脚本里每句台词所在的镜头推
       scriptSpeechWords: scriptSpeechWords(lines, part),
       transcribeSpeech: script && useRecognition ? transcribeSpeechWithOpenAi : null,
       platform: platform ?? null,
-      signoffLogoPath,
+      signoffLogoPath: signoffLogo?.path ?? null,
+      cornerLogoAspect: cornerLogo && cornerLogo.width / cornerLogo.height,
       ...(flags["ai-badge"] ? { aiBadge: true } : platform ? {} : { aiBadge: false }),
       workDir,
       outputName: "composed.mp4",
     });
     const output = join(workspace.dir, `${job.id}-take${attempt.attempt}${suffix}-post.mp4`);
-    let cornerLogo = false;
-    if (cornerLogoPath) {
-      /// 角标 Logo：合成之后再叠一道（合成器里的 Logo 位只管片尾落款）。白底变透明，只留线稿
+    if (cornerLogo) {
+      /// 合成之后再叠一道（合成器里的 Logo 位只管片尾落款）
       const size = probeVideo(composed.videoPath);
-      const mark = probeVideo(cornerLogoPath);
       const geometry = cornerLogoGeometry(
         size.width ?? 1080,
         size.height ?? 1920,
         job.post?.logoPosition ?? "top-right",
-        mark.width && mark.height ? mark.width / mark.height : 1,
+        cornerLogo.width / cornerLogo.height,
       );
       execFileSync(ffmpegBin(), [
-        "-v", "error", "-y", "-i", composed.videoPath, "-loop", "1", "-i", cornerLogoPath,
-        "-filter_complex", cornerLogoFilter({ geometry, tone: job.post?.logoTone ?? "light" }),
+        "-v", "error", "-y", "-i", composed.videoPath, "-loop", "1", "-i", cornerLogo.path,
+        "-filter_complex", cornerLogoFilter({ geometry, tone: job.post?.logoTone ?? "light", mask: cornerLogo.mask }),
         "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
         "-g", "48", "-c:a", "copy", "-movflags", "+faststart", output,
       ]);
-      cornerLogo = true;
     } else {
       copyFileSync(composed.videoPath, output);
     }
@@ -821,7 +816,7 @@ async function commandPost(workspace: Workspace, flags: Flags): Promise<void> {
     ].filter(Boolean);
     console.log(`[director] ${parts.length > 1 ? `第 ${part.index} 条（${part.fromSec}–${part.toSec} 秒）` : "成片"} → ${relative(REPO, output)}（${composed.durationSec} 秒；${applied.join("、") || "只重新封装，没有叠加任何东西"}）`);
     if (signoff && !composed.applied.signoff) console.log("[director] 注意：落款没压上（这一条太短）");
-    if (signoffLogoPath && composed.applied.signoff && !composed.applied.signoffLogo) console.log("[director] 注意：Logo 没叠上去");
+    if (signoffLogo && composed.applied.signoff && !composed.applied.signoffLogo) console.log("[director] 注意：Logo 没叠上去");
   }
   rmSync(workRoot, { recursive: true, force: true });
   console.log("[director] 下一步：review --file <后期后的文件>，看字幕压没压住画面、落款的字对不对");

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { buildLogoPrompt } from "../src/lib/ai/logo-prompt";
 import {
   __test__ as imageTest,
-  buildLogoPrompt,
   generateImages,
   isImageGenAvailable,
 } from "../src/lib/providers/openai-image";

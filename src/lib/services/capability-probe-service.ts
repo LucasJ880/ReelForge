@@ -20,7 +20,6 @@ import {
   SHUYU_VIDEO_MODEL,
 } from "@/lib/providers/shuyu";
 import { parseShuyuCatalog } from "@/lib/providers/shuyu-catalog";
-import { detectShuyuSeedance25 } from "@/lib/providers/shuyu-seedance25-probe";
 import { openAiProbePlan, openAiTokenLimitParam } from "@/lib/ai/providers/openai-provider";
 import { classifyHttpStatus, classifyNetworkError, safeNote } from "@/lib/capabilities/classify";
 import {
@@ -64,10 +63,6 @@ export type ShuyuCatalogSummary = {
   imagePlanCount: number;
   cheapestImagePoints: number | null;
   cheapestVideo15sPoints: number | null;
-  /// X-SCAF-4：价目表里是否出现 Seedance 2.5 档（E7′ 触发器）。这里拿到的是严格解析后的套餐，
-  /// 只能认出 display_name / model 含「2.5」且 durations ≤15 的条目；带 30s 的新档会让严格解析整体
-  /// 失败（落在 fetchError），完整信号由 route-truth-table 读原始 /prices 给出。
-  seedance25?: { detected: boolean; candidatePlanIds: string[] };
 };
 
 export type ProbeResult = {
@@ -198,7 +193,7 @@ const EXPECTED: Array<{
 ];
 
 /**
- * 探测判据必须与 isAuditedShuyuDraftVideoPlan **一一对应**(审计 + 默认档)：
+ * 探测判据必须与审计（auditShuyuVideoPlan）+ 默认档 **一一对应**：
  * 判据比审计松会出现「审计不过但报不出漂移」，比审计紧会报假漂移。
  * 有测试拿完整契约套餐同时过两者来守住这一点。
  */
@@ -230,7 +225,7 @@ export function diagnoseDrift(plans: ShuyuPlan[]): {
     };
   }
 
-  /// 默认线路(2.5 · 1080P)的档也算找到默认档:它在 draft 之外,但正是默认解析会取的档。
+  /// 默认线路的档也算找到默认档:线路切到 1080P 时它在 draft 之外,但正是默认解析会取的档。
   const lane = shuyuDefaultVideoLane();
   const isDefaultCandidate = (plan: ShuyuPlan) => {
     const audited = auditShuyuVideoPlan(plan);
@@ -285,27 +280,20 @@ export function summarizeShuyuCatalog(plans: ShuyuPlan[]): ShuyuCatalogSummary {
   const lanePlans = audited.filter((plan) => isShuyuVideoPlanInLane(plan, lane));
   const videoPoints = (lanePlans.length > 0 ? lanePlans : audited.filter((plan) => plan.tier === "draft"))
     .map((plan) => shuyuVideoPlanPointsForDuration(plan, 15));
-  const seedance25 = detectShuyuSeedance25(plans);
   return {
     imagePlanCount: imagePoints.length,
     cheapestImagePoints: imagePoints.length ? Math.min(...imagePoints) : null,
     cheapestVideo15sPoints: videoPoints.length ? Math.min(...videoPoints) : null,
-    seedance25: {
-      detected: seedance25.detected,
-      candidatePlanIds: seedance25.candidates.map((candidate) => candidate.planId ?? "?"),
-    },
   };
 }
 
-export async function probeShuyuCapabilities(
-  deps: { getPrices?: () => Promise<{ data: ShuyuPlan[] }> } = {},
-): Promise<ProbeResult> {
+export async function probeShuyuCapabilities(): Promise<ProbeResult> {
   const probedAt = new Date();
   let plans: ShuyuPlan[] = [];
   let fetchError: string | null = null;
   let fetchErrorInfo: ProbeResult["fetchError"] = null;
   try {
-    plans = (await (deps.getPrices ?? (() => getShuyuPrices()))()).data;
+    plans = (await getShuyuPrices()).data;
   } catch (err) {
     fetchError = (err as Error).message;
     fetchErrorInfo = {
@@ -367,8 +355,7 @@ export async function probeShuyuCapabilities(
   }
 
   if (!result.ok) {
-    /// 告警走 stderr（Vercel 日志告警规则抓它）。降级本身由
-    /// route discovery 的 contractMatches=false 完成，这里不重复做。
+    /// 告警走 stderr（Vercel 日志告警规则抓它）。
     console.error(
       `[capability-probe] Shuyu 能力漂移：${JSON.stringify(result.drifts)}`,
     );
@@ -379,13 +366,12 @@ export async function probeShuyuCapabilities(
 /* ════════════════════════════════════════════════════════════════════
  * C4 · 全能力探测：每小时一轮，把每个能力的结论写进 CapabilityStatus。
  *
- * 只做免费或近乎免费的探测（与 scripts/e2e-1025/route-truth-table.ts 同一批端点）：
+ * 只做免费或近乎免费的探测：
  *  - text / vision：1 token 的 chat completion（额度用完 429 insufficient_quota → 暂停）
  *  - image / video：复用上面的 Shuyu /prices 探测 + 余额
  *  - graphics（Logo）没有便宜的探测：由账户状态推断 + 生产回写
  *  - email：只看配置
  * 任何一项探测失败都只影响它自己那一行，不会抛给调用方。
- * 配音、图库、链接抓取、抠图四条线路的探测随线路一起删了（2026-11-16）。
  * ════════════════════════════════════════════════════════════════════ */
 
 type EnvLike = NodeJS.ProcessEnv | Record<string, string | undefined>;
@@ -401,12 +387,9 @@ export type CapabilityProbeDeps = {
   store?: CapabilityStore;
   /** cron 已经跑过 probeShuyuCapabilities 就把结果传进来，免得 /prices 打两次。 */
   shuyu?: ProbeResult | null;
-  /** 没传 shuyu 时跑这个（默认真正去探 /prices，并照旧落探测历史）。 */
-  probeShuyu?: () => Promise<ProbeResult>;
   getShuyuBalance?: () => Promise<{ available_points: number }>;
   /** 覆盖探测用的模型（测试用）；默认与生产调用同一套解析。 */
   models?: { text?: string[]; vision?: string };
-  timeoutMs?: number;
 };
 
 export type CapabilityProbeReportItem = {
@@ -427,7 +410,6 @@ export type CapabilityProbeReport = {
 type ProbeContext = {
   env: EnvLike;
   fetchImpl: typeof fetch;
-  timeoutMs: number;
 };
 
 type HttpOutcome =
@@ -436,7 +418,7 @@ type HttpOutcome =
 
 async function httpProbe(ctx: ProbeContext, url: string, init: RequestInit): Promise<HttpOutcome> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ctx.timeoutMs);
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
     const response = await ctx.fetchImpl(url, { ...init, signal: controller.signal, cache: "no-store" });
     const body = (await response.text().catch(() => "")).slice(0, 4_000);
@@ -631,7 +613,7 @@ async function probeShuyuLines(
 ): Promise<{ image: CapabilityObservation; video: CapabilityObservation }> {
   if (!shuyuApiKey(ctx.env)) return { image: notConfigured(), video: notConfigured() };
   try {
-    const result = deps.shuyu ?? (await (deps.probeShuyu ?? (() => probeShuyuCapabilities()))());
+    const result = deps.shuyu ?? (await probeShuyuCapabilities());
     let balance: ShuyuBalanceOutcome = null;
     if (!result.fetchError) {
       try {
@@ -666,7 +648,6 @@ export async function runCapabilityProbeCycle(deps: CapabilityProbeDeps = {}): P
   const ctx: ProbeContext = {
     env: deps.env ?? process.env,
     fetchImpl: deps.fetchImpl ?? fetch,
-    timeoutMs: deps.timeoutMs ?? PROBE_TIMEOUT_MS,
   };
   const store = deps.store ?? defaultCapabilityStore();
   const previous = new Map<CapabilityKey, CapabilityRecord>(

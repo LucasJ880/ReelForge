@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  assertVideoGenerationRuntimeReady,
   parseAppEnv,
   validateDeploymentEnv,
-  VideoGenerationRuntimeUnavailableError,
   videoGenerationRuntimeReadiness,
 } from "../src/lib/config/env";
 
@@ -205,15 +203,6 @@ test("video runtime readiness: 非法 enum 折叠为 typed unavailable", () => {
     ok: false,
     reason: "environment_invalid",
   });
-  assert.throws(
-    () => assertVideoGenerationRuntimeReady(env),
-    (error: unknown) => {
-      assert.ok(error instanceof VideoGenerationRuntimeUnavailableError);
-      assert.equal(error.reason, "environment_invalid");
-      assert.equal(error.httpStatus, 503);
-      return true;
-    },
-  );
 });
 
 test("validateDeploymentEnv: Vercel production 即使 dry-run 也不能伪装成 rehearsal", () => {

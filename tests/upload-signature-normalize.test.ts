@@ -21,14 +21,13 @@ test("1025：上传路由按签名类型存储、命名与入库（不是按扩�
   const handler = createUploadBlobPostHandler({
     requireAuth: async () => ({ ok: true, session: { user: { id: "user-1" } } as never }),
     getStorageProvider: () => ({
-      id: "vercel_blob", displayName: "test", isConfigured: () => true,
+      id: "vercel_blob", isConfigured: () => true,
       uploadFile: async (_bucket, _file, options) => {
         seen.key = options?.key;
         seen.contentType = options?.contentType;
-        return { key: options?.key ?? "k", url: "https://assets.example.test/x", absolute: true };
+        return { key: options?.key ?? "k", url: "https://assets.example.test/x" };
       },
       uploadBuffer: async () => { throw new Error("unused"); },
-      getSignedUploadUrl: async () => null, getSignedDownloadUrl: async () => "", getPublicUrl: () => "",
       deleteObject: async () => undefined,
     }),
     validateFileMagicBytes: async () => ({ ok: true, detected: "image/jpeg" }),

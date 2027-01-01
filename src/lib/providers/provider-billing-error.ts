@@ -3,7 +3,7 @@
  * 这类错误原样重试必然再失败——给客户的应是「暂不可用、我们在处理」，不是「请稍后重试」。
  * 1025 真机验收：OpenAI 账户 429「no credits remaining」在实拍线路（2026-11-16 已删）被包成 500 + retryable。
  *
- * C2 · 也认 Shuyu 的同类错误（图文配图改走 Shuyu 之后，它的账户故障同样不能引导客户反复重试）：
+ * C2 · 也认 Shuyu 的同类错误（它的账户故障同样不能引导客户反复重试）：
  * - `ShuyuApiError`（GET /prices、/tasks）：code `authentication_rejected`（401/403）、
  *   `insufficient_balance`（402）、`not_configured`（没配 key，请求根本没发出去），带 `httpStatus`；
  * - `ProviderSubmissionError`（POST 提交被拒）：`httpStatus` 401/402/403，`code` 是 Shuyu 的错误 type；

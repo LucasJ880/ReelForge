@@ -10,7 +10,7 @@ import { recordAIUsage } from "./ai-usage-log-service";
  * 设计要点：
  * - 单次调用生成 N 个候选（默认 3），全部存到 LogoGeneration.generatedUrls。
  * - 用户选定后写回 DeliveryOrder.clientBrief.brandAssets.logoUrl，并标 selectedUrl。
- * - 不阻塞视频生成：logo 是可选的；导演 prompt 看到时会拼到 end card / 角落。
+ * - 不阻塞视频生成：logo 是可选的。
  * - mock：缺 OPENAI_API_KEY 或 IMAGE_ENGINE_MOCK=true → 返回占位 URL，不计费。
  */
 
@@ -33,8 +33,6 @@ export interface GenerateLogoArgs {
   language?: string | null;
   /// 候选数；默认 3，最多 4（更多会推高成本而对决策无大帮助）
   count?: number;
-  /// 强制 mock，便于测试
-  forceMock?: boolean;
 }
 
 export interface GenerateLogoResult {
@@ -64,7 +62,7 @@ export async function generateLogoCandidates(
   });
 
   const useMock =
-    args.forceMock || !getAiProvider().isConfigured() || process.env.IMAGE_ENGINE_MOCK === "true";
+    !getAiProvider().isConfigured() || process.env.IMAGE_ENGINE_MOCK === "true";
 
   const start = Date.now();
   let urls: string[] = [];
@@ -160,16 +158,6 @@ export async function selectLogo(args: {
   ]);
 
   return { ok: true as const, logoUrl: args.url };
-}
-
-/**
- * 列出某项目历史 logo 生成（最近的优先）。
- */
-export async function listLogoGenerationsForOrder(deliveryOrderId: string) {
-  return db.logoGeneration.findMany({
-    where: { deliveryOrderId },
-    orderBy: { createdAt: "desc" },
-  });
 }
 
 /**

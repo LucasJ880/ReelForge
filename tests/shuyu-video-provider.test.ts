@@ -349,6 +349,7 @@ test("Shuyu submit timeout, 5xx, 409, and malformed success fail closed", async 
         duration: 5,
         aspectRatio: "9:16",
         inputImages: [],
+        planId: "video-plan-02",
       });
     } catch (error) {
       thrown = error;

@@ -39,23 +39,11 @@ export interface AppEnv {
 export type VideoGenerationRuntimeUnavailableReason =
   | "environment_invalid"
   | "production_mock_forbidden"
-  | "shuyu_key_missing"
-  | "shuyu_insufficient_balance"
-  | "shuyu_unavailable";
+  | "shuyu_key_missing";
 
 export type VideoGenerationRuntimeReadiness =
   | { ok: true }
   | { ok: false; reason: VideoGenerationRuntimeUnavailableReason };
-
-export class VideoGenerationRuntimeUnavailableError extends Error {
-  readonly code = "VIDEO_RUNTIME_UNAVAILABLE" as const;
-  readonly httpStatus = 503 as const;
-
-  constructor(readonly reason: VideoGenerationRuntimeUnavailableReason) {
-    super(`video generation runtime unavailable: ${reason}`);
-    this.name = "VideoGenerationRuntimeUnavailableError";
-  }
-}
 
 const AI_PROVIDER_VALUES: AiProviderId[] = ["openai"];
 const STORAGE_PROVIDER_VALUES: StorageProviderId[] = ["vercel_blob"];
@@ -162,15 +150,6 @@ export function videoGenerationRuntimeReadiness(
   }
 
   return { ok: true };
-}
-
-export function assertVideoGenerationRuntimeReady(
-  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
-): void {
-  const readiness = videoGenerationRuntimeReadiness(env);
-  if (!readiness.ok) {
-    throw new VideoGenerationRuntimeUnavailableError(readiness.reason);
-  }
 }
 
 let cached: AppEnv | null = null;

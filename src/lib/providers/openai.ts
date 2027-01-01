@@ -17,12 +17,13 @@ import {
  * gpt-4.x / gpt-4o 系和 gpt-5.5（不带 -pro）这把密钥都用不了，回退链里不再放它们。
  *
  * 现在各档用的模型（缺省值，没有任何档改过）：
- *   creative（创意简报）                         → gpt-5.6-sol，备用 gpt-5.6-terra
- *   fast（镜头卡、原话英译、口播稿起草、发布文案）   → gpt-5.6-terra，备用 gpt-5.6-sol
+ *   director（导演写手，经 analyzeImages）         → gpt-5.6-sol，备用 gpt-6-astra
  *   vision（看商品图；analyzeImages 按这条链回退）  → gpt-5.6-sol，备用 gpt-5.6-terra
- *   director / script / videoPrompt               → gpt-5.6-sol，备用 gpt-6-astra
+ *   fast（发布文案）                              → gpt-5.6-terra，备用 gpt-5.6-sol
+ *   script / videoPrompt                          → gpt-5.6-sol，备用 gpt-6-astra
+ *   creative                                      → gpt-5.6-sol，备用 gpt-5.6-terra
  *   qa / research                                 → gpt-5.6-terra，备用 gpt-5.6-sol
- * 后五档在瘦身第 4 批时没有调用方（出方案的一致性设定、段提示词已不调模型），留着是因为类型与环境变量名还在。
+ * 后五档没有调用方，留着是因为类型与环境变量名还在。
  *
  * 临时换模型：在环境变量里覆写对应档，例如
  *   OPENAI_CREATIVE_MODEL=gpt-6-astra
@@ -33,7 +34,7 @@ import {
 
 /**
  * 注：导出仅为方便 unit test 用 `node:test` mock `chat.completions.create`
- * （没有现成 SDK 注入 seam）。**业务代码不要直接访问** —— 用 chatJson / chatJsonByTier / analyzeImages。
+ * （没有现成 SDK 注入 seam）。**业务代码不要直接访问** —— 用 chatJsonByTier / analyzeImages。
  */
 export const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || "missing-openai-api-key",
@@ -81,7 +82,7 @@ const DEFAULTS: Record<OpenAITier, string> = {
  *
  * 1. director / script / videoPrompt 不退到轻量档（terra / nano）——这三档是给客户最终看到的脚本与提示词用的。
  *    原来的备用 gpt-5.5、gpt-4.1 这把密钥都用不了；去掉后这三档就没有备用了，所以补上能用的里最强的 gpt-6-astra。
- *    它没有在这三档上真跑过（这三档目前也没有调用方），只在 sol 被下架时才会用到。
+ *    它没有在这三档上真跑过，只在 sol 被下架时才会用到。
  * 2. 其余各档在 sol 与 terra 之间互为备用；链尾原来的 4 系（gpt-4.1 / gpt-4.1-mini / gpt-4o-mini）已删。
  * 3. vision 的备用是 gpt-5.6-terra（也支持图像输入），analyzeImages 真的会走这条链。
  */
@@ -149,16 +150,10 @@ export function resolveFallbackChain(tier: OpenAITier): string[] {
   return usable.length ? [...usable, ...deprioritized] : chain;
 }
 
-export type TokenUsage = {
-  promptTokens: number;
-  completionTokens: number;
-  totalTokens: number;
-};
-
 export interface ChatJsonOptions {
   system: string;
   user: string;
-  model?: string;
+  model: string;
   temperature?: number;
   /** 正文 token 上限；推理模型另加思考余量（见 completionTokenBudget）。 */
   maxTokens?: number;
@@ -167,17 +162,11 @@ export interface ChatJsonOptions {
 export interface ChatJsonResult<T> {
   data: T;
   modelUsed: string;
-  tokenUsage: TokenUsage | null;
-  raw: string;
-  /// 是否是 fallback 命中
-  fallbackUsed?: boolean;
-  /// 该次调用的业务阶段（仅当通过 chatJsonByTier 调用时填充）
-  tier?: OpenAITier;
 }
 
 export interface ChatJsonByTierOptions extends Omit<ChatJsonOptions, "model"> {
   tier: OpenAITier;
-  /// 阶段名（用于日志，如 "client_script" / "angle_generation"）
+  /// 阶段名（用于日志，如 "douyin_publish_copy"）
   stage?: string;
 }
 
@@ -185,9 +174,8 @@ export interface ChatJsonByTierOptions extends Omit<ChatJsonOptions, "model"> {
  * GPT-5.x / o-series reasoning 模型只接受 `max_completion_tokens`；
  * GPT-4.x / GPT-4o 系列接受 `max_tokens`（同字段 deprecated 但仍受理）。
  *
- * 历史 bug：之前 chatJson 硬编码 `max_tokens` → 调 gpt-5.5 时 OpenAI 直接 400
- * 返回 `Unsupported parameter: 'max_tokens'`，导致 director / script tier 100% 失败
- * 然后 wizard-script-service 静默回退到 mock。
+ * 历史 bug：之前硬编码 `max_tokens` → 调 gpt-5.5 时 OpenAI 直接 400
+ * 返回 `Unsupported parameter: 'max_tokens'`，导致 director / script tier 100% 失败。
  *
  * 在导出，方便 tests 直接断言。
  */
@@ -207,10 +195,10 @@ function isReasoningModel(model: string): boolean {
 }
 
 /**
- * 推理模型的 max_completion_tokens 同时包含思考与正文，而调用方的 maxTokens 是按「正文多长」定的
- * （例如镜头卡 2500）。思考把额度吃光时正文为空、finish_reason=length。
+ * 推理模型的 max_completion_tokens 同时包含思考与正文，而调用方的 maxTokens 是按「正文多长」定的。
+ * 思考把额度吃光时正文为空、finish_reason=length。
  * 10-29 真机：当时还调模型的一致性设定（上限 1200）在 gpt-5.6-sol 上 reasoning_tokens=1200/1200、正文 0 字；
- * 同一请求放开上限重跑，思考 133–1375 token 不等，正文只要约 420。镜头卡在 terra 上思考 107–1025。
+ * 同一请求放开上限重跑，思考 133–1375 token 不等，正文只要约 420。
  * 所以推理模型在正文上限之外另留一份思考余量。按实际生成计费，上限放宽本身不多花钱。
  */
 export const REASONING_HEADROOM_TOKENS = 4000;
@@ -271,31 +259,17 @@ export function isLLMForcedMock(): boolean {
 /**
  * 通用 JSON 模式 LLM 调用：系统提示 + 用户提示 → 强制返回 JSON。
  * 如果 OPENAI_API_KEY 未配置则抛错（调用方应自行 mock）。
+ * 单次调用，不回写能力状态：chatJsonByTier 走完整条回退链后只回写一次结论。
  *
  * 防御性守门：当 isLLMForcedMock() 为 true 时**主动 throw**，
  * 让任何漏掉自家 mock 短路的 service 在调用站点立刻爆栈 —— 而不是悄悄发出真实请求。
  */
-export async function chatJson<T = unknown>(
-  options: ChatJsonOptions,
-): Promise<ChatJsonResult<T>> {
-  try {
-    const result = await chatJsonOnce<T>(options);
-    /// C4 · 能力状态实时回写：成功即「AI 写作正常」，账户层错误即「暂停」（同状态 10 分钟只写一次，永不抛出）。
-    await markCapability("text", "success", { detail: { provider: "openai", model: result.modelUsed } });
-    return result;
-  } catch (err) {
-    await markCapability("text", { error: err }, { detail: { provider: "openai", model: options.model } });
-    throw err;
-  }
-}
-
-/** 单次调用，不回写能力状态：chatJsonByTier 走完整条回退链后只回写一次结论。 */
 async function chatJsonOnce<T = unknown>(
   options: ChatJsonOptions,
 ): Promise<ChatJsonResult<T>> {
   if (isLLMForcedMock()) {
     throw new Error(
-      "LLM_FORCE_MOCK is true; refusing to send real OpenAI request — caller must short-circuit to mock before invoking chatJson.",
+      "LLM_FORCE_MOCK is true; refusing to send real OpenAI request — caller must short-circuit to mock.",
     );
   }
   if (!process.env.OPENAI_API_KEY) {
@@ -303,9 +277,9 @@ async function chatJsonOnce<T = unknown>(
   }
   refreshOpenAiKeyFromEnv();
 
-  const model = options.model || resolveModelForTier("fast");
+  const { model } = options;
   const temperatureParam = buildTemperatureParam(model, options.temperature ?? 0.7);
-  const { data, raw, tokenUsage } = await createJsonCompletion(
+  const data = await createJsonCompletion(
     {
       model,
       messages: [
@@ -318,7 +292,7 @@ async function chatJsonOnce<T = unknown>(
     "OpenAI ",
   );
 
-  return { data: data as T, modelUsed: model, tokenUsage, raw };
+  return { data: data as T, modelUsed: model };
 }
 
 type JsonCompletionRequest = Omit<
@@ -351,19 +325,6 @@ function describeIncompleteCompletion(
   return `model=${model}，finish_reason=${finish}，completion ${completion ?? "?"} token`;
 }
 
-function sumTokenUsage(usages: Array<CompletionUsage | null | undefined>): TokenUsage | null {
-  const present = usages.filter((usage): usage is NonNullable<CompletionUsage> => Boolean(usage));
-  if (present.length === 0) return null;
-  return present.reduce<TokenUsage>(
-    (total, usage) => ({
-      promptTokens: total.promptTokens + usage.prompt_tokens,
-      completionTokens: total.completionTokens + usage.completion_tokens,
-      totalTokens: total.totalTokens + usage.total_tokens,
-    }),
-    { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-  );
-}
-
 function parseJsonContent(content: string): { ok: true; value: unknown } | { ok: false; error: string } {
   try {
     return { ok: true, value: JSON.parse(content) };
@@ -373,16 +334,16 @@ function parseJsonContent(content: string): { ok: true; value: unknown } | { ok:
 }
 
 /**
- * 发一次 JSON 模式请求并解析正文（chatJson 与 analyzeImages 共用）。
+ * 发一次 JSON 模式请求并解析正文（chatJsonByTier 与 analyzeImages 共用）。
  * 输出被截断（finish_reason=length：正文为空或 JSON 不完整）时上限翻倍再问一次——思考长度每次不同，
- * 重来一次基本都能答完；仍不行就把原因写进错误，不再只是一句「空响应」。tokenUsage 是两次之和。
+ * 重来一次基本都能答完；仍不行就把原因写进错误，不再只是一句「空响应」。
  */
 async function createJsonCompletion(
   request: JsonCompletionRequest,
   answerTokens: number,
   label: string,
   signal?: AbortSignal,
-): Promise<{ data: unknown; raw: string; tokenUsage: TokenUsage | null }> {
+): Promise<unknown> {
   const send = (budget: number) =>
     openai.chat.completions.create(
       {
@@ -395,7 +356,6 @@ async function createJsonCompletion(
 
   let budget = completionTokenBudget(request.model, answerTokens);
   let response = await send(budget);
-  const usages: CompletionUsage[] = [response.usage];
   let content = response.choices[0]?.message?.content ?? "";
   let parsed = content ? parseJsonContent(content) : null;
 
@@ -405,12 +365,11 @@ async function createJsonCompletion(
     );
     budget *= 2;
     response = await send(budget);
-    usages.push(response.usage);
     content = response.choices[0]?.message?.content ?? "";
     parsed = content ? parseJsonContent(content) : null;
   }
 
-  if (parsed?.ok) return { data: parsed.value, raw: content, tokenUsage: sumTokenUsage(usages) };
+  if (parsed?.ok) return parsed.value;
 
   const choice = response.choices[0];
   if (!parsed) {
@@ -428,8 +387,6 @@ async function createJsonCompletion(
  * - 自动选模型；
  * - 首选模型不可用（404/model_not_found / "model `xxx` does not exist"）时回退；
  * - 命中回退会打印 console.warn，便于在 Vercel Logs 立刻发现「premium model 不可用」。
- *
- * 返回 ChatJsonResult，附带 tier / fallbackUsed 字段。
  */
 export async function chatJsonByTier<T = unknown>(
   options: ChatJsonByTierOptions,
@@ -456,7 +413,7 @@ export async function chatJsonByTier<T = unknown>(
           (fallbackUsed ? ` fallback=true (preferred=${chain[0]})` : ""),
       );
       await markCapability("text", "success", { detail: { provider: "openai", model: candidate } });
-      return { ...result, fallbackUsed, tier: options.tier };
+      return result;
     } catch (err) {
       lastErr = err;
       if (!isModelMissingError(err)) {
@@ -495,9 +452,9 @@ function isModelMissingError(err: unknown): boolean {
   );
 }
 
-/** analyzeImages 的调用参数：精度与输出上限。默认值 = 帧质检历史行为（low / 1200）。 */
+/** analyzeImages 的调用参数：精度与输出上限。默认值 low / 1200。 */
 export interface VisionAnalyzeOptions {
-  /** OpenAI `image_url.detail`。low 省 token 够看字幕；商品 / 人物一致性检查用 high。 */
+  /** OpenAI `image_url.detail`。low 省 token；要看清商品细节用 high。 */
   detail?: "low" | "high" | "auto";
   /** 正文 token 上限（5.x 系落到 max_completion_tokens，并另加思考余量，见 completionTokenBudget）。 */
   maxTokens?: number;
@@ -528,7 +485,7 @@ export function resolveVisionModelChain(
 }
 
 /**
- * 视觉分析：参考图理解 / 故事板抽卡评审都走这里。
+ * 视觉分析：看商品图都走这里。
  *
  * P01-A（2026-10-26）：
  * - detail / maxTokens 由调用方决定，不再写死在请求里（默认值保持 low / 1200，行为不变）。
@@ -568,9 +525,9 @@ export async function analyzeImages(
           `[openai] stage=vision tier=${tier} model=${candidate} fallback=true (preferred=${chain[0]})`,
         );
       }
-      /// C4 · 「AI 看图」实时回写（参考图理解、故事板评审都走这里）。
+      /// C4 · 「AI 看图」实时回写。
       await markCapability("vision", "success", { detail: { provider: "openai", model: candidate } });
-      return { ...result, fallbackUsed };
+      return result;
     } catch (err) {
       lastErr = err;
       if (!isModelMissingError(err)) {
@@ -614,7 +571,7 @@ async function analyzeImagesOnce(
     image_url: { url, detail },
   }));
 
-  const { data, raw, tokenUsage } = await createJsonCompletion(
+  const data = await createJsonCompletion(
     {
       model: visionModel,
       messages: [
@@ -636,9 +593,6 @@ async function analyzeImagesOnce(
   return {
     data: data as Record<string, unknown>,
     modelUsed: visionModel,
-    tokenUsage,
-    raw,
-    tier: "vision",
   };
 }
 
@@ -651,7 +605,4 @@ export const __test__ = {
   resolveModelForTier,
   resolveFallbackChain,
   isModelMissingError,
-  buildTokenLimitParam,
-  buildTemperatureParam,
-  isLLMForcedMock,
 };

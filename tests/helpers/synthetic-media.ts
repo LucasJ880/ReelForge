@@ -98,7 +98,7 @@ export function installMemoryStorage(t: TestContext, dir: string) {
     const out = path.join(dir, `upload-${uploads.length}-${path.basename(options.key)}`);
     writeFileSync(out, buffer);
     uploads.push({ key: options.key, file: out, contentType: options.contentType, bytes: buffer.length });
-    return { url: pathToFileURL(out).href, key: options.key, absolute: false };
+    return { url: pathToFileURL(out).href, key: options.key };
   };
   t.after(() => {
     storage.isConfigured = original.isConfigured;

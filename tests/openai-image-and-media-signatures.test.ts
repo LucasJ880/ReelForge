@@ -15,7 +15,6 @@ test("legacy direct image provider remains mockable for historical non-public ca
   });
   assert.equal(result.fromMock, true);
   assert.equal(result.modelUsed, "mock");
-  assert.equal(result.usage, null);
   assert.match(result.urls[0], /^\/template-previews\//);
 });
 

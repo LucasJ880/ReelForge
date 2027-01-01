@@ -21,8 +21,6 @@ test("Phase1 活动 LLM 调用只通过 AI provider 抽象", async () => {
   const files = await sourceFiles(path.join(root, "src"));
   const allowed = new Set([
     path.join(root, "src/lib/ai/providers/openai-provider.ts"),
-    // Feature is sealed at both service and route layers; replacement is backlog-only.
-    path.join(root, "src/lib/video-generation/digital-human/store-ad-director.ts"),
   ]);
   const offenders: string[] = [];
   for (const file of files) {

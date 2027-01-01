@@ -78,10 +78,8 @@ export const OPENING_FRAME_MODEL = "GPT Image 2";
  * 所以后继不写死在代码里，由 `OPENING_FRAME_IMAGE_MODELS` 点名（逗号分隔，照价目表的写法，例
  * `GPT Image 2, GPT Image 2.5 Sunburst`）；没配就只认现在这一个，没看过效果的型号不会自己混进来。
  */
-export function openingFrameModels(
-  configured: string | undefined = process.env.OPENING_FRAME_IMAGE_MODELS,
-): string[] {
-  const names = (configured ?? "").split(",").map((name) => name.trim()).filter(Boolean);
+export function openingFrameModels(): string[] {
+  const names = (process.env.OPENING_FRAME_IMAGE_MODELS ?? "").split(",").map((name) => name.trim()).filter(Boolean);
   return names.length > 0 ? names : [OPENING_FRAME_MODEL];
 }
 
@@ -100,14 +98,12 @@ function acceptedImageModel(plan: UnknownRecord, accepted: readonly string[]): s
  * Maps the live Shuyu price response to only the plans of the image models we
  * accept for opening frames. Every other image model stays out of this catalog.
  */
-export function parseShuyuCatalog(
-  input: unknown,
-  accepted: readonly string[] = openingFrameModels(),
-): ShuyuCatalog {
+export function parseShuyuCatalog(input: unknown): ShuyuCatalog {
   if (!isRecord(input) || !Array.isArray(input.data)) {
     throw new Error("Shuyu catalog response must contain a plan list");
   }
 
+  const accepted = openingFrameModels();
   const imagePlans = input.data.flatMap((value): AuditedShuyuImagePlan[] => {
     if (!isRecord(value) || value.kind !== "image" || value.status !== "available") {
       return [];
@@ -173,13 +169,12 @@ const RESOLUTION_RANK: Record<ShuyuResolution, number> = { "1K": 1, "2K": 2, "4K
  *
  * 合作方会轮换套餐档位：0728 真机实测目录里 1K 整档消失（只剩 2K/4K），
  * 而调用方仍按 "1K" 请求。此前这里做的是分辨率**完全相等**匹配，匹配不到直接抛错，
- * 于是每一帧在 preflight 阶段就失败、故事板全灭、批次卡死在 QUEUED。
+ * 于是每一帧在 preflight 阶段就失败、故事板全灭。
  *
  * 现在按「不低于请求档位、同档取积分最低」选取；低档下线时允许向上升级，
  * 但高档下线时必须报错，不能静默降低客户请求的画质。
  *
- * C2：传 aspectRatio 时只在价目表声明支持该画幅的档位里选（图文帖要 2:3 竖版）；
- * 不传则不按画幅筛选（故事板 / 产品图的既有行为不变）。
+ * C2：传 aspectRatio 时只在价目表声明支持该画幅的档位里选；不传则不按画幅筛选。
  */
 export function selectAuditedImagePlan(
   catalog: ShuyuCatalog,

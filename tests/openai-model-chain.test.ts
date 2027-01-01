@@ -212,7 +212,7 @@ test("vision 链：首选 sol，备用 terra；不再把 403 的 gpt-4o 当备�
   });
 });
 
-test("analyzeImages：首选模型 404 / model_not_found 时回退到 terra，结果标 fallbackUsed", async () => {
+test("analyzeImages：首选模型 404 / model_not_found 时回退到 terra", async () => {
   await withEnvAsync(VISION_ENV, async () => {
     const calls = stubCreate((params) => {
       if (params.model === "gpt-5.6-sol") throw modelMissing(params.model);
@@ -222,8 +222,6 @@ test("analyzeImages：首选模型 404 / model_not_found 时回退到 terra，�
       const result = await analyzeImages(["data:image/jpeg;base64,AAAA"], "sys", "user");
       assert.deepEqual(calls.map((c) => c.model), ["gpt-5.6-sol", "gpt-5.6-terra"]);
       assert.equal(result.modelUsed, "gpt-5.6-terra");
-      assert.equal(result.fallbackUsed, true);
-      assert.equal(result.tier, "vision");
       assert.deepEqual(result.data, { frames: [] });
     } finally {
       mock.restoreAll();
@@ -257,7 +255,7 @@ test("analyzeImages：默认 detail=low、max 1200（历史行为不变）；传
         .filter((part) => part.type === "image_url");
       assert.equal(firstImages.length, 2);
       assert.ok(firstImages.every((part) => part.image_url?.detail === "low"));
-      /// 5.x 系只收 max_completion_tokens（与 chatJson 同一条规则）；正文上限 1200 之外另留思考余量
+      /// 5.x 系只收 max_completion_tokens（与 chatJsonByTier 同一条规则）；正文上限 1200 之外另留思考余量
       assert.equal(first.max_completion_tokens, 1200 + REASONING_HEADROOM_TOKENS);
       assert.equal(first.max_tokens, undefined);
 

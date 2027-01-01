@@ -9,7 +9,6 @@
 import {
   analyzeImages as legacyAnalyzeImages,
   buildTokenLimitParam,
-  chatJson as legacyChatJson,
   chatJsonByTier as legacyChatJsonByTier,
   isLLMAvailable,
   isLLMForcedMock,
@@ -17,18 +16,12 @@ import {
   resolveVisionModelChain,
   type OpenAITier,
 } from "@/lib/providers/openai";
-import {
-  composeReferenceImage as legacyComposeReferenceImage,
-  generateImages as legacyGenerateImages,
-} from "@/lib/providers/openai-image";
+import { generateImages as legacyGenerateImages } from "@/lib/providers/openai-image";
 import type {
   AiChatJsonByTierOptions,
-  AiChatJsonOptions,
   AiChatJsonResult,
   AiImageGenerationOptions,
   AiImageGenerationResult,
-  AiImageEditOptions,
-  AiImageEditResult,
   AiProvider,
   AiVisionAnalyzeOptions,
 } from "../types";
@@ -54,7 +47,7 @@ export function openAiVisionModelChain(tier: "vision" | "fast" | "director", mod
   return resolveVisionModelChain(tier, model);
 }
 
-/** 与 chatJson 同一条规则：5.x / o 系只收 max_completion_tokens。 */
+/** 与 chatJsonByTier 同一条规则：5.x / o 系只收 max_completion_tokens。 */
 export function openAiTokenLimitParam(
   model: string,
   limit: number,
@@ -64,7 +57,6 @@ export function openAiTokenLimitParam(
 
 export class OpenAiProvider implements AiProvider {
   readonly id = "openai" as const;
-  readonly displayName = "OpenAI";
 
   isConfigured(): boolean {
     return isLLMAvailable();
@@ -72,12 +64,6 @@ export class OpenAiProvider implements AiProvider {
 
   isForceMock(): boolean {
     return isLLMForcedMock();
-  }
-
-  async chatJson<T = unknown>(
-    options: AiChatJsonOptions,
-  ): Promise<AiChatJsonResult<T>> {
-    return legacyChatJson<T>(options);
   }
 
   async chatJsonByTier<T = unknown>(
@@ -108,23 +94,8 @@ export class OpenAiProvider implements AiProvider {
     return legacyGenerateImages({
       prompt: options.prompt,
       n: options.n,
-      size: options.size,
-      quality: options.quality,
       blobPrefix: options.storagePrefix,
       forceMock: options.forceMock,
-      model: options.model,
-    });
-  }
-
-  async editImages(options: AiImageEditOptions): Promise<AiImageEditResult> {
-    return legacyComposeReferenceImage({
-      prompt: options.prompt,
-      referenceImages: options.referenceImages,
-      size: options.size,
-      quality: options.quality,
-      blobPrefix: options.storagePrefix,
-      forceMock: options.forceMock,
-      model: options.model,
     });
   }
 }

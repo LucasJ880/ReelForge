@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,11 @@ export function VideoFeedbackPanel({
   const [note, setNote] = useState(initial?.note ?? "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  /// 提交之后那颗按钮就没了，焦点跟着掉：捡到写着结果的那一行
+  const result = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (message && document.activeElement === document.body) result.current?.focus();
+  }, [message]);
 
   async function save(rating: VideoFeedbackRating) {
     setBusy(true);
@@ -124,7 +129,7 @@ export function VideoFeedbackPanel({
           size="sm"
           variant={choice === "up" ? "secondary" : "outline"}
           aria-pressed={choice === "up"}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setChoice("up");
             if (saved?.rating !== "up") void save("up");
@@ -139,7 +144,7 @@ export function VideoFeedbackPanel({
           size="sm"
           variant={choice === "down" ? "secondary" : "outline"}
           aria-pressed={choice === "down"}
-          disabled={busy}
+          busy={busy}
           onClick={() => {
             setChoice("down");
             setMessage(null);
@@ -164,7 +169,7 @@ export function VideoFeedbackPanel({
                     size="sm"
                     variant={selected ? "secondary" : "outline"}
                     aria-pressed={selected}
-                    disabled={busy}
+                    busy={busy}
                     onClick={() => toggleReason(reason)}
                     className={cn(selected && "border-border-bright")}
                   >
@@ -187,7 +192,7 @@ export function VideoFeedbackPanel({
             />
           </label>
           {downDirty ? (
-            <Button type="button" size="sm" className="self-start" disabled={busy || reasons.length === 0} onClick={() => void save("down")}>
+            <Button type="button" size="sm" className="self-start" disabled={reasons.length === 0} busy={busy} onClick={() => void save("down")}>
               {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {busy ? copy.submitting : copy.submit}
             </Button>
@@ -195,7 +200,7 @@ export function VideoFeedbackPanel({
         </div>
       ) : null}
       {message ? (
-        <p role="status" className={cn("text-pretty text-meta", message.tone === "error" ? "text-danger" : "text-muted-foreground")}>
+        <p ref={result} tabIndex={-1} role="status" className={cn("text-pretty text-meta", message.tone === "error" ? "text-danger" : "text-muted-foreground")}>
           {message.text}
         </p>
       ) : null}

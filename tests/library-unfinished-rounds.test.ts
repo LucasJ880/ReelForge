@@ -60,7 +60,7 @@ test("每一轮各有一行，点哪一轮就回哪一轮：照片、是哪件�
 test("成品库：全部没开拍的轮次都摆出来（搜索时一样能搜到），只剩它们时不说「还没有成片」", async () => {
   const page = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
   assert.match(page, /listPendingStoryboardsForUser\(userId\),/);
-  assert.match(page, /const rounds = unfinishedRounds\.filter\(\(round\) => matches\(round\.prompt, round\.id\)\);/);
+  assert.match(page, /const rounds = unfinishedRounds\.filter\(\(round\) => matchesSearch\(query, \[round\.prompt, round\.id\]\)\);/);
   assert.match(page, /\{rounds\.length > 0 \? <UnfinishedRounds rounds=\{rounds\} locale=\{locale\} \/> : null\}/);
   assert.match(page, /const nothing = rows\.length === 0 && failures\.length === 0 && rounds\.length === 0;/);
   assert.doesNotMatch(page, /resume=1/);

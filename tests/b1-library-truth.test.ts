@@ -179,7 +179,8 @@ test("需要处理：列出失败（原因 + 重试 / 联系支持），「看�
   assert.doesNotMatch(page, /retryInBatch|\/app\/batches/);
   const button = readFileSync("src/components/library/failures-ack-button.tsx", "utf8");
   assert.match(button, /fetch\("\/api\/exchange\/failures-ack", \{ method: "POST" \}\)/);
-  assert.match(button, /requestPulseRefresh\(\);\s*router\.refresh\(\);/);
+  /// 2027-01-01：重读这一页改用 usePageRefresh（隔几秒补读，一次没换上去也不会停在旧样子）
+  assert.match(button, /requestPulseRefresh\(\);\s*refreshPage\(\);/);
 
   const readings = readFileSync("src/lib/services/exchange-readings.ts", "utf8");
   const pulseCount = readings.slice(readings.indexOf("async function countNeedsAttention"), readings.indexOf("export type ProductionCounts"));

@@ -44,12 +44,42 @@ test("话题：品牌名、商品全名、它属于哪一类；存好的商品�
   assert.deepEqual(post("zh-CN", { brandName: "梦馨家纺", productName: "婴儿纱布口水巾" })?.hashtags, ["#梦馨家纺", "#婴儿纱布口水巾"]);
 });
 
+test("存好的商品名：产地、配件、分量不当成类别；名字和片子不是同一种语言，只用全名", () => {
+  const named: Array<[SpokenLanguage, string, string[]]> = [
+    ["en-CA", "Hand-poured soy candle from Peterborough", ["#HandPouredSoyCandle", "#SoyCandle"]],
+    ["en-CA", "Candle for the cottage", ["#CandleForTheCottage", "#Candle"]],
+    ["en-CA", "Mug with lid", ["#MugWithLid", "#Mug"]],
+    ["en-CA", "Candle in a tin", ["#CandleInATin", "#Candle"]],
+    ["en-CA", "Soy candle 250 g", ["#SoyCandle"]],
+    ["en-CA", "Soy candle 12-pack", ["#SoyCandle"]],
+    ["en-CA", "Bar of soap", ["#BarOfSoap", "#Soap"]],
+    ["en-CA", "3 in 1 charger", ["#3In1Charger", "#Charger"]],
+    ["en-CA", "Salt and pepper shaker", ["#SaltAndPepperShaker"]],
+    ["en-CA", "Chandelle de soya", ["#ChandelleDeSoya"]],
+    ["fr-CA", "Chandelle de soya coulée à la main à Trois-Rivières", ["#ChandelleDeSoya"]],
+    ["fr-CA", "Chandelle 250 g", ["#Chandelle"]],
+    ["fr-CA", "Petite chandelle de soya", ["#PetiteChandelleDeSoya", "#ChandelleDeSoya"]],
+    ["fr-CA", "Miel de la Mauricie", ["#MielDeLaMauricie"]],
+    ["fr-CA", "Tasse avec couvercle", ["#TasseAvecCouvercle", "#Tasse"]],
+    ["fr-CA", "Hand-poured soy candle", ["#HandPouredSoyCandle"]],
+    ["zh-CN", "纱布口水巾三条装", ["#纱布口水巾"]],
+    ["zh-CN", "香薰蜡烛 250克", ["#香薰蜡烛"]],
+  ];
+  for (const [language, productName, tags] of named) {
+    assert.deepEqual(post(language, { productName })?.hashtags, tags, `${language} ${productName}`);
+  }
+});
+
 test("没存过商品：只有认得准描述在讲哪件东西才给话题", () => {
   assert.deepEqual(tagsFor("en-CA", "Handmade ceramic mug from a small Vancouver studio. Holds 350 ml."), ["#HandmadeCeramicMug", "#CeramicMug"]);
   assert.deepEqual(tagsFor("en-CA", "Dr. Brown's bottle warmer. For tired parents."), ["#DrBrownsBottleWarmer", "#BottleWarmer"]);
   assert.deepEqual(tagsFor("fr-CA", "Tasse en céramique faite à la main, 350 ml"), ["#TasseEnCéramique"]);
   assert.deepEqual(tagsFor("fr-CA", "Notre sirop d'érable, 540 ml"), ["#SiropDérable"]);
   assert.deepEqual(tagsFor("zh-CN", "这款遮光窗帘，卧室白天也能睡"), ["#遮光窗帘"]);
+  /// 一句话里商品名后面跟着动词：到动词为止
+  assert.deepEqual(tagsFor("en-CA", "Our candles smell like maple and last 40 hours."), ["#Candles"]);
+  assert.deepEqual(tagsFor("en-CA", "Jar of honey from Quebec, 500 g"), ["#JarOfHoney", "#Honey"]);
+  assert.deepEqual(tagsFor("fr-CA", "Nos chandelles sentent l'érable."), ["#Chandelles"]);
   for (const [language, description] of [
     ["en-CA", "Make a video of my candle for Christmas"],
     ["en-CA", "Tired of candles that smoke? Ours never do."],

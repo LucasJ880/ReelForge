@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { BadgeCheck, Download, Loader2, Stamp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { getCustomerDownloadUrl } from "@/components/library/video-download-link";
 import type { Locale } from "@/i18n/config";
 import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
@@ -37,10 +37,9 @@ export function BrandPackageButton({
     failed: string;
   };
 }) {
-  const router = useRouter();
+  const { refreshPage, refreshing } = usePageRefresh();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
 
   if (brandedVideoUrl) {
     return (
@@ -80,7 +79,7 @@ export function BrandPackageButton({
         setError(customerErrorText(await response.json().catch(() => null), locale, copy.failed));
         return;
       }
-      startTransition(() => router.refresh());
+      refreshPage();
     } catch (cause) {
       setError(customerExceptionText(cause, locale, copy.failed));
     } finally {
@@ -94,15 +93,15 @@ export function BrandPackageButton({
         type="button"
         variant="outline"
         size="sm"
-        disabled={busy || pending}
+        busy={busy || refreshing}
         onClick={() => void packageVideo()}
       >
-        {busy || pending ? (
+        {busy || refreshing ? (
           <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
         ) : (
           <Stamp aria-hidden />
         )}
-        {busy || pending ? copy.packaging : copy.package}
+        {busy || refreshing ? copy.packaging : copy.package}
       </Button>
       {error ? (
         <span role="status" className="text-meta text-danger">

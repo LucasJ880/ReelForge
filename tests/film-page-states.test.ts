@@ -79,7 +79,7 @@ test("没做成：一句发生了什么、额度退回、主按钮是照原脚�
   for (const locale of LOCALES) {
     const copy = getFilmPageCopy(locale).problem;
     const html = problem(locale);
-    for (const text of [copy.happened.video_model, copy.creditReturned, copy.retry, copy.change, copy.contact, ID]) {
+    for (const text of [copy.happened.video_model, copy.creditReturned, copy.retry, copy.retryCost, copy.change, copy.contact, ID]) {
       assert.ok(html.includes(text), `${locale} 少了「${text}」`);
     }
     assert.ok(isPrimary(buttonOf(html, "film-retry")), "主按钮是再试一次");
@@ -90,6 +90,17 @@ test("没做成：一句发生了什么、额度退回、主按钮是照原脚�
     assert.equal(mail.split(ID).length - 1, 2, "标题和正文里都有编号");
     assert.equal(mail, filmContactHref(locale, EMAIL, ID));
   }
+});
+
+/// 额度退过一次，再试时又算上：以前哪一页都没写，商家月底才发现少了一条
+test("再试一次要算额度：没做成那一页写在按钮底下，成品库写在那一栏的说明里，一栏只说一遍", () => {
+  const counts = { "zh-CN": /算 1 条额度.*退回/u, "en-US": /counts (?:as one of|toward) your videos/u, "fr-CA": /compte dans vos vidéos du mois/u };
+  for (const locale of LOCALES) {
+    assert.match(getFilmPageCopy(locale).problem.retryCost, counts[locale]);
+    assert.match(getPlatformCopy(locale).library.sectionFailedHint, counts[locale]);
+  }
+  const library = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
+  assert.doesNotMatch(library, /retryCost/u);
 });
 
 test("没过安全检查、照片读不出来：原样再试多半还是一样，主按钮换成改描述重来", () => {
@@ -107,6 +118,7 @@ test("服务端会拒绝再试的：不摆「再试一次」，改成用同样�
     for (const retryBlocked of FILM_RETRY_BLOCKS) {
       const html = problem(locale, { retryBlocked });
       assert.equal(buttonOf(html, "film-retry"), null, `${locale} ${retryBlocked}`);
+      assert.ok(!html.includes(getFilmPageCopy(locale).problem.retryCost), "没有那颗按钮，就不说它算不算额度");
       assert.ok(html.includes(getPlatformCopy(locale).library.makeAnother));
       assert.ok(isPrimary(buttonOf(html, "film-start-over")));
       assert.ok(html.includes(getFilmPageCopy(locale).problem.contact), "还能联系我们");
@@ -356,7 +368,7 @@ test("换了一条成片，分享按钮手里的旧文件就作废（手机上�
 });
 
 test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，勾没勾照这条片的来；落款里上不了画面的字先说出来", () => {
-  const form = (locale: Locale, over: { cornerLogo?: boolean; logoUrl?: string | null; brandName?: string } = {}) => {
+  const form = (locale: Locale, over: { cornerLogo?: boolean; logoUrl?: string | null; brandName?: string; updating?: boolean; changeFailed?: boolean } = {}) => {
     const copy = getPlatformCopy(locale).library;
     return render(
       locale,
@@ -372,13 +384,20 @@ test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，�
         },
         signoffSuggestion: { brandName: "Maple & Clay", cta: null, logoUrl: over.logoUrl === undefined ? "https://blob.example/logo.png" : over.logoUrl },
         signoffCopy: copy.signoff,
+        videoUrl: "https://blob.example/old.mp4",
+        updating: over.updating ?? false,
+        changeFailed: over.changeFailed ?? false,
         copy: {
           title: copy.restitchTitle,
           hint: copy.restitchHint,
           submit: copy.restitchSubmit,
           submitting: copy.restitchSubmitting,
+          updating: copy.restitchUpdating,
           started: copy.restitchStarted,
+          done: copy.restitchDone,
+          watch: copy.restitchWatch,
           failed: copy.restitchFailed,
+          changeFailed: copy.changeFailed,
           repackageHint: copy.restitchRepackageHint,
         },
       }),
@@ -401,6 +420,31 @@ test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，�
   /// 一个字都画不出来的品牌名：提醒去掉了什么，并且要求填一个
   const korean = form("en-US", { brandName: "서울마트" });
   assert.ok(korean.includes(">서울마트</bdi>") && korean.includes(getPlatformCopy("en-US").library.signoff.brandRequired));
+
+  /// 2027-01-01：按下「更新」之后表单整块消失，页面往上跳，商家不知道交出去没有。现在留在原处、锁住，说正在做
+  for (const locale of ["en-US", "fr-CA", "zh-CN"] as const) {
+    const { restitchUpdating, restitchStarted, restitchSubmit, changeFailed } = getPlatformCopy(locale).library;
+    const working = form(locale, { updating: true });
+    const controls = working.match(/<(?:input|select)\b[^>]*>/gu) ?? [];
+    assert.ok(controls.length >= 5 && controls.every((control) => / disabled=""/u.test(control)), `${locale}：做的时候改不了`);
+    const button = /<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/u.exec(working)?.[0] ?? "";
+    assert.ok(button.includes(restitchUpdating) && button.includes('aria-disabled="true"') && !button.includes(' disabled=""'), `${locale}：焦点留在按钮上`);
+    assert.ok(working.includes(restitchStarted), locale);
+    /// 打开页面时就没在做：不说「已开始」，也不在这里重复舞台上那句「没改成」
+    const idle = form(locale, { changeFailed: true });
+    assert.ok(idle.includes(restitchSubmit) && !idle.includes(restitchStarted) && !idle.includes(changeFailed), locale);
+  }
+});
+
+test("取消、重拍、更新、重试之后把页面重读几遍，不只一遍：只读一遍时页面偶尔停在旧样子", () => {
+  const hook = readFileSync("src/components/exchange/use-page-refresh.ts", "utf8");
+  assert.match(hook, /const AGAIN_AFTER_MS = \[3_000, 8_000, 16_000\];/u);
+  assert.match(hook, /useEffect\(\(\) => stop, \[stop\]\);/u, "离开这一页就不再补读");
+  /// 成品库和询盘页的动作都走这一份；只有定时刷新的那个组件自己调
+  const users = ["src/components/library", "src/components/leads"].flatMap((dir) =>
+    readdirSync(dir).filter((name) => readFileSync(`${dir}/${name}`, "utf8").includes("router.refresh(")),
+  );
+  assert.deepEqual(users, ["processing-refresher.tsx"]);
 });
 
 test("成品库的组件不把接口原文直接显示出来：那是中文的，也可能带内部说法", () => {

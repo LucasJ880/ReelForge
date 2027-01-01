@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { matchesSearch } from "../src/lib/library/search";
+
+/**
+ * 成品库的搜索（2027-01-01）：以前按原样比，手机上打不出重音的法语商家搜「erable」「boeuf」一条都找不到；
+ * 只搜描述，卡片上写着的商品名、开头那句台词搜不到。
+ */
+test("重音、大小写不算数；œ、æ 按两个字母打也找得到，反过来也一样", () => {
+  for (const [query, text] of [
+    ["erable", "Sirop d'érable, 250 ml"],
+    ["ÉRABLE", "sirop d'erable"],
+    ["boeuf", "Jerky de bœuf fumé"],
+    ["bœuf", "Jerky de boeuf"],
+    ["creme", "Crème à mains"],
+    ["garcon", "Chandail pour garçon"],
+    ["noel", "Coffret de Noe\u0308l"],
+  ] as const) {
+    assert.ok(matchesSearch(query, [text]), `${query} → ${text}`);
+  }
+});
+
+test("几个词都在就算找到，不用挨着，也可以分在标题和商品名里；差一个词就不算", () => {
+  const card = ["三支装丝绒唇釉，哑光不拔干", "Velvet lip tint", null, "Three colours, one tube."];
+  assert.ok(matchesSearch("唇釉 哑光", card));
+  assert.ok(matchesSearch("  tint   colours ", card));
+  assert.ok(!matchesSearch("tint candle", card));
+  assert.ok(matchesSearch("", card), "什么都没搜，全都算");
+  assert.ok(!matchesSearch("mug", [null, undefined]));
+});
+
+test("成品库：卡片上看得见的都搜得到，搜完说在看哪个词的结果、给回到全部的路", () => {
+  const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
+  assert.match(page, /matchesSearch\(query, \[row\.title, row\.product\?\.name, row\.hook, row\.id\]\)/u);
+  const shown = /data-testid="library-search">[\s\S]*?<\/p>/u.exec(page)?.[0] ?? "";
+  assert.ok(shown.includes("copy.searchResults") && shown.includes('href="/app/library"') && shown.includes("copy.searchClear"));
+  /// 商家打的词原样放进句子里：词里带 $& 这类写法也不变样
+  assert.doesNotMatch(page, /\.replace\("\{query\}", query\)/u);
+});

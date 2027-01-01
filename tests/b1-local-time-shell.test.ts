@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { formatLocalTime } from "../src/components/exchange/local-time";
+import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 
 /**
@@ -78,6 +79,15 @@ test("头像打开账户菜单（邮箱、语言、隐私 / 条款、退出登�
   assert.match(menu, /href="\/terms"/);
   assert.match(menu, /data-testid="account-sign-out"[\s\S]*?onClick=\{\(\) => signOut\(\{ callbackUrl: "\/login" \}\)\}/);
   assert.equal((shell.match(/signOut\(\{/g) ?? []).length, 1, "退出只在账户菜单里");
+});
+
+/// 以前用键盘的人每开一页都要先按九下 Tab，才走到正文
+test("第一下 Tab 就是「跳到正文」，正文接得住焦点，三种语言都有", () => {
+  const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
+  const page = shell.slice(shell.indexOf("export function PlatformShell"));
+  assert.ok(page.indexOf('href="#main-content"') > 0 && page.indexOf('href="#main-content"') < page.indexOf("<aside"), "排在侧栏前面");
+  assert.match(page, /<main id="main-content" tabIndex=\{-1\}/);
+  for (const locale of LOCALES) assert.ok(getPlatformCopy(locale).shell.skipToContent, locale);
 });
 
 test("工作区芯片不是假下拉；套餐名是入门版 / 专业版 / 试用版，不显示原始 id", () => {

@@ -263,6 +263,13 @@ export function PlatformShell({
 
   return (
     <div className="desk-theme relative flex min-h-screen bg-background text-foreground">
+      {/* 按 Tab 才露面：不用先走完侧栏和顶栏那一串 */}
+      <a
+        href="#main-content"
+        className="sr-only rounded-(--radius-md) border border-border-strong bg-raised px-4 text-body font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-1.5 focus:z-50 focus:inline-flex focus:h-(--control-height) focus:items-center"
+      >
+        {copy.skipToContent}
+      </a>
       {/* 侧栏（学 LibTV 工作台）：标识、唯一实心主行动「新建视频」、三组导航；底部是额度、生成状态与能力提示。
           不再有行情条、状态栏时钟与编号键帽；单个数字键跳页也删了——正要打字、焦点不在输入框里时按个「2」，
           人就被带去别的页，写到一半的东西没了，语音输入也会误触发（2026-12）。 */}
@@ -351,7 +358,7 @@ export function PlatformShell({
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 pb-16 md:pb-0">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-(--shell-bar) pb-16 outline-none md:pb-0">
           <div className="x-page x-enter min-h-full">{children}</div>
         </main>
       </div>

@@ -2,8 +2,11 @@
 
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Loader2, Share2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { FilmPageCopy } from "@/i18n/film-page-copy";
+import { useTranslation } from "@/i18n/useTranslation";
+import { customerExceptionText } from "@/lib/api/customer-error-text";
 
 const MP4 = "video/mp4";
 
@@ -39,39 +42,47 @@ export function ShareVideoButton(props: ShareVideoButtonProps) {
 
 function ShareButton({ videoUrl, filename, copy, download, downloadInstead }: ShareVideoButtonProps) {
   const supported = useSyncExternalStore(noChanges, canShareVideo, () => false);
+  const { locale } = useTranslation();
   const file = useRef<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [state, setState] = useState<"idle" | "busy" | "tap-again">("idle");
 
   if (!supported) return downloadInstead;
 
   async function share() {
-    setBusy(true);
-    setMessage(null);
+    setState("busy");
     try {
       if (!file.current) {
         const response = await fetch(videoUrl);
         if (!response.ok) throw new Error(`video ${response.status}`);
         file.current = new File([await response.blob()], filename, { type: MP4 });
       }
+    } catch (error) {
+      setState("idle");
+      toast.error(customerExceptionText(error, locale, copy.failed));
+      return;
+    }
+    try {
       await navigator.share({ files: [file.current] });
+      setState("idle");
     } catch (error) {
       const reason = error instanceof DOMException ? error.name : "";
-      /// AbortError = 商家自己关掉了分享面板；NotAllowedError = 取片太久，浏览器不再把这次点击当成本人操作——片已经取好，再点一次就行
-      if (reason !== "AbortError") setMessage(reason === "NotAllowedError" && file.current ? copy.tapAgain : copy.failed);
-    } finally {
-      setBusy(false);
+      /// NotAllowedError = 取片太久，浏览器不再把这次点击当成本人操作——片已经取好，再点一次就行
+      setState(reason === "NotAllowedError" ? "tap-again" : "idle");
+      /// AbortError = 商家自己关掉了分享面板
+      if (reason !== "NotAllowedError" && reason !== "AbortError") toast.error(copy.failed);
     }
   }
 
+  const label = { idle: copy.action, busy: copy.preparing, "tap-again": copy.tapAgain }[state];
   return (
     <>
-      <Button type="button" disabled={busy} onClick={() => void share()} data-testid="share-video">
-        {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Share2 aria-hidden />}
-        {busy ? copy.preparing : copy.action}
+      {/* 要说的话都写在按钮上、或者弹在屏幕上方：按钮在手机第一屏的最底下，再往下就被底部的标签栏挡住了 */}
+      <Button type="button" busy={state === "busy"} onClick={() => void share()} data-testid="share-video">
+        {state === "busy" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Share2 aria-hidden />}
+        {label}
       </Button>
+      <span role="status" className="sr-only">{state === "tap-again" ? copy.tapAgain : null}</span>
       {download}
-      <p role="status" className="basis-full text-meta text-muted-foreground empty:hidden">{message}</p>
     </>
   );
 }

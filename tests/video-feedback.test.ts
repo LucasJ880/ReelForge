@@ -93,13 +93,16 @@ test("迁移只新建一张独立的表：不改不删既有表，没有外键",
 
 test("成片详情：只对本人的已成片给评价与「再做一条」；评价读不到不挡页面；只有还在做的片才有「查一次进度」", async () => {
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(detail, /const canMakeAnother = canAct && item\.source === "order" && item\.status === "ready";/);
-  assert.match(detail, /const ready = item\.status === "ready" && Boolean\(item\.videoUrl\);/);
+  /// 2027-01-01：换字幕、落款的新一版在做时，旧成片照样算「有成片」
+  assert.match(detail, /const finished = item\.status === "ready" \|\| item\.restitchInFlight;/);
+  assert.match(detail, /const canMakeAnother = canAct && item\.source === "order" && finished;/);
+  assert.match(detail, /const ready = finished && Boolean\(item\.videoUrl\);/);
   assert.match(detail, /const canRate = canAct && ready;/);
   assert.match(detail, /await getVideoFeedback\(item\.briefId\)\.catch\(\(\) => null\)/);
   assert.match(detail, /href=\{`\/app\/create\?retry=\$\{encodeURIComponent\(item\.id\)\}`\}/);
   /// 2026-12-31：没做成的片上也不再摆「刷新进度」——它在那里什么都做不了
-  assert.match(detail, /\{making && canAct && item\.briefId \? <CheckProgressButton/);
+  assert.match(detail, /const canAskSupplier = canAct && making !== null && !item\.restitchInFlight;/);
+  assert.match(detail, /\{canAskSupplier && item\.briefId \? <CheckProgressButton/);
   assert.equal(detail.split("<CheckProgressButton").length, 2);
   const panel = await readFile("src/components/library/video-feedback-panel.tsx", "utf8");
   assert.doesNotMatch(panel, /@\/lib\/services\//, "客户端组件只引契约，不引服务端模块");

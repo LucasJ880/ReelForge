@@ -125,7 +125,7 @@ export function ReportContentButton({ briefId }: { briefId: string }) {
             <textarea name="details" maxLength={2000} rows={4} className={cn(FIELD_CLASS, "py-3")} />
           </label>
           {message ? <p role="status" className="text-meta text-muted-foreground">{message}</p> : null}
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" busy={busy}>
             {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Flag aria-hidden />}
             {copy.submit}
           </Button>

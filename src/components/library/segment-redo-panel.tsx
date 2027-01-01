@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { filmContactHref, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { useTranslation } from "@/i18n/useTranslation";
 import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
@@ -57,14 +57,18 @@ export function SegmentRedoPanel({
     submitFailed: string;
   };
 }) {
-  const router = useRouter();
+  const { refreshPage, refreshing } = usePageRefresh();
   const { locale } = useTranslation();
   const happened = getFilmPageCopy(locale).problem.happened;
-  const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"submit" | "retry" | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "ok" | "fault"; text: string } | null>(null);
+  /// 交出去之后那张小表单就收起来了，焦点跟着掉：捡到写着结果的那一行
+  const result = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (feedback && document.activeElement === document.body) result.current?.focus();
+  }, [feedback]);
 
   if (segments.length === 0) return null;
 
@@ -81,6 +85,8 @@ export function SegmentRedoPanel({
       const payload = (await response.json().catch(() => null)) as { redo?: { status?: string } } | null;
       if (!response.ok) {
         setFeedback({ tone: "fault", text: customerErrorText(payload, locale, copy.submitFailed) });
+        /// 这一段的状态和页面上看到的不一样了（别处已经换过新版本）：把最新的拉回来，过时的按钮跟着走
+        if (response.status === 409) refreshPage();
         return;
       }
       /// 视频模型当场没收：刷新之后这一段自己会写没成的原因，这里就不说「已经开始」
@@ -88,7 +94,7 @@ export function SegmentRedoPanel({
       setSelected(null);
       setNote("");
       requestPulseRefresh();
-      startTransition(() => router.refresh());
+      refreshPage();
     } catch (error) {
       setFeedback({ tone: "fault", text: customerExceptionText(error, locale, copy.submitFailed) });
     } finally {
@@ -106,7 +112,7 @@ export function SegmentRedoPanel({
     );
   }
 
-  const disabled = busy !== null || pending;
+  const disabled = busy !== null || refreshing;
 
   return (
     <section
@@ -145,7 +151,7 @@ export function SegmentRedoPanel({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={disabled}
+                  busy={disabled}
                   onClick={() => {
                     setSelected(segment.segmentIndex);
                     setFeedback(null);
@@ -166,7 +172,7 @@ export function SegmentRedoPanel({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={disabled}
+                      busy={disabled}
                       onClick={() => void post({ jobId: segment.redoJobId }, "retry")}
                     >
                       {busy === "retry" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
@@ -187,6 +193,7 @@ export function SegmentRedoPanel({
                 <label className="text-meta font-medium text-muted-foreground">
                   {copy.noteLabel}
                   <textarea
+                    autoFocus
                     value={note}
                     maxLength={noteMax}
                     rows={3}
@@ -200,7 +207,7 @@ export function SegmentRedoPanel({
                   </span>
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" variant="outline" size="sm" disabled={disabled}>
+                  <Button type="submit" variant="outline" size="sm" busy={disabled}>
                     {busy === "submit" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
                     {busy === "submit" ? copy.submitting : copy.submit}
                   </Button>
@@ -225,6 +232,8 @@ export function SegmentRedoPanel({
 
       {feedback ? (
         <p
+          ref={result}
+          tabIndex={-1}
           role={feedback.tone === "fault" ? "alert" : "status"}
           className={feedback.tone === "fault" ? "text-pretty text-meta text-danger" : "text-pretty text-meta text-muted-foreground"}
         >

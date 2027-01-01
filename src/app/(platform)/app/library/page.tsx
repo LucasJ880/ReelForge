@@ -1,6 +1,7 @@
 import { libraryHeadline } from "@/lib/library/display-title";
 import { needsChangeFirst } from "@/lib/library/film-failure";
 import { groupLibraryRows, libraryGroupName, quoteSpokenLine } from "@/lib/library/group-rows";
+import { matchesSearch } from "@/lib/library/search";
 import Link from "next/link";
 import Image from "next/image";
 import { getServerSession } from "next-auth";
@@ -75,7 +76,7 @@ export default async function PlatformLibraryPage({
   if (!session?.user?.id) redirect("/login?from=/app/library");
   const userId = session.user.id;
   const params = await searchParams;
-  const query = params.q?.trim().toLocaleLowerCase() ?? "";
+  const query = typeof params.q === "string" ? params.q.trim() : "";
   const highlight = typeof params.highlight === "string" && params.highlight ? params.highlight : null;
   const locale = await getServerLocale();
   /// 行标题里的模板名按界面语言取（英文界面不挂中文模板名）
@@ -93,15 +94,14 @@ export default async function PlatformLibraryPage({
   const preferredBrandPackage = brandPackages.find((brandPackage) => brandPackage.isDefault)
     ?? brandPackages[0]
     ?? null;
-  const matches = (title: string, id: string) =>
-    !query || title.toLocaleLowerCase().includes(query) || id.toLocaleLowerCase().includes(query);
   /// 图文帖只摆已经做好的：排图文、出配图的「本周内容」2026-11-16 删了，没出图的帖子在这里已经没有可做的事。
   /// 以前出好的图文帖是成品，照旧留在「成片 · 图文」里。
   const rows = library.rows.filter(
-    (row) => matches(row.title, row.id) && (row.source !== "post" || row.status === "ready"),
+    /// 卡片上看得见的都搜得到：描述、存好的商品名、开头那句台词
+    (row) => matchesSearch(query, [row.title, row.product?.name, row.hook, row.id]) && (row.source !== "post" || row.status === "ready"),
   );
-  const failures = attention.items.filter((item) => matches(item.title, item.rowId));
-  const rounds = unfinishedRounds.filter((round) => matches(round.prompt, round.id));
+  const failures = attention.items.filter((item) => matchesSearch(query, [item.title, item.rowId]));
+  const rounds = unfinishedRounds.filter((round) => matchesSearch(query, [round.prompt, round.id]));
   const copy = getPlatformCopy(locale).library;
   const film = getFilmPageCopy(locale);
   const supportEmail = contactEmail();
@@ -163,12 +163,25 @@ export default async function PlatformLibraryPage({
         </p>
       ) : null}
 
+      {/* 只摆着搜到的几条：说一声，并给回到全部的路，不然以为别的片都没了 */}
+      {query ? (
+        <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body text-muted-foreground" data-testid="library-search">
+          <span className="min-w-0 wrap-anywhere">{copy.searchResults.replace("{query}", () => query)}</span>
+          <Link
+            href="/app/library"
+            className="rounded-(--radius-sm) text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {copy.searchClear}
+          </Link>
+        </p>
+      ) : null}
+
       {rounds.length > 0 ? <UnfinishedRounds rounds={rounds} locale={locale} /> : null}
 
       {nothing ? (
         <EmptyState
           data-route-state="empty"
-          body={query ? copy.noResults.replace("{query}", query) : copy.empty}
+          body={query ? copy.noResults.replace("{query}", () => query) : copy.empty}
           action={{ label: copy.create, href: "/app/create", icon: <ArrowRight aria-hidden /> }}
         />
       ) : (

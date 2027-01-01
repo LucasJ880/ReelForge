@@ -21,6 +21,8 @@ export interface FilmPageCopy {
     /** 还在做、但进度条说不出来的情况：查不到进度、在确认出没出错、自动重来过 */
     follow: Record<FilmFollowState, string>;
     checkProgress: string;
+    /** 查完了还是老样子 */
+    stillMaking: string;
     checkFailed: string;
   };
   problem: {
@@ -30,6 +32,8 @@ export interface FilmPageCopy {
     creditOnItsWay: string;
     creditLate: string;
     retry: string;
+    /** 「再试一次」底下：这一次算不算额度 */
+    retryCost: string;
     change: string;
     /** 照片读不出来时用这一句：要换的是照片 */
     changePhotos: string;
@@ -77,6 +81,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
         restarted: "第一次生成在视频模型那边失败了，我们已自动重新开始，不额外扣额度，通常还需 10–20 分钟。",
       },
       checkProgress: "现在查一次进度",
+      stillMaking: "查过了，还在做。",
       checkFailed: "没能查到最新进度，请稍后再试。",
     },
     problem: {
@@ -95,6 +100,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
       creditOnItsWay: "额度几分钟内会自动退回。",
       creditLate: "额度还没退回来。请联系我们，我们来处理。",
       retry: "照原脚本再试一次",
+      retryCost: "再试一次算 1 条额度；没做成会自动退回。",
       change: "改描述，重新来",
       changePhotos: "换照片，重新来",
       contact: "联系我们",
@@ -113,7 +119,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
     share: {
       action: "分享或保存",
       preparing: "正在取片…",
-      tapAgain: "好了，再点一次按钮，选发到哪里。",
+      tapAgain: "取好了，再点一次",
       failed: "这里分享不了，请改用下载。",
     },
     post: {
@@ -150,6 +156,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
           "The first attempt failed on the video model's side. We've started it again for you, and it still counts as one video. This usually takes another 10 to 20 minutes.",
       },
       checkProgress: "Check progress now",
+      stillMaking: "Checked. It's still being made.",
       checkFailed: "We couldn't get the latest progress. Try again shortly.",
     },
     problem: {
@@ -168,6 +175,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
       creditOnItsWay: "Within a few minutes, it will stop counting toward your videos this month.",
       creditLate: "It's still counted in your videos this month, and it shouldn't be. Contact us and we'll fix it.",
       retry: "Try again with the same script",
+      retryCost: "Trying again counts as one of your videos this month. If it doesn't work out, it won't count.",
       change: "Change the description and start over",
       changePhotos: "Change the photos and start over",
       contact: "Contact us",
@@ -186,7 +194,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
     share: {
       action: "Share or save",
       preparing: "Getting your video…",
-      tapAgain: "It's ready. Tap the button again to choose where it goes.",
+      tapAgain: "Ready. Tap again to share",
       failed: "Sharing doesn't work here. Use the download instead.",
     },
     post: {
@@ -223,6 +231,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
           "Le premier essai a échoué du côté du modèle vidéo. Nous avons relancé la création pour vous, et ça compte toujours comme une seule vidéo. Il faut habituellement encore de 10 à 20\u00a0minutes.",
       },
       checkProgress: "Vérifier la progression",
+      stillMaking: "C'est vérifié\u00a0: la création est toujours en cours.",
       checkFailed: "Nous n'avons pas pu vérifier la progression. Réessayez dans un instant.",
     },
     problem: {
@@ -241,6 +250,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
       creditOnItsWay: "D'ici quelques minutes, elle ne comptera plus dans vos vidéos du mois.",
       creditLate: "Elle compte encore dans vos vidéos du mois, ce qui n'est pas normal. Écrivez-nous et nous allons corriger ça.",
       retry: "Réessayer avec le même scénario",
+      retryCost: "Un nouvel essai compte dans vos vidéos du mois. S'il ne fonctionne pas, il ne comptera pas.",
       change: "Modifier la description et recommencer",
       changePhotos: "Changer les photos et recommencer",
       contact: "Nous écrire",
@@ -259,7 +269,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
     share: {
       action: "Partager ou enregistrer",
       preparing: "Préparation de la vidéo…",
-      tapAgain: "C'est prêt. Touchez de nouveau le bouton pour choisir où l'envoyer.",
+      tapAgain: "Prêt\u00a0: touchez de nouveau",
       failed: "Le partage ne fonctionne pas ici. Téléchargez plutôt la vidéo.",
     },
     post: {

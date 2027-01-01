@@ -633,7 +633,8 @@ function toUnifiedLibraryDetail(
     subtitleFileUrl: customerSafeFinalVideoUrl(
       finalVideo?.subtitleFileUrl ?? null,
     ),
-    restitchDefaults: row.canRestitch
+    /// 新的一版在做的时候也给：表单留在原处、锁住，不整块消失
+    restitchDefaults: row.canRestitch || row.restitchInFlight
       ? restitchDefaultsFor(finalVideo?.postProduction ?? null, {
           /// 11-17 加 nativeMusic 标记之前出的导演线路成片：快照里没有这个标记，按「故事板带着镜头脚本」来认
           directorLine: isStoredDirectorScript(brief?.storyboardRun?.visualReference),

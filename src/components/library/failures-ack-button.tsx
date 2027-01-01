@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
 
 /**
@@ -16,7 +16,7 @@ export function FailuresAckButton({
 }: {
   copy: { acknowledge: string; acknowledging: string; acknowledgeFailed: string };
 }) {
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [busy, setBusy] = useState(false);
 
   async function acknowledge() {
@@ -25,7 +25,7 @@ export function FailuresAckButton({
       const response = await fetch("/api/exchange/failures-ack", { method: "POST" });
       if (!response.ok) throw new Error(copy.acknowledgeFailed);
       requestPulseRefresh();
-      router.refresh();
+      refreshPage();
     } catch {
       toast.error(copy.acknowledgeFailed);
     } finally {
@@ -34,7 +34,7 @@ export function FailuresAckButton({
   }
 
   return (
-    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void acknowledge()} data-testid="failures-ack">
+    <Button type="button" variant="outline" size="sm" busy={busy} onClick={() => void acknowledge()} data-testid="failures-ack">
       <Check aria-hidden />
       {busy ? copy.acknowledging : copy.acknowledge}
     </Button>

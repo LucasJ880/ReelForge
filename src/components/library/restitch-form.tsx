@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Captions, Loader2, Music2, Stamp } from "lucide-react";
 import { LogoThumb } from "@/components/brand/logo-thumb";
 import { UnshownText } from "@/components/brand/unshown-text";
 import { Button } from "@/components/ui/button";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import {
   CAPTION_STYLE_OPTIONS,
   captionStyleSelectValue,
@@ -29,6 +29,7 @@ import { BgmPicker } from "@/components/video-generation/bgm-picker";
  * 复用 AudioCaptionControls 的字幕样式 / 位置 / BGM 子集（同一份选项与样式类），不放口播：
  * 改口播稿要重新生成，不是重拼。提交到 render-retry 的 { restitch } 分支，零生成计费；
  * 服务端限流 action "restitch"；合成没成会自动回滚到旧成片。
+ * 新的一版在做的时候表单留在原处、只是锁住：商家按下去的地方就写着做到哪一步了，页面也不往上跳。
  */
 export interface RestitchDefaults {
   captions: CaptionSettings;
@@ -111,11 +112,20 @@ export function RestitchForm({
   branded = false,
   signoffSuggestion = null,
   signoffCopy,
+  videoUrl,
+  updating,
+  changeFailed,
   copy,
 }: {
   briefId: string;
   locale: Locale;
   defaults: RestitchDefaults;
+  /** 现在放着的那一版；换上新的一版，地址就变 */
+  videoUrl: string;
+  /** 新的一版正在做 */
+  updating: boolean;
+  /** 刚才那次没做成，已经退回原来的一版 */
+  changeFailed: boolean;
   /** 已有品牌封装成片：提示换完要重新封装（服务端会清空旧封装） */
   branded?: boolean;
   /** 第一次勾选落款时预填的品牌名 / 行动指引：商家自己工作区的默认品牌包（不取全局包）；商家可以改 */
@@ -126,16 +136,31 @@ export function RestitchForm({
     hint: string;
     submit: string;
     submitting: string;
+    updating: string;
     started: string;
+    done: string;
+    watch: string;
     failed: string;
+    changeFailed: string;
     repackageHint: string;
   };
 }) {
-  const router = useRouter();
+  const { refreshPage, refreshing } = usePageRefresh();
   const labels = LABELS[locale];
-  const [pending, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "fault"; text: string } | null>(null);
+  /// 没交出去的原因
+  const [fault, setFault] = useState<string | null>(null);
+  /// 这一次更新：从哪一版开始的，页面看没看到它在做
+  const [update, setUpdate] = useState(updating ? { from: videoUrl, seen: true } : null);
+  if (updating && !update?.seen) {
+    setUpdate({ from: update?.from ?? videoUrl, seen: true });
+    setFault(null);
+  }
+  const replaced = update !== null && !submitting && !updating && videoUrl !== update.from;
+  const waiting = update !== null && !submitting && !replaced && (updating || !update.seen);
+  /// 做过、没换上、也没说没成 = 自己取消的：不用再说一遍
+  const undone = update !== null && !submitting && !replaced && !waiting && changeFailed;
+  const locked = submitting || updating;
   const [captionsEnabled, setCaptionsEnabled] = useState(defaults.captions.enabled);
   const [captionStyle, setCaptionStyle] = useState<CaptionStyle>(defaults.captions.style);
   const [captionPosition, setCaptionPosition] = useState<CaptionPosition>(defaults.captions.position);
@@ -173,9 +198,9 @@ export function RestitchForm({
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (unchanged || submitting || signoffInvalid) return;
+    if (unchanged || locked || signoffInvalid) return;
     setSubmitting(true);
-    setFeedback(null);
+    setFault(null);
     try {
       const response = await fetch(`/api/briefs/${briefId}/render-retry`, {
         method: "POST",
@@ -205,14 +230,14 @@ export function RestitchForm({
         }),
       });
       if (!response.ok) {
-        setFeedback({ tone: "fault", text: customerErrorText(await response.json().catch(() => null), locale, copy.failed) });
+        setFault(customerErrorText(await response.json().catch(() => null), locale, copy.failed));
         return;
       }
-      setFeedback({ tone: "ok", text: copy.started });
+      setUpdate({ from: videoUrl, seen: false });
       requestPulseRefresh();
-      startTransition(() => router.refresh());
+      refreshPage();
     } catch (error) {
-      setFeedback({ tone: "fault", text: customerExceptionText(error, locale, copy.failed) });
+      setFault(customerExceptionText(error, locale, copy.failed));
     } finally {
       setSubmitting(false);
     }
@@ -239,7 +264,7 @@ export function RestitchForm({
         <input
           type="checkbox"
           checked={captionsEnabled}
-          disabled={submitting}
+          disabled={locked}
           className="size-4 accent-primary"
           onChange={(event) => setCaptionsEnabled(event.target.checked)}
         />
@@ -249,7 +274,7 @@ export function RestitchForm({
           {labels.style}
           <select
             value={captionStyleSelectValue(captionStyle)}
-            disabled={submitting || !captionsEnabled}
+            disabled={locked || !captionsEnabled}
             className={SELECT_CLASS}
             onChange={(event) => setCaptionStyle(event.target.value as CaptionStyle)}
           >
@@ -264,7 +289,7 @@ export function RestitchForm({
           {labels.position}
           <select
             value={captionPosition}
-            disabled={submitting || !captionsEnabled}
+            disabled={locked || !captionsEnabled}
             className={SELECT_CLASS}
             onChange={(event) => setCaptionPosition(event.target.value as CaptionPosition)}
           >
@@ -290,7 +315,7 @@ export function RestitchForm({
           <BgmPicker
             id="restitch-bgm-track"
             value={bgmTrackId}
-            disabled={submitting}
+            disabled={locked}
             locale={locale}
             selectClassName={SELECT_CLASS}
             onChange={(next) => {
@@ -311,7 +336,7 @@ export function RestitchForm({
             max="0.35"
             step="0.01"
             value={bgmVolume}
-            disabled={submitting || bgmTrackId === "none"}
+            disabled={locked || bgmTrackId === "none"}
             className="mt-2 w-full accent-primary disabled:opacity-50"
             onChange={(event) => setBgmVolume(Number(event.target.value))}
           />
@@ -331,7 +356,7 @@ export function RestitchForm({
           <input
             type="checkbox"
             checked={cornerLogo}
-            disabled={submitting}
+            disabled={locked}
             className="size-4 shrink-0 accent-primary"
             onChange={(event) => setCornerLogo(event.target.checked)}
           />
@@ -348,7 +373,7 @@ export function RestitchForm({
           <input
             type="checkbox"
             checked={signoffEnabled}
-            disabled={submitting}
+            disabled={locked}
             className="size-4 accent-primary"
             onChange={(event) => setSignoffEnabled(event.target.checked)}
           />
@@ -361,7 +386,7 @@ export function RestitchForm({
               <input
                 type="text"
                 value={signoffBrand}
-                disabled={submitting}
+                disabled={locked}
                 placeholder={signoffCopy.brandPlaceholder}
                 aria-invalid={brandProblem !== null}
                 aria-describedby={brandProblem ? "restitch-signoff-brand-problem" : undefined}
@@ -378,7 +403,7 @@ export function RestitchForm({
               <input
                 type="text"
                 value={signoffCta}
-                disabled={submitting}
+                disabled={locked}
                 placeholder={signoffCopy.ctaPlaceholder}
                 aria-invalid={ctaProblem !== null}
                 aria-describedby={ctaProblem ? "restitch-signoff-cta-problem" : undefined}
@@ -405,7 +430,7 @@ export function RestitchForm({
                 <input
                   type="checkbox"
                   checked={signoffLogo}
-                  disabled={submitting}
+                  disabled={locked}
                   className="mt-1 size-4 shrink-0 accent-primary"
                   onChange={(event) => setSignoffLogo(event.target.checked)}
                 />
@@ -416,18 +441,22 @@ export function RestitchForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="outline" size="sm" disabled={unchanged || submitting || pending || signoffInvalid}>
-          {submitting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-          {submitting ? copy.submitting : copy.submit}
+        <Button type="submit" variant="outline" size="sm" disabled={!locked && (unchanged || signoffInvalid)} busy={locked || refreshing}>
+          {locked ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+          {submitting ? copy.submitting : updating ? copy.updating : copy.submit}
         </Button>
-        {feedback ? (
-          <span
-            role={feedback.tone === "fault" ? "alert" : "status"}
-            className={feedback.tone === "fault" ? "text-pretty text-meta text-danger" : "text-pretty text-meta text-muted-foreground"}
-          >
-            {feedback.text}
-          </span>
-        ) : null}
+        <span role="status" className="text-pretty text-meta text-muted-foreground">
+          {waiting ? copy.started : null}
+          {replaced ? (
+            <>
+              {copy.done}{" "}
+              <a href="#film" className="rounded-(--radius-sm) text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                {copy.watch}
+              </a>
+            </>
+          ) : null}
+        </span>
+        {fault || undone ? <span role="alert" className="text-pretty text-meta text-danger">{fault ?? copy.changeFailed}</span> : null}
       </div>
     </form>
   );

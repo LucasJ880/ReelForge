@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Download, ImageIcon, Loader2, PenLine, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +9,7 @@ import { SectionHead } from "@/components/exchange/section-head";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { MonoTag } from "@/components/exchange/mono-tag";
 import { LocalTime } from "@/components/exchange/local-time";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { VideoDownloadLink } from "@/components/library/video-download-link";
 import type { Locale } from "@/i18n/config";
 import type { DouyinKitCopy } from "@/i18n/douyin-kit-copy";
@@ -127,7 +127,7 @@ export function DouyinPublishKit({
   /** false = 数据库还没有 accountLabel 列，登记表单停用 */
   registrationAvailable: boolean;
 }) {
-  const router = useRouter();
+  const { refreshPage, refreshing } = usePageRefresh();
   const storageKey = `aivora:douyin-kit:${orderId}`;
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState<Busy>(null);
@@ -136,7 +136,6 @@ export function DouyinPublishKit({
   const [publishUrl, setPublishUrl] = useState(registration?.publishUrl ?? "");
   const [note, setNote] = useState(registration?.note ?? "");
   const [confirmUnregister, setConfirmUnregister] = useState(false);
-  const [pending, startTransition] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -179,7 +178,7 @@ export function DouyinPublishKit({
   const validCopy: DouyinCopy | null = parsed.success ? parsed.data : null;
   /// 封面印的是生成那一刻的标题：标题改过就不能再下那张旧封面
   const stale = Boolean(draft.assets && validCopy && draft.assets.title !== validCopy.title);
-  const working = busy !== null || pending;
+  const working = busy !== null || refreshing;
 
   function cancelWork() {
     abortRef.current?.abort();
@@ -272,7 +271,7 @@ export function DouyinPublishKit({
       return;
     }
     setFeedback({ area: "register", tone: "ok", text: copy.registerDone });
-    startTransition(() => router.refresh());
+    refreshPage();
   }
 
   async function unregister() {
@@ -286,7 +285,7 @@ export function DouyinPublishKit({
       return;
     }
     setFeedback({ area: "register", tone: "ok", text: copy.unregisterDone });
-    startTransition(() => router.refresh());
+    refreshPage();
   }
 
   const feedbackFor = (area: "copy" | "render" | "register") =>
@@ -604,7 +603,7 @@ export function DouyinPublishKit({
             />
           </label>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <Button type="submit" size="sm" variant={registration ? "outline" : "default"} disabled={!registrationAvailable || working || !accountLabel.trim()}>
+            <Button type="submit" size="sm" variant={registration ? "outline" : "default"} disabled={!registrationAvailable || !accountLabel.trim()} busy={working}>
               {busy === "register" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {busy === "register" ? copy.registering : registration ? copy.updateRegistration : copy.register}
             </Button>

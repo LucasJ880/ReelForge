@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { useTranslation } from "@/i18n/useTranslation";
 import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
@@ -20,9 +21,9 @@ export function CancelVideoButton({
   orderId: string;
   /** 留着现在这一版不是坏事：那一种用 default */
   tone?: "default" | "danger";
-  copy: { action: string; title: string; hint: string; confirm: string; keep: string; failed: string };
+  copy: { action: string; title: string; hint: string; confirm: string; keep: string; done: string; failed: string };
 }) {
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const { locale } = useTranslation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,8 +40,10 @@ export function CancelVideoButton({
         return;
       }
       setOpen(false);
+      /// 页面换成新样子要一会儿：先说一声已经取消了
+      if (response.ok) toast.success(copy.done);
       requestPulseRefresh();
-      router.refresh();
+      refreshPage();
     } catch (reason) {
       setError(customerExceptionText(reason, locale, copy.failed));
     } finally {

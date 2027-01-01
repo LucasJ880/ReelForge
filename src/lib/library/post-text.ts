@@ -61,28 +61,66 @@ function toTag(parts: readonly string[]): string | null {
   return body && Array.from(body).length <= 30 && /\p{L}/u.test(body) ? `#${body}` : null;
 }
 
-/// 法语里把两个名词连起来的小词：bougie de soja、tasse en céramique
-const FRENCH_LINK = /^(?:de|d|du|des|en|à|au|aux)$/iu;
+/// 分量、尺寸、件数不是商品叫什么：「Soy candle 250 g」「口水巾三条装」。没写单位的数字留着（No. 5、2027 calendar）
+const MEASURE =
+  /(?<![\p{Script=Latin}\p{N}])\d+(?:[.,/]\d+)?\s*(?:[x×]\s*\d+(?:[.,]\d+)?\s*)*(?:%|["”″]|[\s-]*(?:kg|g|mg|lbs?|oz|ml|cl|l|cm|mm|m|ft|inch(?:es)?|po|packs?|pk|pcs?|ct|pièces?|paquets?|克|千克|公斤|斤|毫升|升|厘米|毫米|米|寸|条|只|个|件|包|盒|瓶|片|支)(?![\p{L}\p{N}]))|[\d一二两三四五六七八九十]+[条只个件包盒瓶片支]装/giu;
 
-/** 商品名 → 全名一个标签，外加它属于哪一类：英语看最后两个词（soy candle），法语看开头（bougie de soja）。 */
+/// 名字里有没有法语的痕迹。同一家店的商品名常常一种语言、片子另一种：拿法语的规矩去切英文名，切出来的是 #HandPoured、#DeSoya
+const FRENCH_MARK = /[àâçèéêëîïôœùûÿ]|(?<!\p{L})(?:(?:de|du|des|la|le|les|au|aux|pour|avec|sans)(?!\p{L})|[dl]['’]\p{L})/iu;
+
+/** 英语：属于哪一类看最后两个词（soy candle、fleece blanket）。 */
+function englishKind(name: string): readonly string[] {
+  const parts = words(name);
+  if (parts.some((part) => /^(?:and|or)$/iu.test(part))) return [];
+  /// 「Bar of soap」「Ready to eat granola」「3 in 1 charger」：最后两个词连不成一个类别，只留最后一个
+  const loose = /^(?:of|to|in|on|at|a|an|the|\d+)$/iu.test(parts.at(-2) ?? "") || /^to$/iu.test(parts.at(-3) ?? "");
+  return parts.slice(loose ? -1 : -2);
+}
+
+/// 放在名词前面的形容词：« petite chandelle » 要的是 chandelle；« grand-mère » 是一个词，不拆
+const FRENCH_BEFORE_NOUN = /^(?:(?:petite?s?|grande?s?|gros(?:se|ses)?|mini|belles?|beaux?|bonnes?|bons?|jolie?s?|nouvelles?|nouveaux?)\s+)+(?=\S)/iu;
+/// 把两个名词连起来的小词：bougie de soja、tasse en céramique、miel de la Mauricie
+const FRENCH_LINK = /^(?:de|d|du|des|en|à|au|aux|la|le|les)$/iu;
+
+/** 法语：属于哪一类看开头（bougie de soja、tasse en céramique）。 */
+function frenchKind(name: string): readonly string[] {
+  const parts = words(name.replace(FRENCH_BEFORE_NOUN, ""));
+  let end = 1;
+  while (end < parts.length - 1 && FRENCH_LINK.test(parts[end]!)) end += 1;
+  return parts.slice(0, end + 1);
+}
+
+/// tail = 往后说的不是商品本身：「… from Peterborough」「… with lid」「… in a tin」« … coulée à la main »
+const NAMING = {
+  "en-CA": { kind: englishKind, tail: /\s(?:from|for|with|without|by|(?:in|on)\s+(?:a|an|the))\s.*$/iu },
+  "fr-CA": {
+    kind: frenchKind,
+    tail: /\s(?:(?:pour|avec|sans|dans|sur|par|chez|et|ou|faite?s?|coulée?s?|fabriquée?s?)\s.*|à\s+(?:la|l['’]).*)$/iu,
+  },
+};
+
+/** 商品名 → 全名一个标签，外加它属于哪一类（soy candle、bougie de soja）；名字不是片子那种语言的只要全名。 */
 function nameTags(name: string, language: SpokenLanguage): Array<string | null> {
-  const parts = words(firstClause(name));
-  if (language === "zh-CN") return [toTag(parts)];
-  const full = parts.length <= 5 ? toTag(parts) : null;
-  if (language === "fr-CA") return [full, toTag(parts.slice(0, FRENCH_LINK.test(parts[1] ?? "") ? 3 : 2))];
-  return [full, toTag(parts.slice(-2))];
+  const phrase = firstClause(name).replace(MEASURE, " ");
+  const full = words(phrase);
+  if (language === "zh-CN") return [toTag(full)];
+  const { kind, tail } = NAMING[language];
+  const product = phrase.replace(tail, "");
+  const wholeName = [full, words(product)].find((parts) => parts.length <= 5);
+  const sameLanguage = FRENCH_MARK.test(phrase) === (language === "fr-CA");
+  return [wholeName ? toTag(wholeName) : null, sameLanguage ? toTag(kind(product)) : null];
 }
 
 /// 描述的开头哪些字不算商品名（冠词、我们的）、到哪个词为止、哪些开头说明这句不是在讲商品（「帮我拍一条……」）
 const DESCRIBED: Record<SpokenLanguage, { lead: RegExp; end: RegExp; notProduct: RegExp }> = {
   "en-CA": {
     lead: /^(?:(?:our|my|the|a|an|this|these|new)\s+)+/iu,
-    end: /\s(?:from|for|with|in|on|at|by|to|of|that|which|who|and|or|is|are|was|made|poured|has|have|keeps?|holds?)\s/iu,
+    end: /\s(?:from|for|with|in|on|at|by|to|that|which|who|and|or|is|are|was|made|poured|has|have|can|will|let|lets|keeps?|holds?|smells?|burns?|lasts?|comes?|gives?|feels?|looks?|works?|helps?|makes?|stays?)\s/iu,
     notProduct: /^(?:i|we|you|it|it['’]s|they|there|here|please|make|create|film|shoot|show|video|ad|want|need|try|introducing|meet|get|looking|tired|say|do|does|did|can|is|are|how|what|why|when|who|where)\b/iu,
   },
   "fr-CA": {
     lead: /^(?:(?:notre|nos|mon|ma|mes|le|la|les|un|une|des|ce|cet|cette|ces)\s+|l['’])+/iu,
-    end: /\s(?:pour|avec|dans|sur|qui|que|et|ou|est|sont|faite?s?|coulée?s?|fabriquée?s?|à\s+la|à\s+l['’])(?:\s|$)|\sà\sl['’]/iu,
+    end: /\s(?:pour|avec|dans|sur|qui|que|et|ou|est|sont|a|ont|se|ne|vous|nous|faite?s?|coulée?s?|fabriquée?s?|sent|sentent|brûle(?:nt)?|dure(?:nt)?|tient|tiennent|garde(?:nt)?|donne(?:nt)?|vient|viennent|aide(?:nt)?|reste(?:nt)?|à\s+la|à\s+l['’])(?:\s|$)|\sà\sl['’]/iu,
     notProduct: /^(?:je|j['’]|nous|vous|tu|il|elle|on|c['’]est|voici|voilà|faites|faire|fais|créer|créez|crée|filmer|filmez|montrer|montrez|découvrez|essayez|besoin|fatigué|comment|pourquoi|quand|où|quoi)/iu,
   },
   "zh-CN": {

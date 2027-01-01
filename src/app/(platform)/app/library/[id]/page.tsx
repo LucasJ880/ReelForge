@@ -74,7 +74,9 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
   const supportEmail = contactEmail();
   const canAct = Boolean(item.briefId) && !item.isShowcase;
   const making = item.status === "planning" || item.status === "generating" || item.status === "assembling" ? item.status : null;
-  const ready = item.status === "ready" && Boolean(item.videoUrl);
+  /// 正在换新的一版（字幕、落款）时旧成片照样能看能发：旁边的东西不跟着收起来，页面不在商家手底下变短
+  const finished = item.status === "ready" || item.restitchInFlight;
+  const ready = finished && Boolean(item.videoUrl);
   /// 取消服务一次只动正在进行的那一件：整条还在做 → 取消这条；成片已经有了 → 停掉重拍，或停掉正在合成的新一版
   const cancelCopy = item.canCancel
     ? copy.cancelFilm
@@ -83,10 +85,12 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
       : canAct && item.restitchInFlight
         ? copy.cancelRestitch
         : null;
+  /// 「问一下进度」问的是出片那一步；换字幕、落款是我们自己合成，没有可问的
+  const canAskSupplier = canAct && making !== null && !item.restitchInFlight;
   /// 再做一条 / 评价：只对本人的单条成片（样片、批量条目不出现）
-  const canMakeAnother = canAct && item.source === "order" && item.status === "ready";
+  const canMakeAnother = canAct && item.source === "order" && finished;
   const canRate = canAct && ready;
-  const canRestitch = Boolean(canAct && item.briefId && item.canRestitch && item.restitchDefaults);
+  const canRestitch = Boolean(canAct && item.briefId && item.restitchDefaults);
   /// 只在这条正在生成时才查「同时在生成几条」（与壳层同一个读数）；查询失败由页面的错误边界接住，不吞成「只有一条」
   const concurrent = concurrentWaitCount({
     status: item.status,
@@ -176,7 +180,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
         scope={copy.detailScope.replace("{id}", item.id)}
       />
 
-      <section aria-label={copy.view} className={cn("grid min-w-0 gap-5", beside && "lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start")}>
+      <section id="film" aria-label={copy.view} className={cn("grid min-w-0 scroll-mt-24 gap-5", beside && "lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start")}>
         {/* 电脑上右边一列比成片长得多：成片停在原处，改字幕、写评价时一直看得见它 */}
         <div className="x-panel flex min-w-0 justify-center p-3 sm:p-6 lg:sticky lg:top-[calc(var(--shell-bar)+1rem)]">
           {item.videoUrl ? (
@@ -261,16 +265,16 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             ) : null}
             {/* 失败了但还留着能放的成片：舞台给成片，说明和下一步放旁边 */}
             {item.videoUrl ? problem : null}
-            {cancelCopy || (making && canAct) ? (
+            {cancelCopy || canAskSupplier ? (
               <div className="flex flex-wrap items-center gap-2">
                 {cancelCopy ? (
                   <CancelVideoButton
                     orderId={item.id}
                     tone={cancelCopy === copy.cancelRestitch ? "default" : "danger"}
-                    copy={{ ...cancelCopy, failed: copy.cancelFailed }}
+                    copy={{ ...cancelCopy, done: copy.cancelDone, failed: copy.cancelFailed }}
                   />
                 ) : null}
-                {making && canAct && item.briefId ? <CheckProgressButton briefId={item.briefId} /> : null}
+                {canAskSupplier && item.briefId ? <CheckProgressButton briefId={item.briefId} /> : null}
               </div>
             ) : null}
             {canPost && !madeForDouyin ? <PostVideoPanel post={post} language={item.speech.language} copy={film.post} /> : null}
@@ -360,11 +364,14 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             {/* P05-B 只重拼：READY 成片换字幕样式 / 片尾落款，零生成计费；失败自动回滚到旧成片 */}
             {/* 页内锚点（评价面板的「下一步」跳到这里）：零高度，抵掉这一列的间距，不占位置 */}
             {canRestitch ? <span id="captions-music" aria-hidden className="-mb-4 block h-0 scroll-mt-24" /> : null}
-            {canAct && item.briefId && item.canRestitch && item.restitchDefaults ? (
+            {canAct && item.briefId && item.videoUrl && item.restitchDefaults ? (
               <RestitchForm
                 briefId={item.briefId}
                 locale={locale}
                 defaults={item.restitchDefaults}
+                videoUrl={item.videoUrl}
+                updating={item.restitchInFlight}
+                changeFailed={item.changeFailed}
                 branded={Boolean(item.brandedVideoUrl)}
                 signoffSuggestion={ownBrand ? {
                   brandName: ownBrand.brandName,
@@ -378,8 +385,12 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                   hint: copy.restitchHint,
                   submit: copy.restitchSubmit,
                   submitting: copy.restitchSubmitting,
+                  updating: copy.restitchUpdating,
                   started: copy.restitchStarted,
+                  done: copy.restitchDone,
+                  watch: copy.restitchWatch,
                   failed: copy.restitchFailed,
+                  changeFailed: copy.changeFailed,
                   repackageHint: copy.restitchRepackageHint,
                 }}
               />

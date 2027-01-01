@@ -49,6 +49,7 @@ export function FilmProblem({
   contactEmail: string;
   locale: Locale;
 }) {
+  const copy = getFilmPageCopy(locale).problem;
   const problem = filmProblemText(locale, { cause, retryBlocked, creditReturned, at });
   const canRetry = briefId !== null && retryBlocked === null;
   const retryFirst = canRetry && !needsChangeFirst(cause);
@@ -57,7 +58,12 @@ export function FilmProblem({
       {problem.startOver}
     </Button>
   );
-  const retry = canRetry ? <RetryVideoButton briefId={briefId} contactEmail={contactEmail} variant={retryFirst ? "default" : "outline"} /> : null;
+  const retry = canRetry ? (
+    <div className="flex flex-col items-start gap-1.5">
+      <RetryVideoButton briefId={briefId} contactEmail={contactEmail} variant={retryFirst ? "default" : "outline"} />
+      <p className="text-pretty text-meta text-muted-foreground">{copy.retryCost}</p>
+    </div>
+  ) : null;
   return (
     <div className="flex w-full max-w-md flex-col gap-5 py-4 sm:py-10" data-testid="library-failed">
       <div className="flex flex-col gap-1.5">

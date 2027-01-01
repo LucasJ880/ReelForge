@@ -770,7 +770,9 @@ test("接线：路由先限流（action restitch，不补扣额度）再重拼�
   assert.match(quota, /restitch: \{\s*envKey: "RESTITCH_RATE_LIMIT_PER_HOUR"/);
 
   const page = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(page, /item\.canRestitch && item\.restitchDefaults \? \(\s*<RestitchForm/);
+  /// 2027-01-01：新的一版在做的时候表单留在原处、锁住，不再整块消失；能不能改由成品库算好的 restitchDefaults 说了算
+  assert.match(page, /item\.restitchDefaults \? \(\s*<RestitchForm/);
+  assert.match(page, /updating=\{item\.restitchInFlight\}/);
   const form = await readFile("src/components/library/restitch-form.tsx", "utf8");
   assert.match(form, /restitch: \{/);
   assert.doesNotMatch(form, /voiceover|voiceId/i, "表单不碰口播");

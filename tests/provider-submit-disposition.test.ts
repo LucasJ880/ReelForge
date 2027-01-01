@@ -6,7 +6,6 @@ import {
   classifyProviderSubmissionDisposition,
   isProviderSubmissionError,
   shouldAutomaticallyRetrySubmission,
-  unverifiedSubmissionCapabilities,
 } from "../src/lib/video-generation/providers/submission-error";
 
 test("submission disposition defaults timeout, 5xx, decode and persistence failures to acknowledgement_unknown", () => {
@@ -108,15 +107,4 @@ test("unknown adapter errors are wrapped conservatively and preserve their cause
   assert.equal(wrapped.stage, "transport");
   assert.equal(wrapped.retryable, false);
   assert.equal(wrapped.cause, cause);
-});
-
-test("provider ids remain explicitly unverified until contract tests prove idempotency", () => {
-  for (const providerId of ["shuyu", "buddy"]) {
-    assert.deepEqual(unverifiedSubmissionCapabilities(providerId), {
-      providerId,
-      idempotencySupport: "unknown",
-      acceptsClientRequestKey: false,
-      canLookupByRequestKey: false,
-    });
-  }
 });

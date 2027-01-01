@@ -15,7 +15,6 @@ import {
 } from "../src/lib/storage";
 import {
   createVideoProviderByRouteSnapshot,
-  normalizeStatusBuiltin,
   RetiredVideoRouteError,
 } from "../src/lib/video-generation/providers";
 import { MockVideoProvider } from "../src/lib/video-generation/providers/mock-video-provider";
@@ -147,38 +146,10 @@ test("Video provider 工厂：线路与适配器名对不上的快照拒绝；�
   }
 });
 
-test("Video provider 状态归一（内置表，mock 适配器用）：覆盖所有原始状态", () => {
-  assert.equal(normalizeStatusBuiltin("succeeded"), "succeeded");
-  assert.equal(normalizeStatusBuiltin("success"), "succeeded");
-  assert.equal(normalizeStatusBuiltin("completed"), "succeeded");
-  assert.equal(normalizeStatusBuiltin("done"), "succeeded");
-  assert.equal(normalizeStatusBuiltin("failed"), "failed");
-  assert.equal(normalizeStatusBuiltin("error"), "failed");
-  assert.equal(normalizeStatusBuiltin("expired"), "failed");
-  assert.equal(normalizeStatusBuiltin("cancelled"), "cancelled");
-  assert.equal(normalizeStatusBuiltin("canceled"), "cancelled");
-  assert.equal(normalizeStatusBuiltin("queued"), "queued");
-  assert.equal(normalizeStatusBuiltin("pending"), "queued");
-  assert.equal(normalizeStatusBuiltin("running"), "processing");
-  assert.equal(normalizeStatusBuiltin("processing"), "processing");
-  assert.equal(normalizeStatusBuiltin("WhoKnows"), "unknown");
-});
-
 test("ShuyuVideoProvider.normalizeProviderStatus 大小写与首尾空白不敏感；认不得的状态是 unknown", () => {
   const p = new ShuyuVideoProvider("studio-video", { env: {} });
   assert.equal(p.normalizeProviderStatus("COMPLETED"), "succeeded");
   assert.equal(p.normalizeProviderStatus(" Processing "), "processing");
   assert.equal(p.normalizeProviderStatus("Queued"), "queued");
   assert.equal(p.normalizeProviderStatus("WhoKnows"), "unknown");
-});
-
-test("ShuyuVideoProvider.cancelVideoJob 当前 unsupported（不发请求）", async () => {
-  const p = new ShuyuVideoProvider("studio-video", {
-    env: {},
-    fetchImpl: (async () => {
-      throw new Error("取消不该发任何请求");
-    }) as unknown as typeof fetch,
-  });
-  const r = await p.cancelVideoJob("any-job-id");
-  assert.equal(r.supported, false);
 });

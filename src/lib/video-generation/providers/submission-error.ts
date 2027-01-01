@@ -12,24 +12,6 @@ export type ProviderSubmissionDisposition =
   | "definitely_not_created"
   | "acknowledgement_unknown";
 
-export type ProviderIdempotencySupport =
-  | "verified"
-  | "unsupported"
-  | "unknown";
-
-export interface ProviderSubmissionCapabilities {
-  providerId: string;
-  /**
-   * `verified` requires a tested provider contract, not merely a header name
-   * appearing in documentation.
-   */
-  idempotencySupport: ProviderIdempotencySupport;
-  /** Provider accepts a client-generated request key on create. */
-  acceptsClientRequestKey: boolean;
-  /** Provider can recover a job by that key after an acknowledgement loss. */
-  canLookupByRequestKey: boolean;
-}
-
 export type ProviderSubmissionFailureStage =
   | "preflight"
   | "transport"
@@ -88,7 +70,7 @@ export class ProviderSubmissionError extends Error {
 }
 
 /**
- * Conservative classifier shared by BytePlus, Buddy, and future adapters.
+ * Conservative classifier shared by all provider adapters.
  * Unknown or incomplete evidence always fails closed.
  */
 export function classifyProviderSubmissionDisposition(
@@ -151,16 +133,3 @@ export function shouldAutomaticallyRetrySubmission(
     error.disposition === "definitely_not_created" && error.retryable === true
   );
 }
-
-/** Safe default for BytePlus/Buddy until their create-idempotency contract is verified. */
-export function unverifiedSubmissionCapabilities(
-  providerId: string,
-): ProviderSubmissionCapabilities {
-  return {
-    providerId,
-    idempotencySupport: "unknown",
-    acceptsClientRequestKey: false,
-    canLookupByRequestKey: false,
-  };
-}
-

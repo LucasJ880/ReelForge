@@ -19,6 +19,9 @@ interface InquiryEmailCopy {
   /** 系统记下的来源：哪个页面、哪条追踪链接 */
   source: string;
   message: string;
+  /** 在邮件里点「回复」会写给谁：客人留了邮箱就直接到他那里，只留电话时要说清楚回信到不了 */
+  replyReaches: string;
+  replyReachesNobody: string;
   open: string;
 }
 
@@ -35,6 +38,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
     heardFrom: "Heard about you from",
     source: "Source",
     message: "Message",
+    replyReaches: "If you reply to this email, your answer goes to {email}.",
+    replyReachesNobody: "They left only a phone number. Replies to this email don't reach them.",
     open: "See it on your Inquiries page:",
   },
   "fr-CA": {
@@ -49,6 +54,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
     heardFrom: "A entendu parler de vous par",
     source: "Source",
     message: "Message",
+    replyReaches: "Si vous répondez à ce courriel, votre réponse va à {email}.",
+    replyReachesNobody: "Cette personne n'a laissé qu'un numéro de téléphone. Une réponse à ce courriel ne lui parviendra pas.",
     open: "Voir la demande dans votre page Demandes\u00a0:",
   },
   "zh-CN": {
@@ -63,6 +70,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
     heardFrom: "自报来源",
     source: "来源",
     message: "留言",
+    replyReaches: "直接回复这封邮件，会发到客人的邮箱 {email}。",
+    replyReachesNobody: "客人只留了电话，回复这封邮件他收不到。",
     open: "在「询盘」页查看：",
   },
 };

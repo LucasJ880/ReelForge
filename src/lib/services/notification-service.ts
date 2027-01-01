@@ -188,6 +188,8 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
         ],
         copy.line,
       ),
+      "",
+      lead.email ? fillGrowth(copy.replyReaches, { email: lead.email }) : copy.replyReachesNobody,
       ...(base ? ["", copy.open, `${base}/app/leads`] : []),
     ].join("\n");
 
@@ -196,6 +198,8 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
         to: [lead.workspace.owner.email],
         subject: [fillGrowth(copy.subject, { name: lead.name }), lead.serviceInterest].filter(Boolean).join(" · "),
         text,
+        /// 不拿我们自己的邮箱兜底：回信里带着客人的姓名、电话和留言，不该到我们这里
+        ...(lead.email ? { replyTo: lead.email } : {}),
       },
       config,
       deps.fetchImpl,

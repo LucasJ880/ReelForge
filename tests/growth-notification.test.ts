@@ -115,6 +115,8 @@ test("🔴 新询盘：只发给商家，不密送、不抄送；纯文本正文
   const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
   assert.deepEqual(body.to, ["owner@sunnyshutter.test"]);
   assert.equal("bcc" in body || "cc" in body, false, "nobody else receives the shopper's details");
+  assert.equal("reply_to" in body, false, "只留了电话：不拿我们的邮箱当回信地址，回信里有客人的资料");
+  assert.match(String(body.text), /客人只留了电话，回复这封邮件他收不到/);
   assert.doesNotMatch(String(calls[0].init.body), /founder@aivora\.test/);
   assert.equal(body.from, "Aivora <leads@aivora.test>");
   assert.doesNotMatch(String(body.subject), /[\r\n]/);
@@ -127,27 +129,29 @@ test("🔴 新询盘：只发给商家，不密送、不抄送；纯文本正文
 
 /// 2027-01-01：一封信只用商家自己的语言。原来每个标签中英都写一遍，说法语的商家两种都要猜
 test("🔴 新询盘用商家账号的语言写：主题、标签、来源都是同一种；没记过语言、表还没建都用英文", async (t) => {
-  const row = leadRow({ name: "Jeanne Roy", serviceInterest: "Toile motorisée", message: "3 fenêtres", trackedLink: { label: "Bio", channel: "ig_bio" } });
+  const row = leadRow({ name: "Jeanne Roy", email: "jeanne@example.com", serviceInterest: "Toile motorisée", message: "3 fenêtres", trackedLink: { label: "Bio", channel: "ig_bio" } });
   patch(t, db.lead, { findUnique: async () => row, updateMany: async () => ({ count: 1 }) });
   const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
   const send = async () => {
     assert.deepEqual(await notifyNewLead("lead-1", { env: CONFIGURED, fetchImpl, now: NOW }), { sent: true });
-    return JSON.parse(String(calls.at(-1)?.init.body)) as { subject: string; text: string };
+    const body = JSON.parse(String(calls.at(-1)?.init.body)) as { subject: string; text: string; reply_to?: string };
+    assert.equal(body.reply_to, "jeanne@example.com", "商家点「回复」直接写给客人");
+    return body;
   };
 
   const expected: Record<Locale, { subject: string; lines: string[] }> = {
     "en-US": {
       subject: "New inquiry: Jeanne Roy · Toile motorisée",
-      lines: ["New inquiry for Sunny Shutter", "Phone: +1 416 555 0100", "Best time: Weekday evening", "Heard about you from: Instagram", "Source: Tracked link · Bio · Instagram bio"],
+      lines: ["New inquiry for Sunny Shutter", "Phone: +1 416 555 0100", "Best time: Weekday evening", "Heard about you from: Instagram", "Source: Tracked link · Bio · Instagram bio", "If you reply to this email, your answer goes to jeanne@example.com."],
     },
     "fr-CA": {
       subject: "Nouvelle demande\u00a0: Jeanne Roy · Toile motorisée",
       // 「追踪链接」跟隐私政策用同一个词：lien suivi 会读成「点过的链接」
-      lines: ["Nouvelle demande pour Sunny Shutter", "Téléphone\u00a0: +1 416 555 0100", "Meilleur moment\u00a0: En semaine, le soir", "A entendu parler de vous par\u00a0: Instagram", "Source\u00a0: Lien de suivi · Bio · Bio Instagram"],
+      lines: ["Nouvelle demande pour Sunny Shutter", "Téléphone\u00a0: +1 416 555 0100", "Meilleur moment\u00a0: En semaine, le soir", "A entendu parler de vous par\u00a0: Instagram", "Source\u00a0: Lien de suivi · Bio · Bio Instagram", "Si vous répondez à ce courriel, votre réponse va à jeanne@example.com."],
     },
     "zh-CN": {
       subject: "新询盘：Jeanne Roy · Toile motorisée",
-      lines: ["Sunny Shutter 收到一条新询盘", "电话：+1 416 555 0100", "方便时间：工作日晚上", "自报来源：Instagram", "来源：追踪链接 · Bio · IG 主页"],
+      lines: ["Sunny Shutter 收到一条新询盘", "电话：+1 416 555 0100", "方便时间：工作日晚上", "自报来源：Instagram", "来源：追踪链接 · Bio · IG 主页", "直接回复这封邮件，会发到客人的邮箱 jeanne@example.com。"],
     },
   };
   for (const locale of LOCALES) {

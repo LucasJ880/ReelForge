@@ -197,19 +197,24 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/// 网址结尾：全小写、全大写都算；首字母大写的是漏了空格的下一句（「artisanal.Fait à la main」），不算
+/// 网址结尾：全小写、全大写都算
 const BARE_ADDRESS = /(?:[\p{L}\p{N}-]+\.)+(?:[a-z]{2,24}|[A-Z]{2,24})(?![\p{L}\p{N}])(?:[/?#:]\S*)?/gu;
 
 /**
  * 片名是商家自己写的字，而注册时没核对过邮箱是不是他的：拿别人的邮箱注册，就能让我们替他寄一行字。
  * 所以片名里的网址不进邮件——收件人不会从我们的信里看到别人塞的链接。其余的字照写。
+ * 大小写混着写的（Evil.Com）、紧挨着中文的，分不清是网址还是漏了空格的下一句（「artisanal.Fait à la main」）：
+ * 点后面补一个空格，字都还在，邮件软件也不会把它变成链接。
  */
-function withoutWebAddresses(title: string): string {
-  return title
+function emailTitle(title: string): string {
+  const plain = title
+    .replace(/．/gu, ".")
     .replace(/(?:https?:\/\/|www\.)\S+/gi, " ")
     .replace(BARE_ADDRESS, " ")
     .replace(/[^\S\n]+/g, " ")
     .trim();
+  /// 补空格放在取标题之后：标题在句末断开，先补会把后半句丢掉
+  return libraryHeadline(plain).replace(/(?<=[\p{L}\p{N}])\.(?=\p{L}{2})/gu, ". ") || "Aivora";
 }
 
 /** 纯文本和 HTML 两份，内容一样。HTML 不写颜色：跟着收件人的深色 / 浅色走。 */
@@ -224,7 +229,7 @@ export function filmEmailMessage(args: {
 }): EmailMessage {
   const copy = getFilmEmailCopy(args.locale);
   const text = args.kind === "READY" ? copy.ready : copy.failed;
-  const title = libraryHeadline(withoutWebAddresses(args.title)) || "Aivora";
+  const title = emailTitle(args.title);
   const body = text.body.replace("{title}", () => title);
   const contact = copy.footer.contact.replace("{contact}", args.contact);
   const html = [

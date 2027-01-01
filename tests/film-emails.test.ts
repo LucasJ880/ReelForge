@@ -492,14 +492,22 @@ test("片名里的网址不进邮件：拿别人的邮箱注册，也没法让�
     ["Claim it on evil-prizes.xyz/now today", "Claim it on today"],
     ["WWW.EVIL.COM soap", "soap"],
     ["evil.com", "Aivora"],
-    ["Savon artisanal.Fait à la main", "Savon artisanal.Fait à la main"],
+    ["Win at evil．com/win today", "Win at today"],
+    /// 分不清是网址还是漏了空格的：拆开，字都留着
+    ["Free gift at Evil.Com/win", "Free gift at Evil. Com/win"],
+    ["Free gift at eViL.cOm", "Free gift at eViL. cOm"],
+    ["领奖请访问evil.com领奖", "领奖请访问evil. com领奖"],
+    ["Savon artisanal.Fait à la main", "Savon artisanal. Fait à la main"],
+    /// 平常带点的字不动
     ["Tea tin No.5, 3.5oz, $12.50", "Tea tin No.5, 3.5oz, $12.50"],
+    ["Honey from B.C. and P.E.I., L.L. Bean tote", "Honey from B.C. and P.E.I., L.L. Bean tote"],
     ["便携榨汁杯，350ml，USB-C 充电", "便携榨汁杯，350ml，USB-C 充电"],
   ]) {
     const message = mail(written!);
     assert.equal(message.subject, `Your video is ready: ${shown}`);
     assert.ok(message.text.includes(`“${shown}”`), message.text);
-    assert.doesNotMatch(`${message.subject}${message.text}${message.html}`, /evil/i);
+    /// 收件软件不会把它变成链接
+    assert.doesNotMatch(`${message.subject}${message.text}${message.html}`, /evil\.\p{L}/iu);
   }
 });
 

@@ -90,8 +90,7 @@ function inSignedInArea(pathname: string): boolean {
  *    （见 src/app/api/internal/**\/route.ts）。新增 internal runner 路由时务必保持这一约定，
  *    否则放行后会绕过鉴权。
  *
- * 更早的旧地址（`/orders`、`/admin`、`/projects`…）在进到这里之前就被 next.config.ts 的 redirects 转走了；
- * `/wizard/*` 已下线，返回 410。
+ * 更早的旧地址（`/orders`、`/admin`、`/projects`、`/wizard`…）在进到这里之前就被 next.config.ts 的 redirects 转走了。
  *
  * 要登录才能用的新页面一律放在 /app 下：不在名单里的别的地址会直接放行给 Next 出 404（见 inSignedInArea），
  * 在根下面另开一个私有目录等于没有登录检查（tests/middleware-public-addresses.test.ts 会拦）。
@@ -144,16 +143,6 @@ const publicPatterns = [
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-
-  // /wizard/* 已下线 → 410 Gone
-  if (pathname === "/wizard" || pathname.startsWith("/wizard/")) {
-    return NextResponse.json(
-      {
-        error: "Wizard has been deprecated. Please use /app/create.",
-      },
-      { status: 410 },
-    );
-  }
 
   const publicAddress = readPublicAddress(pathname);
   if (publicAddress) return servePublicPage(req, publicAddress);

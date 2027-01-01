@@ -161,7 +161,6 @@ export function securityHeaders(dev: boolean): Array<{ key: string; value: strin
 /**
  * 旧地址重定向：已删页面的旧书签一律落到还在的页面（/app、/app/create、/app/library…）。
  * /internal、/business、/personal 这些旧面都已删除，它们只作为「来源」出现在下面，不再是目的地。
- * /wizard/* 由 src/proxy.ts 直接返回 410 Gone（旧 wizard 已下线）。
  *
  * 308 vs 301: 308 在 method 改变方面更严格（GET/POST 都保留 method）；
  * 这些路径都是页面 GET，影响等价。
@@ -206,6 +205,9 @@ const nextConfig: NextConfig = {
       { source: "/app/batches/:id", destination: "/app/library", permanent: false },
       { source: "/app/templates", destination: "/app/create", permanent: false },
       { source: "/wall", destination: "/app/library", permanent: false },
+      // 旧 wizard：书签落到创作页（以前回一句英文 JSON）
+      { source: "/wizard", destination: "/app/create", permanent: false },
+      { source: "/wizard/:path*", destination: "/app/create", permanent: false },
       // 公开旧页 /persona、/showcase 2026-10-28 删除
       { source: "/persona", destination: "/app", permanent: false },
       { source: "/showcase", destination: "/", permanent: false },

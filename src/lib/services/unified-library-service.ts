@@ -38,6 +38,7 @@ import { readTemplateSnapshot } from "@/lib/video-generation/creative-recipe";
 import { postProductionPlanSchema } from "@/lib/schemas/unified-input";
 import { isEphemeralSignedUrl } from "@/lib/media/ephemeral-url";
 import { canRestitchBriefStatus } from "@/lib/video-generation/brief-delivery-state";
+import { isRetiredVideoProviderAdapter, isRetiredVideoRouteId } from "@/lib/video-generation/video-route-registry";
 
 export type { UnifiedLibraryRow } from "@/lib/contracts/unified-library";
 
@@ -452,9 +453,13 @@ export function toUnifiedLibraryRow(
     !reusedSegmentUrl;
   const redoInFlight = redoCandidates.some((job) => REDO_IN_FLIGHT_STATUSES.has(job.status));
   const canRestitch = canChangeFilm && !redoInFlight;
+  /// 当初那条出片线路已经下线的老片：换字幕、重新合成照样行，重拍不行（接口一律拒绝，见 assertVideoRouteNotRetiredForRegeneration）
+  const routeRetired =
+    isRetiredVideoRouteId(brief?.videoRouteSnapshot) ||
+    currentJobs.some((job) => isRetiredVideoRouteId(job.videoRouteSnapshot) || isRetiredVideoProviderAdapter(job.videoProviderAdapterSnapshot));
   const segments = isShowcase
     ? []
-    : librarySegments(currentJobs, redoCandidates, canChangeFilm && !redoInFlight);
+    : librarySegments(currentJobs, redoCandidates, canRestitch && !routeRetired);
 
   return parseLibraryRow({
     id: order.id,

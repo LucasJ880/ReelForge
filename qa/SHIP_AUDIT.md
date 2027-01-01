@@ -198,7 +198,7 @@ Contract evidence has two deliberate depths: **strict** first-tier runtime schem
 
 ### Scheduler finding requiring verification
 
-The baseline had no Vercel crons and GitHub's declared `*/5` schedules were observed starting roughly 55–107 minutes apart. RF-005 now adds three minute Vercel crons, converts the old queue schedules to manual-only, and emits structured start/finish heartbeats. Focused and full local regressions pass. The code is not yet production-verified: RF-005 remains FIXED until the exact deployment produces a passing 60-minute trace for `process-batches`, `poll-videos`, and `stitch-dispatch`. The evaluator and policy are in `qa/certification/collect-scheduler-heartbeats.mjs`.
+The baseline had no Vercel crons and GitHub's declared `*/5` schedules were observed starting roughly 55–107 minutes apart. RF-005 now adds three minute Vercel crons, converts the old queue schedules to manual-only, and emits structured start/finish heartbeats. Focused and full local regressions pass. The code is not yet production-verified: RF-005 remains FIXED until the exact deployment produces a passing 60-minute trace for `process-batches`, `poll-videos`, and `stitch-dispatch`. (2027-01-01: the evaluator, `collect-scheduler-heartbeats.mjs`, is gone. It also waited for `process-batches`, which left the product with batch production on 2026-11-17, so it could only fail. `GET /api/health?check=scheduler` now says whether the schedules run.)
 
 ### Production migration finding
 

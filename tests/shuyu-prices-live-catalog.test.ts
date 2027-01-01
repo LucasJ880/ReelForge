@@ -232,7 +232,19 @@ test("GPT Image 2 下架那天：配了后继就用后继的同一质量档，�
   const successor = selectAuditedImagePlan(parseShuyuCatalog(withoutImage2), "2K", { quality: "high" });
   assert.equal(successor.planId, "image-plan-29", "Sunburst · High · 2K");
   assert.equal(successor.inputImagesMax, 6, "后继型号只收 6 张参考图，挑图按它的上限来");
-  assert.match(String(warned.mock.calls[0]?.arguments[0]), /GPT Image 2 is no longer offered/u);
+  assert.match(String(warned.mock.calls[0]?.arguments[0]), /no GPT Image 2 plan .*using gpt-image-2\.5-sunburst/u);
+
+  /// 供应商是一档一档下架的：只剩做不了开场画面的那几档，也换后继，不是每一张都报错
+  const isImage2 = (entry: (typeof LIVE_1027.data)[number]) => /GPT Image 2 ·/.test(String(entry.display_name));
+  const onlySmall = { data: LIVE_1027.data.map((entry) => (isImage2(entry) ? { ...entry, resolution: "1K" } : entry)) };
+  const noPortrait = {
+    data: LIVE_1027.data.map((entry) =>
+      isImage2(entry) ? { ...entry, capabilities: { ...(entry.capabilities as object), aspect_ratios: ["1:1"] } } : entry),
+  };
+  for (const catalog of [onlySmall, noPortrait]) {
+    const picked = selectAuditedImagePlan(parseShuyuCatalog(catalog), "2K", { quality: "high", aspectRatio: "9:16" });
+    assert.equal(picked.planId, "image-plan-29");
+  }
 });
 
 test("家族识别：Seedance 2.0 / 2.5 各种写法认，其他模型不认", () => {

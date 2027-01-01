@@ -71,7 +71,7 @@ function parseResolution(value: unknown): ShuyuResolution | null {
 export const OPENING_FRAME_MODEL = "GPT Image 2";
 
 /**
- * 开场画面认哪些出图型号，按先后用：前一个在价目表里一档都没有了，才用下一个。
+ * 开场画面认哪些出图型号，按先后用：前一个在价目表里没有能用的档位了，才用下一个。
  *
  * 为什么要能配：OpenAI 的停用公告写着 `gpt-image-2` 2027-02-10 停用（2027-01-01 查阅），那天起供应商的
  * 「GPT Image 2」各档随时会下架，而开场画面出不来，整条片就做不了。换型号要先真机出一张比过效果，
@@ -192,36 +192,25 @@ export function selectAuditedImagePlan(
   } = {},
 ): AuditedShuyuImagePlan {
   const models = openingFrameModels();
-  const family = models.find((name) => catalog.imagePlans.some((candidate) => candidate.family === name));
+  const { aspectRatio } = options;
+  const fits = (candidate: AuditedShuyuImagePlan) =>
+    (!aspectRatio || (candidate.aspectRatios?.includes(aspectRatio) ?? false)) &&
+    RESOLUTION_RANK[candidate.resolution] >= RESOLUTION_RANK[resolution];
+  /// 供应商是一档一档下架的：只剩小尺寸、或者没有这个画幅了，也算用不了，换下一个型号
+  const usable = catalog.imagePlans.filter(fits);
+  const family = models.find((name) => usable.some((candidate) => candidate.family === name));
+  const wanted = `${resolution} or higher${aspectRatio ? ` in ${aspectRatio}` : ""}`;
   if (!family) {
-    throw new ShuyuPlanUnavailableError(`${models.join(" / ")} is unavailable`);
+    throw new ShuyuPlanUnavailableError(`${models.join(" / ")} unavailable: no plan for ${wanted}`);
   }
   if (family !== models[0]) {
-    console.warn(`[opening-frame] ${models[0]} is no longer offered by the supplier; using ${family}`);
+    console.warn(`[opening-frame] the supplier has no ${models[0]} plan for ${wanted}; using ${family}`);
   }
-  const ofFamily = catalog.imagePlans.filter((candidate) => candidate.family === family);
-  const aspectRatio = options.aspectRatio;
-  const framed = aspectRatio
-    ? ofFamily.filter((candidate) => candidate.aspectRatios?.includes(aspectRatio) ?? false)
-    : ofFamily;
-  if (framed.length === 0) {
-    throw new ShuyuPlanUnavailableError(
-      `${family} with aspect ratio ${aspectRatio} is unavailable`,
-    );
-  }
-  const wanted = RESOLUTION_RANK[resolution];
-  const atOrAbove = framed.filter(
-    (candidate) => RESOLUTION_RANK[candidate.resolution] >= wanted,
-  );
-  if (atOrAbove.length === 0) {
-    throw new ShuyuPlanUnavailableError(
-      `${family} ${resolution} or higher is unavailable`,
-    );
-  }
+  const plans = usable.filter((candidate) => candidate.family === family);
   const preferred = options.quality
-    ? atOrAbove.filter((candidate) => candidate.quality === options.quality)
+    ? plans.filter((candidate) => candidate.quality === options.quality)
     : [];
-  return [...(preferred.length > 0 ? preferred : atOrAbove)].sort(
+  return [...(preferred.length > 0 ? preferred : plans)].sort(
     (a, b) =>
       a.points - b.points ||
       RESOLUTION_RANK[a.resolution] - RESOLUTION_RANK[b.resolution],

@@ -17,7 +17,7 @@ const PHRASE_GAP: Record<Locale, string> = { "en-US": " ", "fr-CA": " ", "zh-CN"
  * 登录门（2026-10-28 与首页「展厅」同一语言，学 Seedance 2.5 官网 + LibTV）：
  * 左半屏是首页同一组全屏静音视频轮播（AI 生成的电影感商品广告镜头，右下角暂停钮旁边写明「AI 生成」，不冒充客户实拍），
  * 口号压在视频底部；右半屏是中性底上的登录卡片，提交钮是这一屏唯一的实心钮，「申请试点」描边。
- * 窄屏只留表单。不再读模板库计数（登录页不查库）。
+ * 窄屏只留表单。登录页不查库。
  */
 export default async function AuthLayout({
   children,

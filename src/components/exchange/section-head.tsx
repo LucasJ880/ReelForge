@@ -10,17 +10,15 @@ export function SectionHead({
   countTone = "neutral",
   hint,
   action,
-  className,
 }: {
   title: React.ReactNode;
   count?: number;
-  countTone?: "neutral" | "live" | "winner" | "fault";
+  countTone?: "neutral" | "live" | "fault";
   hint?: React.ReactNode;
   action?: React.ReactNode;
-  className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-border pb-2", className)}>
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-border pb-2">
       <h2 className="flex items-baseline gap-2.5 text-subhead font-medium">
         {title}
         {count !== undefined ? (
@@ -28,7 +26,6 @@ export function SectionHead({
             className={cn(
               "font-mono text-data tabular-nums",
               countTone === "live" && "text-accent",
-              countTone === "winner" && "text-gold",
               countTone === "fault" && "text-danger",
               countTone === "neutral" && "text-muted-foreground",
             )}

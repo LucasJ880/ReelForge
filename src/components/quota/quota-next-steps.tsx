@@ -3,7 +3,6 @@ import { ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/config";
 import { PILOT_APPLY_HREF, QUOTA_NEXT_STEPS, quotaContactHref } from "@/lib/quota-next-steps";
-import { cn } from "@/lib/utils";
 
 /// 360px 宽的手机上，法语那颗按钮和邮箱各自都比提醒框宽：折行，不伸到框外面去
 const WRAPS = "h-auto min-h-(--control-height) max-w-full py-1.5 text-left whitespace-normal";
@@ -18,19 +17,14 @@ const WRAPS = "h-auto min-h-(--control-height) max-w-full py-1.5 text-left white
 export function QuotaNextSteps({
   locale,
   contactEmail,
-  className,
 }: {
   locale: Locale;
   contactEmail?: string | null;
-  className?: string;
 }) {
   const copy = QUOTA_NEXT_STEPS[locale];
   const email = contactEmail?.trim() || null;
   return (
-    <div
-      className={cn("flex flex-wrap items-center gap-2 text-meta", className)}
-      data-testid="quota-next-steps"
-    >
+    <div className="flex flex-wrap items-center gap-2 text-meta" data-testid="quota-next-steps">
       <span className="text-muted-foreground">{copy.lead}</span>
       <Button render={<Link href={PILOT_APPLY_HREF} />} variant="outline" size="xs" className={WRAPS}>
         {copy.pilot}

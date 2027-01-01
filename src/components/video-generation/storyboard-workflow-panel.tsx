@@ -69,7 +69,7 @@ export interface StoryboardRunView {
   canApprove: boolean;
   /** 选定开场画面之前，脚本里的台词还能改字；旧响应没有这一项 */
   canEditLines?: boolean;
-  /** 建故事板时哪几步 AI 没用上、退回了兜底（目前只有镜头卡）；旧响应没有这一项。 */
+  /** 建故事板时哪几步 AI 没用上、退回了兜底（只有导演线路之前的老故事板会有）；旧响应没有这一项。 */
   degradedStages?: PlanningStage[];
   /** 导演线路的故事板才有：开场画面 + 这份镜头脚本的摘要。老的四 / 五帧故事板没有（null / 缺省）。 */
   director?: DirectorScriptView | null;

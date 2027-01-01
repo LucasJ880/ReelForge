@@ -6,8 +6,7 @@ import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalTime } from "@/components/exchange/local-time";
-import { StatusTick, type TickTone } from "@/components/exchange/status-tick";
-import { stateTone } from "@/lib/exchange/state-vocab";
+import { StatusTick } from "@/components/exchange/status-tick";
 import type { Locale } from "@/i18n/config";
 import { LEAD_STATUSES, fillGrowth, getGrowthCopy, labelFor, type LeadStatusKey } from "@/i18n/growth-copy";
 import { phoneHref } from "@/lib/leads/phone";
@@ -35,11 +34,6 @@ export type LeadRow = {
   createdAt: string;
   trackedLink: { label: string; channel: string | null } | null;
 };
-
-/// 询盘状态记号：新询盘=青（当前要处理），跟进中=半圆，成交=实心绿，未成交=叉——都在状态词典里（lead 实体）。
-export function leadStatusTone(status: LeadStatusKey): TickTone {
-  return stateTone("lead", status);
-}
 
 /// 表头和每一行各是一个网格：首尾的列宽写死，随内容变就对不齐。按最长的法语写法留够宽，放不下六列的屏幕照手机那样堆叠
 const ROW_GRID = "xl:grid-cols-[9.5rem_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)_9.5rem_14.5rem]";

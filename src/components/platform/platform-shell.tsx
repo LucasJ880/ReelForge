@@ -52,17 +52,11 @@ const ICONS = {
 } satisfies Record<PlatformNavId, typeof Clapperboard>;
 
 /** 导轨徽标：成品库 = 需要处理（玫红，与成品库「需要处理」区同一批）。询盘入口 2026-10-28 下线。 */
-type NavBadge = { count: number; tone: "live" | "fault" | "winner"; label: string };
-
-const BADGE_TONE: Record<NavBadge["tone"], string> = {
-  live: "bg-accent-soft text-accent",
-  fault: "bg-danger-soft text-danger",
-  winner: "bg-gold-soft text-gold",
-};
+type NavBadge = { count: number; label: string };
 
 function navBadges(pulse: ExchangePulse, locale: Locale): Partial<Record<PlatformNavId, NavBadge>> {
   return {
-    library: { count: pulse.needsAttention, tone: "fault", label: readingName("needsAttention", locale) },
+    library: { count: pulse.needsAttention, label: readingName("needsAttention", locale) },
   };
 }
 
@@ -127,10 +121,7 @@ function Nav({
           {mobile && badge && count > 0 ? (
             <span
               aria-label={`${badge.label} ${count}`}
-              className={cn(
-                "absolute -right-2.5 -top-1.5 min-w-4 rounded-(--radius-sm) px-1 text-center font-mono text-micro leading-4 tabular-nums ring-2 ring-(--bg)",
-                BADGE_TONE[badge.tone],
-              )}
+              className="absolute -right-2.5 -top-1.5 min-w-4 rounded-(--radius-sm) bg-danger-soft px-1 text-center font-mono text-micro leading-4 tabular-nums text-danger ring-2 ring-(--bg)"
             >
               {count > 99 ? "99+" : count}
             </span>
@@ -142,10 +133,7 @@ function Nav({
         {!mobile && badge && count > 0 ? (
           <span
             aria-label={`${badge.label} ${count}`}
-            className={cn(
-              "ml-auto min-w-6 rounded-(--radius-sm) px-1.5 py-0.5 text-center font-mono text-data leading-4 tabular-nums",
-              BADGE_TONE[badge.tone],
-            )}
+            className="ml-auto min-w-6 rounded-(--radius-sm) bg-danger-soft px-1.5 py-0.5 text-center font-mono text-data leading-4 tabular-nums text-danger"
           >
             {count > 99 ? "99+" : count}
           </span>
@@ -273,7 +261,7 @@ export function PlatformShell({
       {/* 侧栏（学 LibTV 工作台）：标识、唯一实心主行动「新建视频」、三组导航；底部是额度、生成状态与能力提示。
           不再有行情条、状态栏时钟与编号键帽；单个数字键跳页也删了——正要打字、焦点不在输入框里时按个「2」，
           人就被带去别的页，写到一半的东西没了，语音输入也会误触发（2026-12）。 */}
-      <aside className="studio-side sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r bg-sidebar md:flex">
+      <aside className="sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r bg-sidebar md:flex">
         <div className="flex h-(--shell-bar) shrink-0 items-center gap-2.5 px-5">
           <Link href="/app/create" prefetch={false} className="flex min-w-0 items-center gap-2.5" aria-label={copy.home}>
             <Logo size={26} />

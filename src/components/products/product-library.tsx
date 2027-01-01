@@ -56,10 +56,10 @@ export function ProductLibraryProvider({ children }: { children: React.ReactNode
   return <ProductLibraryContext.Provider value={value}>{children}</ProductLibraryContext.Provider>;
 }
 
-export function NewProductButton({ label, disabled = false }: { label: string; disabled?: boolean }) {
+export function NewProductButton({ label }: { label: string }) {
   const channel = useContext(ProductLibraryContext);
   return (
-    <Button type="button" disabled={disabled || !channel} onClick={() => channel?.requestNew()} data-testid="product-new">
+    <Button type="button" disabled={!channel} onClick={() => channel?.requestNew()} data-testid="product-new">
       <PackagePlus aria-hidden />
       {label}
     </Button>

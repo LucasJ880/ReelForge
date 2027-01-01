@@ -41,10 +41,9 @@ const CJK = /[㐀-鿿！-｠　-〿]/;
 
 /* ── B2.1 行情头 / WorkspacePage ───────────────────────────────────── */
 
-test("B2.1 行情头：主行动是必填插槽（可为 null）、模式切换单独一槽、读数与口径必填", () => {
+test("B2.1 行情头：主行动是必填插槽（可为 null）、读数与口径必填", () => {
   const header = read("src/components/exchange/quote-header.tsx");
   assert.match(header, /primaryAction: React\.ReactNode \| null;/);
-  assert.match(header, /modeSwitch\?: React\.ReactNode;/);
   assert.match(header, /readings: QuoteStat\[\];/);
   assert.match(header, /readingsLabel: string;/);
   assert.match(header, /scope: React\.ReactNode;/);
@@ -58,7 +57,7 @@ test("B2.1 行情头：主行动是必填插槽（可为 null）、模式切换�
 
 test("B2.1 WorkspacePage：标题只能是导航名（从字典取），不接收自由文本标题", () => {
   const page = read("src/components/exchange/workspace-page.tsx");
-  assert.match(page, /Omit<QuoteHeaderProps, "title" \| "className">/);
+  assert.match(page, /Omit<QuoteHeaderProps, "title">/);
   assert.match(page, /getDictionary\(locale\)\.shell\.platformNav\[nav\]/);
   assert.equal(workspaceNavTitle("library", "zh-CN"), "成品库");
   assert.equal(workspaceNavTitle("brands", "zh-CN"), "品牌");
@@ -238,7 +237,7 @@ test("B2.7 404：双语、在品牌大厅里、回首页；工作区里的 404 �
   const panel = read("src/components/platform/not-found-panel.tsx");
   const inShell = read("src/app/(platform)/app/not-found.tsx");
   assert.match(page, /getPlatformCopy\(locale\)\.notFound/);
-  assert.match(page, /gate-theme desk-canvas/);
+  assert.match(page, /gate-theme/);
   assert.match(page, /<NotFoundPanel locale=\{locale\} \/>/);
   assert.match(inShell, /<NotFoundPanel locale=\{locale\} workspaceHref=\{null\} \/>/);
   assert.match(panel, /getPlatformCopy\(locale\)\.notFound/);

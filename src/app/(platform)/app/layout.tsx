@@ -38,7 +38,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       select: { name: true },
     }),
     loadPulse(userId),
-    /// C4：能力状态（进程内缓存 60 秒，永不抛出）——状态栏据此亮「部分 AI 能力暂停」。
+    /// C4：能力状态（进程内缓存 60 秒，永不抛出）——侧栏据此亮「部分 AI 能力暂停」。
     getCapabilitiesFor(session.user.role),
   ]);
   return (

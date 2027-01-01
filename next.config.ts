@@ -65,6 +65,7 @@ export const legacyPlatformRedirects = [
 const FFMPEG_STATIC_BINARY = "./node_modules/ffmpeg-static/ffmpeg";
 const CJK_FONT_FILES = [
   "./node_modules/@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf",
+  "./node_modules/@expo-google-fonts/noto-sans-sc/700Bold/NotoSansSC_700Bold.ttf",
   "./node_modules/@expo-google-fonts/noto-sans-sc/LICENSE_FONT",
   "./assets/fonts/NotoSansSC-Regular.*",
 ];
@@ -81,14 +82,35 @@ export const mediaRuntimeTracingIncludes: Record<string, string[]> = {
 };
 
 /**
+ * 处理图片的 sharp 要的原生库，每个函数都带上（用到它的有四十多个：传照片、片尾、角标、封面……）。
+ * 从 0.35 起接口文件名带版本号（sharp-linux-x64-0.35.6.node），Next 16.2 只认不带版本号的名字，配套的
+ * libvips 就不进包：不在这里写明，本地、单测、构建全都正常，上线后凡是碰图片的功能都打不开
+ * （2027-01-01 把打包产物单独拎出来跑才发现）。
+ */
+export const imageRuntimeTracingIncludes: Record<string, string[]> = {
+  "*": ["./node_modules/@img/sharp-libvips-linux-x64/lib/*.so*"],
+};
+
+/**
  * 函数包里永远用不到的仓库目录（C3 上线时 /api/brand-packaging 299.6MB 超过 Vercel 250MB 上限）。
  *
  * 媒体代码里有 `process.cwd()` 拼路径，文件追踪会保守地把整个仓库带进去；这里显式排除：
  * public/ 走 CDN、运行时从不读盘；文档 / 代码索引 / 测试 / 本地产物都不在运行时。
  * 运行时真正读的仓库文件（assets/fonts、assets/sunnyshutter、scripts/assets 的 BGM）不在排除之列。
+ *
+ * 依赖里也有一批别的环境才用的文件（2027-01-01 量过，上限 250 MiB：加粗体字之后，合成函数连同 Next 自带部分
+ * 244 MiB，只剩 6；排掉下面这几组之后，最大的函数是 183）：Vercel 的函数是 glibc 的 linux-x64，用不到 musl 和 WASM 版的 sharp；
+ * Prisma 走的是原生查询引擎（.prisma/client/libquery_engine-*.node），用不到各家数据库的 WASM 引擎。
+ * 换部署环境（Alpine 镜像、Edge）或换成 driver adapter 时，这几行要跟着改。
  */
 export const runtimeTracingExcludes: Record<string, string[]> = {
   "*": [
+    "./node_modules/**/@img/sharp-linuxmusl-*/**",
+    "./node_modules/**/@img/sharp-libvips-linuxmusl-*/**",
+    "./node_modules/**/@img/sharp-wasm32/**",
+    "./node_modules/@prisma/client/runtime/query_engine_bg.*",
+    "./node_modules/@prisma/client/runtime/query_compiler_bg.*",
+    "./node_modules/@prisma/client/runtime/*.map",
     "./public/**",
     "./docs/**",
     "./ai-context/**",
@@ -104,9 +126,41 @@ export const runtimeTracingExcludes: Record<string, string[]> = {
 };
 
 /**
+ * 全站的浏览器安全响应头。
+ *
+ * 脚本只认自己站上的；图片、视频、上传目标只要求 https，不写死主机名：成片在对象存储，更早的成片
+ * 还指着当时供应商的地址，写死会让旧片打不开。'unsafe-inline' 去不掉：Next 把页面数据写在内联脚本里，
+ * 要去掉得让 middleware 给每次请求发随机数。开发模式多放行 eval、ws 与本机 http（热更新、联调用的本机存储）。
+ */
+export function securityHeaders(dev: boolean): Array<{ key: string; value: string }> {
+  const local = dev ? " http: ws:" : "";
+  const contentSecurityPolicy = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: https:${local}`,
+    `media-src 'self' data: blob: https:${local}`,
+    `connect-src 'self' https:${local}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  return [
+    { key: "Content-Security-Policy", value: contentSecurityPolicy },
+    { key: "X-Frame-Options", value: "DENY" },
+    /// 开发服务器把 Next 自己的一个脚本（_clientMiddlewareManifest.js）标成 JSON，带上这条浏览器会拒收它
+    ...(dev ? [] : [{ key: "X-Content-Type-Options", value: "nosniff" }]),
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    /// 不带 includeSubDomains：同一个域名下别的子域是不是都有证书，这里不知道
+    { key: "Strict-Transport-Security", value: "max-age=63072000" },
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  ];
+}
+
+/**
  * 旧地址重定向：已删页面的旧书签一律落到还在的页面（/app、/app/create、/app/library…）。
  * /internal、/business、/personal 这些旧面都已删除，它们只作为「来源」出现在下面，不再是目的地。
- * /wizard/* 由 src/proxy.ts 直接返回 410 Gone（旧 wizard 已下线）。
  *
  * 308 vs 301: 308 在 method 改变方面更严格（GET/POST 都保留 method）；
  * 这些路径都是页面 GET，影响等价。
@@ -122,8 +176,11 @@ const nextConfig: NextConfig = {
   },
   /// 运行时 require 的包不进打包产物（ffmpeg-static 的入口按 __dirname 定位二进制）
   serverExternalPackages: ["ffmpeg-static"],
-  outputFileTracingIncludes: mediaRuntimeTracingIncludes,
+  outputFileTracingIncludes: { ...imageRuntimeTracingIncludes, ...mediaRuntimeTracingIncludes },
   outputFileTracingExcludes: runtimeTracingExcludes,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
+  },
   async redirects() {
     return [
       ...legacyPlatformRedirects,
@@ -148,6 +205,9 @@ const nextConfig: NextConfig = {
       { source: "/app/batches/:id", destination: "/app/library", permanent: false },
       { source: "/app/templates", destination: "/app/create", permanent: false },
       { source: "/wall", destination: "/app/library", permanent: false },
+      // 旧 wizard：书签落到创作页（以前回一句英文 JSON）
+      { source: "/wizard", destination: "/app/create", permanent: false },
+      { source: "/wizard/:path*", destination: "/app/create", permanent: false },
       // 公开旧页 /persona、/showcase 2026-10-28 删除
       { source: "/persona", destination: "/app", permanent: false },
       { source: "/showcase", destination: "/", permanent: false },

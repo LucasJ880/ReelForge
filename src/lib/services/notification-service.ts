@@ -1,19 +1,24 @@
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import type { Locale } from "@/i18n/config";
-import { getGrowthCopy, labelFor } from "@/i18n/growth-copy";
+import { fillGrowth, getGrowthCopy, labelFor } from "@/i18n/growth-copy";
+import { getInquiryEmailCopy } from "@/i18n/inquiry-email-copy";
 import { getPasswordResetCopy } from "@/i18n/password-reset-copy";
 import { contactEmail, founderNotifyEmail } from "@/lib/config/contact";
+import { accountLocale } from "@/lib/services/account-locale-service";
 import { markCapability } from "@/lib/services/capability-status-service";
 
 /**
- * 新询盘 / 试点申请 / 密码重置的邮件（计划 D8；密码重置为 1025 整合轮）。
+ * 新询盘 / 试点申请 / 密码重置的邮件（计划 D8；密码重置为 1025 整合轮），以及全站共用的发信函数 sendEmail。
+ * 「片子做好了 / 没做成」的邮件在 video-notification-service.ts（自己的定时任务、去重与重试），只借这里的 sendEmail。
  *
  *  - 配了 RESEND_API_KEY + EMAIL_FROM 才发邮件：直接调 Resend REST，不引 SDK。
  *  - 没配就只打一行日志（站内角标与每日汇总兜底）；发信 key 与域名 DNS 是创始人提供的外部依赖。
  *  - 发送成功才写 notifiedAt（条件更新，重复调用不重复写）；任何失败都只记日志、绝不抛出——
  *    表单提交永远不被邮件拖住（路由里用 runAfterResponse 在响应之后跑）。
- *  - 正文只用纯文本：不带样式，也就不会把颜色字面量带进源码。
+ *  - 这里的三种正文只用纯文本：不带样式，也就不会把颜色字面量带进源码。
+ *  - 给客户的信只用一种语言：询盘用商家账号记下的语言（没记过用英文），密码重置用他申请时那个页面的语言。
+ *    给创始人的两封是内部信，中英都写。
  */
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -50,23 +55,51 @@ export function safeSubject(value: string): string {
   return value.replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 140);
 }
 
+export interface EmailMessage {
+  to: string[];
+  subject: string;
+  text: string;
+  html?: string;
+  replyTo?: string;
+  /** 额外的邮件头（如 List-Unsubscribe）；值里的换行一律清掉，防邮件头注入 */
+  headers?: Record<string, string>;
+  /** 同一封信重试时用同一个键，Resend 24 小时内只发一次（Idempotency-Key，最长 256 字符） */
+  idempotencyKey?: string;
+}
+
 export async function sendEmail(
-  message: { to: string[]; bcc?: string[]; subject: string; text: string },
+  message: EmailMessage,
   config: EmailConfig,
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean> {
   const response = await fetchImpl(RESEND_ENDPOINT, {
     method: "POST",
-    headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      "Content-Type": "application/json",
+      ...(message.idempotencyKey ? { "Idempotency-Key": message.idempotencyKey.slice(0, 256) } : {}),
+    },
     body: JSON.stringify({
       from: config.from,
       to: message.to,
-      ...(message.bcc && message.bcc.length ? { bcc: message.bcc } : {}),
       subject: safeSubject(message.subject),
       text: message.text,
+      ...(message.html ? { html: message.html } : {}),
+      ...(message.replyTo ? { reply_to: message.replyTo } : {}),
+      ...(message.headers
+        ? {
+            headers: Object.fromEntries(
+              Object.entries(message.headers).map(([name, value]) => [name, value.replace(/[\r\n]+/g, " ")]),
+            ),
+          }
+        : {}),
     }),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
+  /// 上一次其实已经收下、只是我们没等到回音，而这次的正文有一点不同：同一个键换了内容会回 409。那封信已经在路上了
+  if (message.idempotencyKey && response.status === 409 && (await resendErrorName(response)) === "invalid_idempotent_request") {
+    return true;
+  }
   if (!response.ok) {
     /// 不把 Resend 的响应体整段打进日志（可能回显收件人）；状态码足够排查
     console.warn("[notify] resend rejected", { status: response.status });
@@ -81,16 +114,25 @@ export async function sendEmail(
   return response.ok;
 }
 
-function lines(entries: Array<[string, string | null | undefined]>): string {
+async function resendErrorName(response: Response): Promise<string | null> {
+  const body = (await response.json().catch(() => null)) as { name?: unknown } | null;
+  return typeof body?.name === "string" ? body.name : null;
+}
+
+function lines(entries: Array<[string, string | null | undefined]>, template = "{label}: {value}"): string {
   return entries
-    .filter(([, value]) => Boolean(value && value.trim()))
-    .map(([label, value]) => `${label}: ${value}`)
+    .filter((entry): entry is [string, string] => Boolean(entry[1]?.trim()))
+    .map(([label, value]) => fillGrowth(template, { label, value }))
     .join("\n");
 }
 
 type NotifyDeps = { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; now?: Date };
 
-/** 新询盘 → 商家（工作区 owner），创始人密送（试点期白手套跟进）。 */
+/**
+ * 新询盘 → 只发给商家（工作区 owner）。访客同意的是「这家店可以联系我」，所以姓名、电话、留言
+ * 不抄送给任何别的人（2026-12-31 起取消给创始人的密送）。
+ * owner 账号被停用时不发给他，改给创始人一条不带任何个人信息的提醒：某个工作区有询盘等人处理。
+ */
 export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Promise<NotifyOutcome> {
   const env = deps.env ?? process.env;
   try {
@@ -113,53 +155,51 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
         source: true,
         notifiedAt: true,
         trackedLink: { select: { label: true, channel: true } },
-        workspace: { select: { name: true, owner: { select: { email: true, disabledAt: true } } } },
+        workspace: { select: { name: true, owner: { select: { id: true, email: true, disabledAt: true } } } },
       },
     });
     if (!lead) return { sent: false, reason: "not_found" };
     if (lead.notifiedAt) return { sent: false, reason: "already_notified" };
 
-    /// owner 账号已停用：访客的姓名电话不再发给这个被平台切断的账号，只回落给创始人（没配就不发）
-    const ownerEmail = lead.workspace.owner.disabledAt ? null : lead.workspace.owner.email;
-    const founder = founderEmail(env);
-    const to = ownerEmail ? [ownerEmail] : founder ? [founder] : [];
-    if (to.length === 0) return { sent: false, reason: "no_recipient" };
-    const bcc = founder && !to.includes(founder) ? [founder] : [];
+    if (lead.workspace.owner.disabledAt) return await noticeInquiryWaiting(lead, config, env, deps);
 
-    /// 邮件双语：商家可能用中文或英文界面，标签两种都写
-    const zh = getGrowthCopy("zh-CN");
-    const en = getGrowthCopy("en-US");
+    const locale = await accountLocale(lead.workspace.owner.id);
+    const copy = getInquiryEmailCopy(locale);
+    const words = getGrowthCopy(locale);
     const source = lead.trackedLink
-      ? `${zh.sources.tracked_link} / ${en.sources.tracked_link} · ${lead.trackedLink.label}${
-          lead.trackedLink.channel ? ` (${labelFor(en.channels, lead.trackedLink.channel)})` : ""
-        }`
-      : `${labelFor(zh.sources, lead.source) ?? lead.source} / ${labelFor(en.sources, lead.source) ?? lead.source}`;
+      ? [words.sources.tracked_link, lead.trackedLink.label, labelFor(words.channels, lead.trackedLink.channel)]
+          .filter(Boolean)
+          .join(" · ")
+      : labelFor(words.sources, lead.source);
     const base = appBaseUrl(env);
     const text = [
-      `新询盘 / New inquiry · ${lead.workspace.name}`,
+      fillGrowth(copy.heading, { business: lead.workspace.name }),
       "",
-      lines([
-        ["姓名 / Name", lead.name],
-        ["电话 / Phone", lead.phone],
-        ["邮箱 / Email", lead.email],
-        ["项目 / Request", lead.serviceInterest],
-        ["方便时间 / Best time", labelFor(en.preferredTimes, lead.preferredTime)],
-        ["自报来源 / Heard via", labelFor(en.selfReported, lead.selfReportedSource)],
-        ["来源 / Source", source],
-        ["留言 / Message", lead.message],
-      ]),
+      lines(
+        [
+          [copy.name, lead.name],
+          [copy.phone, lead.phone],
+          [copy.email, lead.email],
+          [copy.request, lead.serviceInterest],
+          [copy.preferredTime, labelFor(words.preferredTimes, lead.preferredTime)],
+          [copy.heardFrom, labelFor(words.selfReported, lead.selfReportedSource)],
+          [copy.source, source],
+          [copy.message, lead.message],
+        ],
+        copy.line,
+      ),
       "",
-      base ? `${base}/app/leads` : "",
-    ]
-      .join("\n")
-      .trim();
+      lead.email ? fillGrowth(copy.replyReaches, { email: lead.email }) : copy.replyReachesNobody,
+      ...(base ? ["", copy.open, `${base}/app/leads`] : []),
+    ].join("\n");
 
     const ok = await sendEmail(
       {
-        to,
-        bcc,
-        subject: `新询盘 New inquiry: ${lead.name}${lead.serviceInterest ? ` · ${lead.serviceInterest}` : ""}`,
+        to: [lead.workspace.owner.email],
+        subject: [fillGrowth(copy.subject, { name: lead.name }), lead.serviceInterest].filter(Boolean).join(" · "),
         text,
+        /// 不拿我们自己的邮箱兜底：回信里带着客人的姓名、电话和留言，不该到我们这里
+        ...(lead.email ? { replyTo: lead.email } : {}),
       },
       config,
       deps.fetchImpl,
@@ -174,6 +214,34 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
     });
     return { sent: false, reason: "send_failed" };
   }
+}
+
+/** owner 已停用：只告诉创始人「有一条询盘在等人处理」，不写访客的任何信息（在后台按编号看）。 */
+async function noticeInquiryWaiting(
+  lead: { id: string; workspace: { name: string } },
+  config: EmailConfig,
+  env: NodeJS.ProcessEnv,
+  deps: NotifyDeps,
+): Promise<NotifyOutcome> {
+  const founder = founderEmail(env);
+  if (!founder) return { sent: false, reason: "no_recipient" };
+  const ok = await sendEmail(
+    {
+      to: [founder],
+      subject: `有询盘等人处理 Inquiry waiting: ${lead.workspace.name}`,
+      text: [
+        `工作区「${lead.workspace.name}」收到一条新询盘，但它的负责人账号已停用，没有通知到任何人。`,
+        `A new inquiry is waiting in workspace "${lead.workspace.name}", whose owner account is disabled. Nobody was notified.`,
+        "",
+        `询盘编号 / Inquiry id: ${lead.id}`,
+      ].join("\n"),
+    },
+    config,
+    deps.fetchImpl,
+  );
+  if (!ok) return { sent: false, reason: "send_failed" };
+  await db.lead.updateMany({ where: { id: lead.id, notifiedAt: null }, data: { notifiedAt: deps.now ?? new Date() } });
+  return { sent: true };
 }
 
 /** 试点申请 → 创始人（AIVORA_FOUNDER_EMAIL）。没配收件人就只记日志。 */
@@ -260,33 +328,25 @@ export async function notifyPilotApplication(applicationId: string, deps: Notify
   }
 }
 
-/**
- * 密码重置邮件正文（纯文本、中英双语）：申请时界面用的语言排在前面，另一种语言跟在后面，
- * 两段都带链接——收件人不管看哪一段都能直接点。
- */
+/** 密码重置邮件（纯文本）：用他申请时那个页面的语言写。 */
 export function passwordResetEmailMessage(input: {
   link: string;
   locale: Locale;
   expiresInMinutes: number;
   contact: string;
 }): { subject: string; text: string } {
-  const order: Locale[] = input.locale === "en-US" ? ["en-US", "zh-CN"] : ["zh-CN", "en-US"];
-  const minutes = String(input.expiresInMinutes);
-  const blocks = order.map((locale) => {
-    const copy = getPasswordResetCopy(locale).email;
-    return [
+  const copy = getPasswordResetCopy(input.locale).email;
+  return {
+    subject: copy.subject,
+    text: [
       copy.intro,
       "",
-      copy.action.replace("{minutes}", minutes),
+      copy.action.replace("{minutes}", String(input.expiresInMinutes)),
       input.link,
       "",
       copy.ignore,
       copy.help.replace("{contact}", input.contact),
-    ].join("\n");
-  });
-  return {
-    subject: order.map((locale) => getPasswordResetCopy(locale).email.subject).join(" / "),
-    text: blocks.join("\n\n--\n\n"),
+    ].join("\n"),
   };
 }
 

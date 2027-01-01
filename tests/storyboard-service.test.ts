@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
 import { db } from "../src/lib/db";
+import { setRetryWriteDelaysForTests } from "../src/lib/services/retry-write";
 import { parseStoryboardArtifact } from "../src/lib/video-generation/storyboard-lock";
 import {
   __test__ as storyboardServiceTest,
@@ -471,6 +472,7 @@ test("when persistence keeps failing after acknowledgement, the task id survives
   t.after(() => storyboardServiceTest.__setRuntimeDependenciesForTests(null));
 
   frameModel.findUnique = async () => submissionHarnessFrame();
+  t.after(setRetryWriteDelaysForTests([0, 0]));
   const failureWrites: Array<Record<string, unknown>> = [];
   frameModel.updateMany = async (args: { data: Record<string, unknown> }) => {
     if (args.data.submissionState === "SUBMITTING") return { count: 1 };
@@ -644,6 +646,18 @@ test("P02-D(s)：没有主播图时 requestHash 与改动前的公式一字不�
     withPerson,
     "换序 = 另一份内容（首张是主播）",
   );
+});
+
+test("口播语言、开场、品牌名、行动指引只在填了的时候进 hash：没填的旧请求照旧回放，填了别的就是另一份内容", () => {
+  const urls = ["https://assets.example.test/prod-1.jpg"];
+  const hash = (extra: Partial<typeof CREATE_INPUT> & Record<string, unknown>) => storyboardServiceTest.requestHash({ ...CREATE_INPUT, ...extra }, urls);
+  const plain = hash({});
+  assert.equal(hash({ spokenLanguage: undefined, openingAngle: undefined, brandName: undefined, callToAction: undefined }), plain);
+  const filled = [
+    { spokenLanguage: "fr-CA" }, { spokenLanguage: "en-CA" }, { openingAngle: "pain" }, { openingAngle: "detail" },
+    { brandName: "Café la Gare" }, { callToAction: "Order online" },
+  ].map(hash);
+  assert.equal(new Set([plain, ...filled]).size, filled.length + 1);
 });
 
 function mediaRecord(id: string, mimeType = "image/jpeg") {

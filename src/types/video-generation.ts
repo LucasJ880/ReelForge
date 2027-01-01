@@ -107,6 +107,11 @@ export interface PostProductionPlan {
    * 自己工作区的默认品牌包（和片尾落款的 Logo 同一个来源）。可选；旧快照没有 = 不带。
    */
   cornerLogo?: boolean;
+  /**
+   * 「AI 生成」角标（2026-12-31）：全程烧在画面左上角，用片子台词的语言写。可选；没有 = 不带
+   *（发抖音的片按平台规定恒带，不看这个开关）。
+   */
+  aiLabel?: boolean;
 }
 
 // ---------- Uploaded asset model ----------
@@ -217,6 +222,8 @@ export interface UnifiedVideoGenerationRequest {
   signoff?: { enabled: boolean; brandName: string; cta?: string | null; logo?: boolean };
   /// 右上角 Logo：全程挂一个透明的图形角标（图取自己品牌里的 Logo）；缺省 / false = 不带
   cornerLogo?: boolean;
+  /// 「AI 生成」角标：全程烧在画面左上角；缺省 / false = 不带（发抖音恒带）
+  aiLabel?: boolean;
   /// Phase 1 不开放高级选项；保留字段
   advancedOptions?: Record<string, unknown> | null;
   /// 关联到已有 DeliveryOrder（continuation 场景）；缺省时 supervisor 会新建

@@ -8,6 +8,9 @@ process.env.LLM_FORCE_MOCK = "true";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LOCALES } from "../src/i18n/config";
+import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
+import { storyboardRequestBody } from "../src/lib/create/creation-request";
 import {
   DIRECTOR_LINE_MAX_PHOTOS,
   DIRECTOR_OPENING_CANDIDATES,
@@ -20,7 +23,6 @@ import {
   directorScriptView,
   directorVideoPrompt,
   directorVideoReferenceUrls,
-  directorVoiceLanguage,
   isStoredDirectorScript,
   packDirectorScript,
   readStoredDirectorScript,
@@ -35,6 +37,7 @@ import {
   directorLineApplies,
   directorLineBlocker,
   directorStyle,
+  directorStyleText,
 } from "../src/lib/video-generation/director-line-policy";
 import { DIRECTOR_STYLE_BRIEFS, directorStyleBrief } from "../src/lib/video-generation/director-style-briefs";
 import { buildVideoPrompt, cornerLogoFilter, parseDirectorJob } from "../src/lib/video-generation/director-plan";
@@ -44,7 +47,7 @@ import { parseDirectorPlan } from "../src/lib/schemas/director-plan";
 import { readStoredVisualReference } from "../src/lib/video-generation/visual-reference-analysis";
 import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { PLANNING_FALLBACK_BY_STAGE } from "../src/lib/video-generation/planning-degradation";
-import { selectAuditedImage2Plan, parseShuyuCatalog } from "../src/lib/providers/shuyu-catalog";
+import { selectAuditedImagePlan, parseShuyuCatalog } from "../src/lib/providers/shuyu-catalog";
 import type { UnifiedVideoGenerationRequest } from "../src/types/video-generation";
 import type { TestContext } from "node:test";
 import { db } from "../src/lib/db";
@@ -84,6 +87,7 @@ function job(durationSec: 15 | 30 = 15) {
     genre: "fmcg",
     productType: "soft",
     aspectRatio: "9:16",
+    spokenLanguage: "zh-CN",
     durationSec,
     references: [
       { id: "photo-1", source: PHOTO_A, kind: "product", role: "the three triangular gauze baby bibs; ignore the background" },
@@ -172,7 +176,7 @@ test("做不了的当场说清原因（没有退路）：没有实拍图、别�
   }
 });
 
-test("风格卡：二十来种分五组，id 不重复，都有中英文名和一句话说明；拍法要求是英文、不写商品事实、够写手用", () => {
+test("风格卡：二十来种分五组，id 不重复，每种界面语言都有名字和一句话说明；拍法要求是英文、不写商品事实、够写手用", () => {
   assert.ok(DIRECTOR_STYLES.length >= 20 && DIRECTOR_STYLES.length <= 24, `现在 ${DIRECTOR_STYLES.length} 种`);
   assert.equal(new Set(DIRECTOR_STYLES.map((style) => style.id)).size, DIRECTOR_STYLES.length);
   assert.equal(new Set(DIRECTOR_STYLES.map((style) => style.zh)).size, DIRECTOR_STYLES.length, "中文名不重复");
@@ -180,12 +184,16 @@ test("风格卡：二十来种分五组，id 不重复，都有中英文名和�
   const groupIds = DIRECTOR_STYLE_GROUPS.map((group) => group.id);
   assert.deepEqual(groupIds, ["sell", "seed", "texture", "story", "place"]);
   for (const group of DIRECTOR_STYLE_GROUPS) {
-    assert.ok(DIRECTOR_STYLES.some((style) => style.group === group.id), `${group.zh} 组不能是空的`);
+    assert.ok(DIRECTOR_STYLES.some((style) => style.group === group.id), `${group.name["zh-CN"]} 组不能是空的`);
   }
   for (const style of DIRECTOR_STYLES) {
     assert.match(style.id, /^tpl_[a-z_]+$/u);
     assert.ok(style.zh.length >= 2 && style.zh.length <= 6, `${style.id} 中文名要短：下拉里放得下`);
-    assert.ok(style.en.length > 0 && style.hintZh.length > 0 && style.hintEn.length > 0);
+    for (const locale of LOCALES) {
+      const { name, hint } = directorStyleText(style, locale);
+      assert.ok(name.length > 0 && name.length <= 32, `${style.id} ${locale} 的名字要短：下拉里放得下`);
+      assert.ok(hint.length > 0 && hint.length <= 160, `${style.id} ${locale} 的说明要短：手机上三四行以内（现在 ${hint.length} 个字符）`);
+    }
     assert.ok(style.hintZh.length <= 40, `${style.id} 的一句话说明要短：手机上显示成一两行`);
     assert.doesNotMatch(directorStyleBrief(style.id)!, /[\u4e00-\u9fff]/u, `${style.id} 的拍法要求全程英文`);
     assert.ok(directorStyleBrief(style.id)!.length >= 200 && directorStyleBrief(style.id)!.length <= 900, `${style.id} brief 长度 ${directorStyleBrief(style.id)!.length}`);
@@ -279,8 +287,21 @@ test("字幕：口播稿是脚本里的台词连起来；没有语音识别时�
   assert.ok(words[0]!.startMs >= 0 && words[0]!.endMs <= 2_000);
   assert.ok(words.at(-1)!.startMs >= 12_000 && words.at(-1)!.endMs <= 15_000);
   assert.ok(!words.some((word) => word.startMs >= 8_000 && word.startMs < 10_000));
-  assert.equal(directorVoiceLanguage("婴儿纱布口水巾，三条一包"), "zh-CN");
-  assert.equal(directorVoiceLanguage("Gauze baby bibs, pack of three"), "en-US");
+});
+
+test("台词语言存在记录这一层、不写进 job（回滚到旧版本还读得出来）；旧记录没存就按台词认，en-US 当加拿大英语读", () => {
+  const record = JSON.parse(JSON.stringify(stored())) as Record<string, unknown>;
+  assert.equal(record.spokenLanguage, "zh-CN");
+  assert.equal("spokenLanguage" in (record.job as object), false, "旧版本解析 job 是严格的：多一个字段整份脚本就读不出来");
+  const read = readStoredDirectorScript(record);
+  assert.equal(read?.spokenLanguage, "zh-CN");
+  assert.equal(read?.job.spokenLanguage, "zh-CN");
+
+  const old = { ...record };
+  delete old.spokenLanguage;
+  assert.equal(readStoredDirectorScript(old)?.job.spokenLanguage, "zh-CN");
+  assert.equal(readStoredDirectorScript({ ...record, spokenLanguage: "en-US" })?.job.spokenLanguage, "en-CA");
+  assert.equal(readStoredDirectorScript({ ...record, spokenLanguage: "fr-CA" })?.job.spokenLanguage, "fr-CA");
 });
 
 test("给商家看的每镜一句话随脚本存、随摘要出；旧脚本没有就是 null（界面退回英文原文）", () => {
@@ -295,9 +316,9 @@ test("给商家看的每镜一句话随脚本存、随摘要出；旧脚本没�
   assert.deepEqual(old?.shotNotes, [null, null, null, null, null, null]);
   const short = readStoredDirectorScript({ ...JSON.parse(JSON.stringify(record)), shotNotes: ["只有一条", "  "] });
   assert.deepEqual(short?.shotNotes, ["只有一条", null, null, null, null, null]);
-  /// 面板：有说明显示说明，没有才显示英文原文
-  const panel = readFileSync("src/components/video-generation/storyboard-workflow-panel.tsx", "utf8");
-  assert.match(panel, /\{shot\.note \?\? shot\.action\}/);
+  /// 镜头卡（2026-12-31 从故事板面板拆出来的那张）：有说明显示说明，没有才显示英文原文
+  const card = readFileSync("src/components/video-generation/script-card.tsx", "utf8");
+  assert.match(card, /\{shot\.note \?\? shot\.action\}/);
 });
 
 test("导演线路的配乐随片子出：曲库不再混进去，创作页也不摆曲库、声音风格和「生成口播稿」", async () => {
@@ -311,11 +332,11 @@ test("导演线路的配乐随片子出：曲库不再混进去，创作页也�
   const controls = readFileSync("src/components/video-generation/audio-caption-controls.tsx", "utf8");
   assert.match(controls, /data-testid="director-script-input"/);
   assert.doesNotMatch(controls, /BgmPicker|Music2|VOICE_OPTIONS|生成口播稿/, "创作页不摆曲库、声音风格和「生成口播稿」");
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  /// 只有商家自己写的口播稿才交给 AI 照着排；没写就是空，AI 按商品自己写台词
-  assert.match(studio, /const narration = voiceoverScript\.trim\(\);/);
-  assert.match(studio, /voiceoverScript: initialVoiceoverScript\.trim\(\),/);
-  assert.match(studio, /index === 2 \? copy\.directorStepScript : index === 3 \? copy\.directorStepApprove : step/);
+  /// 只有商家自己写的口播稿才交给 AI 照着排；没写就不带，AI 按商品自己写台词（2026-12-31 请求体从页面搬进 creation-request）
+  const body = (voiceoverScript: string) =>
+    storyboardRequestBody({ prompt: "三条装口水巾", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript }, spokenLanguage: "zh-CN" }, null);
+  assert.equal("voiceoverScript" in body("  "), false);
+  assert.equal(body(" 漏了也不怕。 ").voiceoverScript, "漏了也不怕。");
 });
 
 // ---------------------------------------------------------------------------
@@ -442,8 +463,8 @@ test("时间预算：剩下的时间不够再写一稿就收手；预算用完�
 
 test("写手没写成记一条降级，商家看到的是一句人话", () => {
   assert.equal(PLANNING_FALLBACK_BY_STAGE.director_script, "shot_card_storyboard");
-  assert.match(planningDegradationNotice("director_script", "zh"), /没能写出完整的镜头脚本/);
-  assert.match(planningDegradationNotice("director_script", "en"), /shot script/);
+  assert.match(planningDegradationNotice("director_script", "zh-CN"), /没能写出完整的镜头脚本/);
+  assert.match(planningDegradationNotice("director_script", "en-US"), /shot script/);
 });
 
 // ---------------------------------------------------------------------------
@@ -472,10 +493,10 @@ test("Shuyu 的 GPT Image 2：缺省取同分辨率最便宜的一档，点名 h
     ],
   });
   assert.deepEqual(catalog.imagePlans.map((entry) => entry.quality), ["medium", "low", "high", "high"], "2.5 系不混进 Image 2");
-  assert.equal(selectAuditedImage2Plan(catalog, "2K").planId, "image-plan-08");
-  assert.equal(selectAuditedImage2Plan(catalog, "2K", { quality: "high" }).planId, "image-plan-17");
+  assert.equal(selectAuditedImagePlan(catalog, "2K").planId, "image-plan-08");
+  assert.equal(selectAuditedImagePlan(catalog, "2K", { quality: "high" }).planId, "image-plan-17");
   const noHigh = { imagePlans: catalog.imagePlans.filter((entry) => entry.quality !== "high") };
-  assert.equal(selectAuditedImage2Plan(noHigh, "2K", { quality: "high" }).planId, "image-plan-08");
+  assert.equal(selectAuditedImagePlan(noHigh, "2K", { quality: "high" }).planId, "image-plan-08");
 });
 
 test("右上角 Logo 的滤镜：白底线稿按深浅取形状，透明底 PNG 按它自己的透明度取形状", () => {
@@ -524,6 +545,7 @@ function captureRunCreate(t: TestContext): Array<Record<string, unknown>> {
       { id: "asset-2", url: PHOTO_B, mimeType: "image/jpeg", userId: "owner-1" },
     ],
   });
+  patch(t, db.workspaceBrandPackage as unknown as Record<string, unknown>, { findFirst: async () => null });
   return created;
 }
 
@@ -572,7 +594,7 @@ test("建故事板（导演线路）：只建开场画面（两张候选），�
     assert.equal(frame.prompt, directorOpeningFrame(job(30)).prompt);
     assert.deepEqual(frame.inputImageUrls, [PHOTO_A, PHOTO_B]);
   }
-  assert.equal(storyboardBeatLabel(DIRECTOR_OPENING_FRAME_BEAT, false), "开场画面 · 主动作发生之前的那一刻");
+  assert.equal(storyboardBeatLabel(DIRECTOR_OPENING_FRAME_BEAT, "zh-CN"), "开场画面 · 主动作发生之前的那一刻");
   /// 出齐：候选轮 2 帧；11-17 之前的轮次（脚本记录里没有张数）和选定之后是 1 帧；老的故事板仍按时长 4 / 5 帧
   assert.equal(expectedStoryboardFrameCount({ durationSec: 30, visualReference: created[0]!.visualReference }), 2);
   assert.equal(expectedStoryboardFrameCount({ durationSec: 30, visualReference: record }), 1);
@@ -619,6 +641,30 @@ test("建故事板：写手没写成 → 明说、不建 run、不退回老的�
     (error: unknown) => error instanceof StoryboardRequestError && error.code === "VALIDATION_FAILED" && /模板已经下线/.test(error.message),
   );
   assert.equal(writerCalls, 1, "下线的老模板当场拒绝，不叫写手");
+});
+
+test("请求里没带品牌名：写手拿到商家自己默认品牌包里的名字，好避开它；带了就听请求的；读不到照常写", async (t) => {
+  t.after(() => storyboardTest.__setRuntimeDependenciesForTests(null));
+  const names: unknown[] = [];
+  storyboardTest.__setRuntimeDependenciesForTests({
+    writeDirectorScript: async (input) => {
+      names.push(input.brandName);
+      return { ok: false, cause: "stop here" };
+    },
+  });
+  captureRunCreate(t);
+  const lookups: Array<{ where: Record<string, unknown> }> = [];
+  const answers = [async () => ({ brandName: "Hive Home" }), async () => null, async () => Promise.reject(new Error("connection reset"))];
+  patch(t, db.workspaceBrandPackage as unknown as Record<string, unknown>, {
+    findFirst: async (args: { where: Record<string, unknown> }) => answers[lookups.push(args) - 1]!(),
+  });
+  for (const extra of [{}, {}, {}, { brandName: "Atelier Rive" }]) {
+    await assert.rejects(createStoryboardRun({ ...RUN_INPUT, ...extra, idempotencyKey: `brand-${names.length}` }));
+  }
+  assert.deepEqual(names, ["Hive Home", null, null, "Atelier Rive"]);
+  assert.equal(lookups.length, 3, "请求里带了就不查");
+  /// 全局包是别家客户的品牌，不能算成这位商家的
+  assert.deepEqual([lookups[0]!.where.isGlobal, lookups[0]!.where.OR], [false, [{ workspace: { ownerId: "owner-1" } }]]);
 });
 
 test("脚本里一句台词都没有（静物、沉浸声音这类风格）：音轨仍是模型原生的——曲库不混进去、标上 nativeMusic，口播关着", async () => {

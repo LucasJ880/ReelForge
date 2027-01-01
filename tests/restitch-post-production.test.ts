@@ -20,7 +20,9 @@ import {
   toUnifiedLibraryRow,
 } from "../src/lib/services/unified-library-service";
 import {
+  mergeRestitchPatch,
   parseRestitchPatch,
+  restitchPatchIsNoop,
   RestitchRejectedError,
 } from "../src/lib/video-generation/restitch-patch";
 import { POST as renderRetry } from "../src/app/api/briefs/[id]/render-retry/route";
@@ -126,6 +128,20 @@ type UpdateManyCall = { where: Record<string, unknown>; data: Record<string, unk
 // ---------------------------------------------------------------------------
 // 1. 入口：只放行 captions / bgm；CAS READY → PENDING；零生成计费
 // ---------------------------------------------------------------------------
+
+test("右上角的 Logo 可以单独换上、撤下；没提到它的改动照旧留着", () => {
+  const withLogo = mergeRestitchPatch(BASE_PLAN, parseRestitchPatch({ cornerLogo: true }));
+  assert.deepEqual(withLogo, { ...BASE_PLAN, cornerLogo: true });
+  assert.equal(restitchPatchIsNoop(BASE_PLAN, withLogo), false);
+  assert.equal(mergeRestitchPatch(withLogo, parseRestitchPatch({ bgm: { trackId: "wholesome", volume: 0.2 } })).cornerLogo, true);
+  const without = mergeRestitchPatch(withLogo, parseRestitchPatch({ cornerLogo: false }));
+  assert.equal("cornerLogo" in without, false);
+  assert.equal(restitchPatchIsNoop(withLogo, without), false);
+  assert.ok(restitchPatchIsNoop(BASE_PLAN, mergeRestitchPatch(BASE_PLAN, parseRestitchPatch({ cornerLogo: false }))), "本来就没挂");
+  for (const bad of [{ cornerLogo: "https://example.com/logo.png" }, { cornerLogo: undefined }, {}]) {
+    assert.throws(() => parseRestitchPatch(bad), (error: unknown) => error instanceof RestitchRejectedError && error.code === "VALIDATION_FAILED");
+  }
+});
 
 test("parseRestitchPatch：只放行 captions / bgm，带口播一律 INVALID_STATE，其它不合法 VALIDATION_FAILED", () => {
   const ok = parseRestitchPatch({ bgm: { trackId: "wholesome", volume: 0.2 } });
@@ -392,7 +408,7 @@ test("回滚边 ①：finishStitchTask 失败 → 回滚到 READY + 旧 URL，�
   assert.equal(state.stitchedVideoUrl, OLD_URL);
   assert.equal(state.previousStitchedVideoUrl, null, "回滚后清掉回滚依据");
   assert.equal(state.stitchAttemptToken, null);
-  assert.match(state.ffmpegError ?? "", /restitch failed: ffmpeg exit 1/);
+  assert.equal(state.ffmpegError, "ffmpeg exit 1", "机器码要在最前面：能不能再合成就看它");
   assert.deepEqual(state.postProduction, BASE_PLAN, "后期快照回到旧版（不是那套从没渲染成功的新设置）");
   assert.equal(state.previousPostProduction, null);
   assert.equal(bgmAttributionFor(state.postProduction), null, "配乐署名读数随快照复原（旧片没有配乐）");
@@ -533,7 +549,8 @@ test("回滚边 ②：清扫 STITCHING 超时达上限 → 回滚而不是 FAILE
     updateMany: async (args: UpdateManyCall) => { updates.push(args); return { count: 1 }; },
   });
   const briefUpdates: Array<{ where: { id: string }; data: Record<string, unknown> }> = [];
-  patchModel(t, db.videoBrief, { update: async (args: { where: { id: string }; data: Record<string, unknown> }) => { briefUpdates.push(args); return {}; } });
+  /// 2026-12-31 起片子判失败是带条件的更新（已经拿到成片的不动），所以这里接的是 updateMany
+  patchModel(t, db.videoBrief, { updateMany: async (args: { where: { id: string }; data: Record<string, unknown> }) => { briefUpdates.push(args); return { count: 1 }; } });
   t.mock.method(console, "warn", () => undefined);
 
   const result = emptySweepResult();
@@ -651,7 +668,7 @@ test("onAllSegmentsSucceeded（经 syncBriefStatus）：已交付 brief 与只�
   const briefUpdates: Array<{ data: Record<string, unknown> }> = [];
   patchModel(t, db.videoBrief, {
     findUnique: async () => brief,
-    update: async (args: { data: Record<string, unknown> }) => { briefUpdates.push(args); return {}; },
+    updateMany: async (args: { data: Record<string, unknown> }) => { briefUpdates.push(args); return { count: 1 }; },
   });
   patchModel(t, db.videoJob, {
     findMany: async () => [
@@ -740,7 +757,9 @@ test("接线：路由先限流（action restitch，不补扣额度）再重拼�
   /// #16 item 10：解析补丁 + 只读预检 → 限流 → 写入；没成（本请求内合成失败已回滚）→ 409
   assert.ok(branch.indexOf("prepareRestitch(") < branch.indexOf("assertAuthenticatedActionRateLimit"), "限流在补丁解析与状态预检之后");
   assert.ok(branch.indexOf("assertAuthenticatedActionRateLimit") < branch.indexOf("commitRestitch("), "限流先于写入");
-  assert.match(branch, /if \(result\.rolledBack\) \{\s*throw new RestitchRejectedError\(\s*"INVALID_STATE"/);
+  /// 2027-01-01 起合成器的原始报错只进日志（以前原样拼进给客户的话里，审计 security-privacy 21）
+  assert.match(branch, /if \(result\.rolledBack\) \{[\s\S]*?reason: "RESTITCH_FAILED"[\s\S]*?status: 409/);
+  assert.equal(branch.match(/result\.error/g)?.length, 1, "只在日志里出现一次");
   assert.doesNotMatch(branch, /rechargeIfRefunded/, "只重拼零生成计费，不补扣额度");
   const cancelRoute = await readFile("src/app/api/library/[id]/cancel/route.ts", "utf8");
   assert.match(cancelRoute, /restitchRolledBack: result\.restitchRolledBack \?\? 0/, "取消路由透传回滚条数");
@@ -751,7 +770,9 @@ test("接线：路由先限流（action restitch，不补扣额度）再重拼�
   assert.match(quota, /restitch: \{\s*envKey: "RESTITCH_RATE_LIMIT_PER_HOUR"/);
 
   const page = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(page, /item\.canRestitch && item\.restitchDefaults \? \(\s*<RestitchForm/);
+  /// 2027-01-01：新的一版在做的时候表单留在原处、锁住，不再整块消失；能不能改由成品库算好的 restitchDefaults 说了算
+  assert.match(page, /item\.restitchDefaults \? \(\s*<RestitchForm/);
+  assert.match(page, /updating=\{item\.restitchInFlight\}/);
   const form = await readFile("src/components/library/restitch-form.tsx", "utf8");
   assert.match(form, /restitch: \{/);
   assert.doesNotMatch(form, /voiceover|voiceId/i, "表单不碰口播");
@@ -799,7 +820,8 @@ test("成品库契约：canRestitch = READY + 有后期快照 + 不是直接复�
   const ephemeral = structuredClone(base) as unknown as { rounds: Array<{ angles: Array<{ videoBrief: { videoJobs: Array<{ outputVideoUrl: string }> } }> }> };
   ephemeral.rounds[0].angles[0].videoBrief.videoJobs[1].outputVideoUrl = "https://tos.example.com/seg1.mp4?X-Tos-Expires=86400";
   assert.equal(toUnifiedLibraryRow(ephemeral as unknown as Input)?.canRestitch, false, "段原片是临时签名地址");
-  assert.deepEqual(restitchDefaultsFor(BASE_PLAN), { captions: BASE_PLAN.captions, bgm: BASE_PLAN.audio.bgm, signoff: null, nativeMusic: false });
+  assert.deepEqual(restitchDefaultsFor(BASE_PLAN), { captions: BASE_PLAN.captions, bgm: BASE_PLAN.audio.bgm, signoff: null, cornerLogo: false, nativeMusic: false });
+  assert.equal(restitchDefaultsFor({ ...BASE_PLAN, cornerLogo: true })?.cornerLogo, true);
   /// 导演线路的片自带模型配的音乐：表单据此不再摆曲库
   assert.equal(restitchDefaultsFor({ ...BASE_PLAN, audio: { ...BASE_PLAN.audio, nativeMusic: true } })?.nativeMusic, true);
   assert.equal(restitchDefaultsFor({ broken: true }), null);

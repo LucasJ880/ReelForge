@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { formatLocalTime } from "../src/components/exchange/local-time";
+import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 
 /**
@@ -17,7 +18,20 @@ test("datetime：今天只写时分，非今天带月日，非今年带年", () 
   assert.match(yesterday, /10月23日/);
   assert.match(yesterday, /05:51$/);
   assert.match(formatLocalTime(new Date(2025, 0, 2, 5, 0).toISOString(), "zh-CN", "datetime", NOW), /2025/);
-  assert.match(formatLocalTime(new Date(2026, 9, 23, 5, 51).toISOString(), "en-US", "datetime", NOW), /Oct 23 05:51/);
+});
+
+/// 2027-01：时间各按当地习惯写，英语不再用 24 小时制（原来是「Oct 23 05:51」）；钟点里的空格都不换行
+test("三种语言各写各的时间：5:51 a.m. / 5 h 51 / 05:51", () => {
+  const at = (hour: number, day = 23) => new Date(2026, 9, day, hour, 51).toISOString();
+  const nbsp = "\u00a0";
+  assert.equal(formatLocalTime(at(5), "en-US", "datetime", NOW), `Oct${nbsp}23, 5:51${nbsp}a.m.`);
+  assert.equal(formatLocalTime(at(14, 24), "en-US", "datetime", NOW), `2:51${nbsp}p.m.`);
+  assert.equal(formatLocalTime(at(5), "fr-CA", "datetime", NOW), `23${nbsp}oct., 5${nbsp}h${nbsp}51`);
+  assert.equal(formatLocalTime(at(14, 24), "fr-CA", "datetime", NOW), `14${nbsp}h${nbsp}51`);
+  assert.equal(formatLocalTime(at(5), "zh-CN", "datetime", NOW), "10月23日 05:51");
+  assert.equal(formatLocalTime(at(1, 24), "fr-CA", "date", NOW), "Aujourd'hui");
+  assert.equal(formatLocalTime(new Date(2026, 9, 24, 15, 29, 40).toISOString(), "fr-CA", "relative", NOW), "À l'instant");
+  assert.equal(formatLocalTime(new Date(2026, 9, 24, 12, 30).toISOString(), "fr-CA", "relative", NOW), "il y a 3 heures");
 });
 
 test("date：今天写「今天」，非今天写月日；relative：刚刚 / N 分钟前 / 超过 7 天退回日期", () => {
@@ -65,6 +79,15 @@ test("头像打开账户菜单（邮箱、语言、隐私 / 条款、退出登�
   assert.match(menu, /href="\/terms"/);
   assert.match(menu, /data-testid="account-sign-out"[\s\S]*?onClick=\{\(\) => signOut\(\{ callbackUrl: "\/login" \}\)\}/);
   assert.equal((shell.match(/signOut\(\{/g) ?? []).length, 1, "退出只在账户菜单里");
+});
+
+/// 以前用键盘的人每开一页都要先按九下 Tab，才走到正文
+test("第一下 Tab 就是「跳到正文」，正文接得住焦点，三种语言都有", () => {
+  const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
+  const page = shell.slice(shell.indexOf("export function PlatformShell"));
+  assert.ok(page.indexOf('href="#main-content"') > 0 && page.indexOf('href="#main-content"') < page.indexOf("<aside"), "排在侧栏前面");
+  assert.match(page, /<main id="main-content" tabIndex=\{-1\}/);
+  for (const locale of LOCALES) assert.ok(getPlatformCopy(locale).shell.skipToContent, locale);
 });
 
 test("工作区芯片不是假下拉；套餐名是入门版 / 专业版 / 试用版，不显示原始 id", () => {

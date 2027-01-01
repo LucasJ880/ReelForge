@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isMissingTableError } from "@/lib/prisma-errors";
 import {
   PRODUCT_PROFILES_MAX,
   productDraftFromPrompt,
@@ -60,15 +61,11 @@ export class ProductProfileImportError extends Error {
   }
 }
 
-function isMissingTable(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2021" || error.code === "P2022");
-}
-
 async function guarded<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    if (isMissingTable(error)) throw new ProductProfileUnavailableError();
+    if (isMissingTableError(error)) throw new ProductProfileUnavailableError();
     throw error;
   }
 }
@@ -201,7 +198,7 @@ export async function loadProductProfilePrefill(userId: string, productId: strin
   try {
     row = await db.productProfile.findFirst({ where: { id, userId, archivedAt: null }, select: ROW_SELECT });
   } catch (error) {
-    if (isMissingTable(error)) return null;
+    if (isMissingTableError(error)) return null;
     throw error;
   }
   if (!row) return null;

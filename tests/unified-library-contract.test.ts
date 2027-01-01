@@ -63,10 +63,14 @@ test("RF-029: list and detail share one runtime-validated SSR DTO mapper", () =>
     /// P05-B：只重拼（换字幕样式 / 配乐）入口随行下发。
     "canRestitch",
     "canRetry",
+    /// 2026-12-31：换设置 / 重拍没合成成功、已退回旧成片——页面要说一声，不能只是「正在合成」那句不见了。
+    "changeFailed",
     "durationSec",
     /// 2026-11-10：还在生成时已经等了几分钟（从 0 起），等待页写「已等 N 分钟」；其余为 null。
     "elapsedMinutes",
     "failedSceneCount",
+    /// 2026-12-31：没做成的片断在哪儿（界面按语言说成一句话）；别的状态为 null。
+    "failureCause",
     /// 2026-11-17：这条片开头说的那句话，成品库按商品分栏后用它区分同一件商品的几条片。
     "hook",
     "id",
@@ -77,11 +81,15 @@ test("RF-029: list and detail share one runtime-validated SSR DTO mapper", () =>
     "planId",
     /// 1025 · B1：短视频帖是「待生产」，按形态分区。
     "postFormat",
+    /// 2026-12-31：这条片拍的是哪件存好的商品；成品库认它归栏，不拿标题的头几个字当键。
+    "product",
     "progress",
     /// P05-C：段重做在途时不能再重做别的段、也不能只重拼。
     "redoInFlight",
     /// 2026-11-10：只重拼在途（换字幕 / BGM / 片尾落款）——详情页据此提示并自动刷新。
     "restitchInFlight",
+    /// 2026-12-31：「照原脚本再试一次」为什么不能点；能点为 null。服务端会拒绝的动作页面不摆出来。
+    "retryBlocked",
     /// P05-C：成片各段与「重做这一段」入口。
     "segments",
     "source",
@@ -224,6 +232,23 @@ test("制作过程：镜头还在生成时「后期制作」是等待，不是�
   });
   assert.equal(stitching[3]?.status, "current");
   assert.equal(stitching[3]?.summary, "post_processing");
+});
+
+test("制作过程：自己取消的记成取消，不画失败的警告；时间是取消那一刻", () => {
+  const steps = deriveMakingProcess({
+    orderCreatedAt: new Date("2026-12-31T15:44:00.000Z"),
+    briefCreatedAt: new Date("2026-12-31T15:44:02.000Z"),
+    briefStatus: "RENDER_FAILED",
+    storyboardStatus: "APPROVED",
+    videoJobs: [{ status: "CANCELLED", submittedAt: new Date("2026-12-31T15:44:10.000Z"), finishedAt: new Date("2026-12-31T15:50:00.000Z") }],
+    finalVideoStatus: "FAILED",
+    hasPlayableVideo: false,
+  });
+  assert.deepEqual(
+    steps.slice(2).map((step) => [step.status, step.summary]),
+    [["cancelled", "generation_cancelled"], ["pending", "post_cancelled"]],
+  );
+  assert.equal(steps[2]?.timestamp?.toISOString(), "2026-12-31T15:50:00.000Z");
 });
 
 test("制作过程：出片失败记在「视频生成」那一步，第 1 步「需求确认」照样是已完成（不能写成「需求处理未通过」）", () => {

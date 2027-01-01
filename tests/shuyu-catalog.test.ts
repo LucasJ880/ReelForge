@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   parseShuyuCatalog,
-  selectAuditedImage2Plan,
+  selectAuditedImagePlan,
 } from "../src/lib/providers/shuyu-catalog";
 
 const priceFixture = {
@@ -55,12 +55,12 @@ const geminiOnlyFixture = {
 
 test("selects only GPT Image 2 plans at the requested resolution", () => {
   const catalog = parseShuyuCatalog(priceFixture);
-  assert.equal(selectAuditedImage2Plan(catalog, "2K").planId, "image-plan-02");
+  assert.equal(selectAuditedImagePlan(catalog, "2K").planId, "image-plan-02");
 });
 
 test("fails closed when Image 2 is absent", () => {
   assert.throws(
-    () => selectAuditedImage2Plan(parseShuyuCatalog(geminiOnlyFixture), "1K"),
+    () => selectAuditedImagePlan(parseShuyuCatalog(geminiOnlyFixture), "1K"),
     /Image 2.*unavailable/i,
   );
 });

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
+import { Prisma } from "@prisma/client";
+
+import { LOCALES, type Locale } from "../src/i18n/config";
 import { db } from "../src/lib/db";
 import { DEFAULT_CONTACT_EMAIL } from "../src/lib/config/contact";
 import {
@@ -8,6 +11,7 @@ import {
   notifyPilotApplication,
   runAfterResponse,
   safeSubject,
+  sendEmail,
 } from "../src/lib/services/notification-service";
 
 /**
@@ -49,9 +53,21 @@ function leadRow(overrides: Record<string, unknown> = {}) {
     source: "tracked_link",
     notifiedAt: null,
     trackedLink: { label: "IG 主页链接", channel: "ig_bio" },
-    workspace: { name: "Sunny Shutter", owner: { email: "owner@sunnyshutter.test" } },
+    workspace: { name: "Sunny Shutter", owner: { id: "owner-1", email: "owner@sunnyshutter.test", disabledAt: null } },
     ...overrides,
   };
+}
+
+/** 商家账号上记着哪种语言；null = 从来没记过。 */
+function ownerLocale(t: TestContext, locale: Locale | null) {
+  const asked: unknown[] = [];
+  patch(t, db.accountSetting, {
+    findUnique: async (args: { where: unknown }) => {
+      asked.push(args.where);
+      return { locale };
+    },
+  });
+  return asked;
 }
 
 function recordingFetch(response: { ok: boolean; status: number } | Error) {
@@ -79,8 +95,10 @@ test("没配 RESEND_API_KEY / EMAIL_FROM：不发信、不查库、不抛", asyn
   assert.equal(calls.length, 0);
 });
 
-test("新询盘：发给商家、创始人密送；纯文本正文；主题去换行；成功后条件写 notifiedAt", async (t) => {
+/// 2026-12-31：取消给创始人的密送。访客同意的是「这家店可以联系我」，他的姓名、电话、留言不抄给任何别的人
+test("🔴 新询盘：只发给商家，不密送、不抄送；纯文本正文；主题去换行；成功后条件写 notifiedAt", async (t) => {
   const stamps: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = [];
+  ownerLocale(t, "zh-CN");
   patch(t, db.lead, {
     findUnique: async () => leadRow(),
     updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
@@ -96,7 +114,10 @@ test("新询盘：发给商家、创始人密送；纯文本正文；主题去�
   assert.equal((calls[0].init.headers as Record<string, string>).Authorization, "Bearer re_test_key");
   const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
   assert.deepEqual(body.to, ["owner@sunnyshutter.test"]);
-  assert.deepEqual(body.bcc, ["founder@aivora.test"]);
+  assert.equal("bcc" in body || "cc" in body, false, "nobody else receives the shopper's details");
+  assert.equal("reply_to" in body, false, "只留了电话：不拿我们的邮箱当回信地址，回信里有客人的资料");
+  assert.match(String(body.text), /客人只留了电话，回复这封邮件他收不到/);
+  assert.doesNotMatch(String(calls[0].init.body), /founder@aivora\.test/);
   assert.equal(body.from, "Aivora <leads@aivora.test>");
   assert.doesNotMatch(String(body.subject), /[\r\n]/);
   assert.equal("html" in body, false, "plain text only");
@@ -104,6 +125,54 @@ test("新询盘：发给商家、创始人密送；纯文本正文；主题去�
   assert.match(String(body.text), /IG 主页链接/);
   assert.match(String(body.text), /https:\/\/aivora\.test\/app\/leads/);
   assert.deepEqual(stamps, [{ where: { id: "lead-1", notifiedAt: null }, data: { notifiedAt: NOW } }]);
+});
+
+/// 2027-01-01：一封信只用商家自己的语言。原来每个标签中英都写一遍，说法语的商家两种都要猜
+test("🔴 新询盘用商家账号的语言写：主题、标签、来源都是同一种；没记过语言、表还没建都用英文", async (t) => {
+  const row = leadRow({ name: "Jeanne Roy", email: "jeanne@example.com", serviceInterest: "Toile motorisée", message: "3 fenêtres", trackedLink: { label: "Bio", channel: "ig_bio" } });
+  patch(t, db.lead, { findUnique: async () => row, updateMany: async () => ({ count: 1 }) });
+  const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
+  const send = async () => {
+    assert.deepEqual(await notifyNewLead("lead-1", { env: CONFIGURED, fetchImpl, now: NOW }), { sent: true });
+    const body = JSON.parse(String(calls.at(-1)?.init.body)) as { subject: string; text: string; reply_to?: string };
+    assert.equal(body.reply_to, "jeanne@example.com", "商家点「回复」直接写给客人");
+    return body;
+  };
+
+  const expected: Record<Locale, { subject: string; lines: string[] }> = {
+    "en-US": {
+      subject: "New inquiry: Jeanne Roy · Toile motorisée",
+      lines: ["New inquiry for Sunny Shutter", "Phone: +1 416 555 0100", "Best time: Weekday evening", "Heard about you from: Instagram", "Source: Tracked link · Bio · Instagram bio", "If you reply to this email, your answer goes to jeanne@example.com."],
+    },
+    "fr-CA": {
+      subject: "Nouvelle demande\u00a0: Jeanne Roy · Toile motorisée",
+      // 「追踪链接」跟隐私政策用同一个词：lien suivi 会读成「点过的链接」
+      lines: ["Nouvelle demande pour Sunny Shutter", "Téléphone\u00a0: +1 416 555 0100", "Meilleur moment\u00a0: En semaine, le soir", "A entendu parler de vous par\u00a0: Instagram", "Source\u00a0: Lien de suivi · Bio · Bio Instagram", "Si vous répondez à ce courriel, votre réponse va à jeanne@example.com."],
+    },
+    "zh-CN": {
+      subject: "新询盘：Jeanne Roy · Toile motorisée",
+      lines: ["Sunny Shutter 收到一条新询盘", "电话：+1 416 555 0100", "方便时间：工作日晚上", "自报来源：Instagram", "来源：追踪链接 · Bio · IG 主页", "直接回复这封邮件，会发到客人的邮箱 jeanne@example.com。"],
+    },
+  };
+  for (const locale of LOCALES) {
+    const asked = ownerLocale(t, locale);
+    const { subject, text } = await send();
+    assert.deepEqual(asked, [{ userId: "owner-1" }], "the owner's own setting decides");
+    assert.equal(subject, expected[locale].subject);
+    for (const line of expected[locale].lines) assert.ok(text.split("\n").includes(line), `${locale}: ${line}\n${text}`);
+    if (locale !== "zh-CN") assert.doesNotMatch(`${subject}${text}`, /[㐀-鿿！-｠]/, `${locale} email has no Chinese`);
+    assert.ok(text.endsWith("https://aivora.test/app/leads"), "the last line is the page to open");
+    assert.doesNotMatch(text, /[{}]|undefined|null/);
+  }
+
+  ownerLocale(t, null);
+  assert.equal((await send()).subject, expected["en-US"].subject);
+  patch(t, db.accountSetting, {
+    findUnique: async () => {
+      throw new Prisma.PrismaClientKnownRequestError("no table", { code: "P2021", clientVersion: "test" });
+    },
+  });
+  assert.equal((await send()).subject, expected["en-US"].subject);
 });
 
 test("已通知过的询盘不重复发", async (t) => {
@@ -115,6 +184,7 @@ test("已通知过的询盘不重复发", async (t) => {
 
 test("Resend 拒收或网络异常：不写 notifiedAt、不抛（留给角标与每日汇总兜底）", async (t) => {
   let stamped = 0;
+  ownerLocale(t, null);
   patch(t, db.lead, {
     findUnique: async () => leadRow(),
     updateMany: async () => {
@@ -168,35 +238,89 @@ test("试点申请：只发给创始人；没配 AIVORA_FOUNDER_EMAIL 时回落�
   assert.deepEqual(stamps, [{ id: "pilot-1", notifiedAt: null }, { id: "pilot-1", notifiedAt: null }]);
 });
 
-/** 1025 安全复核 LENS-4：被平台停用的账号不再收到访客的姓名、电话与留言。 */
-test("🔴 owner 账号已停用：新询盘邮件不发给 owner，只回落给创始人（没单独配时是对外联系人）", async (t) => {
+/**
+ * 1025 安全复核 LENS-4：被平台停用的账号不再收到访客的姓名、电话与留言。
+ * 2026-12-31：改给创始人的那封也不带访客信息，只说哪个工作区有一条询盘在等人处理。
+ */
+test("🔴 owner 账号已停用：不发给 owner；创始人只收到一条不含个人信息的提醒（没单独配时是对外联系人）", async (t) => {
   const selects: Array<Record<string, unknown>> = [];
+  const stamps: Array<Record<string, unknown>> = [];
   patch(t, db.lead, {
     findUnique: async (args: { select: Record<string, unknown> }) => {
       selects.push(args.select);
       return leadRow({
+        email: "shopper@example.test",
         workspace: {
           name: "Sunny Shutter",
           owner: { email: "owner@sunnyshutter.test", disabledAt: new Date("2026-10-25T00:00:00.000Z") },
         },
       });
     },
-    updateMany: async () => ({ count: 1 }),
+    updateMany: async (args: { where: Record<string, unknown> }) => {
+      stamps.push(args.where);
+      return { count: 1 };
+    },
   });
   const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
   assert.deepEqual(await notifyNewLead("lead-1", { env: CONFIGURED, fetchImpl, now: NOW }), { sent: true });
   const workspaceSelect = selects[0].workspace as { select: { owner: { select: Record<string, boolean> } } };
   assert.equal(workspaceSelect.select.owner.select.disabledAt, true);
-  const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
+  const raw = String(calls[0].init.body);
+  const body = JSON.parse(raw) as Record<string, unknown>;
   assert.deepEqual(body.to, ["founder@aivora.test"]);
-  assert.equal("bcc" in body, false);
-  assert.doesNotMatch(String(calls[0].init.body), /owner@sunnyshutter\.test/);
+  assert.match(String(body.subject), /Inquiry waiting: Sunny Shutter/);
+  assert.match(String(body.text), /lead-1/, "the team can find it by id");
+  for (const personal of ["王女士", "555", "shopper@example.test", "3 扇窗", "电动卷帘", "owner@sunnyshutter.test"]) {
+    assert.equal(raw.includes(personal), false, `the notice must not contain ${personal}`);
+  }
+  assert.deepEqual(stamps, [{ id: "lead-1", notifiedAt: null }]);
 
   const noFounder = { ...CONFIGURED, AIVORA_FOUNDER_EMAIL: "" } as unknown as NodeJS.ProcessEnv;
   assert.deepEqual(await notifyNewLead("lead-1", { env: noFounder, fetchImpl, now: NOW }), { sent: true });
   const fallback = JSON.parse(String(calls[1].init.body)) as Record<string, unknown>;
   assert.deepEqual(fallback.to, [DEFAULT_CONTACT_EMAIL]);
-  assert.doesNotMatch(String(calls[1].init.body), /owner@sunnyshutter\.test/, "the disabled owner never receives it");
+});
+
+test("发信函数：HTML / 回信地址 / 邮件头 / 去重键按 Resend 的写法带上，不给就不带", async () => {
+  const config = { apiKey: "re_test_key", from: "Aivora <notify@aivora.test>" };
+  const plain = recordingFetch({ ok: true, status: 200 });
+  assert.equal(await sendEmail({ to: ["a@b.test"], subject: "s", text: "t" }, config, plain.fetchImpl), true);
+  assert.deepEqual(JSON.parse(String(plain.calls[0].init.body)), { from: config.from, to: ["a@b.test"], subject: "s", text: "t" });
+  assert.equal("Idempotency-Key" in (plain.calls[0].init.headers as Record<string, string>), false);
+
+  const full = recordingFetch({ ok: true, status: 200 });
+  await sendEmail(
+    {
+      to: ["a@b.test"],
+      subject: "s",
+      text: "t",
+      html: "<p>t</p>",
+      replyTo: "help@aivora.test",
+      headers: { "List-Unsubscribe": "<https://aivora.test/x>\r\nBcc: attacker@example.com" },
+      idempotencyKey: "aivora-brief-1-READY-0",
+    },
+    config,
+    full.fetchImpl,
+  );
+  const sent = JSON.parse(String(full.calls[0].init.body)) as Record<string, unknown>;
+  assert.equal(sent.html, "<p>t</p>");
+  assert.equal(sent.reply_to, "help@aivora.test");
+  assert.deepEqual(sent.headers, { "List-Unsubscribe": "<https://aivora.test/x> Bcc: attacker@example.com" });
+  assert.equal((full.calls[0].init.headers as Record<string, string>)["Idempotency-Key"], "aivora-brief-1-READY-0");
+});
+
+test("发信函数：同一个去重键换了内容回 409 = 上一封已经收下；正在处理中的 409 不算发出", async () => {
+  const config = { apiKey: "re_test_key", from: "Aivora <notify@aivora.test>" };
+  const answer = (name: string) =>
+    (async () => new Response(JSON.stringify({ statusCode: 409, name }), { status: 409 })) as unknown as typeof fetch;
+  const message = { to: ["a@b.test"], subject: "s", text: "t", idempotencyKey: "k" };
+  assert.equal(await sendEmail(message, config, answer("invalid_idempotent_request")), true);
+  assert.equal(await sendEmail(message, config, answer("concurrent_idempotent_requests")), false);
+  assert.equal(
+    await sendEmail({ ...message, idempotencyKey: undefined }, config, answer("invalid_idempotent_request")),
+    false,
+    "without a key a 409 is an ordinary refusal",
+  );
 });
 
 test("主题行清掉换行与制表符（防邮件头注入）", () => {

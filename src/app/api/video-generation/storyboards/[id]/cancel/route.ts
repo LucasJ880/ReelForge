@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { storyboardErrorResponse } from "@/lib/api/storyboard-error-response";
 import { requireAuth } from "@/lib/api-auth";
-import {
-  cancelStoryboardRun,
-  StoryboardRequestError,
-} from "@/lib/video-generation/storyboard-service";
+import { cancelStoryboardRun } from "@/lib/video-generation/storyboard-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,16 +33,6 @@ export async function POST(
     const run = await cancelStoryboardRun(parsed.data.id, guard.session.user.id);
     return NextResponse.json({ ok: true, run });
   } catch (error) {
-    if (error instanceof StoryboardRequestError) {
-      return NextResponse.json(
-        { ok: false, code: error.code, error: error.message },
-        { status: error.status },
-      );
-    }
-    console.error("[storyboards:cancel]", error);
-    return NextResponse.json(
-      { ok: false, code: "INTERNAL_ERROR", error: "暂时无法取消，请稍后再试。" },
-      { status: 500 },
-    );
+    return storyboardErrorResponse(error, "cancel");
   }
 }

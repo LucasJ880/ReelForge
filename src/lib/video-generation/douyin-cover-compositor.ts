@@ -160,27 +160,31 @@ export function coverOverlayLayout(args: {
   };
 }
 
-/** 纯函数：透明底的文字层 SVG（压暗渐变 + 标题 + 「AI生成」标识）。 */
+/** 纯函数：透明底的文字层 SVG（压暗渐变 + 标题 + 「AI生成」标识；画面里已经有标识的传 label: false）。 */
 export function buildCoverOverlaySvg(args: {
   width: number;
   height: number;
   title: string;
-  badgeText?: string;
+  label?: boolean;
 }): string {
   const { width, height } = args;
   const lines = coverTitleLines(args.title);
   const layout = coverOverlayLayout({ width, height, lineCount: lines.length });
   const stroke = Math.max(4, Math.round(layout.titleFontSize * 0.09));
-  const badgeText = args.badgeText ?? AI_BADGE_TEXT;
   const badgePadX = Math.round(layout.badgeFontSize * 0.42);
   const badgePadY = Math.round(layout.badgeFontSize * 0.26);
   const badgeWidth =
     Math.round(
-      Array.from(badgeText).reduce((sum, c) => sum + coverCharUnits(c), 0) * layout.badgeFontSize,
+      Array.from(AI_BADGE_TEXT).reduce((sum, c) => sum + coverCharUnits(c), 0) * layout.badgeFontSize,
     ) + badgePadX * 2;
   const badgeHeight = layout.badgeFontSize + badgePadY * 2;
   const badgeX = Math.round(width * 0.05);
   const badgeY = layout.safeTop + Math.round(width * 0.05);
+  const badgeSvg =
+    args.label === false
+      ? ""
+      : `<rect x="${badgeX}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" rx="${Math.round(badgeHeight * 0.14)}" fill="black" fill-opacity="0.56"/>
+  <text x="${badgeX + badgePadX}" y="${badgeY + badgePadY + Math.round(layout.badgeFontSize * 0.86)}" font-family="Noto Sans SC, sans-serif" font-size="${layout.badgeFontSize}" font-weight="700" fill="white">${AI_BADGE_TEXT}</text>`;
   const scrimTop = Math.max(layout.safeTop, (layout.baselines[0] ?? height) - layout.lineHeight * 2);
   const titleSvg = lines
     .map(
@@ -197,8 +201,7 @@ export function buildCoverOverlaySvg(args: {
     </linearGradient>
   </defs>
   <rect x="0" y="${scrimTop}" width="${width}" height="${height - scrimTop}" fill="url(#scrim)"/>
-  <rect x="${badgeX}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" rx="${Math.round(badgeHeight * 0.14)}" fill="black" fill-opacity="0.56"/>
-  <text x="${badgeX + badgePadX}" y="${badgeY + badgePadY + Math.round(layout.badgeFontSize * 0.86)}" font-family="Noto Sans SC, sans-serif" font-size="${layout.badgeFontSize}" font-weight="700" fill="white">${escapeXml(badgeText)}</text>
+  ${badgeSvg}
   ${titleSvg}
 </svg>`;
 }
@@ -219,6 +222,8 @@ export async function composeDouyinCover(args: {
   title: string;
   width: number;
   height: number;
+  /** false = 这一帧里已经有「AI生成」 */
+  label?: boolean;
 }): Promise<DouyinCoverResult> {
   /// 必须在 sharp 第一次渲染文字之前：fontconfig 只在初始化时读 FONTCONFIG_FILE
   const fonts = ensureMediaFonts();
@@ -228,7 +233,7 @@ export async function composeDouyinCover(args: {
   const lines = coverTitleLines(args.title);
   if (lines.length === 0) throw new Error("cover title is empty");
   const overlay = Buffer.from(
-    buildCoverOverlaySvg({ width: args.width, height: args.height, title: args.title }),
+    buildCoverOverlaySvg({ width: args.width, height: args.height, title: args.title, label: args.label }),
     "utf8",
   );
   const jpeg = await sharp(args.frame)

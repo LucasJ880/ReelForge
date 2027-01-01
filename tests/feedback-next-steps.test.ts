@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { feedbackNextSteps } from "../src/lib/library/feedback-next-steps";
-import { applyHookAngle, detectHookAngle, HOOK_ANGLES } from "../src/lib/create/hook-angles";
+import { applyHookAngle, detectHookAngle, HOOK_ANGLES, stripHookAngle } from "../src/lib/create/hook-angles";
+import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 
 /**
@@ -41,13 +42,14 @@ test("详情页把下一步接到页内真实的位置；评价面板只在记�
   const panel = readFileSync("src/components/library/video-feedback-panel.tsx", "utf8");
   assert.match(panel, /nextTargets && saved\?\.rating === "down" && !downDirty/);
   assert.match(panel, /data-testid="feedback-next-steps"/);
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const copy = getPlatformCopy(locale).library.feedback;
     assert.ok(copy.nextTitle.length > 0);
     assert.deepEqual(Object.keys(copy.nextSteps).sort(), ["make_another", "redo_segment", "restitch"]);
   }
   /// 只重新合成是不扣额度的：按钮上写明，商家才敢点
-  assert.match(getPlatformCopy("zh-CN").library.feedback.nextSteps.restitch, /不扣额度/);
+  const free = { "en-US": /free/, "fr-CA": /gratuit/, "zh-CN": /不扣额度/ };
+  for (const locale of LOCALES) assert.match(getPlatformCopy(locale).library.feedback.nextSteps.restitch, free[locale]);
 });
 
 test("换个开头再做一条：详情页四个入口带着 hook 回创作页，创作页把带回的描述换上这个开头", () => {
@@ -55,12 +57,22 @@ test("换个开头再做一条：详情页四个入口带着 hook 回创作页�
   assert.match(page, /data-testid="hook-again"/);
   assert.match(page, /`\/app\/create\?retry=\$\{encodeURIComponent\(item\.id\)\}&hook=\$\{angle\.id\}`/);
   const create = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
-  assert.match(create, /const hookAngle = HOOK_ANGLES\.find\(\(angle\) => angle\.id === hook\)\?\.id \?\? null;/, "认不出的 hook 当作没带");
-  assert.match(create, /retryPrefill\?\.prompt && hookAngle/, "只和 retry 一起生效");
+  /// 2027-01-01：开头不再塞进描述里，单独放进「换个开头」那一格交给写手；旧描述末尾带着的那句认出来挪过去，商家只看到自己的话
+  assert.match(
+    create,
+    /openingAngle: \(retryPrefill && HOOK_ANGLE_IDS\.find\(\(id\) => id === hook\)\) \|\| detectHookAngle\(described\),/,
+    "只和 retry 一起生效；认不出的 hook 当作没带",
+  );
+  assert.match(create, /prompt: stripHookAngle\(described\),/);
+  for (const angle of HOOK_ANGLES) {
+    const described = applyHookAngle("这只保温杯通勤用。", angle.id, "zh");
+    assert.equal(detectHookAngle(described), angle.id);
+    assert.equal(stripHookAngle(described), "这只保温杯通勤用。");
+  }
   /// 带回的描述原来带着「痛点开场」，换成「结果前置」后只剩新的那一句
   const pain = applyHookAngle("这只保温杯通勤用。", "pain", "zh");
   const swapped = applyHookAngle(pain, "result", "zh");
   assert.equal(detectHookAngle(swapped), "result");
-  assert.ok(!swapped.includes(HOOK_ANGLES[0].zh.direction));
+  assert.ok(!swapped.includes(HOOK_ANGLES[0]["zh-CN"].direction));
   assert.ok(swapped.startsWith("这只保温杯通勤用。"));
 });

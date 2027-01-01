@@ -9,7 +9,12 @@
 /** 计量档：trial（D5 试用）/ starter（入门版）/ studio（专业版）。 */
 export type PulsePlan = "trial" | "starter" | "studio";
 
+/** 一条片有了结果（id = 成品库行 id，at = 有结果的那一刻）。 */
+export type FilmOutcomeNews = { id: string; title: string; at: string };
+
 export type ExchangePulse = {
+  /** 这份脉搏是哪个账号的：「看到哪儿了」按账号记在设备上，换账号登录不串。 */
+  account: string;
   /** 真在生成的视频条数：供应商侧有活跃任务的视频（不含排队、暂停与图文帖）。 */
   generating: number;
   /** 已下单、还没开始生成的视频条数（不含暂停）。 */
@@ -21,10 +26,11 @@ export type ExchangePulse = {
   /** 本月（UTC 自然月）视频派发用量与生效上限。 */
   quota: { used: number; limit: number; plan: PulsePlan };
   /**
-   * 最近 24 小时内做好的最新一条单条成片（id = 成品库行 id）；没有就是 null。
-   * 壳层据此在成片做好时提示商家（useReadyAnnouncement），不计入任何读数。
+   * 近 7 天里最新做好的一条、最新没做成的一条（没做成的不含点过「看过了」的）；没有就是 null。
+   * 壳层据此提示商家（useReadyAnnouncement），不计入任何读数。
    */
-  latestReady?: { id: string; title: string; at: string } | null;
+  latestReady?: FilmOutcomeNews | null;
+  latestFailed?: FilmOutcomeNews | null;
   /** 服务端读数时刻（ISO）。 */
   at: string;
 };

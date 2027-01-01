@@ -13,6 +13,7 @@ import { toUnifiedLibraryRow } from "../src/lib/services/unified-library-service
 import { brollSegmentDurationSec, buildBrollComposeArgs } from "../src/lib/video-generation/broll-segment-compose";
 import { RestitchRejectedError } from "../src/lib/video-generation/restitch-patch";
 import { SegmentRedoRejectedError } from "../src/lib/video-generation/segment-redo";
+import { RETIRED_VIDEO_PROVIDER_ADAPTERS, RETIRED_VIDEO_ROUTE_IDS } from "../src/lib/video-generation/video-route-registry";
 import type { PostProductionPlan } from "../src/types/video-generation";
 
 /**
@@ -157,9 +158,9 @@ test("重做某一段：旧 b-roll 成片照旧被拒绝（段不是 AI 生成�
   );
 });
 
-test("成品库：旧 b-roll 成片照常给出成片地址（能看能下载），但不再给「换字幕 / 配乐」与「重做一段」的入口", () => {
+test("成品库：下线线路的老片照常给出成片地址（能看能下载），接口不肯做的事页面上就不摆入口", () => {
   type Input = Parameters<typeof toUnifiedLibraryRow>[0];
-  const order = (videoRouteSnapshot: string | null) =>
+  const order = (videoRouteSnapshot: string | null, videoProviderAdapterSnapshot: string | null = null) =>
     ({
       id: "order-broll",
       title: "百叶窗（实拍图库）",
@@ -203,6 +204,7 @@ test("成品库：旧 b-roll 成片照常给出成片地址（能看能下载）
                   outputVideoUrl: `https://abc.public.blob.vercel-storage.com/seg-${index}.mp4`,
                   segmentIndex: index,
                   segmentDurationSec: 4,
+                  videoProviderAdapterSnapshot,
                   finalVideoId: "fv-broll",
                   replacesJobId: null,
                   supersededAt: null,
@@ -229,6 +231,17 @@ test("成品库：旧 b-roll 成片照常给出成片地址（能看能下载）
   assert.equal(mainline?.videoUrl, OLD_URL);
   assert.equal(mainline?.segments.length, 2);
   assert.ok(mainline?.segments.every((segment) => segment.canRedo));
+
+  /// 出片线路已经下线的老片（Runway、直连 Seedance）：换字幕、重新合成照样行；重拍接口一律拒绝，入口就不摆
+  const retired = [
+    ...RETIRED_VIDEO_ROUTE_IDS.map((route) => order(route)),
+    ...RETIRED_VIDEO_PROVIDER_ADAPTERS.map((adapter) => order(null, adapter)),
+  ].map((film) => toUnifiedLibraryRow(film));
+  assert.ok(retired.length >= 2);
+  for (const film of retired) {
+    assert.deepEqual([film?.status, film?.videoUrl, film?.canRestitch, film?.segments.length], ["ready", OLD_URL, true, 2]);
+    assert.ok(film?.segments.every((segment) => !segment.canRedo));
+  }
 });
 
 test("段合成参数（外部 runner 给旧 b-roll 成片重烧字幕还在用）：口播驱动段长、素材循环补长、配音替换原声", () => {

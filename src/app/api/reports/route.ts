@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-auth";
+import { customerApiError } from "@/lib/contracts/customer-api";
 import { db } from "@/lib/db";
 import { checkBriefAccess } from "@/lib/services/brief-access";
 
@@ -14,9 +15,19 @@ export async function POST(request: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const parsed = reportSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "举报信息不完整" }, { status: 400 });
+  if (!parsed.success) {
+    return NextResponse.json(
+      customerApiError({ code: "VALIDATION_FAILED", message: "举报信息不完整", retryable: false, action: "fix_request" }),
+      { status: 400 },
+    );
+  }
   const access = await checkBriefAccess(parsed.data.briefId, auth.session);
-  if (!access.allowed) return NextResponse.json({ error: "找不到该视频" }, { status: 404 });
+  if (!access.allowed) {
+    return NextResponse.json(
+      customerApiError({ code: "RESOURCE_NOT_FOUND", message: "找不到该视频", retryable: false, action: "contact_support" }),
+      { status: 404 },
+    );
+  }
 
   const report = await db.contentReport.create({
     data: {

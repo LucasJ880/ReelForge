@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { stripHookAngle } from "@/lib/create/hook-angles";
-import { PRODUCT_SIZE_MAX, applyProductSize, detectProductSize, stripProductSize } from "@/lib/create/product-size";
+import {
+  PRODUCT_SIZE_MAX,
+  applyProductSize,
+  detectProductSize,
+  stripProductSize,
+  type SizeLanguage,
+} from "@/lib/create/product-size";
+import { firstClause } from "@/lib/library/display-title";
+import { guessSpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
  * 商品档案（2026-11-10）。纯契约：客户端组件、接口与测试共用，不引服务端模块。
@@ -90,33 +98,47 @@ export type ProductProfileView = {
 };
 
 /**
+ * 冒号跟着内容的语言走，不跟界面语言：英文界面里存的中文商品，接出来不该是「唇釉: 玫瑰…」。
+ * 法语冒号前面有一个不断行空格；字太少看不出是不是法语，就按尺寸那一行的语言。
+ */
+function colonFor(text: string, sizeLanguage: SizeLanguage): string {
+  if (/[\u3400-\u9fff]/u.test(text)) return "：";
+  return guessSpokenLanguage(text, sizeLanguage) === "fr-CA" ? "\u00a0: " : ": ";
+}
+
+/**
  * 带进创作页的那段话：「名字：卖点」，尺寸另起一行（和创作页「商品尺寸」写的是同一行，改得动、删得掉）。
  * 只写商品本身；这次想怎么拍，由商家接着往下写。
  */
 export function productProfilePrompt(
   profile: Pick<ProductProfileView, "name" | "sellingPoints" | "size">,
-  locale: "zh" | "en",
+  sizeLanguage: SizeLanguage,
 ): string {
   const name = profile.name.trim();
   const points = profile.sellingPoints.trim();
-  /// 冒号跟着内容的语言走，不跟界面语言：英文界面里存的中文商品，接出来不该是「唇釉: 玫瑰…」
-  const separator = /[\u3400-\u9fff]/u.test(name + points) ? "：" : ": ";
-  const base = !points ? name : points.startsWith(name) ? points : `${name}${separator}${points}`;
-  return applyProductSize(base, profile.size ?? "", locale);
+  const colon = colonFor(`${name} ${points}`, sizeLanguage);
+  const base = !points ? name : points.startsWith(name) ? points : `${name}${colon}${points}`;
+  return applyProductSize(base, profile.size ?? "", sizeLanguage);
+}
+
+/** 截到名字的上限；断在一个外文词中间就退回这个词前面。名字要拿去当名字用，不加省略号。 */
+function withinNameLimit(text: string): string {
+  const chars = Array.from(text);
+  if (chars.length <= PRODUCT_NAME_MAX) return text;
+  const head = chars.slice(0, PRODUCT_NAME_MAX).join("");
+  const inWord = /[\p{Script=Latin}\p{N}'’-]/u.test(chars[PRODUCT_NAME_MAX]) && /[\p{Script=Latin}\p{N}'’-]$/u.test(head);
+  return ((inWord && head.replace(/\s+\S*$/u, "")) || head).trim();
 }
 
 /**
  * 从以前写过的一段创作描述里拆出一份档案草稿：去掉我们补的「开头方向」「尺寸」那两行，
- * 第一句当名字（冒号 / 句号 / 逗号之前，截到上限），整段当卖点，尺寸行单独取出来。
+ * 第一小句当名字（和成品库的标题同一套断句：「1.5 L」「No. 5」里的点不算），整段当卖点，尺寸行单独取出来。
  */
 export function productDraftFromPrompt(prompt: string): { name: string; sellingPoints: string; size: string | null } {
   const size = detectProductSize(prompt)?.trim() || null;
   const body = stripProductSize(stripHookAngle(prompt)).trim();
-  const firstLine = body.split("\n")[0] ?? "";
-  const head = firstLine.split(/[：:。.，,；;！!？?]/u)[0]?.trim() || firstLine.trim();
-  const name = Array.from(head).slice(0, PRODUCT_NAME_MAX).join("");
   return {
-    name,
+    name: withinNameLimit(firstClause(body)),
     sellingPoints: Array.from(body).slice(0, PRODUCT_SELLING_POINTS_MAX).join(""),
     size: size ? Array.from(size).slice(0, PRODUCT_SIZE_MAX).join("") : null,
   };

@@ -143,10 +143,12 @@ test("开发环境默认不强制（与产品图限流同一口径），不碰�
   await assertPaidActionRateLimit({ action: "douyin-kit-copy", userId: "u1" });
 });
 
-test("付费入口路由都接了限流：抖音发布包的文案与素材（内容计划、图文出图、链接抓取、产品锚点、b-roll 的路由 2026-11-16 已删）", async () => {
+test("付费入口路由都接了限流：抖音发布包的文案与素材、创作页「帮我写」（内容计划、图文出图、链接抓取、产品锚点、b-roll 的路由 2026-11-16 已删）", async () => {
   const expectations: Array<[string, string]> = [
     ["src/app/api/library/[id]/douyin-kit/route.ts", "douyin-kit-copy"],
     ["src/app/api/brand-packaging/route.ts", "douyin-kit-render"],
+    ["src/app/api/brand-packaging/route.ts", "brand-packaging"],
+    ["src/app/api/video-generation/prompt-draft/route.ts", "prompt-draft"],
   ];
   for (const [file, action] of expectations) {
     const source = await readFile(file, "utf8");
@@ -161,7 +163,11 @@ test("付费入口路由都接了限流：抖音发布包的文案与素材（�
 
 test("限流表里不再有已删线路的入口：链接抓取、产品锚点（抠图）、实拍图库、内容计划、图文出图（2026-11-16 随线路删除）", () => {
   assert.deepEqual(Object.keys(PAID_ACTION_RATE_LIMITS).sort(), [
+    /// 2027-01-01 补上漏限的三处：套品牌每次都把整条片再编码一遍，「帮我写」每次都调模型，直传凭证能往存储里写东西
+    "brand-packaging",
     "douyin-kit-copy",
     "douyin-kit-render",
+    "prompt-draft",
+    "upload-ticket",
   ]);
 });

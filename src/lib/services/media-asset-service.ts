@@ -97,6 +97,11 @@ function repository(): MediaAssetRepository {
   };
 }
 
+/** 文件头像图片、里面却读不出来：再传一次也没用，得换一张。 */
+export class UnreadableImageError extends Error {
+  override name = "UnreadableImageError";
+}
+
 async function imageDimensions(
   bytes: Buffer,
   mimeType: string,
@@ -104,7 +109,11 @@ async function imageDimensions(
   if (!mimeType.toLowerCase().startsWith("image/")) {
     return { width: null, height: null };
   }
-  const metadata = await sharp(bytes).metadata();
+  const metadata = await sharp(bytes)
+    .metadata()
+    .catch(() => {
+      throw new UnreadableImageError();
+    });
   return {
     width: metadata.width ?? null,
     height: metadata.height ?? null,

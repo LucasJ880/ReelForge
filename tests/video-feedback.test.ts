@@ -77,7 +77,7 @@ test("接口：先鉴权、再校验、只有成片主人能评；表没建回 5
   assert.match(route, /!access\.allowed \|\| access\.reason !== "owner"/);
   assert.match(route, /error instanceof VideoFeedbackUnavailableError[\s\S]{0,200}status: 503/);
   const service = await readFile("src/lib/services/video-feedback-service.ts", "utf8");
-  assert.match(service, /error\.code === "P2021"/);
+  assert.match(service, /if \(isMissingTableError\(error\)\) throw new VideoFeedbackUnavailableError\(\);/);
 });
 
 test("迁移只新建一张独立的表：不改不删既有表，没有外键", async () => {
@@ -91,13 +91,19 @@ test("迁移只新建一张独立的表：不改不删既有表，没有外键",
   assert.doesNotMatch(model, /@relation/);
 });
 
-test("成片详情：只对本人的已成片给评价与「再做一条」；评价读不到不挡页面；已成片不再有「刷新进度」", async () => {
+test("成片详情：只对本人的已成片给评价与「再做一条」；评价读不到不挡页面；只有还在做的片才有「查一次进度」", async () => {
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(detail, /const canMakeAnother = canAct && item\.source === "order" && item\.status === "ready";/);
-  assert.match(detail, /const canRate = canAct && item\.status === "ready" && Boolean\(item\.videoUrl\);/);
+  /// 2027-01-01：换字幕、落款的新一版在做时，旧成片照样算「有成片」
+  assert.match(detail, /const finished = item\.status === "ready" \|\| item\.restitchInFlight;/);
+  assert.match(detail, /const canMakeAnother = canAct && item\.source === "order" && finished;/);
+  assert.match(detail, /const ready = finished && Boolean\(item\.videoUrl\);/);
+  assert.match(detail, /const canRate = canAct && ready;/);
   assert.match(detail, /await getVideoFeedback\(item\.briefId\)\.catch\(\(\) => null\)/);
   assert.match(detail, /href=\{`\/app\/create\?retry=\$\{encodeURIComponent\(item\.id\)\}`\}/);
-  assert.match(detail, /showRefresh=\{item\.status !== "ready"\}/);
+  /// 2026-12-31：没做成的片上也不再摆「刷新进度」——它在那里什么都做不了
+  assert.match(detail, /const canAskSupplier = canAct && making !== null && !item\.restitchInFlight;/);
+  assert.match(detail, /\{canAskSupplier && item\.briefId \? <CheckProgressButton/);
+  assert.equal(detail.split("<CheckProgressButton").length, 2);
   const panel = await readFile("src/components/library/video-feedback-panel.tsx", "utf8");
   assert.doesNotMatch(panel, /@\/lib\/services\//, "客户端组件只引契约，不引服务端模块");
 });
@@ -105,5 +111,6 @@ test("成片详情：只对本人的已成片给评价与「再做一条」；�
 test("成品库：成片按商品分栏，一栏一条横排（手机上左右划），不再是一张平铺的大网格", async () => {
   const list = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
   assert.match(list, /<ul className="grid min-w-0 items-start gap-3 xl:grid-cols-2" aria-label=\{copy\.listLabel\}>/);
-  assert.match(list, /<ul className="flex min-w-0 snap-x gap-3 overflow-x-auto px-4 pb-4 pt-1 \[scrollbar-width:thin\]">/);
+  /// 2026-12-31：scroll-px-4 = 吸附时也留着左边那道边距，不然几条片的那一栏第一张贴着边
+  assert.match(list, /<ul className="flex min-w-0 snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 pt-1 \[scrollbar-width:thin\]">/);
 });

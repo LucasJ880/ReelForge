@@ -5,10 +5,10 @@
 
 ## 隔离范围
 
-- Neon 项目：`weathered-dream-36367410`（AWS `us-east-1`）
+- Neon 项目：`[redacted-project-id]`（AWS `us-east-1`）
 - 父分支：`production`
-- 演练分支：`phase1-rehearsal-20260713`（`br-long-violet-amfi1fib`）
-- 运行角色：`aivora_phase1_rehearsal`
+- 演练分支：`phase1-rehearsal-20260713`（`[redacted-branch-id]`）
+- 运行角色：`[redacted-role]`
 - owner 连接只保存在 gitignored `.env.local` 的 `NEON_REHEARSAL_OWNER_DATABASE_URL`，报告不记录连接串或密码。
 
 ## 迁移过程
@@ -50,7 +50,7 @@
 
 Neon 子分支继承 owner 密码。首次 CLI 输出使旧 owner 凭据进入任务日志后，已按无停机顺序完成处置：
 
-1. 生产创建独立运行角色 `aivora_app_prod_20260713`；
+1. 生产创建独立运行角色 `[redacted-role]`；
 2. 更新 Vercel `DATABASE_URL`；
 3. 仅重新部署线上既有 commit `431704d`，未部署本地脏工作区；
 4. `https://reelforge-delta.vercel.app/api/health` 返回 `database=connected`；

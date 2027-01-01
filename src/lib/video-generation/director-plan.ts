@@ -20,11 +20,20 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { SIGNOFF_BRAND_MAX, SIGNOFF_CTA_MAX, SIGNOFF_MIN_VIDEO_SEC } from "@/lib/video-generation/brand-signoff";
+import { SIGNOFF_MIN_VIDEO_SEC, signoffTextLimit } from "@/lib/video-generation/brand-signoff";
+import { VERTICAL_SAFE_ZONE } from "@/lib/video-generation/platform-safe-zone";
 import {
   shuyuVideoPlanFamily,
   type ShuyuVideoPlanFamily,
 } from "@/lib/providers/shuyu-video-plan-tiers";
+import {
+  guessSpokenLanguage,
+  SPOKEN_LANGUAGE_PROFILES,
+  SPOKEN_LANGUAGES,
+  spokenLength,
+  spokenLineFit,
+  type SpokenLanguage,
+} from "@/lib/video-generation/spoken-language";
 
 export const DIRECTOR_ASPECT_RATIOS = ["9:16", "16:9", "1:1"] as const;
 export type DirectorAspectRatio = (typeof DIRECTOR_ASPECT_RATIOS)[number];
@@ -88,16 +97,20 @@ export type DirectorProductType = (typeof DIRECTOR_PRODUCT_TYPES)[number];
 export const DIRECTOR_GENRES = ["fmcg", "lifestyle"] as const;
 export type DirectorGenre = (typeof DIRECTOR_GENRES)[number];
 
-const shotItem = z.string().trim().min(8).max(320);
+/** 一个镜头里每一项最多多少字符。 */
+export const DIRECTOR_SHOT_ITEM_MAX = 320;
+const shotItem = z.string().trim().min(8).max(DIRECTOR_SHOT_ITEM_MAX);
+/// 机位、构图、声音本来就可以很短（"Static."、"Macro."、一句 "Done."）：只为字数少就退回整份稿子不值得
+const shortShotItem = z.string().trim().min(3).max(DIRECTOR_SHOT_ITEM_MAX);
 const shotSchema = z
   .object({
     /// 整数秒、首尾相接（Seedance 2.5 官方写法：留空档模型会自己加戏，塞太满会多切或丢拍）
     fromSec: z.number().int().min(0).max(30),
     toSec: z.number().int().min(1).max(30),
     action: shotItem,
-    framing: shotItem,
-    camera: shotItem,
-    sound: shotItem,
+    framing: shortShotItem,
+    camera: shortShotItem,
+    sound: shortShotItem,
     /// 空间与光色：第一个镜头必写；后面的镜头不写 = 沿用上一个镜头（六项照样要核对，只是不重复写进提示词）
     space: shotItem.optional(),
     light: shotItem.optional(),
@@ -130,8 +143,13 @@ const postSchema = z
     /// 片尾落款：最后约两秒压品牌名 + 一句行动指引（可以是中文）
     signoff: z
       .object({
-        brandName: z.string().trim().min(1).max(SIGNOFF_BRAND_MAX),
-        cta: z.string().trim().min(1).max(SIGNOFF_CTA_MAX).optional(),
+        brandName: z.string().trim().min(1).refine((text) => text.length <= signoffTextLimit("brand", text), "落款的品牌名太长"),
+        cta: z
+          .string()
+          .trim()
+          .min(1)
+          .refine((text) => text.length <= signoffTextLimit("cta", text), "落款的行动指引太长")
+          .optional(),
         /// 品牌 Logo 的本地图片（png / jpg / webp，相对任务目录或仓库根目录）。不用抠图：合成器会给它垫一块白底板，
         /// 坐在落款文字正上方。Logo 永远不交给视频模型画（会被重绘走样）
         logo: z.string().trim().min(1).max(2_000).optional(),
@@ -176,6 +194,8 @@ export const directorJobSchema = z
     /// 先对着 skill 的「商品类型卡」定类型；不写会提醒
     productType: z.enum(DIRECTOR_PRODUCT_TYPES).optional(),
     aspectRatio: z.enum(DIRECTOR_ASPECT_RATIOS),
+    /// 台词用哪种语言念；不写就按台词的字猜（见 directorSpokenLanguage）
+    spokenLanguage: z.enum(SPOKEN_LANGUAGES).optional(),
     /// Seedance 2.5 单段 4–30 秒
     durationSec: z.number().int().min(4).max(30),
     references: z.array(referenceSchema).min(1).max(DIRECTOR_FRAME_REFERENCES_MAX),
@@ -256,6 +276,15 @@ export function buildFramePrompt(job: DirectorJob, frame: DirectorFrame): string
 }
 
 /**
+ * 普通话的片，出片提示词和甲方认可的那几条一字不差（11-17 锁定；tests/fixtures/director-film-prompts 逐字比）。
+ * 2026-12-31 的两处新写法——开场帧那张图怎么用、画外音怎么念——先只用在英语和法语的片上：它们本来就没有真机的底子。
+ * 普通话要跟着换，先用同一份脚本真机出一条对比。
+ */
+function keepsApprovedWording(job: DirectorJob): boolean {
+  return directorSpokenLanguage(job) === "zh-CN";
+}
+
+/**
  * 出片参考图的顺序：脚本里列的参考图（实拍在前）→ 关键帧（按镜头先后）→ 开场帧最后。
  * 提示词里的 image N 与它一一对应。frame = true 的是故事板帧（文件在 frames/ 下），其余是 references 里的图。
  */
@@ -281,7 +310,10 @@ export function videoReferenceOrder(job: DirectorJob): Array<{ id: string; role:
     {
       id: job.video.openingFrame,
       /// 不写「保持构图」：后面的镜头可以硬切换景别，只锁场景与光
-      role: "the exact opening frame: the video starts on this image; keep its setting, props and light throughout",
+      role: keepsApprovedWording(job)
+        ? "the exact opening frame: the video starts on this image; keep its setting, props and light throughout"
+        : /// 不说「全程」：30 秒的片和几种风格本来就要换地方、换光，说死了两句话互相打架
+          "the exact opening frame the video starts on; setting, props and light stay until a shot changes them",
       openingFrame: true,
       frame: true,
     },
@@ -295,12 +327,26 @@ function seconds(value: number): string {
 /** 自动加在最后的一句：否定句里模型最听话的就是字幕与画面文字。 */
 export const DIRECTOR_NO_TEXT_LINE = "No subtitles, no captions, no on-screen text";
 
+/** 口播怎么念：人在画面外、哪种语言和口音、照引号里的原话。没台词就不写——写了反而会招来一句。 */
+function voiceOverNote(job: DirectorJob): string | null {
+  if (directorSpokenLines(job).length === 0 || keepsApprovedWording(job)) return null;
+  const { promptName, accent } = SPOKEN_LANGUAGE_PROFILES[directorSpokenLanguage(job)];
+  return `Off-screen voice-over in ${promptName}, ${accent}: the quoted lines word for word; nobody in the picture speaks or mouths them`;
+}
+
 /**
  * 出片提示词。顺序照 Seedance 2.5 官方写法：参考图对应 → 一句话梗概（画幅、时长、呈现方式跟在后面）→
  * 首态 → 按整数秒首尾相接的镜头 → 声音 → 尾态 → 全程成立的事。
- * 台词写在它被念出来的那个镜头的 sound 里（英文双引号内，可以是商家原文），声音只在 voice 里描述一次。
+ * 台词写在它被念出来的那个镜头的 sound 里（英文双引号内，可以是商家原文），声音只在 voice 里描述一次；
+ * 怎么念（voiceOverNote）由代码统一交代，不靠写脚本的人记得。
  */
 export function buildVideoPrompt(job: DirectorJob): string {
+  const full = assembleVideoPrompt(job, { openingState: true });
+  /// 超长时先丢首态这一段：开场帧那张图和镜头 1 说的是同一件事，比把整份脚本退回去重写强
+  return full.length > DIRECTOR_VIDEO_PROMPT_MAX ? assembleVideoPrompt(job, { openingState: false }) : full;
+}
+
+function assembleVideoPrompt(job: DirectorJob, include: { openingState: boolean }): string {
   const { video } = job;
   const timeline = video.shots
     .map((shot, index) =>
@@ -318,13 +364,14 @@ export function buildVideoPrompt(job: DirectorJob): string {
     .join("\n");
   const audio = [
     video.voice ? `Voice: ${video.voice}` : null,
+    voiceOverNote(job),
     video.music ? `Music: ${video.music}` : null,
     video.voice ? "Mix: the voice is clean and prominent, music sits lower under it" : null,
   ].filter(Boolean);
   return [
     `REFERENCES: ${referenceRoleLines(videoReferenceOrder(job))}.`,
     `${ORIENTATION[job.aspectRatio]}, ${job.durationSec} seconds. ${video.logline} ${video.look}`,
-    `OPENING STATE: ${video.openingState}`,
+    include.openingState ? `OPENING STATE: ${video.openingState}` : null,
     `TIMELINE:\n${timeline}`,
     audio.length > 0 ? `AUDIO: ${audio.join(". ")}.` : null,
     `END STATE: ${video.endState}`,
@@ -360,10 +407,17 @@ export interface DirectorSpokenLine {
   toSec: number;
 }
 
-/** 脚本里的每一句台词（sound 里英文双引号内的内容）和它所在镜头的时间。 */
+/** sound 里的每一句台词（英文双引号内的内容）和它在原文里的位置。念什么、改哪一句都从这里数，数的才是同一句。 */
+export function quotedLines(sound: string): Array<{ text: string; start: number; end: number }> {
+  return [...sound.matchAll(/"([^"]*)"/gu)]
+    .map((match) => ({ text: match[1]!.trim(), start: match.index + 1, end: match.index + match[0].length - 1 }))
+    .filter((quote) => quote.text.length > 0);
+}
+
+/** 脚本里的每一句台词和它所在镜头的时间。 */
 export function directorSpokenLines(job: DirectorJob): DirectorSpokenLine[] {
   return job.video.shots.flatMap((shot, index) => {
-    const quotes = [...shot.sound.matchAll(/"([^"]*)"/gu)].map((match) => (match[1] ?? "").trim()).filter(Boolean);
+    const quotes = quotedLines(shot.sound).map((quote) => quote.text);
     const total = quotes.reduce((sum, text) => sum + speechUnits(text).length, 0);
     if (total === 0) return [];
     let cursor = shot.fromSec;
@@ -376,9 +430,28 @@ export function directorSpokenLines(job: DirectorJob): DirectorSpokenLine[] {
   });
 }
 
-/** 一句话拆成念的单位：中日韩一个字一个，其余按词。标点不算。 */
-function speechUnits(text: string): string[] {
-  return text.match(new RegExp(`${CJK.source}|[A-Za-z0-9']+`, "gu")) ?? [];
+/** 这份脚本的台词用哪种语言念：写明了就用它，没写的（旧脚本、手写的 job.json）按台词的字猜。 */
+export function directorSpokenLanguage(job: DirectorJob): SpokenLanguage {
+  return job.spokenLanguage ?? guessSpokenLanguage(directorSpokenLines(job).map((line) => line.text).join(" "), "zh-CN");
+}
+
+/** 切镜之后人声大约这么久才出来 / 片尾要留给最后一句落定的时间：这两段说不了话。 */
+export const SPOKEN_LINE_LEAD_SEC = 0.25;
+export const SPOKEN_LINE_ENDING_SEC = 0.5;
+
+/** 这一句真正能用来说话的秒数：校验脚本、界面改台词时的提示、服务端收台词都按它算。 */
+export function spokenLineSeconds(job: DirectorJob, line: Pick<DirectorSpokenLine, "fromSec" | "toSec">): number {
+  const endsTheFilm = line.toSec > job.video.shots.at(-1)!.toSec - 0.01;
+  const seconds = line.toSec - line.fromSec - SPOKEN_LINE_LEAD_SEC - (endsTheFilm ? SPOKEN_LINE_ENDING_SEC : 0);
+  return Math.max(0, Math.round(seconds * 100) / 100);
+}
+
+/**
+ * 一句话拆成念的单位：中日韩一个字一个，其余按词。标点不算。
+ * 带重音的字母和弯撇号都算词里的字（déjà、l’hiver 是一个词）：以前只认 A–Z，法语字幕会因此早出来约两秒。
+ */
+export function speechUnits(text: string): string[] {
+  return text.normalize("NFC").match(new RegExp(`${CJK.source}|(?:(?!${CJK.source})[\\p{L}\\p{M}\\p{N}'’])+`, "gu")) ?? [];
 }
 
 /// 切镜之后人声大约这么久才出来；一个汉字 / 一个英文词大约念这么久（偏快的口播）
@@ -411,8 +484,8 @@ export function scriptSpeechWords(
 }
 
 /**
- * 角标 Logo 的大小与位置（像素）。接近方形的图形标占竖片宽度的 12%，带字的横排标占 28%；离上沿 6.25%（躲开平台顶部的界面），
- * 横片与方片按比例小一号。x / y 是 Logo 左上角，尺寸都取偶数。
+ * 角标 Logo 的大小与位置（像素）。接近方形的图形标占竖片宽度的 12%，带字的横排标占 28%；竖片贴着安全区的上角
+ *（平台顶部的页签和右侧的按钮都盖不到），横片与方片小一号、离边近一些。x / y 是 Logo 左上角，尺寸都取偶数。
  */
 export function cornerLogoGeometry(
   width: number,
@@ -426,34 +499,84 @@ export function cornerLogoGeometry(
   const share = (wide ? 0.28 : 0.122) * (portrait ? 1 : 0.62);
   const logoWidth = 2 * Math.round((width * share) / 2);
   const logoHeight = 2 * Math.round(logoWidth / Math.max(0.2, logoAspect) / 2);
-  const margin = Math.round(width * (portrait ? 0.044 : 0.03));
-  const y = Math.round(height * (portrait ? 0.0625 : 0.05));
-  return { logoWidth, logoHeight, x: position === "top-left" ? margin : width - logoWidth - margin, y };
+  const left = Math.round(width * (portrait ? VERTICAL_SAFE_ZONE.leftRatio : 0.03));
+  const right = Math.round(width * (portrait ? VERTICAL_SAFE_ZONE.rightRatio : 0.03));
+  const y = Math.round(height * (portrait ? VERTICAL_SAFE_ZONE.topRatio : 0.05));
+  return { logoWidth, logoHeight, x: position === "top-left" ? left : width - logoWidth - right, y };
 }
 
 /**
- * 把白底深色线稿的 Logo 变成透明角标并叠到画面上的滤镜串（纯函数）。输入 0 是成片，输入 1 是循环的 Logo 图。
- * 线稿越深越不透明；填成一个颜色（浅色标 = 白，深色标 = 藏青），底下垫一圈模糊的反色边，亮暗画面都读得出来。
+ * 角标怎么画：luma = 白底深色线稿，越深越不透明；alpha = 透明底的图形或字，按它自己的透明度取形状（这两种都染成一个颜色）；
+ * original = 照原来的颜色放。
+ */
+export type CornerLogoMask = "luma" | "alpha" | "original";
+
+/**
+ * 看像素定角标怎么画（RGBA，一格四个数，一行 width 格）。染成一个颜色之后还认得出来的才染：填满颜色的圆徽章、
+ * 底色不是白的方图，字和图案都在色块里面，染完只剩一块白，所以照原来的颜色放。
+ */
+export function cornerLogoMask(rgba: ArrayLike<number>, width: number): CornerLogoMask {
+  const height = Math.floor(rgba.length / 4 / width);
+  const channel = (x: number, y: number, c: number) => rgba[(y * width + x) * 4 + c]!;
+  const colours = [0, 1, 2];
+  let clear = 0;
+  let outline = 0;
+  let inside = 0;
+  let rim = 0;
+  let whiteRim = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const alpha = channel(x, y, 3);
+      if (alpha < 128) clear += 1;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+        rim += 1;
+        if (colours.every((c) => channel(x, y, c) >= 240)) whiteRim += 1;
+      }
+      /// 隔一格比：边缘多半有一格过渡色，挨着比会把一条边看淡
+      for (const [nextX, nextY] of [[x + 2, y], [x, y + 2]] as const) {
+        if (nextX >= width || nextY >= height) continue;
+        const nextAlpha = channel(nextX, nextY, 3);
+        if (alpha < 128 !== nextAlpha < 128) outline += 1;
+        else if (Math.min(alpha, nextAlpha) >= 250 && colours.some((c) => Math.abs(channel(x, y, c) - channel(nextX, nextY, c)) > 48)) inside += 1;
+      }
+    }
+  }
+  /// 透明底：里面的线条有外轮廓的一半长，染成一色就丢了要紧的东西。两种颜色的字不算，字和字之间本来就是透明的
+  if (clear > width * height * 0.002) return inside > outline * 0.5 ? "original" : "alpha";
+  return whiteRim >= rim * 0.9 ? "luma" : "original";
+}
+
+/**
+ * 把 Logo 变成角标并叠到画面上的滤镜串（纯函数）。输入 0 是成片，输入 1 是循环的 Logo 图。染色的填成一个颜色
+ *（浅色标 = 白，深色标 = 藏青）；不管染不染，底下都垫一圈模糊的反色边，亮暗画面都读得出来。
  */
 export function cornerLogoFilter(args: {
   geometry: { logoWidth: number; logoHeight: number; x: number; y: number };
   tone: "light" | "dark";
-  /// 图形的形状从哪来：luma（缺省）= 白底深色线稿，越深越不透明；alpha = 本来就是透明底的 PNG，按它自己的透明度取形状
-  mask?: "luma" | "alpha";
+  /// 缺省 luma
+  mask?: CornerLogoMask;
 }): string {
   const { logoWidth, logoHeight, x, y } = args.geometry;
   const pad = 16;
   const size = `${logoWidth + pad * 2}x${logoHeight + pad * 2}`;
+  const padded = `pad=${logoWidth + pad * 2}:${logoHeight + pad * 2}:${pad}:${pad}`;
+  const scaled = `[1:v]scale=${logoWidth}:${logoHeight}:flags=lanczos`;
   const fill = args.tone === "light" ? "0xFFFFFF" : "0x2F4657";
   const edge = args.tone === "light" ? "0x000000" : "0xFFFFFF";
   const edgeGain = args.tone === "light" ? 0.9 : 1.2;
+  const mark =
+    args.mask === "original"
+      ? [`${scaled},format=rgba,${padded}:color=black@0,split=2[lmark][lshape]`, `[lshape]alphaextract[lb]`]
+      : [
+          args.mask === "alpha"
+            ? `${scaled},format=rgba,alphaextract,format=gray,${padded}:black,split=2[la][lb]`
+            : `${scaled},format=gray,negate,lutyuv=y='clip(val*2.2,0,255)',${padded}:black,split=2[la][lb]`,
+          `color=c=${fill}:s=${size},format=rgb24[lfill]`,
+          `[la]lutyuv=y='val*0.92'[lalpha]`,
+          `[lfill][lalpha]alphamerge[lmark]`,
+        ];
   return [
-    args.mask === "alpha"
-      ? `[1:v]scale=${logoWidth}:${logoHeight}:flags=lanczos,format=rgba,alphaextract,format=gray,pad=${logoWidth + pad * 2}:${logoHeight + pad * 2}:${pad}:${pad}:black,split=2[la][lb]`
-      : `[1:v]scale=${logoWidth}:${logoHeight}:flags=lanczos,format=gray,negate,lutyuv=y='clip(val*2.2,0,255)',pad=${logoWidth + pad * 2}:${logoHeight + pad * 2}:${pad}:${pad}:black,split=2[la][lb]`,
-    `color=c=${fill}:s=${size},format=rgb24[lfill]`,
-    `[la]lutyuv=y='val*0.92'[lalpha]`,
-    `[lfill][lalpha]alphamerge[lmark]`,
+    ...mark,
     `color=c=${edge}:s=${size},format=rgb24[efill]`,
     `[lb]gblur=sigma=4,lutyuv=y='clip(val*${edgeGain},0,255)'[ealpha]`,
     `[efill][ealpha]alphamerge[ledge]`,
@@ -462,12 +585,14 @@ export function cornerLogoFilter(args: {
   ].join(";");
 }
 
-/** 这一条的口播稿（烧字幕用）：属于这一条的台词按先后连起来。 */
+/** 属于这一条的台词，按先后。 */
+export function partLines(lines: ReadonlyArray<DirectorSpokenLine>, part: { fromSec: number; toSec: number }): DirectorSpokenLine[] {
+  return lines.filter((line) => line.fromSec >= part.fromSec - 0.001 && line.toSec <= part.toSec + 0.001);
+}
+
+/** 这一条的口播稿：属于这一条的台词按先后连起来。 */
 export function partScript(lines: ReadonlyArray<DirectorSpokenLine>, part: { fromSec: number; toSec: number }): string {
-  return lines
-    .filter((line) => line.fromSec >= part.fromSec - 0.001 && line.toSec <= part.toSec + 0.001)
-    .map((line) => line.text)
-    .join(" ");
+  return partLines(lines, part).map((line) => line.text).join(" ");
 }
 
 /**
@@ -507,13 +632,17 @@ function outsideQuotes(text: string): string {
 /// 带清晰正脸的故事板帧 10-29 评测 5 条全被拦。11-16 想在 2.5 上复验，赶上 Shuyu 整体故障，没有结论。
 /// 这只管故事板帧：出片时按文字生成的脸不受影响（11-16：镜头里写 face visible 即可）
 const FACE_RISK = /\b(face|faces|facial|portrait|headshot|selfie|looking (?:straight )?(?:at|into) (?:the )?camera|eye contact|smil(?:e|es|ing) (?:at|to) (?:the )?camera)\b/iu;
-/// 说的是商品的「面」不是人脸：表盘、洁面产品、面料的正面
-const NON_HUMAN_FACE = /\b(?:watch|dial|clock)[- ]faces?\b|\bfac(?:e|ial) (?:cream|towel|mask|wash|serum|oil|cloth|powder|mist|brush|roller|cleanser)s?\b|\b(?:velvety|fleece|sherpa|fabric|outer|inner|front|printed) face\b/giu;
+/// 说的是商品的「面」不是人脸：表盘、洁面产品、面料的正面、「标签朝着镜头」
+const NON_HUMAN_FACE = /\b(?:watch|dial|clock)[- ]faces?\b|\bfac(?:e|ial) (?:cream|towel|mask|wash|serum|oil|cloth|powder|mist|brush|roller|cleanser)s?\b|\b(?:velvety|fleece|sherpa|fabric|outer|inner|front|printed) face\b|\b(?:label|logo|print|pattern)s? faces?\b/giu;
+/// 画面里没有人时，「the jar faces the camera」说的是罐子。有人就不敢这么认：漏掉一张正脸，代价是整条片被拦
+const FACES_TOWARD = /\bfaces (?:the|toward|towards|forward|front|us|up|left|right)\b/giu;
 const FACE_SAFE = /\b(no (?:visible )?face|face (?:is )?(?:not visible|out of frame|cropped out|turned away)|faceless|from behind|back to (?:the )?camera|hands only|only (?:her|his|their) hands)\b/iu;
 
 /// 镜头里有人、但没写脸在哪：模型会自己给一张正脸
 /// 不含 model：「the newest model of the watch」说的是型号
 const SHOT_PERSON = /\b(woman|man|person|people|she|he|girl|boy|baby|toddler|child|kid|mother|mom|mum|dad|father|parent|runner|wearer|user|owner|customer|shopper|barista|chef|athlete)\b/iu;
+/// 说的是颜色、食材、用品，不是画面里有个人
+const NON_PERSON = /\bbaby[- ](?:blue|pink|yellow|spinach|carrots?|kale|potato(?:es)?|greens?|leaves|food|bibs?|blankets?|bottles?|wipes?|clothes|shoes|shower)\b|\bbaby['’]s[- ]breath\b|\bchild[- ](?:resistant|safe|proof)\b|\bman[- ]made\b|\bmother[- ]of[- ]pearl\b|\bchef['’]s knife\b/giu;
 const SHOT_FACE_PLACED = /\b(from behind|back to (?:the )?camera|back of (?:her|his|the|a) head|hands only|only (?:her|his|their|the) hands?|cropped (?:at|below|under) the (?:neck|chin|nose|mouth|shoulders)|(?:from|below) the (?:chin|neck|nose|mouth|shoulders) down|face (?:is |stays )?(?:out of frame|off frame|not visible|turned away|covered)|faceless|no (?:visible )?face|face (?:is )?visible|shows? (?:her|his|the) face|smiling face)\b/iu;
 
 const BODY_PART_OF = /\b[a-z]+['’]s (?:two |both |left |right )?(?:hands?|fingers?|fingertips?|thumbs?|palms?|arms?|forearms?|wrists?|chin|nape|neck|chest|shoulders?|lap)\b/giu;
@@ -527,12 +656,15 @@ const NEGATIVE_LEAD = /^(?:no|never|don't|do not|without|avoid)\b/iu;
 const NEGATIVE_OK = /\b(subtitle|caption|text|voice|dialogue|music|bgm|sound)/iu;
 const TEXT_TOPIC = /\b(subtitles?|captions?|on-screen text)\b/iu;
 
-/** 一个镜头里要念的台词量：引号里的中日韩字数与英文词数。 */
-export function spokenLoad(text: string): { cjk: number; words: number } {
-  const quoted = [...text.matchAll(/"([^"]*)"/gu)].map((match) => match[1] ?? "").join(" ");
-  const cjk = [...quoted].filter((char) => CJK.test(char)).length;
-  const words = quoted.replace(new RegExp(CJK.source, "gu"), " ").split(/\s+/u).filter((word) => /[a-z0-9]/iu.test(word)).length;
-  return { cjk, words };
+/** 这段画面描述里有没有提到人（「mom's hand」也算提到；baby blue、child-resistant 这类不算）。 */
+export function mentionsPerson(text: string): boolean {
+  return SHOT_PERSON.test(text.replace(NON_PERSON, " "));
+}
+
+/** 故事板帧里会不会画出一张看得清的正脸。 */
+function risksVisibleFace(prompt: string): boolean {
+  const text = prompt.replace(NON_HUMAN_FACE, " ");
+  return FACE_RISK.test(mentionsPerson(prompt) ? text : text.replace(FACES_TOWARD, " ")) && !FACE_SAFE.test(prompt);
 }
 
 /// 各类商品最容易翻车的写法（按出片模型的一般表现推的，软品之外都还没拍过）
@@ -568,7 +700,7 @@ export function lintDirectorJob(job: DirectorJob): DirectorLint {
       errors.push(`帧 ${frame.id} 的提示词 ${prompt.length} 字，超过 ${DIRECTOR_FRAME_PROMPT_MAX}`);
     }
     if (CJK.test(outsideQuotes(frame.prompt))) errors.push(`帧 ${frame.id} 的提示词里有非英文内容（全程英文；台词放英文双引号里）`);
-    if (FACE_RISK.test(frame.prompt.replace(NON_HUMAN_FACE, " ")) && !FACE_SAFE.test(frame.prompt)) {
+    if (risksVisibleFace(frame.prompt)) {
       warnings.push(`帧 ${frame.id} 可能出现清晰正脸：带正脸的故事板帧 10-29 五条全被拦，2.5 上还没有可靠的复验。稳妥的做法是露脸写在镜头里（face visible）让出片模型按文字生成`);
     }
     if (frame.references.length === 0) {
@@ -610,6 +742,8 @@ export function lintDirectorJob(job: DirectorJob): DirectorLint {
     errors.push("出片的参考图里要有商品实拍图（或场所实拍图）：只靠开场帧，后面的镜头里商品会走样");
   }
 
+  const language = directorSpokenLanguage(job);
+  const spokenLines = directorSpokenLines(job);
   /// 时间线：从 0 开始、首尾相接、正好铺满时长；每个镜头至少 2 秒
   let cursor = 0;
   video.shots.forEach((shot, index) => {
@@ -635,21 +769,20 @@ export function lintDirectorJob(job: DirectorJob): DirectorLint {
     if (BARE_FAST.test(shot.camera)) warnings.push(`${label} 的 camera 只写了「快」：写成 fast but controlled，不然画面会乱`);
     /// 「mom's hand」「the baby's chin」说的是身体的一部分，不算把整个人放进画面
     const staging = `${shot.action} ${shot.space ?? ""} ${shot.framing}`.replace(BODY_PART_OF, " ");
-    if (SHOT_PERSON.test(staging) && !SHOT_FACE_PLACED.test(staging)) {
+    if (mentionsPerson(staging) && !SHOT_FACE_PLACED.test(staging)) {
       warnings.push(
         `${label} 里有人但没写脸在哪：模型会自己给正脸（毛毯片写了「人藏在毯子后面」照样露了 0.3 秒）。不要脸就写 from behind / cropped below the chin / hands only，并且从这一镜第一帧起就成立；要露脸就写 face visible 认下来`,
       );
     }
-    /// 念得完吗：中文 3.5 字 / 秒从容、4.5 是上限；英文 2.5 词 / 秒从容、3 是上限（切镜后人声还要等约四分之一秒才出来）
-    const spoken = spokenLoad(shot.sound);
-    if (length > 0 && (spoken.cjk > 4.5 * length || spoken.words > 3 * length)) {
-      warnings.push(`${label} 的台词 ${length} 秒念不完（${spoken.cjk > 0 ? `${spoken.cjk} 个字` : `${spoken.words} 个词`}）：缩短台词或挪一部分到下一个镜头`);
+    /// 念得完吗：每种语言自己的语速（spoken-language.ts），英文法文另看音节——全是长词的句子词数不超、照样说不完
+    const overlong = spokenLines.filter((line) => line.shot === index + 1 && spokenLineFit(line.text, language, spokenLineSeconds(job, line)) === "too_long");
+    if (length > 0 && overlong.length > 0) {
+      const load = spokenLength(overlong.map((line) => line.text).join(" "), language);
+      const amount = SPOKEN_LANGUAGE_PROFILES[language].unit === "character" ? `${load.units} 个字` : `${load.units} 个词、约 ${load.syllables} 个音节`;
+      warnings.push(`${label} 的台词 ${length} 秒念不完（${amount}）：缩短台词或挪一部分到下一个镜头`);
     }
   });
-  const hasDialogue = video.shots.some((shot) => {
-    const spoken = spokenLoad(shot.sound);
-    return spoken.cjk + spoken.words > 0;
-  });
+  const hasDialogue = spokenLines.length > 0;
   if (hasDialogue && !video.voice) warnings.push("有台词但没写 voice：把口播的语言、性别与年龄感、语气描述一次（例：a bright young female voice speaking Mandarin）");
   if (job.genre === "fmcg") {
     const first = video.shots[0];
@@ -670,14 +803,13 @@ export function lintDirectorJob(job: DirectorJob): DirectorLint {
   if (new Set(job.cuts).size !== job.cuts.length) errors.push("cuts 里有重复的切点");
   const parts = directorParts(job);
   if (parts.length > 1) {
-    const lines = directorSpokenLines(job);
     for (const part of parts) {
       const label = `第 ${part.index} 条（${part.fromSec}–${part.toSec} 秒）`;
       const length = part.toSec - part.fromSec;
       if (length < 5) errors.push(`${label} 只有 ${length} 秒：一条交付至少 5 秒`);
       const first = video.shots.find((shot) => shot.fromSec === part.fromSec);
       if (job.genre === "fmcg" && first && first.toSec - first.fromSec > 2) warnings.push(`${label} 的第一个镜头超过 2 秒：每一条都要有自己的钩子`);
-      if (!lines.some((line) => line.fromSec >= part.fromSec && line.toSec <= part.toSec)) warnings.push(`${label} 没有口播：每一条都要自成一条片`);
+      if (!spokenLines.some((line) => line.fromSec >= part.fromSec && line.toSec <= part.toSec)) warnings.push(`${label} 没有口播：每一条都要自成一条片`);
     }
   }
   if (job.post?.signoff && parts.some((part) => part.toSec - part.fromSec < SIGNOFF_MIN_VIDEO_SEC)) {
@@ -740,11 +872,13 @@ export function lintDirectorJob(job: DirectorJob): DirectorLint {
   if (new Set(normalized).size !== normalized.length) warnings.push("throughout 里有重复的内容");
 
   const prompt = buildVideoPrompt(job);
+  /// 紧凑目标只管脚本自己写的部分：口播那一句是代码统一加的，删不掉，不算在写脚本的人头上
+  const written = prompt.length - (voiceOverNote(job)?.length ?? 0);
   if (prompt.length > DIRECTOR_VIDEO_PROMPT_MAX) {
     errors.push(`出片提示词 ${prompt.length} 字，超过 ${DIRECTOR_VIDEO_PROMPT_MAX}：删限制、并镜头，别指望截断`);
-  } else if (prompt.length > DIRECTOR_VIDEO_PROMPT_TARGET_PER_SEC * job.durationSec) {
+  } else if (written > DIRECTOR_VIDEO_PROMPT_TARGET_PER_SEC * job.durationSec) {
     warnings.push(
-      `出片提示词 ${prompt.length} 字，${job.durationSec} 秒的片写到 ${DIRECTOR_VIDEO_PROMPT_TARGET_PER_SEC * job.durationSec} 字以内更稳：太长模型会丢层。参考图已经说清的别再用文字描述一遍`,
+      `出片提示词 ${written} 字，${job.durationSec} 秒的片写到 ${DIRECTOR_VIDEO_PROMPT_TARGET_PER_SEC * job.durationSec} 字以内更稳：太长模型会丢层。参考图已经说清的别再用文字描述一遍`,
     );
   }
   const order = videoReferenceOrder(job);

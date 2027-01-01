@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SESSION_IDLE_MAX_AGE_SECONDS, authOptions } from "../src/lib/auth";
 import { SESSION_ABSOLUTE_MAX_AGE_SECONDS } from "../src/lib/session-policy";
-import { getPlatformCopy } from "../src/i18n/platform-copy";
+import { getAuthCopy } from "../src/i18n/auth-copy";
+import { LOCALES } from "../src/i18n/config";
 
 /**
  * 2026-07-29：登录页承诺「7 天免登录」，但 authOptions 里 maxAge 是 12 小时，
@@ -20,8 +21,8 @@ test("会话时长与登录页文案一致", () => {
   assert.equal(authOptions.session?.maxAge, SESSION_IDLE_MAX_AGE_SECONDS);
   const idleHours = String(SESSION_IDLE_MAX_AGE_SECONDS / 3_600);
   const absoluteDays = String(SESSION_ABSOLUTE_MAX_AGE_SECONDS / 86_400);
-  for (const locale of ["zh-CN", "en-US"] as const) {
-    const { sessionHint, sessionExpired } = getPlatformCopy(locale).auth;
+  for (const locale of LOCALES) {
+    const { sessionHint, sessionExpired } = getAuthCopy(locale);
     assert.ok(sessionHint.includes(idleHours), `${locale} 登录提示必须写明真实的闲置超时小时数`);
     assert.ok(sessionHint.includes(absoluteDays), `${locale} 登录提示必须写明真实的绝对上限天数`);
     assert.ok(sessionExpired.includes(idleHours), `${locale} 过期说明必须与闲置超时一致`);
@@ -47,7 +48,7 @@ test("过期后有可见出口：watcher 挂载在根布局，登录页解释原
   );
   assert.match(loginPage, /reason"\) === "expired"/);
   assert.match(loginPage, /copy\.sessionExpired/);
-  for (const locale of ["zh-CN", "en-US"] as const) {
-    assert.ok(getPlatformCopy(locale).auth.sessionExpired.length > 0);
+  for (const locale of LOCALES) {
+    assert.ok(getAuthCopy(locale).sessionExpired.length > 0);
   }
 });

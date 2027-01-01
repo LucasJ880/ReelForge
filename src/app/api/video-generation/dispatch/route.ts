@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerLocale } from "@/i18n/server";
 import { requireUserOfTypeForGeneration } from "@/lib/api-auth";
 import {
   toCustomerVideoDispatchError,
   type CustomerVideoDispatchErrorInput,
 } from "@/lib/api/customer-video-dispatch";
+import { rememberAccountLocale } from "@/lib/services/account-locale-service";
 import { executeVideoDispatch } from "@/lib/services/video-dispatch-runner";
 
 /// 派发要在请求里等供应商确认受理（上限 90 秒，见 SHUYU_VIDEO_SUBMIT_TIMEOUT_MS）。项目没开 Fluid Compute 时
@@ -56,6 +58,8 @@ export async function POST(req: NextRequest) {
         });
   }
 
+  /// 片子做好时商家多半已经关了页面：邮件用他提交时看的那种语言写
+  await rememberAccountLocale(guard.session.user.id, await getServerLocale());
   const body = await req.json().catch(() => null);
   return executeVideoDispatch({
     actor: guard.session,

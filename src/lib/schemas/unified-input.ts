@@ -195,6 +195,8 @@ export const unifiedVideoGenerationRequestSchema = z.object({
   signoff: signoffSettingsSchema.optional(),
   /// 右上角 Logo：只是一个开关，图片由服务端按成片主人取（客户端传不了图片地址）
   cornerLogo: z.boolean().optional(),
+  /// 「AI 生成」角标：只是一个开关，字由服务端按片子的语言写
+  aiLabel: z.boolean().optional(),
   advancedOptions: z.record(z.string(), z.unknown()).nullable().optional(),
   deliveryOrderId: z.string().nullable().optional(),
 });
@@ -401,6 +403,8 @@ export const postProductionPlanSchema = z.object({
   signoff: signoffSettingsSchema.optional(),
   /// 右上角 Logo：可选；旧快照 / 没勾的成片没有这个键
   cornerLogo: z.boolean().optional(),
+  /// 「AI 生成」角标：可选；旧快照 / 没勾的成片没有这个键
+  aiLabel: z.boolean().optional(),
 });
 
 /**

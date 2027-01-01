@@ -14,23 +14,23 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n/useTranslation";
-import { getPlatformCopy } from "@/i18n/platform-copy";
+import { getAuthCopy } from "@/i18n/auth-copy";
+import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import { AuthTransitionScreen } from "@/components/auth/auth-transition-screen";
+import { customerErrorText } from "@/lib/api/customer-error-text";
+import { safeReturnPath } from "@/lib/safe-return-path";
 
 export default function LoginPage() {
   const router = useRouter();
   const { locale } = useTranslation();
-  const copy = getPlatformCopy(locale).auth;
+  const copy = getAuthCopy(locale);
   const searchParams = useSearchParams();
-  const requestedFrom = searchParams.get("from");
   /// 会话过期由 SessionExpiryWatcher / middleware 带过来，登录页负责解释原因，
   /// 否则用户只会看到「莫名其妙又要登录一次」。
   const sessionExpired = searchParams.get("reason") === "expired";
   /// 从 /reset-password 设置好新密码后回到这里：告诉用户密码已经换好
   const passwordReset = searchParams.get("reset") === "done";
-  const from = requestedFrom?.startsWith("/") && !requestedFrom.startsWith("//")
-    ? requestedFrom
-    : "/app/create";
+  const from = safeReturnPath(searchParams.get("from"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -46,13 +46,14 @@ export default function LoginPage() {
         redirect: false,
       });
       if (!result || result.error) {
-        setError(copy.invalidCredentials);
+        /// 试错太多、服务繁忙带着自己的错误码；其余（CredentialsSignin）都是账号或密码不对
+        setError(customerErrorText({ code: result?.error }, locale, copy.invalidCredentials));
         setLoading(false);
         return;
       }
       router.replace(from);
     } catch {
-      setError(copy.networkError);
+      setError(CUSTOMER_ERROR_COPY[locale].NETWORK_ERROR);
       setLoading(false);
     }
   }
@@ -66,8 +67,8 @@ export default function LoginPage() {
     <>
       {loading ? (
         <AuthTransitionScreen
-          label={copy.preparingStudio}
-          studio={copy.studio}
+          label={copy.opening}
+          tagline={copy.tagline}
         />
       ) : null}
       <CardHeader className="border-b border-border pb-5">
@@ -103,7 +104,7 @@ export default function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
               required
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={copy.emailPlaceholder}
               aria-invalid={Boolean(error)}
             />
           </div>
@@ -124,7 +125,7 @@ export default function LoginPage() {
             <p className="text-right">
               <Link
                 href="/forgot-password"
-                className="text-meta text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                className="inline-flex items-center text-meta text-muted-foreground underline-offset-4 hover:text-foreground hover:underline max-md:min-h-11 pointer-coarse:min-h-11"
               >
                 {copy.forgotPassword}
               </Link>
@@ -141,7 +142,7 @@ export default function LoginPage() {
           ) : null}
 
           {/* 登录页的主行动就是登录（C1）：左栏的「申请试点」是描边，一屏只有一枚实心主钮 */}
-          <Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" busy={loading} className="w-full">
             {loading ? (
               <Loader2
                 className="animate-spin motion-reduce:animate-none"

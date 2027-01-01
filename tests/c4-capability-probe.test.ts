@@ -113,10 +113,10 @@ test("Shuyu：余额不够一条 15 秒视频 → 视频暂停（额度），图
   assert.deepEqual(pick(result.image), { status: "available", reason: "ok" });
 });
 
-test("Shuyu：套餐漂移 → 视频不稳定；视频套餐消失 → 暂停；图像套餐消失 → 产品图暂停；key 被拒 → 都暂停", () => {
+test("Shuyu：套餐漂移 → 视频暂停（派发用同一把尺子，每条新片都会被拒）；视频套餐消失 → 暂停；图像套餐消失 → 产品图暂停；key 被拒 → 都暂停", () => {
   assert.deepEqual(
     pick(shuyuCapabilityObservations({ ...SHUYU_OK, auditedPlanFound: false, drifts: [{ field: "durations", expected: "15", actual: "5,10" }] }, null).video),
-    { status: "degraded", reason: "contract_drift" },
+    { status: "unavailable", reason: "contract_drift" },
   );
   assert.deepEqual(
     pick(shuyuCapabilityObservations({ ...SHUYU_OK, auditedPlanFound: false, videoPlansGone: true }, null).video),
@@ -485,5 +485,7 @@ test("cron：机器鉴权在先；同一轮先探 Shuyu 再探全部能力（复
   const all = route.indexOf("runCapabilityProbeCycle({ shuyu: result })");
   assert.ok(auth > 0 && shuyu > auth && all > shuyu, "顺序：鉴权 → Shuyu → 全能力");
   assert.match(route, /status: result\.ok \? 200 : 503/);
+  /// 每天的清理（没登记的上传、旧计数）搭这趟车；隐私政策里写明了这两项会自动删
+  assert.ok(route.indexOf("await runDailyCleanup()") > all);
   assert.match(route, /\.catch\(\(error: unknown\) =>/);
 });

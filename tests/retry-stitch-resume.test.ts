@@ -89,6 +89,7 @@ test("retryStitch：重置尝试预算并转为外部 runner 可领取的续跑�
   /// briefHasUnifiedAssembly 会查 videoBrief.videoGenerationPlan —— legacy 多段 brief 返回 null
   patchModel(t, db.videoBrief as unknown as Record<string, unknown>, {
     findUnique: (async () => ({ videoGenerationPlan: null })) as never,
+    updateMany: (async () => ({ count: 1 })) as never,
   });
 
   const result = await retryStitch("fv_retry");

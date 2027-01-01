@@ -42,6 +42,14 @@ test("出过图的图文帖是 ready；纯文案帖天生 ready", () => {
   assert.equal(toContentPostLibraryRow(post({ format: "TEXT" }))!.status, "ready");
 });
 
+test("图文帖的标题就是商家自己那句话：不拼中文的形态名，英语、法语的成品库里才不会冒出「（单图帖）」", () => {
+  for (const format of ["TEXT", "SINGLE_IMAGE", "CAROUSEL", "VIDEO"]) {
+    const row = toContentPostLibraryRow(post({ format, copyHook: "Three things to check before you buy" }))!;
+    assert.equal(row.title, "Three things to check before you buy");
+    assert.equal(row.postFormat, format);
+  }
+});
+
 test("🔴 列表页：post 行不链视频详情（那里必 404），也不链已删的本周内容；做好的图文卡直接打开配图", () => {
   const source = readFileSync(
     path.join(process.cwd(), "src/app/(platform)/app/library/page.tsx"),

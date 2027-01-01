@@ -6,13 +6,14 @@ import type { PostProductionPlan } from "@/types/video-generation";
 /**
  * P05-B 只重拼的输入契约（轻模块：只有 zod，路由可静态引用；合成器在 stitch-service）。
  *
- * 只放行 captions / bgm / signoff（片尾落款，2026-11-10）三项。口播（voiceover）不在此列：换口播稿等于重新生成画面与配音，
+ * 只放行 captions / bgm / signoff（片尾落款，2026-11-10）/ cornerLogo（右上角 Logo）。口播（voiceover）不在此列：换口播稿等于重新生成画面与配音，
  * 不是「只重拼」——带了 voiceover 一律 INVALID_STATE，不是校验失败，而是走错了入口。
  */
 export type RestitchPatch = {
   captions?: PostProductionPlan["captions"];
   bgm?: PostProductionPlan["audio"]["bgm"];
   signoff?: NonNullable<PostProductionPlan["signoff"]>;
+  cornerLogo?: boolean;
 };
 
 export type RestitchRejectCode = "INVALID_STATE" | "VALIDATION_FAILED" | "RESOURCE_NOT_FOUND";
@@ -32,6 +33,7 @@ export const restitchPatchSchema = z
     captions: captionSettingsSchema.optional(),
     bgm: bgmSettingsSchema.optional(),
     signoff: signoffSettingsSchema.optional(),
+    cornerLogo: z.boolean().optional(),
   })
   .strict();
 
@@ -39,7 +41,7 @@ const VOICEOVER_KEYS = ["voiceover", "audio", "script", "voiceId"] as const;
 
 export function parseRestitchPatch(input: unknown): RestitchPatch {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new RestitchRejectedError("VALIDATION_FAILED", "请提供要更换的字幕样式、配乐或片尾落款设置。");
+    throw new RestitchRejectedError("VALIDATION_FAILED", "请提供要更换的字幕样式、配乐、片尾落款或右上角 Logo 设置。");
   }
   const record = input as Record<string, unknown>;
   if (VOICEOVER_KEYS.some((key) => key in record)) {
@@ -53,16 +55,16 @@ export function parseRestitchPatch(input: unknown): RestitchPatch {
     const issue = parsed.error.issues[0];
     throw new RestitchRejectedError(
       "VALIDATION_FAILED",
-      `字幕 / 配乐 / 片尾落款设置不合法${issue ? `：${issue.path.join(".") || "body"} ${issue.message}` : ""}。`,
+      `字幕 / 配乐 / 片尾落款 / 右上角 Logo 设置不合法${issue ? `：${issue.path.join(".") || "body"} ${issue.message}` : ""}。`,
     );
   }
-  if (!parsed.data.captions && !parsed.data.bgm && !parsed.data.signoff) {
-    throw new RestitchRejectedError("VALIDATION_FAILED", "至少要更换字幕样式、配乐或片尾落款之一。");
+  if (Object.values(parsed.data).every((value) => value === undefined)) {
+    throw new RestitchRejectedError("VALIDATION_FAILED", "至少要更换字幕样式、配乐、片尾落款或右上角 Logo 之一。");
   }
   return parsed.data;
 }
 
-/** 把补丁合进现有后期快照：口播原样保留，只替换字幕 / 配乐 / 片尾落款。 */
+/** 把补丁合进现有后期快照：口播原样保留，只替换补丁里给了的那几项。 */
 export function mergeRestitchPatch(
   base: PostProductionPlan,
   patch: RestitchPatch,
@@ -77,8 +79,8 @@ export function mergeRestitchPatch(
     captions: patch.captions ?? base.captions,
     /// 落款：补丁里给了就用补丁的（关掉 = enabled:false 也照存），没给沿用旧的；旧快照没有就不带这个键
     ...(patch.signoff ?? base.signoff ? { signoff: normalizeSignoff(patch.signoff ?? base.signoff!) } : {}),
-    /// 右上角 Logo 不在补丁里：只重新合成时原样沿用
-    ...(base.cornerLogo ? { cornerLogo: true } : {}),
+    ...(patch.cornerLogo ?? base.cornerLogo ? { cornerLogo: true } : {}),
+    ...(base.aiLabel ? { aiLabel: true } : {}),
   };
 }
 
@@ -99,11 +101,12 @@ function signoffEffect(signoff: PostProductionPlan["signoff"]): string {
     : "off";
 }
 
-/** 两份快照的字幕 / 配乐是否完全一致（口播不比较）：一致就没有可重拼的改动。 */
+/** 两份快照能重拼的那几项是否完全一致（口播不比较）：一致就没有可重拼的改动。 */
 export function restitchPatchIsNoop(base: PostProductionPlan, merged: PostProductionPlan): boolean {
   return (
     JSON.stringify(base.captions) === JSON.stringify(merged.captions) &&
     JSON.stringify(base.audio.bgm) === JSON.stringify(merged.audio.bgm) &&
-    signoffEffect(base.signoff) === signoffEffect(merged.signoff)
+    signoffEffect(base.signoff) === signoffEffect(merged.signoff) &&
+    Boolean(base.cornerLogo) === Boolean(merged.cornerLogo)
   );
 }

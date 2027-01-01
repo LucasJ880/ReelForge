@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { quotaErrorResponse } from "@/lib/api-quota";
 import { customerApiError } from "@/lib/contracts/customer-api";
 import {
   uploadTicketRequestSchema,
   uploadTicketResponseSchema,
 } from "@/lib/contracts/upload-blob";
+import { recordIssuedUpload } from "@/lib/services/direct-upload-service";
+import { assertPaidActionRateLimit } from "@/lib/services/paid-action-rate-limit";
+import { assertQuotaRemainingForSession } from "@/lib/services/quota-service";
 import { getStorageProvider } from "@/lib/storage";
 import {
   DIRECT_UPLOAD_TICKET_TTL_MS,
@@ -22,6 +26,8 @@ import {
 
 /// Blob 写入凭证的有效期：够手机网络传完 100MB，又不至于长到能被拿去反复写。
 const CLIENT_TOKEN_TTL_MS = 30 * 60 * 1000;
+/// 凭证只放行报上来的大小，另留一点余量：存储那头怎么量大小没有真机核过，别差几个字节就整张传不上
+const SIZE_SLACK_BYTES = 1024 * 1024;
 
 interface UploadTicketDependencies {
   requireAuth: typeof requireAuth;
@@ -29,8 +35,12 @@ interface UploadTicketDependencies {
   generateClientToken: (args: {
     pathname: string;
     contentType: string;
+    maximumSizeInBytes: number;
     validUntil: number;
   }) => Promise<string>;
+  assertRateLimit: typeof assertPaidActionRateLimit;
+  assertQuotaRemaining: typeof assertQuotaRemainingForSession;
+  recordIssuedUpload: typeof recordIssuedUpload;
   signTicket: typeof signDirectUploadTicket;
   randomUUID: () => string;
   now: () => number;
@@ -39,18 +49,21 @@ interface UploadTicketDependencies {
 const defaultDependencies: UploadTicketDependencies = {
   requireAuth,
   getStorageProvider,
-  generateClientToken: async ({ pathname, contentType, validUntil }) => {
+  generateClientToken: async ({ pathname, contentType, maximumSizeInBytes, validUntil }) => {
     const { generateClientTokenFromReadWriteToken } = await import("@vercel/blob/client");
     return generateClientTokenFromReadWriteToken({
       token: process.env.BLOB_READ_WRITE_TOKEN,
       pathname,
       allowedContentTypes: [contentType],
-      maximumSizeInBytes: MAX_UPLOAD_BYTES,
+      maximumSizeInBytes,
       validUntil,
       addRandomSuffix: false,
       allowOverwrite: false,
     });
   },
+  assertRateLimit: assertPaidActionRateLimit,
+  assertQuotaRemaining: assertQuotaRemainingForSession,
+  recordIssuedUpload,
   signTicket: signDirectUploadTicket,
   randomUUID,
   now: Date.now,
@@ -88,7 +101,8 @@ function storageUnavailable(action: "retry" | "contact_support") {
  *
  * 文件本体不经过这里——Vercel 函数请求体上限 4.5MB，手机原图一穿过函数就被平台 413
  * （10-30 CEO 演示翻车的根因）。额度在 complete 按真实大小扣，这里不扣：传失败、
- * 用户取消都不该算钱。
+ * 用户取消都不该算钱。但拿了凭证不来登记的文件没人计数，所以这里限每小时张数、
+ * 剩余额度放不下的不签，凭证也只放行报上来的那个大小；签出去的都记台账，一天没人登记的文件由每日清理删掉。
  */
 export function createUploadTicketPostHandler(
   overrides: Partial<UploadTicketDependencies> = {},
@@ -120,6 +134,18 @@ export function createUploadTicketPostHandler(
     }
     if (!storage.isConfigured()) return storageUnavailable("contact_support");
 
+    try {
+      await dependencies.assertRateLimit({ action: "upload-ticket", userId: guard.session.user.id });
+      await dependencies.assertQuotaRemaining(guard.session, "BLOB_UPLOAD_BYTES", size);
+    } catch (error) {
+      const refused = quotaErrorResponse(error);
+      if (refused) return refused;
+      /// 查不了次数或额度：照签。登记那一步还会核对额度，核对不了就不收
+      console.warn("[upload/blob/ticket] limits not checked", {
+        name: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+
     const now = dependencies.now();
     const pathname = uploadsObjectPathname(prefix, dependencies.randomUUID(), contentType);
     let clientToken: string;
@@ -127,6 +153,7 @@ export function createUploadTicketPostHandler(
       clientToken = await dependencies.generateClientToken({
         pathname,
         contentType,
+        maximumSizeInBytes: Math.min(size + SIZE_SLACK_BYTES, MAX_UPLOAD_BYTES),
         validUntil: now + CLIENT_TOKEN_TTL_MS,
       });
     } catch (error) {
@@ -135,6 +162,11 @@ export function createUploadTicketPostHandler(
       });
       return storageUnavailable("retry");
     }
+    await dependencies.recordIssuedUpload(pathname).catch((error: unknown) => {
+      console.warn("[upload/blob/ticket] issued upload not recorded", {
+        name: error instanceof Error ? error.name : "UnknownError",
+      });
+    });
     const ticket = dependencies.signTicket({
       userId: guard.session.user.id,
       pathname,

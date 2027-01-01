@@ -11,6 +11,7 @@ import { isDemoAccountEmail } from "@/lib/demo-account";
 import { db } from "@/lib/db";
 import {
   createOwnedMediaAsset,
+  UnreadableImageError,
   type MediaAssetRecord,
 } from "@/lib/services/media-asset-service";
 import {
@@ -26,6 +27,7 @@ import {
   fetchPublicUrl,
   normalizePublicUrl,
 } from "@/lib/upload/public-url-fetch";
+import { withoutImageMetadata } from "@/lib/upload/strip-image-metadata";
 import { MAX_UPLOAD_BYTES, uploadsObjectPathname } from "@/lib/upload/upload-policy";
 
 /**
@@ -302,6 +304,8 @@ export async function uploadMachineAssetWithDeps(
       throw uploadError(415, "VALIDATION_FAILED", NOT_AN_IMAGE_MESSAGE, "fix_request");
     }
     const mimeType = detected;
+    /// 拍摄地点等元数据去掉再存。幂等比对用的是调用方发来的原始内容（requestHash），不受影响
+    bytes = await withoutImageMetadata(bytes);
 
     try {
       storage = deps.getStorageProvider();
@@ -348,7 +352,8 @@ export async function uploadMachineAssetWithDeps(
         mimeType,
         bytes,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof UnreadableImageError) throw uploadError(415, "VALIDATION_FAILED", NOT_AN_IMAGE_MESSAGE, "fix_request");
       throw uploadError(503, "SERVICE_UNAVAILABLE", "素材登记暂不可用，请稍后重试。", "retry", true);
     }
     assetPersisted = true;
@@ -432,13 +437,14 @@ const defaultDependencies: MachineAssetUploadDependencies = {
   getStorageProvider,
   assertQuota: assertQuotaForUser,
   createOwnedMediaAsset,
-  bumpRateLimit: (userId) =>
-    bumpRateLimit(
+  bumpRateLimit: async (userId) => {
+    await bumpRateLimit(
       `machine-asset-upload:user:${userId}`,
       hourlyWindowKey(),
       machineAssetRateLimitPerHour(),
       "素材上传过于频繁，请一小时后再试。",
-    ),
+    );
+  },
   randomUUID,
   now: () => new Date(),
 };

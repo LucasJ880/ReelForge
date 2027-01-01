@@ -14,7 +14,7 @@
  *     FinalVideo 必须仍是 READY、三个 URL 与传入的旧值一致；
  *     VideoBrief 必须状态不变、finalVideoUrl 与旧成片一致、没有品牌封装。
  *     不碰 status / finishedAt / startedAt / stitchAttempts / errorMessage / quotaRefundedAt；
- *     任一条件不满足整笔回滚。新旧 URL 追加到 docs/ops/caption-reburn-log.jsonl，反向再跑一次 --swap 即可换回。
+ *     任一条件不满足整笔回滚。新旧 URL 追加到 .aivora-private/ops/caption-reburn-log.jsonl（不进 git：仓库是公开的），反向再跑一次 --swap 即可换回。
  *
  * 用法（.env.local 直连生产库与生产 Blob）：
  *   PATH=/opt/homebrew/opt/ffmpeg-full/bin:$PATH \
@@ -36,7 +36,7 @@ const args = new Map(
     return [key, rest.join("=") || "true"] as const;
   }),
 );
-const LOG_PATH = path.join(process.cwd(), "docs/ops/caption-reburn-log.jsonl");
+const LOG_PATH = path.join(process.cwd(), ".aivora-private/ops/caption-reburn-log.jsonl");
 
 /// 新文件必须与旧成片在同一个生产 Blob store、同一个 final-videos/<id>/ 目录下，并且真的存在。
 async function verifiedBlobUrl(

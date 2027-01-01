@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ImagePlus, Loader2 } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +14,7 @@ import { StatusTick } from "@/components/exchange/status-tick";
 import { uploadFilesToAssets } from "@/components/personal/upload-assets";
 import type { Locale } from "@/i18n/config";
 import { getOnboardingCopy } from "@/i18n/onboarding-copy";
+import { customerExceptionText } from "@/lib/api/customer-error-text";
 import { BUSINESS_INDUSTRIES, type BusinessIndustry } from "@/lib/onboarding/industries";
 import { ONBOARDING_STEP_ORDER as STEP_ORDER, type OnboardingStepKey as StepKey } from "@/lib/onboarding/steps";
 import type { OnboardingState } from "@/lib/services/onboarding-service";
@@ -54,13 +56,13 @@ export function OnboardingExit({ mode, locale, solid = false }: { mode: "skip" |
   }
   if (mode === "skip") {
     return (
-      <Button variant="ghost" onClick={() => void exit()} disabled={busy}>
+      <Button variant="ghost" onClick={() => void exit()} busy={busy}>
         {busy ? copy.finishing : copy.skip}
       </Button>
     );
   }
   return (
-    <Button variant={solid ? "default" : "outline"} size="lg" onClick={() => void exit()} disabled={busy}>
+    <Button variant={solid ? "default" : "outline"} size="lg" onClick={() => void exit()} busy={busy}>
       {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
       {busy ? copy.finishing : copy.finish}
       {busy ? null : <ArrowRight aria-hidden />}
@@ -71,10 +73,10 @@ export function OnboardingExit({ mode, locale, solid = false }: { mode: "skip" |
 /**
  * 上手步骤按 ONBOARDING_STEP_ORDER（现在是：生意 → 第一条视频；品牌、询盘页两步的组件保留未展示）。
  * 默认展开第一个没做完的一步；它的主按钮是这一页唯一的实心钮（都做完了，实心钮交给「完成上手」）。
- * 保存后 router.refresh()：行情头读数与每一步的状态都从服务端真实数据重读。
+ * 保存后重读这一页：行情头读数与每一步的状态都从服务端真实数据重读。
  */
 export function WelcomeSteps({ state, locale }: { state: OnboardingState; locale: Locale }) {
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const copy = getOnboardingCopy(locale);
   const active = firstOpenStep(state.steps);
   const [open, setOpen] = useState<StepKey | null>(active);
@@ -82,7 +84,7 @@ export function WelcomeSteps({ state, locale }: { state: OnboardingState; locale
   function advance(from: StepKey) {
     const next = STEP_ORDER.slice(STEP_ORDER.indexOf(from) + 1).find((key) => state.steps[key] !== "done") ?? null;
     setOpen(next);
-    router.refresh();
+    refreshPage();
   }
 
   const industryLabel = state.profile.industry ? copy.industries[state.profile.industry] : null;
@@ -140,11 +142,11 @@ export function WelcomeSteps({ state, locale }: { state: OnboardingState; locale
                     <BusinessStep state={state} copy={copy} primary={isActive} onSaved={() => advance("business")} />
                   ) : null}
                   {key === "brand" ? (
-                    <BrandStep state={state} copy={copy} primary={isActive} onSaved={() => advance("brand")} />
+                    <BrandStep state={state} copy={copy} locale={locale} primary={isActive} onSaved={() => advance("brand")} />
                   ) : null}
                   {key === "video" ? <VideoStep state={state} copy={copy} locale={locale} primary={isActive} /> : null}
                   {key === "leadPage" ? (
-                    <LeadPageStep state={state} copy={copy} primary={isActive} onSaved={() => advance("leadPage")} />
+                    <LeadPageStep state={state} copy={copy} locale={locale} primary={isActive} onSaved={() => advance("leadPage")} />
                   ) : null}
                 </div>
               ) : null}
@@ -231,7 +233,7 @@ function BusinessStep({
         </Field>
       </div>
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-      <Button type="submit" variant={primary ? "default" : "outline"} disabled={busy}>
+      <Button type="submit" variant={primary ? "default" : "outline"} busy={busy}>
         {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {t.save}
       </Button>
@@ -242,11 +244,13 @@ function BusinessStep({
 function BrandStep({
   state,
   copy,
+  locale,
   primary,
   onSaved,
 }: {
   state: OnboardingState;
   copy: Copy;
+  locale: Locale;
   primary: boolean;
   onSaved: () => void;
 }) {
@@ -277,10 +281,10 @@ function BrandStep({
     setError(null);
     try {
       const [asset] = await uploadFilesToAssets([file], { forceRole: "logo", skipAiClassification: true });
-      if (!asset) throw new Error(copy.welcome.failed);
+      if (!asset) return setError(copy.welcome.failed);
       setLogo({ id: asset.assetId ?? asset.id, url: asset.url });
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : copy.welcome.failed);
+      setError(customerExceptionText(uploadError, locale, copy.welcome.failed));
     } finally {
       setBusy(null);
     }
@@ -346,7 +350,7 @@ function BrandStep({
           </Field>
         </div>
         {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-        <Button type="submit" variant={primary ? "default" : "outline"} disabled={busy !== null}>
+        <Button type="submit" variant={primary ? "default" : "outline"} busy={busy !== null}>
           {busy === "save" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           {t.save}
         </Button>
@@ -433,11 +437,13 @@ function VideoStep({
 function LeadPageStep({
   state,
   copy,
+  locale,
   primary,
   onSaved,
 }: {
   state: OnboardingState;
   copy: Copy;
+  locale: Locale;
   primary: boolean;
   onSaved: () => void;
 }) {
@@ -469,13 +475,13 @@ function LeadPageStep({
           services: draft.services,
           region: draft.region,
         });
-        if (!saved) throw new Error(copy.welcome.failed);
+        if (!saved) return setError(copy.welcome.failed);
       }
       const ok = await sendJson("/api/leads/page/activation-request", "POST");
-      if (!ok) throw new Error(copy.welcome.failed);
+      if (!ok) return setError(copy.welcome.failed);
       onSaved();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : copy.welcome.failed);
+      setError(customerExceptionText(requestError, locale, copy.welcome.failed));
     } finally {
       setBusy(false);
     }
@@ -493,7 +499,7 @@ function LeadPageStep({
           {state.leadPage.enabled || state.leadPage.requestedAt ? (
             <span className="text-body">{state.leadPage.enabled ? t.live : t.requested}</span>
           ) : (
-            <Button variant={primary ? "default" : "outline"} disabled={busy} onClick={() => void request()}>
+            <Button variant={primary ? "default" : "outline"} busy={busy} onClick={() => void request()}>
               {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {busy ? t.requesting : t.request}
             </Button>

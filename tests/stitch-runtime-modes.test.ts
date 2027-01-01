@@ -243,6 +243,7 @@ test("retryStitch inprocess：重置为 PENDING 后不在请求里合成，交�
       throw new Error("must not write READY inline");
     },
   });
+  patchModel(t, db.videoBrief as unknown as Record<string, unknown>, { updateMany: async () => ({ count: 1 }) });
   const result = await retryStitch("fv_retry_inproc");
   assert.equal(result.awaitingInprocess, true);
   assert.equal(updateManys.length, 1, "只有重置那一次写入");

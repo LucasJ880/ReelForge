@@ -15,18 +15,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { LOGO_STYLE_KEYS, type LogoStyleKey } from "@/lib/services/logo-style-keys";
 import { cn } from "@/lib/utils";
-
-const STYLE_KEY_TO_I18N: Record<LogoStyleKey, string> = {
-  modern: "logo.style.modern",
-  minimal: "logo.style.minimal",
-  luxury: "logo.style.luxury",
-  playful: "logo.style.playful",
-  tech: "logo.style.tech",
-  natural: "logo.style.natural",
-  local: "logo.style.local",
-};
 
 export interface LogoGeneratorDialogProps {
   /// DeliveryOrder id（创建项目后才有）
@@ -35,8 +26,6 @@ export interface LogoGeneratorDialogProps {
   defaultBusinessName?: string;
   /// 选中后回调：写入父组件的 brandAssets.logoUrl
   onSelected?: (url: string) => void;
-  /// 触发按钮 label key（可覆盖默认 "logo.actions.generate"）
-  triggerLabelKey?: string;
   /// 触发按钮 variant
   triggerVariant?: React.ComponentProps<typeof Button>["variant"];
   /// 是否禁用（如 projectId 还没创建时）
@@ -47,11 +36,10 @@ export function LogoGeneratorDialog({
   projectId,
   defaultBusinessName,
   onSelected,
-  triggerLabelKey = "brand.aiGenerateCta",
   triggerVariant = "secondary",
   disabled,
 }: LogoGeneratorDialogProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [open, setOpen] = useState(false);
   const [businessName, setBusinessName] = useState(defaultBusinessName ?? "");
   const [industry, setIndustry] = useState("");
@@ -86,13 +74,16 @@ export function LogoGeneratorDialog({
           iconIdea: iconIdea.trim() || null,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || t("logo.states.failed"));
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        setErrorMsg(customerErrorText(data, locale, t("logo.states.failed")));
+        return;
+      }
       setGenerationId(data.generationId);
       setCandidates(data.urls ?? []);
       setFromMock(Boolean(data.fromMock));
-    } catch (err) {
-      setErrorMsg((err as Error).message);
+    } catch (error) {
+      setErrorMsg(customerExceptionText(error, locale, t("logo.states.failed")));
     } finally {
       setGenerating(false);
     }
@@ -108,15 +99,17 @@ export function LogoGeneratorDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ generationId, url: pickedUrl }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || t("logo.states.failed"));
+      if (!res.ok) {
+        setErrorMsg(customerErrorText(await res.json().catch(() => null), locale, t("logo.states.failed")));
+        return;
+      }
       onSelected?.(pickedUrl);
       setOpen(false);
       setCandidates([]);
       setGenerationId(null);
       setPickedUrl(null);
-    } catch (err) {
-      setErrorMsg((err as Error).message);
+    } catch (error) {
+      setErrorMsg(customerExceptionText(error, locale, t("logo.states.failed")));
     } finally {
       setSubmitting(false);
     }
@@ -134,12 +127,13 @@ export function LogoGeneratorDialog({
             className="gap-1.5"
           >
             <PenTool className="size-4" aria-hidden />
-            {t(triggerLabelKey)}
+            {t("brand.aiGenerateCta")}
           </Button>
         }
       />
 
-      <DialogContent className="max-w-2xl">
+      {/* 要带 sm:：不带的话桌面上还是通用的窄框（两栏里法语的例子写不下），手机上反而贴到屏幕两边 */}
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("logo.title")}</DialogTitle>
           <DialogDescription>{t("logo.subtitle")}</DialogDescription>
@@ -151,14 +145,14 @@ export function LogoGeneratorDialog({
               <Input
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="Acme"
+                placeholder={t("logo.placeholder.businessName")}
               />
             </FormRow>
             <FormRow label={t("logo.form.industry")}>
               <Input
                 value={industry}
                 onChange={(e) => setIndustry(e.target.value)}
-                placeholder="Smart home / Beauty / SaaS"
+                placeholder={t("logo.placeholder.industry")}
               />
             </FormRow>
           </div>
@@ -177,7 +171,7 @@ export function LogoGeneratorDialog({
                       : "border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/5",
                   )}
                 >
-                  {t(STYLE_KEY_TO_I18N[key])}
+                  {t(`logo.style.${key}`)}
                 </button>
               ))}
             </div>
@@ -188,14 +182,14 @@ export function LogoGeneratorDialog({
               <Input
                 value={colors}
                 onChange={(e) => setColors(e.target.value)}
-                placeholder="warm beige + matte black"
+                placeholder={t("logo.placeholder.colors")}
               />
             </FormRow>
             <FormRow label={t("logo.form.slogan")}>
               <Input
                 value={slogan}
                 onChange={(e) => setSlogan(e.target.value)}
-                placeholder="Your tagline"
+                placeholder={t("logo.placeholder.slogan")}
               />
             </FormRow>
           </div>
@@ -205,7 +199,7 @@ export function LogoGeneratorDialog({
               rows={2}
               value={iconIdea}
               onChange={(e) => setIconIdea(e.target.value)}
-              placeholder="A leaf merging into a smart blind icon"
+              placeholder={t("logo.placeholder.iconIdea")}
             />
           </FormRow>
 
@@ -220,7 +214,7 @@ export function LogoGeneratorDialog({
 
           {candidates.length > 0 && (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {candidates.map((url) => {
+              {candidates.map((url, index) => {
                 const picked = url === pickedUrl;
                 return (
                   <button
@@ -237,7 +231,7 @@ export function LogoGeneratorDialog({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={url}
-                      alt="Logo candidate"
+                      alt={t("logo.candidate", { n: index + 1 })}
                       className="h-full w-full object-cover"
                     />
                     {picked && (

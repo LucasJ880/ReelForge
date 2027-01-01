@@ -3,8 +3,11 @@
  * Aivora 尾卡内容、契约与接线。
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import {
   AIVORA_MATRIX_END_CARD,
@@ -20,7 +23,13 @@ import {
   douyinKitRequestSchema,
 } from "../src/lib/contracts/douyin-publish-kit";
 import { DouyinCopyError, generateDouyinCopy } from "../src/lib/services/douyin-copy-service";
-import { aivoraMatrixEndCardPlan } from "../src/lib/services/douyin-publish-kit-service";
+import { runFfmpeg } from "../src/lib/media/ffmpeg-bin";
+import {
+  aivoraMatrixEndCardPlan,
+  hasDouyinAiLabel,
+  renderDouyinKitAssets,
+  type DouyinKitContext,
+} from "../src/lib/services/douyin-publish-kit-service";
 import { __test__ as endCardTest } from "../src/lib/video-generation/brand-end-card-renderer";
 import {
   buildCoverOverlaySvg,
@@ -28,7 +37,7 @@ import {
   coverOverlayLayout,
   coverTitleLines,
 } from "../src/lib/video-generation/douyin-cover-compositor";
-import { useBundledCjkFont } from "./helpers/synthetic-media";
+import { ffmpegHasLibass, installMemoryStorage, makeClip, useBundledCjkFont } from "./helpers/synthetic-media";
 
 const goodCopy = {
   title: "通勤路上一直在用的保温杯",
@@ -215,6 +224,64 @@ test("[douyin-kit] 尾卡入口：对商家保持关闭，只有矩阵账号名�
   assert.equal(decideDouyinMatrixAccount({ userId: "u_2", email: "merchant@example.com", allowed: ["u_1", "ops@aivora.app"] }), false);
 });
 
+test("[douyin-kit] 片子自己带没带「AI生成」：做片时勾了、写的又是中文才算", () => {
+  const film = (language: string | null, aiLabel = true) => ({ aiLabel, captions: { enabled: true, language } });
+  assert.equal(hasDouyinAiLabel(film("zh-CN"), null), true);
+  assert.equal(hasDouyinAiLabel(film("zh-CN"), "douyin"), true);
+  /// 英语、法语片写的是 AI-generated / Généré par IA：抖音要的中文还得补
+  assert.equal(hasDouyinAiLabel(film("en-CA"), null), false);
+  assert.equal(hasDouyinAiLabel(film("fr-CA"), null), false);
+  /// 给抖音做的片固定写中文
+  assert.equal(hasDouyinAiLabel(film("en-CA"), "douyin"), true);
+  assert.equal(hasDouyinAiLabel(film("zh-CN", false), "douyin"), false, "没勾就不能当成有");
+  for (const nothing of [null, "x", {}, { captions: null }]) assert.equal(hasDouyinAiLabel(nothing, null), false);
+});
+
+test("[douyin-kit] 导出：片子里没有「AI生成」就补上；已经有的，片子和封面都不叠第二个", { timeout: 120_000 }, async (t) => {
+  if (!useBundledCjkFont(t) || !(await ffmpegHasLibass())) return t.skip("bundled CJK font or libass not available");
+  const dir = mkdtempSync(path.join(os.tmpdir(), "douyin-kit-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const film = await makeClip(path.join(dir, "film.mp4"), { durationSec: 1.5, color: "0x206040", audio: { kind: "none" } });
+  const uploads = installMemoryStorage(t, dir);
+  const filmUrl = "https://films.example/film.mp4";
+  const realFetch = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = realFetch));
+  globalThis.fetch = async (input) => {
+    assert.equal(String(input), filmUrl, "除了成片本身，不该下载别的");
+    return new Response(new Uint8Array(readFileSync(film)));
+  };
+  const context = (labelled: boolean): DouyinKitContext => ({
+    orderId: "order_1", briefId: "brief_1", title: "保温杯", rawPrompt: null, voiceoverScript: null,
+    cleanVideoUrl: filmUrl, labelled, thumbnailUrl: null, aspectRatio: "9:16", durationSec: 1.5,
+  });
+  const copy = douyinCopySchema.parse(goodCopy);
+  const brightest = async (image: string) => {
+    /// 左上角：片子上的角标（y 203–332）和封面上的标识（y 294–393）都落在这一块
+    const corner = await sharp(image).extract({ left: 40, top: 200, width: 320, height: 200 }).greyscale().raw().toBuffer();
+    return corner.reduce((max, value) => Math.max(max, value), 0);
+  };
+  const frameOf = async (video: string) => {
+    const frame = path.join(dir, `${path.basename(video)}.png`);
+    await runFfmpeg(["-y", "-loglevel", "error", "-ss", "0.5", "-i", video, "-frames:v", "1", frame], { timeoutMs: 30_000 });
+    return frame;
+  };
+
+  const plain = await renderDouyinKitAssets({ context: context(false), copy, includeVideo: true, matrixAccount: false });
+  assert.ok((await brightest(await frameOf(fileURLToPath(plain.videoUrl!)))) > 220, "发布版成片上没有角标");
+  assert.ok((await brightest(fileURLToPath(plain.coverUrl))) > 220, "封面上没有标识");
+
+  const before = uploads.length;
+  const labelled = await renderDouyinKitAssets({ context: context(true), copy, includeVideo: true, matrixAccount: false });
+  assert.equal(labelled.videoUrl, filmUrl, "自己带着角标的片子原样给出，不再编码一遍");
+  assert.equal(uploads.length, before + 1, "只多传了一张封面");
+  assert.ok((await brightest(fileURLToPath(labelled.coverUrl))) < 120, "封面上又叠了一个标识");
+
+  const matrix = await renderDouyinKitAssets({ context: context(true), copy, includeVideo: true, matrixAccount: true });
+  assert.equal(matrix.endCard, true);
+  assert.notEqual(matrix.videoUrl, filmUrl, "矩阵账号要接尾卡，得重新编码");
+  assert.ok((await brightest(await frameOf(fileURLToPath(matrix.videoUrl!)))) < 120, "接尾卡时又叠了一个角标");
+});
+
 test("[douyin-kit] 接线：导出素材挂在已打包 ffmpeg 的 /api/brand-packaging 上；面板不引服务端模块", () => {
   const brandRoute = readFileSync("src/app/api/brand-packaging/route.ts", "utf8");
   assert.match(brandRoute, /"douyinKit" in rawBody/);
@@ -225,7 +292,7 @@ test("[douyin-kit] 接线：导出素材挂在已打包 ffmpeg 的 /api/brand-pa
   const service = readFileSync("src/lib/services/douyin-publish-kit-service.ts", "utf8");
   /// 极限词检查在产出任何素材之前
   assert.ok(service.indexOf("checkAdLawCopy(copy)") < service.indexOf("mkdtemp("));
-  assert.match(service, /aiBadge: true/);
+  assert.match(service, /aiBadge: !context\.labelled/);
   assert.match(service, /platform: DOUYIN_PLATFORM/);
   assert.match(service, /if \(args\.matrixAccount\) \{/);
 

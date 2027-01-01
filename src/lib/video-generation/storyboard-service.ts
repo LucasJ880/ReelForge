@@ -7,6 +7,7 @@ import {
   StoryboardRunStatus,
   type MediaAsset,
 } from "@prisma/client";
+import { brandPackageScopeFor } from "@/lib/brand/global-brand-access";
 import { db } from "@/lib/db";
 import {
   fetchShuyuOutputImage,
@@ -21,14 +22,8 @@ import {
   MediaAssetNotFoundError,
   MediaAssetTypeError,
   resolveOwnedImageAssets,
-  resolveOwnedMediaAssets,
 } from "@/lib/services/media-asset-service";
-import {
-  bumpRateLimit,
-  hourlyWindowKey,
-  RateLimitExceededError,
-  releaseRateLimit,
-} from "@/lib/services/rate-limit-service";
+import { retryWrite } from "@/lib/services/retry-write";
 import { getStorageProvider } from "@/lib/storage";
 import { asProviderSubmissionError } from "@/lib/video-generation/providers/submission-error";
 import {
@@ -73,16 +68,30 @@ import {
   directorScriptView,
   isStoredDirectorScript,
   readStoredDirectorScript,
+  replaceDirectorLines,
   writeDirectorScriptForStoryboard,
   type DirectorLineWriteResult,
   type StoredDirectorScript,
 } from "@/lib/video-generation/director-line";
 import {
   DIRECTOR_LINE_BLOCKER_MESSAGE,
+  DIRECTOR_LINE_BLOCKER_REASON,
   directorLineBlocker,
+  type DirectorLineEdit,
   type DirectorScriptView,
 } from "@/lib/video-generation/director-line-policy";
+import type { CustomerErrorTextCode } from "@/i18n/error-copy";
+import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
+import type { HookAngleId } from "@/lib/create/hook-angles";
+import { readSpokenLanguageNote } from "@/lib/create/spoken-language-note";
 import { createOpenAiDirectorCompleter } from "@/lib/video-generation/director-writer-openai";
+import { takeStoryboardSlots, type StoryboardSlots } from "@/lib/video-generation/storyboard-limits";
+import { StoryboardRequestError } from "@/lib/video-generation/storyboard-request-error";
+import {
+  cancelStoryboardWriting,
+  claimStoryboardWriting,
+  storyboardWritingState,
+} from "@/lib/video-generation/storyboard-writing-claim";
 import {
   logPlanningDegradations,
   mergePlanningDegradation,
@@ -90,11 +99,17 @@ import {
   readPlanningDegradations,
 } from "@/lib/video-generation/planning-degradation";
 
+export { StoryboardRequestError };
+
 const STORYBOARD_LEASE_MS = 2 * 60_000;
 const STORYBOARD_POLL_RETRY_MS = 20_000;
 /// 帧停留在 SUBMITTING 的最长时长。单次提交只有一次目录查询 + 一次 POST，
 /// 超过这个窗口只可能是进程在提交半途崩溃——提交结局不可知，按 ACK_UNKNOWN 终结。
 const STORYBOARD_SUBMIT_STALL_MS = 10 * 60_000;
+/// 一张画面从交出去算起最多等多久（实测平时一两分钟，最慢的一天等过 27 分钟）。过了就按没画成处理，让商家能重画：
+/// 以前没有这条线，卡住的一张会一直「正在画」。对方后来真画出来的那张不再去取，代价是一张图的点数。
+const STORYBOARD_FRAME_DEADLINE_MS = 45 * 60_000;
+const STORYBOARD_FRAME_TIMED_OUT_CODE = "FRAME_TIMED_OUT";
 /// 用户能取消的状态：还在出帧，或出完等用户确认。APPROVED 已交给（或即将交给）
 /// 派发，FAILED 已全部终态——两者都不会再产生出图费用，前端放弃即可。
 /// 已确认但还没交给视频生成的一轮也能取消（2026-11-18）：以前只在浏览器里把它记成「不再恢复」，服务端仍是已确认，
@@ -107,9 +122,9 @@ const CANCELLABLE_STORYBOARD_STATUSES: StoryboardRunStatus[] = [
 ];
 /// 单帧重做上限（每帧 attempt 1 之后最多再重做 3 次）。批量自动重投自有更低上限。
 const STORYBOARD_FRAME_MAX_REGENERATIONS = 3;
-/// 用户直接发起的故事板创建 / 单帧重做，每小时上限（批量内部准备不计）。
-const STORYBOARD_CREATE_PER_HOUR_DEFAULT = 10;
-const STORYBOARD_FRAME_REGEN_PER_HOUR_DEFAULT = 30;
+/// 同一次提交已经在写脚本时，隔多久看一眼、最多等多久（接口上限 300 秒，给收尾留余量）
+const STORYBOARD_JOIN_CHECK_MS = 2_000;
+const STORYBOARD_JOIN_WAIT_MS = 220_000;
 const STORYBOARD_CANCELLED_FRAME_MESSAGE =
   "这一轮已取消，此分镜没有提交生成，不产生费用。";
 
@@ -153,14 +168,25 @@ export interface CreateStoryboardRunInput {
   personRefsAllowed?: boolean;
   approvalPolicy?: "MANUAL" | "AUTO";
   purpose?: string;
-  /// 用户在创作台直接发起时为 true：新建 run 前按小时计数限流。
+  /// 用户在创作台直接发起时为 true：新建 run 前过限流（storyboard-limits）。
   /// 批量内部准备不传——一个批次不能把同一用户的单条创作锁住。
   userInitiated?: boolean;
+  /// 内部账号：不计每月与试用合计的上限
+  quotaExempt?: boolean;
   /// 已定的口播稿（2026-10-29）：只给镜头卡设计做参考（按台词顺序排镜头、标谁说话），不入库、不进幂等哈希——
   /// 改了口播稿再点出故事板，同一提交标识照旧回放，不会冲突，也不会悄悄重出一套付费故事板。
   voiceoverScript?: string | null;
   /// 创作页选的风格模板（null = 自动匹配）。只用来决定走不走导演线路、片种定不定成快销；不入库、不进幂等哈希。
   styleTemplateId?: string | null;
+  /// 台词用哪种语言念；不传 = 按描述猜
+  spokenLanguage?: SpokenLanguage;
+  /// 商家点名要的开场
+  openingAngle?: HookAngleId;
+  /// 品牌名与行动指引（创作页片尾落款里填的那两项）
+  brandName?: string;
+  callToAction?: string;
+  /// 商家界面的语言：场景卡和每镜说明用它写
+  interfaceLocale?: string;
 }
 
 export interface StoryboardRunView {
@@ -170,11 +196,14 @@ export interface StoryboardRunView {
   durationSec: number;
   aspectRatio: string;
   approvedAt: string | null;
-  errorCode: string | null;
+  /// 界面认得的错误码（error-copy）；库里存的排查用原码不下发
+  errorCode: CustomerErrorTextCode | null;
   errorMessage: string | null;
   canApprove: boolean;
   /// 服务端是否接受取消（还在出帧 / 等确认，且没有交给视频派发）。
   canCancel: boolean;
+  /// 台词现在能不能改（选定开场画面之前）；改完只换脚本里的字，画面不重画
+  canEditLines: boolean;
   /// 建故事板时哪几步 AI 没用上、退回了兜底（目前只有镜头卡）；面板据此提醒商家。原因原文不下发。
   degradedStages: PlanningStage[];
   /// 导演线路的故事板（开场画面 + 一份镜头脚本）才有：给面板看的脚本摘要。老的四 / 五帧故事板是 null。
@@ -189,7 +218,7 @@ export interface StoryboardRunView {
     prompt: string;
     status: string;
     imageUrl: string | null;
-    errorCode: string | null;
+    errorCode: CustomerErrorTextCode | null;
     errorMessage: string | null;
     canRegenerate: boolean;
     /// 这一帧还没好的话，已经等了多少秒（从交给出图服务算起，还没交出去就从建帧算起）；好了 / 失败了是 null。
@@ -216,6 +245,8 @@ export interface ResumableStoryboardContext {
   personAssets: ResumableStoryboardAsset[];
   /// 这一轮的脚本是按哪种风格写的（自动匹配或旧轮次 = null）：恢复时风格下拉要显示它，不能退回「自动匹配」
   styleTemplateId: string | null;
+  /// 这一轮的台词用哪种语言念：恢复时语言选择框要跟着它；没有脚本的旧轮次 = null
+  spokenLanguage: SpokenLanguage | null;
 }
 
 interface StoryboardRuntimeDependencies {
@@ -226,6 +257,7 @@ interface StoryboardRuntimeDependencies {
   createAsset: typeof createOwnedMediaAsset;
   /// 导演线路：给这一轮写镜头脚本（真实实现调 OpenAI；测试里换成假的）
   writeDirectorScript: (input: Parameters<typeof writeDirectorScriptForStoryboard>[0]) => Promise<DirectorLineWriteResult>;
+  wait: (ms: number) => Promise<void>;
 }
 
 const defaultRuntime: StoryboardRuntimeDependencies = {
@@ -235,23 +267,13 @@ const defaultRuntime: StoryboardRuntimeDependencies = {
   storage: getStorageProvider,
   createAsset: createOwnedMediaAsset,
   writeDirectorScript: (input) => writeDirectorScriptForStoryboard(input, { complete: createOpenAiDirectorCompleter() }),
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 let runtimeOverride: Partial<StoryboardRuntimeDependencies> | null = null;
 const runtime = (): StoryboardRuntimeDependencies => ({
   ...defaultRuntime,
   ...runtimeOverride,
 });
-
-export class StoryboardRequestError extends Error {
-  constructor(
-    message: string,
-    readonly code: string,
-    readonly status = 400,
-  ) {
-    super(message);
-    this.name = "StoryboardRequestError";
-  }
-}
 
 class StoryboardLeaseLostError extends Error {
   constructor() {
@@ -423,6 +445,30 @@ function frameWaitedSec(
   return since ? Math.max(0, Math.round((nowMs - since.getTime()) / 1000)) : null;
 }
 
+/**
+ * 一张没画成的画面，界面该说哪句话。商家要知道的只有三件事：能重画、不用管我们在查、或者只能用另一张；
+ * 库里那些原码（拒单 / 退款 / 确认未知……）是给排查用的，而且同名的码在成片那边说的是另一回事。
+ */
+function customerFrameErrorCode(
+  runStatus: StoryboardRunStatus,
+  frame: Parameters<typeof canRegenerateStoryboardFrame>[0] & { attempt: number; completedAt?: Date | null },
+  nowMs: number,
+): CustomerErrorTextCode | null {
+  if (frame.status !== StoryboardFrameStatus.FAILED) return null;
+  if (runStatus === StoryboardRunStatus.CANCELLED) return "STORYBOARD_CANCELLED";
+  if (frame.errorCode === STORYBOARD_FRAME_TIMED_OUT_CODE) return "FRAME_TIMED_OUT";
+  if (frame.submissionState === ProviderSubmissionState.ACK_UNKNOWN) {
+    /// 有任务号的会按真实状态接回来；没有任务号的，刚失败那阵子后台会自己重投一次（retryAckUnknownSingleStoryboardFrames）
+    const retriesItself =
+      SINGLE_ACK_UNKNOWN_AUTO_RETRY_RUN_STATUSES.includes(runStatus) &&
+      frame.attempt < SINGLE_ACK_UNKNOWN_AUTO_RETRY_BELOW_ATTEMPT &&
+      frame.completedAt != null &&
+      nowMs - frame.completedAt.getTime() < SINGLE_ACK_UNKNOWN_AUTO_RETRY_WINDOW_MS;
+    if (frame.externalTaskId != null || retriesItself) return "FRAME_CHECKING";
+  }
+  return canRegenerateStoryboardFrame(frame) ? "FRAME_FAILED" : "BILLING_STATE_UNCONFIRMED";
+}
+
 export function storyboardRunView(run: StoryboardRunRecord): StoryboardRunView {
   const cancelled = run.status === StoryboardRunStatus.CANCELLED;
   const viewedAt = Date.now();
@@ -437,7 +483,7 @@ export function storyboardRunView(run: StoryboardRunRecord): StoryboardRunView {
       prompt: frame.prompt,
       status: String(frame.status),
       imageUrl: frame.outputAsset?.url ?? frame.outputUrl ?? null,
-      errorCode: frame.errorCode ?? null,
+      errorCode: customerFrameErrorCode(run.status, frame, viewedAt),
       errorMessage: frame.errorMessage ?? null,
       // 已取消的一轮不再出帧：任何分镜都不能重做。
       canRegenerate: !cancelled && canRegenerateStoryboardFrame(frame),
@@ -460,13 +506,19 @@ export function storyboardRunView(run: StoryboardRunRecord): StoryboardRunView {
     durationSec: run.durationSec,
     aspectRatio: run.aspectRatio,
     approvedAt: run.approvedAt?.toISOString() ?? null,
-    errorCode: run.errorCode ?? null,
+    /// 整轮没成都是因为画面没成：说画面那句，能不能重画才对得上
+    errorCode: cancelled
+      ? "STORYBOARD_CANCELLED"
+      : run.errorCode
+        ? frames.find((frame) => frame.errorCode)?.errorCode ?? "FRAME_FAILED"
+        : null,
     errorMessage: run.errorMessage ?? null,
     canApprove:
       run.approvalPolicy === StoryboardApprovalPolicy.MANUAL &&
       ((run.status === StoryboardRunStatus.AWAITING_APPROVAL && allReady) || candidateReady),
     openingCandidates: directorScript ? expected : 0,
     canCancel: isStoryboardRunCancellable(run),
+    canEditLines: Boolean(directorScript) && !run.approvedAt && isStoryboardRunCancellable(run),
     degradedStages: [...new Set(readPlanningDegradations(run.planningDegradations).map((entry) => entry.stage))],
     director: directorScript ? directorScriptView(directorScript) : null,
     frames,
@@ -486,57 +538,6 @@ function isStoryboardRunCancellable(run: {
     // 批量视频的故事板随批次取消（cancelStoryboardRunsForVideoJobs），不单独取消。
     !run.videoJobId
   );
-}
-
-function rateLimitFromEnv(name: string, fallback: number): number {
-  const configured = Number.parseInt(process.env[name] ?? "", 10);
-  if (!Number.isFinite(configured) || configured < 1) return fallback;
-  return Math.min(configured, 500);
-}
-
-/**
- * 用户直接发起的付费出图入口限流（与月度套餐额度分开，只防浏览器循环 /
- * 误操作 / 恶意刷单造成的突发花费）。超限给人话，不抛内部错误。
- */
-async function bumpStoryboardRateLimit(
-  action: "create" | "frame-regenerate",
-  userId: string,
-  windowKey: string = hourlyWindowKey(),
-): Promise<void> {
-  const max = action === "create"
-    ? rateLimitFromEnv("STORYBOARD_CREATE_RATE_LIMIT_PER_HOUR", STORYBOARD_CREATE_PER_HOUR_DEFAULT)
-    : rateLimitFromEnv(
-        "STORYBOARD_FRAME_REGEN_RATE_LIMIT_PER_HOUR",
-        STORYBOARD_FRAME_REGEN_PER_HOUR_DEFAULT,
-      );
-  try {
-    await bumpRateLimit(`storyboard-${action}:user:${userId}`, windowKey, max);
-  } catch (error) {
-    if (!(error instanceof RateLimitExceededError)) throw error;
-    throw new StoryboardRequestError(
-      action === "create"
-        ? `一小时内最多发起 ${max} 轮故事板。已生成的故事板都还在，请稍后再开新的一轮。`
-        : `一小时内最多重做 ${max} 次分镜，请稍后再试；已生成的画面都会保留。`,
-      "RATE_LIMITED",
-      429,
-    );
-  }
-}
-
-/**
- * 写手没写成时把这一轮的名额还回去（页面上让商家「再点一次」，不能点着点着被限流拦住）。
- * 还名额本身也有上限：失败的次数记在另一只桶里，超过每小时建故事板的上限就不再还——防止有人拿必然失败的请求
- * 反复白调模型。任何一步出错都只记日志：还不上名额不能盖住「没写成」这句真话。
- */
-async function refundStoryboardCreateSlot(userId: string, windowKey: string): Promise<void> {
-  const max = rateLimitFromEnv("STORYBOARD_CREATE_RATE_LIMIT_PER_HOUR", STORYBOARD_CREATE_PER_HOUR_DEFAULT);
-  try {
-    await bumpRateLimit(`storyboard-create-failed:user:${userId}`, windowKey, max);
-    await releaseRateLimit(`storyboard-create:user:${userId}`, windowKey);
-  } catch (error) {
-    if (error instanceof RateLimitExceededError) return;
-    console.warn("[storyboard] failed to refund a create slot (ignored):", (error as Error).message);
-  }
 }
 
 /**
@@ -559,9 +560,12 @@ export function canRegenerateStoryboardFrame(frame: {
   lastProviderStatus?: string | null;
   externalTaskId: string | null;
   planId?: string | null;
+  errorCode?: string | null;
 }): boolean {
   if (frame.status === StoryboardFrameStatus.SUCCEEDED) return true;
   if (frame.status !== StoryboardFrameStatus.FAILED) return false;
+  /// 等过了期限的：我们已经不等它了，重画的敞口最多一张图的点数
+  if (frame.errorCode === STORYBOARD_FRAME_TIMED_OUT_CODE) return true;
   /// 已下线线路的失败帧没有可核对的真实状态（任务号问不了任何人）：一律允许重做，不卡在「等核对」
   if (isRetiredStoryboardFramePlan(frame.planId)) return true;
   if (frame.submissionState === ProviderSubmissionState.REJECTED) return true;
@@ -591,6 +595,11 @@ function requestHash(
       /// 只在非空时入 hash：没有主播图的请求与 P02-D(s) 之前算出的幂等键一字不差（刷新重提不冲突）。
       /// 保留原始顺序（首张 = 主播），换序就是另一份内容。
       ...(personAssetIds.length > 0 ? { personAssetIds: [...personAssetIds] } : {}),
+      /// 同样只在商家填了的时候才算：没有这几项的旧请求照旧回放
+      ...(input.spokenLanguage ? { spokenLanguage: input.spokenLanguage } : {}),
+      ...(input.openingAngle ? { openingAngle: input.openingAngle } : {}),
+      ...(input.brandName ? { brandName: input.brandName } : {}),
+      ...(input.callToAction ? { callToAction: input.callToAction } : {}),
     }))
     .digest("hex");
 }
@@ -616,7 +625,7 @@ async function resolveStoryboardPersonImages(
     .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset));
 }
 
-/** 重做一帧时改用的商家图（P05-A）：与建 run 同一个归属解析器（本人素材 + 可见品牌包），只收图片，保留顺序。 */
+/** 商家自己的图（本人素材 + 可见品牌包）：建一轮和重做一帧都从这里解析，只收图片，保留顺序。 */
 async function resolveStoryboardSourceAssets(
   userId: string,
   assetIds: string[],
@@ -626,10 +635,10 @@ async function resolveStoryboardSourceAssets(
     return assets.map((asset) => ({ id: asset.id, url: asset.url }));
   } catch (error) {
     if (error instanceof MediaAssetNotFoundError) {
-      throw new StoryboardRequestError("参考图不存在或无权访问。", "NOT_FOUND", 404);
+      throw new StoryboardRequestError("有一张图片找不到了，请换一张。", "NOT_FOUND", 404, { reason: "ASSET_MISSING" });
     }
     if (error instanceof MediaAssetTypeError) {
-      throw new StoryboardRequestError("重做这一帧只接受图片作为参考图。", "VALIDATION_FAILED");
+      throw new StoryboardRequestError("故事板只接受图片素材。", "VALIDATION_FAILED", 400, { reason: "FILE_TYPE_NOT_SUPPORTED" });
     }
     throw error;
   }
@@ -646,11 +655,69 @@ async function findRun(runId: string, userId?: string): Promise<StoryboardRunRec
   });
 }
 
-export async function createStoryboardRun(
+/** 同一把幂等键已经建过的那一轮；没有 → null，同一把键交来别的内容 → 拒绝。 */
+async function replayStoryboardRun(
   input: CreateStoryboardRunInput,
+  hash: string,
+): Promise<StoryboardRunView | null> {
+  const existing = await db.storyboardRun.findUnique({
+    where: {
+      userId_idempotencyKey: {
+        userId: input.userId,
+        idempotencyKey: input.idempotencyKey,
+      },
+    },
+    include: storyboardInclude,
+  });
+  if (!existing) return null;
+  if (existing.requestHash !== hash) {
+    throw new StoryboardRequestError(
+      "该故事板提交标识已用于其他内容。",
+      "IDEMPOTENCY_CONFLICT",
+      409,
+    );
+  }
+  return storyboardRunView(await reconcileStoryboardRun(existing.id, input.userId));
+}
+
+function scriptNotWritten(): StoryboardRequestError {
+  /// 写不成就明说、可以再点一次：不再退回老的分帧故事板（那条线路的出品不是我们认可的水平）
+  return new StoryboardRequestError(
+    "AI 这次没能写出镜头脚本，没有扣任何额度。请再点一次「生成脚本」；连续几次都不行，请稍后再试。",
+    "DIRECTOR_SCRIPT_FAILED",
+    503,
+  );
+}
+
+/** 同一次提交已经在写脚本（手机断网之后页面自己又交了一次）：等它写完，拿同一轮回去，不另写一份。 */
+async function joinStoryboardBeingWritten(
+  input: CreateStoryboardRunInput,
+  hash: string,
 ): Promise<StoryboardRunView> {
+  for (let waited = 0; waited < STORYBOARD_JOIN_WAIT_MS; waited += STORYBOARD_JOIN_CHECK_MS) {
+    await runtime().wait(STORYBOARD_JOIN_CHECK_MS);
+    /// 先看登记再看故事板：那一边是先建好故事板才销登记，这个顺序不会把刚写成的那一轮看漏
+    const state = await storyboardWritingState(input.userId, input.idempotencyKey);
+    const run = await replayStoryboardRun(input, hash);
+    if (run) return run;
+    if (state === "cancelled") throw new StoryboardRequestError("这一轮已经取消了。", "STORYBOARD_CANCELLED", 409);
+    if (!state) throw scriptNotWritten();
+  }
+  throw new StoryboardRequestError("镜头脚本还在写，写好会自己出现，不用再点。", "REQUEST_IN_PROGRESS", 409);
+}
+
+export async function createStoryboardRun(
+  request: CreateStoryboardRunInput,
+): Promise<StoryboardRunView> {
+  /// 机器任务指定的台词语言记在描述最后一行：认出来、拿掉，后面谁都看不到它
+  const noted = readSpokenLanguageNote(request.prompt);
+  const input: CreateStoryboardRunInput = {
+    ...request,
+    prompt: noted.description,
+    spokenLanguage: request.spokenLanguage ?? noted.spokenLanguage ?? undefined,
+  };
   if (!input.prompt.trim()) {
-    throw new StoryboardRequestError("请描述视频故事。", "VALIDATION_FAILED");
+    throw new StoryboardRequestError("请描述视频故事。", "VALIDATION_FAILED", 400, { reason: "DESCRIPTION_TOO_SHORT" });
   }
   const assetIds = [...new Set(input.sourceAssetIds ?? [])];
   const personAssetIds = [...new Set(input.personAssetIds ?? [])];
@@ -666,41 +733,19 @@ export async function createStoryboardRun(
       "VALIDATION_FAILED",
     );
   }
-  const assets = assetIds.length
-    ? await resolveOwnedMediaAssets({ userId: input.userId, assetIds })
-    : [];
-  if (assets.some((asset) => !asset.mimeType.startsWith("image/"))) {
-    throw new StoryboardRequestError("故事板只接受图片素材。", "VALIDATION_FAILED");
-  }
+  const assets = assetIds.length ? await resolveStoryboardSourceAssets(input.userId, assetIds) : [];
   // 主播图只校验归属与类型、落 id 列；URL 在提交第 0 帧时用同一个解析器按列重新解析
   //（M1 没有主播 URL 列；派发分组也按 personAssetIds 解析），不混进 inputImageUrls——那一列只放商家实拍。
   const personAssets = await resolveStoryboardPersonImages(input.userId, personAssetIds);
   if (personAssets.length !== personAssetIds.length) {
-    throw new StoryboardRequestError("主播参考图不存在或无权访问。", "NOT_FOUND", 404);
+    throw new StoryboardRequestError("主播参考图不存在或无权访问。", "NOT_FOUND", 404, { reason: "ASSET_MISSING" });
   }
   if (personAssets.some((asset) => !asset.mimeType.toLowerCase().startsWith("image/"))) {
     throw new StoryboardRequestError("主播参考图只接受图片素材。", "VALIDATION_FAILED");
   }
   const hash = requestHash(input, assets.map((asset) => asset.url), personAssetIds);
-  const existing = await db.storyboardRun.findUnique({
-    where: {
-      userId_idempotencyKey: {
-        userId: input.userId,
-        idempotencyKey: input.idempotencyKey,
-      },
-    },
-    include: storyboardInclude,
-  });
-  if (existing) {
-    if (existing.requestHash !== hash) {
-      throw new StoryboardRequestError(
-        "该故事板提交标识已用于其他内容。",
-        "IDEMPOTENCY_CONFLICT",
-        409,
-      );
-    }
-    return storyboardRunView(await reconcileStoryboardRun(existing.id, input.userId));
-  }
+  const replay = await replayStoryboardRun(input, hash);
+  if (replay) return replay;
   /// 导演线路做不了的请求（没传商品图、别的时长、带主播参考图、下线的模板）当场说清楚。放在幂等回放之后：
   /// 同一键的旧请求刷新重提仍能拿回原来那一轮；放在计数之前：一眼能拒的请求不占名额。时长只在这一处判。
   const blocked = directorLineBlocker({
@@ -709,39 +754,81 @@ export async function createStoryboardRun(
     personImageCount: personAssetIds.length,
     styleTemplateId: input.styleTemplateId ?? null,
   });
-  if (blocked) throw new StoryboardRequestError(DIRECTOR_LINE_BLOCKER_MESSAGE[blocked], "VALIDATION_FAILED");
-  // 只给「真正新建」计数：同一幂等键的回放（刷新后重提）不占名额。
-  const rateWindow = hourlyWindowKey();
-  if (input.userInitiated) await bumpStoryboardRateLimit("create", input.userId, rateWindow);
+  if (blocked) {
+    throw new StoryboardRequestError(DIRECTOR_LINE_BLOCKER_MESSAGE[blocked], "VALIDATION_FAILED", 400, {
+      reason: DIRECTOR_LINE_BLOCKER_REASON[blocked],
+    });
+  }
+  const source = { hash, assets, personAssetIds };
+  if (!input.userInitiated) return writeStoryboardRun(input, source);
 
+  const finishWriting = await claimStoryboardWriting(input.userId, input.idempotencyKey);
+  if (!finishWriting) return joinStoryboardBeingWritten(input, hash);
+  try {
+    // 只给「真正新建」计数：同一幂等键的回放（刷新后重提）不占名额。
+    const slots = await takeStoryboardSlots({
+      userId: input.userId,
+      action: "create",
+      quotaExempt: input.quotaExempt,
+    });
+    return await writeStoryboardRun(input, source, slots);
+  } finally {
+    await finishWriting();
+  }
+}
+
+/**
+ * 请求里没带品牌名时（没开片尾落款、机器开拍），用商家自己默认品牌包里的那个：写手知道名字才避得开——
+ * 名字写进画面描述，出图会照着画字，画出来常常错一个字母。读不到就当没有，不挡写脚本。
+ */
+async function ownBrandName(userId: string): Promise<string | null> {
+  try {
+    const own = await db.workspaceBrandPackage.findFirst({
+      where: { isActive: true, isGlobal: false, OR: brandPackageScopeFor(userId, false) },
+      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+      select: { brandName: true },
+    });
+    return own?.brandName ?? null;
+  } catch (error) {
+    console.warn("[storyboard] could not read the merchant's brand name (ignored)", (error as Error).message);
+    return null;
+  }
+}
+
+/**
+ * 导演线路是单条创作唯一的出片方式（2026-11-17 锁定）：由导演写手看商品图写一份镜头脚本，只出开场画面，
+ * 出片时整条一次生成——和 Claude 这边 `npm run director` 是同一套规则。
+ */
+async function writeStoryboardRun(
+  input: CreateStoryboardRunInput,
+  source: { hash: string; assets: Array<{ id: string; url: string }>; personAssetIds: string[] },
+  slots?: StoryboardSlots,
+): Promise<StoryboardRunView> {
   const id = randomUUID();
-  /// 导演线路是单条创作唯一的出片方式（2026-11-17 锁定）：由导演写手看商品图写一份镜头脚本，只出开场画面，
-  /// 出片时整条一次生成——和 Claude 这边 `npm run director` 是同一套规则。它做不了的请求当场说清楚，不再退回老的分帧故事板。
   const written = await runtime().writeDirectorScript({
-      description: input.prompt,
-      durationSec: input.durationSec,
-      aspectRatio: input.aspectRatio,
-      photos: assets.map((asset) => ({ id: asset.id, url: asset.url })),
-      styleTemplateId: input.styleTemplateId ?? null,
-      voiceoverScript: input.voiceoverScript ?? null,
-      jobId: `sb-${id.replace(/[^a-z0-9]/gu, "").slice(0, 24)}`,
+    description: input.prompt,
+    spokenLanguage: input.spokenLanguage ?? null,
+    interfaceLocale: input.interfaceLocale ?? null,
+    openingAngle: input.openingAngle ?? null,
+    brandName: input.brandName ?? (await ownBrandName(input.userId)),
+    callToAction: input.callToAction ?? null,
+    durationSec: input.durationSec,
+    aspectRatio: input.aspectRatio,
+    photos: source.assets,
+    styleTemplateId: input.styleTemplateId ?? null,
+    voiceoverScript: input.voiceoverScript ?? null,
+    jobId: `sb-${id.replace(/[^a-z0-9]/gu, "").slice(0, 24)}`,
   });
   if (!written.ok) {
-    /// 写不成就明说、可以再点一次：不再退回老的分帧故事板（那条线路的出品不是我们认可的水平）
     console.warn(`[director-line] storyboard ${id}: writer failed: ${written.cause}`);
-    /// 没写成不是商家的错，这一次不占每小时的名额
-    if (input.userInitiated) await refundStoryboardCreateSlot(input.userId, rateWindow);
-    throw new StoryboardRequestError(
-      "AI 这次没能写出镜头脚本，没有扣任何额度。请再点一次「生成 AI 故事板」；连续几次都不行，请稍后再试。",
-      "DIRECTOR_SCRIPT_FAILED",
-      503,
-    );
+    await slots?.giveBackAfterFailure();
+    throw scriptNotWritten();
   }
   const opening = directorOpeningFrame(written.script.job);
   /// 有人挑才出两张：AUTO 批准的轮次（接口建的）只出一张
   const candidates = input.approvalPolicy === "AUTO" ? 1 : DIRECTOR_OPENING_CANDIDATES;
   console.log(
-    `[director-line] storyboard ${id}: script ready (${written.script.job.video.shots.length} shots, ${written.script.attempts} draft(s), model ${written.script.model}, ${candidates} opening candidate(s))`,
+    `[director-line] storyboard ${id}: script ready (${written.script.job.video.shots.length} shots, ${written.script.spokenLanguage}, ${written.script.attempts} draft(s), model ${written.script.model}, ${candidates} opening candidate(s))`,
   );
   let directorRun: StoryboardRunRecord;
   try {
@@ -750,7 +837,7 @@ export async function createStoryboardRun(
         id,
         userId: input.userId,
         idempotencyKey: input.idempotencyKey,
-        requestHash: hash,
+        requestHash: source.hash,
         approvalPolicy:
           input.approvalPolicy === "AUTO"
             ? StoryboardApprovalPolicy.AUTO
@@ -760,9 +847,9 @@ export async function createStoryboardRun(
         aspectRatio: input.aspectRatio,
         purpose: input.purpose ?? "single-video-storyboard",
         sourcePrompt: input.prompt.trim(),
-        inputAssetIds: assetIds,
-        inputImageUrls: assets.map((asset) => asset.url),
-        personAssetIds,
+        inputAssetIds: source.assets.map((asset) => asset.id),
+        inputImageUrls: source.assets.map((asset) => asset.url),
+        personAssetIds: source.personAssetIds,
         planningDegradations: [] as unknown as Prisma.InputJsonValue,
         /// 脚本记录里顺带记两件事（没加列）：开场画面有几张候选、这一轮是按哪种风格写的（刷新后恢复时带回去）
         visualReference: {
@@ -790,14 +877,14 @@ export async function createStoryboardRun(
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
       throw error;
     }
-    const replay = await db.storyboardRun.findUnique({
-      where: { userId_idempotencyKey: { userId: input.userId, idempotencyKey: input.idempotencyKey } },
-      include: storyboardInclude,
-    });
-    if (!replay || replay.requestHash !== hash) {
-      throw new StoryboardRequestError("故事板提交冲突。", "IDEMPOTENCY_CONFLICT", 409);
-    }
-    return storyboardRunView(replay);
+    const replay = await replayStoryboardRun(input, source.hash);
+    if (!replay) throw new StoryboardRequestError("故事板提交冲突。", "IDEMPOTENCY_CONFLICT", 409);
+    return replay;
+  }
+  /// 写脚本这几分钟里商家取消了：这一轮照样记下来，画面一张都不去画。查不到就当没取消，页面拿到这一轮还会再停一次
+  if (slots && (await storyboardWritingState(input.userId, input.idempotencyKey).catch(() => null)) === "cancelled") {
+    await slots.giveBackUndrawnFrames();
+    return cancelStoryboardRun(id, input.userId);
   }
   /// 这里只交第一张：写脚本已经用掉大半个请求时限。第二张留在排队里，页面的第一次轮询（几秒后）或后台任务
   /// 经 advanceRun 把它交出去，两张同时在画。
@@ -943,7 +1030,7 @@ async function submitStoryboardFrame(frameId: string): Promise<void> {
           model: frame.modelSnapshot,
           resolution: frame.resolutionSnapshot as "1K" | "2K" | "4K",
           points: frame.pointsSnapshot,
-          family: "gpt-image-2" as const,
+          family: frame.modelSnapshot,
           inputImagesMax: STORYBOARD_FRAME_INPUT_IMAGES_DEFAULT_MAX,
         }
       : undefined;
@@ -1021,8 +1108,8 @@ async function submitStoryboardFrame(frameId: string): Promise<void> {
       });
   }
   /// 合作方一旦返回任务号，提交就已确认；此后任何本地失败都不该把这帧
-  /// 归为「确认未知」。任务号捕获在外层，落库失败时先重试一次持久化，
-  /// 仍失败也要把任务号写进失败行，让后续对账能按它查真实状态。
+  /// 归为「确认未知」。任务号捕获在外层，写不进库就隔一会儿再写（数据库断线最长十几秒）；
+  /// 一直写不进也要把任务号写进失败行，让后续对账能按它查真实状态。
   let acknowledgedTaskId: string | null = null;
   const acceptFrameSubmission = (externalTaskId: string) =>
     db.storyboardFrame.updateMany({
@@ -1069,16 +1156,9 @@ async function submitStoryboardFrame(frameId: string): Promise<void> {
       },
     });
     acknowledgedTaskId = submitted.externalTaskId;
-    const accepted = await acceptFrameSubmission(submitted.externalTaskId);
+    const accepted = await retryWrite("frame accepted", () => acceptFrameSubmission(submitted.externalTaskId));
     if (accepted.count !== 1) throw new StoryboardLeaseLostError();
   } catch (error) {
-    if (acknowledgedTaskId && !(error instanceof StoryboardLeaseLostError)) {
-      // 提交已确认、只是落库瞬时失败：重试一次持久化就能救回真实任务。
-      // CAS 落空（帧已被并发路径接管）时安全退出，不产生任何覆盖。
-      const recovered = await acceptFrameSubmission(acknowledgedTaskId)
-        .catch(() => ({ count: 0 }));
-      if (recovered.count === 1) return;
-    }
     const failure = asProviderSubmissionError({
       error,
       providerId: "shuyu",
@@ -1096,20 +1176,22 @@ async function submitStoryboardFrame(frameId: string): Promise<void> {
       : "出图服务（GPT Image 2）没有接这一帧，可以重新生成。";
     // Only this frame fails here. The run settles in advanceRun once every
     // sibling reaches a terminal state, so in-flight paid frames still finish.
-    await db.storyboardFrame.updateMany({
-      where: { id: frame.id, submissionState: ProviderSubmissionState.SUBMITTING },
-      data: {
-        status: StoryboardFrameStatus.FAILED,
-        submissionState: state,
-        completedAt: new Date(),
-        errorCode: code,
-        errorMessage: message,
-        // 已知任务号绝不丢弃：reconcile 会按它查合作方真实状态并复活这一帧。
-        ...(unknown && acknowledgedTaskId
-          ? { externalTaskId: acknowledgedTaskId }
-          : {}),
-      },
-    });
+    await retryWrite("frame submission failure", () =>
+      db.storyboardFrame.updateMany({
+        where: { id: frame.id, submissionState: ProviderSubmissionState.SUBMITTING },
+        data: {
+          status: StoryboardFrameStatus.FAILED,
+          submissionState: state,
+          completedAt: new Date(),
+          errorCode: code,
+          errorMessage: message,
+          // 已知任务号绝不丢弃：reconcile 会按它查合作方真实状态并复活这一帧。
+          ...(unknown && acknowledgedTaskId
+            ? { externalTaskId: acknowledgedTaskId }
+            : {}),
+        },
+      }),
+    );
   }
 }
 
@@ -1140,6 +1222,47 @@ async function claimFrame(frameId: string, leaseOwner: string): Promise<Storyboa
   });
 }
 
+/** 这一次没等到结果：记一笔、放开租约，下一轮再看。已经等过期限的就此落成没画成，商家可以重画一张。 */
+async function leaveFrameUnfinished(
+  frame: StoryboardFrameRecord,
+  leaseOwner: string,
+  data: Prisma.StoryboardFrameUpdateManyMutationInput,
+): Promise<void> {
+  const now = new Date();
+  const since = frame.submittedAt ?? frame.createdAt;
+  const overdue = now.getTime() - since.getTime() > STORYBOARD_FRAME_DEADLINE_MS;
+  const saved = await db.storyboardFrame.updateMany({
+    where: {
+      id: frame.id,
+      leaseOwner,
+      leaseExpiresAt: { gt: now },
+      status: StoryboardFrameStatus.PROCESSING,
+    },
+    data: {
+      ...data,
+      lastCheckedAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      ...(overdue
+        ? {
+            status: StoryboardFrameStatus.FAILED,
+            completedAt: now,
+            errorCode: STORYBOARD_FRAME_TIMED_OUT_CODE,
+            errorMessage: "这张画面画得太久，我们停掉了，没有扣额度。可以重画一张。",
+          }
+        : {}),
+    },
+  });
+  if (overdue && saved.count === 1) {
+    console.warn("[storyboards] opening frame gave up after the deadline", {
+      frameId: frame.id,
+      runId: frame.storyboardRunId,
+      externalTaskId: frame.externalTaskId,
+      submittedAt: since.toISOString(),
+    });
+  }
+}
+
 async function reconcileStoryboardFrame(frameId: string): Promise<void> {
   const leaseOwner = randomUUID();
   const frame = await claimFrame(frameId, leaseOwner);
@@ -1161,42 +1284,23 @@ async function reconcileStoryboardFrame(frameId: string): Promise<void> {
     });
     return;
   }
+  /// 供应商没答上来、或者图取不回来：歇一会儿再试
+  const tryAgainLater = (): Prisma.StoryboardFrameUpdateManyMutationInput => ({
+    pollErrors: { increment: 1 },
+    availableAt: new Date(Date.now() + STORYBOARD_POLL_RETRY_MS),
+  });
   let result: Awaited<ReturnType<typeof pollShuyuImageTask>>;
   try {
     result = await runtime().pollTask(frame.externalTaskId);
   } catch {
-    const now = new Date();
-    await db.storyboardFrame.updateMany({
-      where: {
-        id: frame.id,
-        leaseOwner,
-        leaseExpiresAt: { gt: now },
-        status: StoryboardFrameStatus.PROCESSING,
-      },
-      data: {
-        pollErrors: { increment: 1 },
-        lastCheckedAt: now,
-        availableAt: new Date(now.getTime() + STORYBOARD_POLL_RETRY_MS),
-        leaseOwner: null,
-        leaseExpiresAt: null,
-      },
-    });
-    return;
+    return leaveFrameUnfinished(frame, leaseOwner, tryAgainLater());
   }
   if (result.status === "queued" || result.status === "processing") {
-    const now = new Date();
-    await db.storyboardFrame.updateMany({
-      where: { id: frame.id, leaseOwner, leaseExpiresAt: { gt: now } },
-      data: {
-        lastProviderStatus: result.rawStatus,
-        lastCheckedAt: now,
-        pollErrors: 0,
-        availableAt: null,
-        leaseOwner: null,
-        leaseExpiresAt: null,
-      },
+    return leaveFrameUnfinished(frame, leaseOwner, {
+      lastProviderStatus: result.rawStatus,
+      pollErrors: 0,
+      availableAt: null,
     });
-    return;
   }
   if (result.status === "failed") {
     const now = new Date();
@@ -1229,6 +1333,21 @@ async function reconcileStoryboardFrame(frameId: string): Promise<void> {
     return;
   }
 
+  try {
+    await harvestStoryboardFrame(frame, leaseOwner, result);
+  } catch (error) {
+    /// 租约已经被别人接走的不算没取到：那一边会接着办
+    if (!(error instanceof StoryboardLeaseLostError)) await leaveFrameUnfinished(frame, leaseOwner, tryAgainLater());
+    throw error;
+  }
+}
+
+/** 画好了：把图取回来、存进我们自己的存储，再把这一帧记成画好。 */
+async function harvestStoryboardFrame(
+  frame: StoryboardFrameRecord,
+  leaseOwner: string,
+  result: Awaited<ReturnType<typeof pollShuyuImageTask>>,
+): Promise<void> {
   const outputUrl = result.outputUrls[0];
   if (!outputUrl) throw new Error("Shuyu storyboard completed without an image");
   const generated = await runtime().fetchOutput(outputUrl);
@@ -1470,18 +1589,15 @@ export async function getStoryboardRunForUser(
   return storyboardRunView(await reconcileStoryboardRun(runId, userId));
 }
 
-const STORYBOARD_RESUME_WINDOW_MS = 24 * 60 * 60_000;
+/// 没拍的一轮留两周：小店主常常周一晚上弄一半、周三才回来，以前过一天就找不到了。
+/// 画面没画成的也一样久：脚本还在，重画一张就能接着做，页面上写的也是「脚本还在」。
+const STORYBOARD_RESUME_WINDOW_MS = 14 * 24 * 60 * 60_000;
 
-/**
- * The most recent single-video storyboard the user can pick back up after a
- * refresh or accidental navigation: not yet attached to a video, and touched
- * within the resume window. Reconciles on read so a run that kept generating
- * server-side comes back with fresh frame states.
- */
-/** 创作页会自动接上的那一轮故事板：还没派发成视频、在恢复窗口内。恢复与成品库的提示用同一个条件。 */
+/** 还能接着做的那些轮：没交去出片、在保留期内。恢复与成品库的提示用同一个条件。 */
 function resumableStoryboardWhere(userId: string, now: Date = new Date()): Prisma.StoryboardRunWhereInput {
   return {
     userId,
+    updatedAt: { gte: new Date(now.getTime() - STORYBOARD_RESUME_WINDOW_MS) },
     purpose: "single-video-storyboard",
     videoBriefId: null,
     videoJobId: null,
@@ -1495,49 +1611,70 @@ function resumableStoryboardWhere(userId: string, now: Date = new Date()): Prism
         StoryboardRunStatus.FAILED,
       ],
     },
-    updatedAt: { gte: new Date(now.getTime() - STORYBOARD_RESUME_WINDOW_MS) },
   };
 }
 
 export type PendingStoryboardSummary = {
   id: string;
   status: "GENERATING" | "AWAITING_APPROVAL" | "APPROVED" | "FAILED";
+  /// 商家当初写的描述和第一张商品图：同时有几轮时靠它们认出是哪一条
+  prompt: string;
+  photoUrl: string | null;
   readyFrames: number;
   totalFrames: number;
   updatedAt: Date;
 };
 
 /**
- * 成品库的「有一轮故事板还没走完」提示用（2026-11-10）：只读一行，不向供应商查询、不推进任务。
- * 之前离开创作页后，进行中 / 等确认的故事板在别处没有任何入口，只能自己想起来回创作页。
+ * 成品库的「还没走完的故事板」（2026-11-10）：只读库，不向供应商查询、不推进任务。最近动过的在前。
+ * 离开创作页之后，进行中 / 等确认的故事板在别处没有别的入口；打开其中一轮用 findStoryboardRunToResume。
  */
-export async function peekPendingStoryboardForUser(userId: string): Promise<PendingStoryboardSummary | null> {
-  const run = await db.storyboardRun.findFirst({
+export async function listPendingStoryboardsForUser(userId: string, limit = 12): Promise<PendingStoryboardSummary[]> {
+  const runs = await db.storyboardRun.findMany({
     where: resumableStoryboardWhere(userId),
     orderBy: { updatedAt: "desc" },
+    take: limit,
     select: {
       id: true,
       status: true,
+      sourcePrompt: true,
+      inputImageUrls: true,
       updatedAt: true,
       frames: { where: { isCurrent: true }, select: { status: true } },
     },
   });
-  if (!run) return null;
-  return {
+  return runs.map((run) => ({
     id: run.id,
     status: run.status as PendingStoryboardSummary["status"],
+    prompt: run.sourcePrompt,
+    photoUrl: run.inputImageUrls[0] ?? null,
     readyFrames: run.frames.filter((frame) => frame.status === "SUCCEEDED").length,
     totalFrames: run.frames.length,
     updatedAt: run.updatedAt,
-  };
+  }));
 }
 
-export async function findResumableStoryboardRunForUser(userId: string): Promise<{
+export interface ResumableStoryboard {
   run: StoryboardRunView;
   context: ResumableStoryboardContext;
-} | null> {
+}
+
+/** 刷新、误关之后能接着做的最近一轮。读的时候顺带对账：离开期间画好的画面会一起带回来。 */
+export async function findResumableStoryboardRunForUser(userId: string): Promise<ResumableStoryboard | null> {
+  return resumeStoryboardRun(userId, {});
+}
+
+/** 接着做指定的一轮（同时有几轮没走完时，从成品库点进来的是哪一轮就回哪一轮）。 */
+export async function findStoryboardRunToResume(userId: string, runId: string): Promise<ResumableStoryboard | null> {
+  return resumeStoryboardRun(userId, { id: runId });
+}
+
+async function resumeStoryboardRun(
+  userId: string,
+  which: Pick<Prisma.StoryboardRunWhereInput, "id">,
+): Promise<ResumableStoryboard | null> {
   const candidate = await db.storyboardRun.findFirst({
-    where: resumableStoryboardWhere(userId),
+    where: { ...resumableStoryboardWhere(userId), ...which },
     orderBy: { updatedAt: "desc" },
     select: { id: true },
   });
@@ -1573,6 +1710,7 @@ export async function findResumableStoryboardRunForUser(userId: string): Promise
       sourceAssets: pick(run.inputAssetIds),
       personAssets: pick(personAssetIds),
       styleTemplateId: directorScriptStyleId(run.visualReference),
+      spokenLanguage: readStoredDirectorScript(run.visualReference)?.spokenLanguage ?? null,
     },
   };
 }
@@ -1583,6 +1721,8 @@ export async function regenerateStoryboardFrame(input: {
   frameId: string;
   /// 创作台用户点「重做这一帧」时为 true（计入每小时限流）；批量自动重投不传。
   userInitiated?: boolean;
+  /// 内部账号：不计试用合计的上限
+  quotaExempt?: boolean;
   /// P05-A：这一帧的补充要求（≤1000 字），只保留这一条。
   promptOverride?: string | null;
   /// P05-A：这一帧改用的商家图（≤5 张，必须归本人）；不传 = 沿用这轮的商家实拍。
@@ -1605,7 +1745,9 @@ export async function regenerateStoryboardFrame(input: {
   const sourceAssets = sourceAssetIds.length
     ? await resolveStoryboardSourceAssets(input.userId, sourceAssetIds)
     : [];
-  if (input.userInitiated) await bumpStoryboardRateLimit("frame-regenerate", input.userId);
+  const slots = input.userInitiated
+    ? await takeStoryboardSlots({ userId: input.userId, action: "frame-regenerate", quotaExempt: input.quotaExempt })
+    : null;
   const created = await db.$transaction(async (tx) => {
     const existing = await tx.storyboardFrame.findFirst({
       where: {
@@ -1616,7 +1758,7 @@ export async function regenerateStoryboardFrame(input: {
       },
       include: { storyboardRun: { include: { frames: { where: { isCurrent: true } } } } },
     });
-    if (!existing) return null;
+    if (!existing) throw new StoryboardRequestError("故事板分镜不存在。", "NOT_FOUND", 404);
     if (existing.storyboardRun.status === StoryboardRunStatus.CANCELLED) {
       throw new StoryboardRequestError(
         "这一轮故事板已取消，不能再重做分镜。请修改创作方向后开始新的一轮。",
@@ -1735,8 +1877,11 @@ export async function regenerateStoryboardFrame(input: {
         providerRequestKey: frameRequestKey(existing.storyboardRunId, existing.ordinal, attempt),
       },
     });
+  }).catch(async (error: unknown) => {
+    /// 一张都没去画（已取消、重做到顶、刚被别处改过）：大家合用的出图名额还回去
+    await slots?.giveBackUndrawnFrames();
+    throw error;
   });
-  if (!created) throw new StoryboardRequestError("故事板分镜不存在。", "NOT_FOUND", 404);
   await submitStoryboardFrame(created.id);
   const run = await findRun(input.runId, input.userId);
   if (!run) throw new StoryboardRequestError("故事板不存在。", "NOT_FOUND", 404);
@@ -1766,7 +1911,9 @@ export async function approveStoryboard(input: {
     run.frames.length !== expected ||
     !run.frames.every((frame) => frame.status === StoryboardFrameStatus.SUCCEEDED)
   ) {
-    throw new StoryboardRequestError("故事板尚未全部完成，暂时不能确认。", "INVALID_STATE", 409);
+    throw new StoryboardRequestError("故事板尚未全部完成，暂时不能确认。", "INVALID_STATE", 409, {
+      reason: run.status === StoryboardRunStatus.GENERATING ? "STORYBOARD_INCOMPLETE" : undefined,
+    });
   }
   const approved = await db.storyboardRun.updateMany({
     where: {
@@ -1814,6 +1961,7 @@ async function approveOpeningCandidate(
         : "开场画面还没画好，暂时不能确认。",
       "INVALID_STATE",
       409,
+      { reason: "STORYBOARD_INCOMPLETE" },
     );
   }
   const stored =
@@ -1827,6 +1975,8 @@ async function approveOpeningCandidate(
         userId: input.userId,
         status: { in: openStatuses },
         approvalPolicy: StoryboardApprovalPolicy.MANUAL,
+        /// 下面要把整份脚本记录写回去：刚被改过台词的话（editStoryboardLines）不能拿旧的盖掉
+        visualReference: { equals: run.visualReference as Prisma.InputJsonValue },
       },
       data: {
         status: StoryboardRunStatus.APPROVED,
@@ -1855,6 +2005,53 @@ async function approveOpeningCandidate(
     });
   });
   console.log(`[director-line] storyboard ${run.id}: opening candidate ${chosen.ordinal + 1} chosen`);
+  return storyboardRunView((await findRun(run.id, input.userId))!);
+}
+
+const LINE_EDIT_REFUSAL = {
+  LINE_TEXT_INVALID: "台词不能空着，也不能带双引号或换行。",
+  LINE_TOO_LONG: "这句在这个镜头里说不完，请短一点。",
+  NOT_FOUND: "要改的那句台词不在这份脚本里，请刷新后再试。",
+} as const;
+
+/**
+ * 选定开场画面之前改台词：只换脚本里那几句的字，画面不重画，出片提示词、念稿和字幕跟着一起变。
+ * 写的时候核对脚本还是读到的那一份、这一轮还没选定：和选画面、另一个页面的修改撞上时后到的那一个不生效，不会互相覆盖。
+ */
+export async function editStoryboardLines(input: {
+  userId: string;
+  runId: string;
+  lines: readonly DirectorLineEdit[];
+}): Promise<StoryboardRunView> {
+  const run = await findRun(input.runId, input.userId);
+  if (!run) throw new StoryboardRequestError("故事板不存在。", "NOT_FOUND", 404);
+  if (run.status === StoryboardRunStatus.CANCELLED) {
+    throw new StoryboardRequestError("这一轮故事板已取消，不能再改台词。", "STORYBOARD_CANCELLED", 409);
+  }
+  if (!storyboardRunView(run).canEditLines) {
+    throw new StoryboardRequestError("开场画面已经选定，台词不能再改了。", "INVALID_STATE", 409);
+  }
+  const edited = replaceDirectorLines(run.visualReference as Record<string, unknown>, input.lines);
+  if (!edited.ok) {
+    const { reason, shot, line } = edited;
+    throw new StoryboardRequestError(LINE_EDIT_REFUSAL[reason], "VALIDATION_FAILED", 400, { reason, shot, line });
+  }
+  const saved = await db.storyboardRun.updateMany({
+    where: {
+      id: run.id,
+      userId: input.userId,
+      status: { in: [StoryboardRunStatus.GENERATING, StoryboardRunStatus.AWAITING_APPROVAL] },
+      approvedAt: null,
+      dispatchReservationKey: null,
+      videoBriefId: null,
+      videoJobId: null,
+      visualReference: { equals: run.visualReference as Prisma.InputJsonValue },
+    },
+    data: { visualReference: edited.stored as Prisma.InputJsonValue },
+  });
+  if (saved.count !== 1) {
+    throw new StoryboardRequestError("脚本刚刚变了，请再试一次。", "STATE_CHANGED", 409);
+  }
   return storyboardRunView((await findRun(run.id, input.userId))!);
 }
 
@@ -2189,6 +2386,9 @@ export async function requireApprovedStoryboardVideoInputsForBrief(
   };
 }
 
+/// 一轮轮询先捞多少条候选再按「最久没看过」排：卡住的画面 45 分钟就到期离队，积不到这么多
+const STORYBOARD_POLL_CANDIDATES = 200;
+
 export async function pollPendingStoryboardRuns(limit = 10): Promise<number> {
   const runs = await db.storyboardRun.findMany({
     where: {
@@ -2231,11 +2431,33 @@ export async function pollPendingStoryboardRuns(limit = 10): Promise<number> {
       ],
     },
     orderBy: { updatedAt: "asc" },
-    take: Math.max(1, Math.min(limit, 50)),
-    select: { id: true },
+    take: STORYBOARD_POLL_CANDIDATES,
+    select: {
+      id: true,
+      frames: {
+        /// 只数还要去看的画面：已经判了没画成的那张，「上次看过」停在失败那一刻，算进来这一轮就会一直排在最前
+        where: {
+          isCurrent: true,
+          OR: [
+            { status: { in: [StoryboardFrameStatus.QUEUED, StoryboardFrameStatus.PROCESSING] } },
+            { submissionState: ProviderSubmissionState.ACK_UNKNOWN, externalTaskId: { not: null } },
+          ],
+        },
+        select: { lastCheckedAt: true, submittedAt: true, createdAt: true },
+      },
+    },
   });
+  /// 最久没看过的先看。只按 run 的更新时间排的话，查一次动的是帧、不是 run：最老的那几轮会永远排在前面，
+  /// 它们一旦卡住，后来的轮次在后台就再也轮不到。画面都好了、只差把这一轮记成画好的排最前。
+  const lastSeen = (run: (typeof runs)[number]) =>
+    run.frames.length === 0
+      ? 0
+      : Math.min(...run.frames.map((frame) => (frame.lastCheckedAt ?? frame.submittedAt ?? frame.createdAt).getTime()));
+  const due = [...runs]
+    .sort((left, right) => lastSeen(left) - lastSeen(right))
+    .slice(0, Math.max(1, Math.min(limit, 50)));
   let polled = 0;
-  for (const run of runs) {
+  for (const run of due) {
     try {
       await reconcileStoryboardRun(run.id);
       polled += 1;
@@ -2255,6 +2477,10 @@ export async function pollPendingStoryboardRuns(limit = 10): Promise<number> {
 /// 单条故事板里「提交确认未知、且没有任务号」的帧自动重投的上限（只重投一次）。
 const SINGLE_ACK_UNKNOWN_AUTO_RETRY_BELOW_ATTEMPT = 2;
 const SINGLE_ACK_UNKNOWN_AUTO_RETRY_WINDOW_MS = 30 * 60_000;
+const SINGLE_ACK_UNKNOWN_AUTO_RETRY_RUN_STATUSES: StoryboardRunStatus[] = [
+  StoryboardRunStatus.GENERATING,
+  StoryboardRunStatus.FAILED,
+];
 
 /**
  * 单条故事板：无任务号的 ACK_UNKNOWN 帧自动按新 attempt 重投一次。
@@ -2276,7 +2502,7 @@ export async function retryAckUnknownSingleStoryboardFrames(limit = 5, now = new
       completedAt: { gte: new Date(now.getTime() - SINGLE_ACK_UNKNOWN_AUTO_RETRY_WINDOW_MS) },
       storyboardRun: {
         purpose: "single-video-storyboard",
-        status: { in: [StoryboardRunStatus.GENERATING, StoryboardRunStatus.FAILED] },
+        status: { in: SINGLE_ACK_UNKNOWN_AUTO_RETRY_RUN_STATUSES },
         videoBriefId: null,
         dispatchReservationKey: null,
         owner: { disabledAt: null },
@@ -2423,6 +2649,20 @@ export async function cancelStoryboardRun(
     throw new StoryboardRequestError("故事板状态刚刚变化，请再点一次取消。", "STATE_CHANGED", 409);
   }
   return storyboardRunView(latest);
+}
+
+/**
+ * 取消一次还没拿到故事板的提交（页面手上只有那把幂等键）。脚本还在写，就在登记上记一笔，写完的那一边看到便不去画画面；
+ * 刚好已经建好了，就取消那一轮。先记再看：两边同时走到这里，也总有一边看得见对方。两样都没有 → false。
+ */
+export async function cancelStoryboardSubmission(userId: string, idempotencyKey: string): Promise<boolean> {
+  const writing = await cancelStoryboardWriting(userId, idempotencyKey);
+  const run = await db.storyboardRun.findUnique({
+    where: { userId_idempotencyKey: { userId, idempotencyKey } },
+    select: { id: true },
+  });
+  if (run) await cancelStoryboardRun(run.id, userId);
+  return writing || run !== null;
 }
 
 /**

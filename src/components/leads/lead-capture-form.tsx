@@ -1,31 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Phone } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
-import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/config";
 import {
   LEAD_CONSENT_VERSION,
   PREFERRED_TIMES,
-  SELF_REPORTED_SOURCES,
   fillGrowth,
   getGrowthCopy,
+  selfReportedSourcesFor,
 } from "@/i18n/growth-copy";
+import { PHONE_MAX_LENGTH, isPlausiblePhone } from "@/lib/leads/phone";
+import { CallButton } from "./call-button";
 import { ConsentCheckbox, Field, FormAlert, HoneypotField, NativeSelect } from "./form-fields";
 import { compact, sendJson } from "./leads-api";
 
 const OTHER_SERVICE = "__other__";
-/// 与 lead-service 的 isPlausiblePhone 同一口径：常见写法都放行，位数 7–15。
-const PHONE_RE = /^\+?[0-9 ().-]{6,30}$/;
 
-function plausiblePhone(value: string): boolean {
-  const digits = value.replace(/\D/g, "").length;
-  return PHONE_RE.test(value.trim()) && digits >= 7 && digits <= 15;
-}
+/// 记下是哪一种错，不记文字：访客这时换语言，提示也跟着换
+type Problem = {
+  key: "nameRequired" | "phoneInvalid" | "emailInvalid" | "consentRequired" | "rateLimited" | "genericError";
+  /** 被限流或出故障时，把商家电话作为另一条路给出来 */
+  callInstead?: string | null;
+};
 
 /**
  * 商家询盘页的预约表单。归因（?t= 追踪码、utm_*）由页面从地址栏带进来，随表单提交；
@@ -61,24 +62,14 @@ export function LeadCaptureForm({
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [state, setState] = useState<"idle" | "submitting" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [phoneError, setPhoneError] = useState(false);
-
-  const callHint = (fallback?: string) => {
-    const number = fallback ?? phone;
-    return number ? ` ${fillGrowth(copy.callFallback, { phone: number })}` : "";
-  };
+  const [problem, setProblem] = useState<Problem | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
-    setPhoneError(false);
-    if (!name.trim()) return setError(copy.invalid);
-    if (!plausiblePhone(phoneValue)) {
-      setPhoneError(true);
-      return setError(copy.phoneInvalid);
-    }
-    if (!consent) return setError(copy.consentRequired);
+    setProblem(null);
+    if (!name.trim()) return setProblem({ key: "nameRequired" });
+    if (!isPlausiblePhone(phoneValue)) return setProblem({ key: "phoneInvalid" });
+    if (!consent) return setProblem({ key: "consentRequired" });
     setState("submitting");
     const serviceInterest = service === OTHER_SERVICE ? serviceText : service;
     const result = await sendJson("/api/public/leads", "POST", {
@@ -106,14 +97,11 @@ export function LeadCaptureForm({
       return;
     }
     setState("idle");
-    if (result.reason === "phone_invalid") {
-      setPhoneError(true);
-      return setError(copy.phoneInvalid);
-    }
-    if (result.reason === "consent_required") return setError(copy.consentRequired);
-    if (result.reason === "invalid") return setError(copy.invalid);
-    if (result.reason === "rate_limited") return setError(`${copy.rateLimited}${callHint(result.fallbackPhone)}`);
-    setError(`${copy.genericError}${callHint()}`);
+    if (result.reason === "phone_invalid") return setProblem({ key: "phoneInvalid" });
+    if (result.reason === "consent_required") return setProblem({ key: "consentRequired" });
+    if (result.reason === "email_invalid") return setProblem({ key: "emailInvalid" });
+    if (result.reason === "rate_limited") return setProblem({ key: "rateLimited", callInstead: result.fallbackPhone ?? phone });
+    setProblem({ key: "genericError", callInstead: phone });
   }
 
   if (state === "done") {
@@ -121,12 +109,7 @@ export function LeadCaptureForm({
       <div role="status" className="space-y-3 px-6 py-10" data-lead-form="submitted">
         <StatusTick entity="submission" state="received" locale={locale} />
         <p className="text-body text-muted-foreground">{fillGrowth(copy.successBody, { business })}</p>
-        {phone ? (
-          <Button render={<a href={`tel:${phone.replace(/[^\d+]/g, "")}`} />} variant="outline">
-            <Phone aria-hidden />
-            {phone}
-          </Button>
-        ) : null}
+        {phone ? <CallButton phone={phone} /> : null}
       </div>
     );
   }
@@ -146,13 +129,21 @@ export function LeadCaptureForm({
             onChange={(event) => setPhoneValue(event.target.value)}
             autoComplete="tel"
             required
-            maxLength={32}
-            aria-invalid={phoneError}
+            maxLength={PHONE_MAX_LENGTH}
+            aria-invalid={problem?.key === "phoneInvalid"}
           />
         </Field>
       </div>
       <Field id="lead-email" label={copy.email}>
-        <Input id="lead-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" maxLength={254} />
+        <Input
+          id="lead-email"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          maxLength={254}
+          aria-invalid={problem?.key === "emailInvalid"}
+        />
       </Field>
       {services.length ? (
         <Field id="lead-service" label={copy.service}>
@@ -192,7 +183,7 @@ export function LeadCaptureForm({
         <Field id="lead-source" label={copy.source}>
           <NativeSelect id="lead-source" value={source} onChange={(event) => setSource(event.target.value)}>
             <option value="">{copy.choose}</option>
-            {SELF_REPORTED_SOURCES.map((key) => (
+            {selfReportedSourcesFor(locale).map((key) => (
               <option key={key} value={key}>
                 {growth.selfReported[key]}
               </option>
@@ -210,26 +201,17 @@ export function LeadCaptureForm({
         {fillGrowth(copy.consent, { business })}
       </ConsentCheckbox>
 
-      {error ? <FormAlert tone="error">{error}</FormAlert> : null}
+      {problem ? (
+        <FormAlert tone="error">
+          {copy[problem.key]}
+          {problem.callInstead ? ` ${fillGrowth(copy.callFallback, { phone: problem.callInstead })}` : null}
+        </FormAlert>
+      ) : null}
 
-      <Button type="submit" disabled={state === "submitting"} className="w-full">
+      <Button type="submit" busy={state === "submitting"} className="w-full">
         {state === "submitting" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {state === "submitting" ? copy.submitting : copy.submit}
       </Button>
     </form>
-  );
-}
-
-/** 询盘页语言切换：写 cookie 后整页刷新（与全站切语言同一条路），之后以访客选择为准。 */
-export function LeadLocaleToggle({ locale, label }: { locale: Locale; label: string }) {
-  const { setLocale } = useI18n();
-  return (
-    <button
-      type="button"
-      onClick={() => setLocale(locale === "en-US" ? "zh-CN" : "en-US")}
-      className="h-8 rounded-(--radius-md) border border-border px-3 text-meta text-muted-foreground hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      {label}
-    </button>
   );
 }

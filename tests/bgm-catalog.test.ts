@@ -4,7 +4,8 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BgmPicker } from "../src/components/video-generation/bgm-picker";
-import { BGM_BUNDLE_FILES, BGM_CATALOG, BGM_TRACK_IDS, isBgmTrackId } from "../src/lib/video-generation/bgm-catalog";
+import { LOCALES, type Locale } from "../src/i18n/config";
+import { BGM_BUNDLE_FILES, BGM_CATALOG, BGM_TRACK_IDS, bgmTrackText, isBgmTrackId } from "../src/lib/video-generation/bgm-catalog";
 import { BGM_TRACKS } from "../src/lib/video-generation/audio-post-production";
 import { bgmSettingsSchema } from "../src/lib/schemas/unified-input";
 import { resolvePostProductionEffects } from "../src/lib/media/stitch-pipeline";
@@ -20,12 +21,12 @@ test("目录：第一项是不加音乐；id 不重复；每首曲子的文件�
   assert.equal(new Set(BGM_TRACK_IDS).size, BGM_TRACK_IDS.length);
   assert.equal(BGM_CATALOG.filter((track) => track.path).length, 8);
   for (const track of BGM_CATALOG) {
-    assert.ok(track.zh && track.en, `${track.id} 缺名字`);
+    for (const locale of LOCALES) assert.ok(bgmTrackText(track, locale).name, `${track.id} 缺名字：${locale}`);
     if (!track.path) continue;
     assert.ok(existsSync(track.path), `${track.id} 的文件不在：${track.path}`);
     const size = statSync(track.path).size;
     assert.ok(size > 100_000 && size < 3_000_000, `${track.id} 文件大小异常：${size}`);
-    assert.ok(track.mood.zh && track.mood.en, `${track.id} 缺气质说明`);
+    for (const locale of LOCALES) assert.ok(bgmTrackText(track, locale).mood, `${track.id} 缺气质说明：${locale}`);
   }
 });
 
@@ -97,8 +98,8 @@ test("两处选曲界面共用同一个组件，曲目从目录列出", () => {
 });
 
 test("选曲组件：选中的曲目显示气质说明和试听；不加音乐与没有试听文件的曲目不出试听钮", () => {
-  const render = (value: Parameters<typeof BgmPicker>[0]["value"], english = false) =>
-    renderToStaticMarkup(createElement(BgmPicker, { value, english, selectClassName: "x", onChange: () => {} }));
+  const render = (value: Parameters<typeof BgmPicker>[0]["value"], locale: Locale = "zh-CN") =>
+    renderToStaticMarkup(createElement(BgmPicker, { value, locale, selectClassName: "x", onChange: () => {} }));
   const lofi = render("lofi-chill");
   assert.match(lofi, /电钢琴加慵懒鼓点，松弛、居家/);
   assert.match(lofi, /data-testid="bgm-preview"/);
@@ -111,5 +112,7 @@ test("选曲组件：选中的曲目显示气质说明和试听；不加音乐�
   const wholesome = render("wholesome");
   assert.match(wholesome, /发布时需要署名/);
   assert.doesNotMatch(wholesome, /data-testid="bgm-preview"/, "最早那一首不在 public 下，没有试听");
-  assert.match(render("upbeat-pop", true), /Preview/);
+  /// 2027-01-01：按界面语言说话；英文按钮由 Preview 改成 Listen（按下去是听，不是看）
+  assert.match(render("upbeat-pop", "en-US"), /Listen/);
+  assert.match(render("upbeat-pop", "fr-CA"), /Écouter/);
 });

@@ -32,6 +32,7 @@ export function ConfirmDialog({
   onConfirm,
   tone = "default",
   busy = false,
+  returnFocus,
   testId,
 }: {
   open: boolean;
@@ -44,21 +45,24 @@ export function ConfirmDialog({
   /** danger：停用、放弃这类收不回来的动作 */
   tone?: "default" | "danger";
   busy?: boolean;
+  /** 关掉之后光标回到哪里；不给就回到打开它的那颗按钮。从另一个窗口里叠上来的要给 */
+  returnFocus?: () => HTMLElement | null;
   testId?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
-      <DialogContent showCloseButton={false} data-testid={testId} className="sm:max-w-sm">
+      <DialogContent showCloseButton={false} finalFocus={returnFocus} data-testid={testId} className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="leading-snug">{title}</DialogTitle>
           <DialogDescription className="text-pretty">{description}</DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        {/* 法语的按钮字多：放不下就换行，不顶出框 */}
+        <DialogFooter className="sm:flex-wrap">
           <DialogClose render={<Button type="button" variant="outline" disabled={busy} />}>{cancelLabel}</DialogClose>
           <Button
             type="button"
             variant={tone === "danger" ? "destructive" : "default"}
-            disabled={busy}
+            busy={busy}
             data-confirm-action
             onClick={onConfirm}
           >

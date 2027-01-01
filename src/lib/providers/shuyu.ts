@@ -6,7 +6,7 @@ import {
 } from "@/lib/video-generation/providers/submission-error";
 import {
   parseShuyuCatalog,
-  selectAuditedImage2Plan,
+  selectAuditedImagePlan,
   ShuyuPlanUnavailableError,
   type AuditedShuyuImagePlan,
   type ShuyuAspectRatio,
@@ -978,8 +978,8 @@ export async function resolveShuyuImagePlan(
   if (!imagePlanCache || now - imagePlanCache.at > IMAGE_PLAN_CACHE_TTL_MS) {
     imagePlanCache = { at: now, plans: await getAvailableShuyuImagePlans(requested) };
   }
-  /// 档位回落策略集中在 selectAuditedImage2Plan，避免两处各写一份而漂移。
-  return selectAuditedImage2Plan(
+  /// 档位回落策略集中在 selectAuditedImagePlan，避免两处各写一份而漂移。
+  return selectAuditedImagePlan(
     { imagePlans: imagePlanCache.plans },
     requested.resolution ?? "2K",
     { aspectRatio: requested.aspectRatio },
@@ -1336,10 +1336,25 @@ export async function createShuyuVideoTask(
   return { taskId };
 }
 
+/**
+ * 供应商的文档没写失败原因放在哪个字段：名字像「原因」的都收下，连字段名一起留给运维看。
+ * 其余字段不收——里面可能有商家写的提示词，会被当成「内容没过审」。素材地址和密钥抹掉。
+ */
+function shuyuFailureDetail(payload: unknown): string | undefined {
+  const fields = Object.entries(payload as Record<string, unknown>).filter(
+    ([name, value]) => /error|reason|message|detail|fail|code/i.test(name) && value != null && value !== "",
+  );
+  if (fields.length === 0) return undefined;
+  const text = fields
+    .map(([name, value]) => `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`)
+    .join("; ");
+  return safeProviderMessage(text.replace(/https?:\/\/[^\s"']+/g, "[url]")).slice(0, 300);
+}
+
 export async function getShuyuVideoTask(
   taskId: string,
   options: ShuyuFetchOptions = {},
-): Promise<z.infer<typeof shuyuTaskResponseSchema>> {
+): Promise<z.infer<typeof shuyuTaskResponseSchema> & { failureDetail?: string }> {
   const parsedId = taskIdSchema.safeParse(taskId);
   if (!parsedId.success) {
     throw new ShuyuApiError("Invalid Shuyu task identifier", "invalid_response");
@@ -1377,5 +1392,6 @@ export async function getShuyuVideoTask(
       response.status,
     );
   }
-  return parsed.data;
+  const going = ["queued", "processing", "completed"].includes(parsed.data.status);
+  return going ? parsed.data : { ...parsed.data, failureDetail: shuyuFailureDetail(payload) };
 }

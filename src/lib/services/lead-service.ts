@@ -1,12 +1,15 @@
 import { Prisma, type LeadStatus } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { LOCALES, type Locale } from "@/i18n/config";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/i18n/config";
+import { PHONE_MAX_LENGTH, isPlausiblePhone, splitPhone } from "@/lib/leads/phone";
+import { findAccountByEmail } from "@/lib/services/account-lookup-service";
 import {
   LEAD_CONSENT_VERSION,
   LEAD_STATUSES,
   MONTHLY_LEAD_SPEND,
   PILOT_CONSENT_VERSION,
+  getGrowthCopy,
   leadConsentText,
   pilotConsentText,
 } from "@/i18n/growth-copy";
@@ -80,7 +83,7 @@ const leadPageConfigSchema = z.object({
   headline: optionalConfigText(120),
   intro: optionalConfigText(600),
   services: z.array(z.string().trim().min(1).max(60)).max(12).optional().catch(undefined),
-  phone: optionalConfigText(32),
+  phone: optionalConfigText(PHONE_MAX_LENGTH),
   region: optionalConfigText(80),
   locale: z.enum(LOCALES).optional().catch(undefined),
 });
@@ -143,22 +146,13 @@ export async function getPublicLeadPage(slug: string): Promise<PublicLeadPage | 
 // 规范化与去重
 // ─────────────────────────────────────────────────────────────
 
-/// 允许「(416) 555-0100」「+1 416.555.0100」「138 1234 5678」这类常见写法；位数另算（7–15 位）。
-const PHONE_CHARS_RE = /^\+?[0-9 ().-]{6,30}$/;
-
-export function isPlausiblePhone(raw: string): boolean {
-  const value = raw.trim();
-  if (!PHONE_CHARS_RE.test(value)) return false;
-  const digits = value.replace(/\D/g, "").length;
-  return digits >= 7 && digits <= 15;
-}
-
 /**
  * 去重用的电话：只留数字，取末 10 位。北美「+1 416…」与「416…」、
  * 中国「+86 138…」与「138…」都会落到同一个键；不足 10 位就用全部数字。
+ * 分机不算在内：混进去会挤掉区号；按电话找一个人的资料（account-privacy-records）比的也是这个键，写没写分机都要找得到。
  */
 export function normalizePhoneForDedupe(raw: string | null | undefined): string | null {
-  const digits = (raw ?? "").replace(/\D/g, "");
+  const digits = splitPhone(raw ?? "").number.replace(/\D/g, "");
   if (digits.length < 7) return null;
   return digits.length > 10 ? digits.slice(-10) : digits;
 }
@@ -199,7 +193,7 @@ const optionalPhone = (message: string) =>
   z
     .string()
     .trim()
-    .max(32)
+    .max(PHONE_MAX_LENGTH)
     .nullish()
     .transform((value) => (value ? value : null))
     .refine((value) => value === null || isPlausiblePhone(value), { message });
@@ -207,7 +201,7 @@ const optionalPhone = (message: string) =>
 export const publicLeadInputSchema = z.object({
   slug: z.string().regex(LEAD_SLUG_RE),
   name: z.string().trim().min(1).max(80),
-  phone: z.string().trim().max(32).refine(isPlausiblePhone, { message: "phone_invalid" }),
+  phone: z.string().trim().max(PHONE_MAX_LENGTH).refine(isPlausiblePhone, { message: "phone_invalid" }),
   email: optionalEmail,
   serviceInterest: optionalText(120),
   preferredTime: optionalText(80),
@@ -271,15 +265,19 @@ export const pilotApplicationInputSchema = z
 
 export type PilotApplicationInput = z.infer<typeof pilotApplicationInputSchema>;
 
+const FIELD_REASONS = ["email_invalid", "phone_invalid", "whatsapp_invalid", "wechat_invalid"] as const;
+
 /** zod 问题 → 公开端点可本地化的错误 key（客户端按 key 取文案）。 */
-export function publicValidationReason(error: z.ZodError): "contact_required" | "consent_required" | "phone_invalid" | "invalid" {
+export function publicValidationReason(
+  error: z.ZodError,
+): "contact_required" | "consent_required" | (typeof FIELD_REASONS)[number] | "invalid" {
   const messages = new Set(error.issues.map((issue) => issue.message));
   if (messages.has("contact_required")) return "contact_required";
   if (messages.has("consent_required") || error.issues.some((issue) => issue.path[0] === "consentVersion")) {
     return "consent_required";
   }
-  if (messages.has("phone_invalid")) return "phone_invalid";
-  return "invalid";
+  /// 是哪一栏不对就说哪一栏：表单把光标送过去
+  return FIELD_REASONS.find((reason) => messages.has(reason)) ?? "invalid";
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -438,8 +436,9 @@ export async function submitPublicLead(
       })
     : null;
 
-  const locale: Locale = input.locale ?? config.locale ?? "zh-CN";
-  const business = displayBusinessName(config, workspace.name) ?? workspace.name;
+  const locale: Locale = input.locale ?? config.locale ?? DEFAULT_LOCALE;
+  /// 同意文本是举证用的：没写店名时页面上显示的是「商家」这类代称，落库也用它，不用工作区的内部名字
+  const business = displayBusinessName(config, workspace.name) ?? getGrowthCopy(locale).leadPage.fallbackBusiness;
   const result = await upsertLeadWithinWindow({
     workspaceId: workspace.id,
     dedupeKey: buildLeadDedupeKey(input.phone, input.email),
@@ -777,12 +776,9 @@ export type AdminLeadPageWorkspace = {
 };
 
 export async function findLeadPageWorkspaceByOwnerEmail(email: string): Promise<AdminLeadPageWorkspace | null> {
-  const owner = await db.adminUser.findUnique({
-    where: { email: email.trim().toLowerCase() },
-    select: {
-      email: true,
-      workspace: { select: { id: true, name: true, publicSlug: true, leadPageEnabled: true, leadPageConfig: true } },
-    },
+  const owner = await findAccountByEmail(email, {
+    email: true,
+    workspace: { select: { id: true, name: true, publicSlug: true, leadPageEnabled: true, leadPageConfig: true } },
   });
   if (!owner?.workspace) return null;
   return {
@@ -795,9 +791,10 @@ export async function findLeadPageWorkspaceByOwnerEmail(email: string): Promise<
   };
 }
 
-export async function listLeadPageWorkspaces(): Promise<AdminLeadPageWorkspace[]> {
+/** 已经设好的，加上申请了还没开通的：申请只发过一封提醒邮件，没收到也要在这里看得见。 */
+export async function listLeadPageWorkspaces(): Promise<Array<AdminLeadPageWorkspace & { requestedAt: Date | null }>> {
   const rows = await db.workspace.findMany({
-    where: { OR: [{ leadPageEnabled: true }, { publicSlug: { not: null } }] },
+    where: { OR: [{ leadPageEnabled: true }, { publicSlug: { not: null } }, { leadPageRequestedAt: { not: null } }] },
     orderBy: { updatedAt: "desc" },
     take: 50,
     select: {
@@ -805,6 +802,7 @@ export async function listLeadPageWorkspaces(): Promise<AdminLeadPageWorkspace[]
       name: true,
       publicSlug: true,
       leadPageEnabled: true,
+      leadPageRequestedAt: true,
       leadPageConfig: true,
       owner: { select: { email: true } },
     },
@@ -815,6 +813,7 @@ export async function listLeadPageWorkspaces(): Promise<AdminLeadPageWorkspace[]
     ownerEmail: row.owner.email,
     publicSlug: row.publicSlug,
     leadPageEnabled: row.leadPageEnabled,
+    requestedAt: row.leadPageRequestedAt,
     allowedHosts: allowedHostsFromConfig(row.leadPageConfig),
   }));
 }
@@ -836,7 +835,7 @@ export async function submitPilotApplication(
   await bumpRateLimit(`public-pilot:${context.visitorHash}`, window, PUBLIC_PILOT_VISITOR_HOURLY_MAX);
   const globalHits = await countRateLimitHit("public-pilot-global", window);
   if (globalHits > PUBLIC_PILOT_GLOBAL_HOURLY_HARD_MAX) throw new RateLimitExceededError();
-  const locale: Locale = input.locale ?? "zh-CN";
+  const locale: Locale = input.locale ?? DEFAULT_LOCALE;
   const row = await db.pilotApplication.create({
     data: {
       name: input.name,

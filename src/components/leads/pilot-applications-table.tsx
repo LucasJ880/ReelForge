@@ -1,6 +1,6 @@
+import { LocalTime } from "@/components/exchange/local-time";
 import type { Locale } from "@/i18n/config";
 import { getGrowthCopy, labelFor } from "@/i18n/growth-copy";
-import { LeadTime } from "./lead-time";
 
 export type PilotApplicationRow = {
   id: string;
@@ -44,7 +44,7 @@ export function PilotApplicationsTable({ locale, rows }: { locale: Locale; rows:
           {rows.map((row) => (
             <tr key={row.id} className="align-top">
               <td className="whitespace-nowrap px-4 py-3 font-mono text-data tabular-nums text-muted-foreground">
-                <LeadTime iso={row.createdAt} locale={locale} />
+                <LocalTime iso={row.createdAt} locale={locale} />
               </td>
               <td className="px-4 py-3">
                 <p className="text-foreground">{row.company ?? row.name ?? "—"}</p>

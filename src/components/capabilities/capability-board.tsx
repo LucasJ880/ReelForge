@@ -2,6 +2,7 @@ import { LocalTime } from "@/components/exchange/local-time";
 import { QuoteHeader, type QuoteStat } from "@/components/exchange/quote-header";
 import { StatusTick } from "@/components/exchange/status-tick";
 import type { Locale } from "@/i18n/config";
+import { listOf } from "@/i18n/format";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import {
   CAPABILITY_KEYS,
@@ -68,7 +69,6 @@ export function CapabilityBoard({ capabilities, locale }: { capabilities: Public
   ];
   /// 「正常」永远在；其余三格是零就不占格（读数规则：零不能让人接着做什么的不摆）
   const readings = allReadings.filter((reading, index) => index === 0 || Number(reading.value) > 0);
-  const separator = locale === "en-US" ? ", " : "、";
 
   return (
     <div className="x-stack min-w-0" data-testid="capability-board">
@@ -107,27 +107,26 @@ export function CapabilityBoard({ capabilities, locale }: { capabilities: Public
               <StatusTick entity="capability" state={item.status} locale={locale} className="mt-1" />
             </div>
             <p className="max-w-[62ch] text-body text-muted-foreground text-pretty">{item.message[locale]}</p>
-            <dl className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-data tabular-nums text-tertiary">
-              <div className="flex gap-1.5">
-                <dt>{copy.checkedAt}</dt>
-                <dd className="text-muted-foreground">
-                  {item.checkedAt ? <LocalTime iso={item.checkedAt} locale={locale} variant="relative" /> : copy.neverChecked}
-                </dd>
-              </div>
+            <p className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-data tabular-nums text-tertiary">
+              {/* 没检测过就只说「尚未检测」，不再接在「检测于」后面 */}
+              {item.checkedAt ? (
+                <span>
+                  {copy.checkedAt} <LocalTime iso={item.checkedAt} locale={locale} variant="relative" className="text-muted-foreground" />
+                </span>
+              ) : (
+                <span>{copy.neverChecked}</span>
+              )}
               {item.failingSince ? (
-                <div className="flex gap-1.5">
-                  <dt>{copy.failingSince}</dt>
-                  <dd className="text-muted-foreground">
-                    <LocalTime iso={item.failingSince} locale={locale} variant="datetime" />
-                  </dd>
-                </div>
+                <span>
+                  {copy.failingSince} <LocalTime iso={item.failingSince} locale={locale} variant="datetime" className="text-muted-foreground" />
+                </span>
               ) : null}
-            </dl>
+            </p>
             {item.features.length > 0 ? (
               <p className="text-meta text-tertiary text-pretty">
                 <span className="x-label">{copy.affects}</span>{" "}
                 <span className="text-muted-foreground">
-                  {item.features.map((feature) => FEATURES[feature].label[locale]).join(separator)}
+                  {listOf(locale, item.features.map((feature) => FEATURES[feature].label[locale]))}
                 </span>
               </p>
             ) : null}

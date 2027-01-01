@@ -1,6 +1,7 @@
-import type { CustomerRecoveryAction } from "@/lib/contracts/customer-api";
+import { CUSTOMER_ERROR_COPY, type CustomerErrorTextCode } from "@/i18n/error-copy";
+import { CustomerFacingError } from "@/lib/api/customer-error-text";
 import type { UploadTicketResponse } from "@/lib/contracts/upload-blob";
-import { validateMediaMagicBytes } from "@/lib/upload/media-file-validation";
+import { detectMediaMime } from "@/lib/upload/media-file-validation";
 import { createStallWatchdog, mergeAbortSignals } from "@/lib/upload/stall-watchdog";
 
 export interface BlobUploadResult {
@@ -11,19 +12,9 @@ export interface BlobUploadResult {
   height: number | null;
 }
 
-export class BlobUploadHttpError extends Error {
-  constructor(
-    message: string,
-    readonly details: {
-      status: number;
-      code?: string;
-      retryable?: boolean;
-      action?: CustomerRecoveryAction;
-    },
-  ) {
-    super(message);
-    this.name = "BlobUploadHttpError";
-  }
+/** 上传没成。带错误码，界面用 `customerExceptionText` 按语言说话。 */
+export class UploadFailure extends CustomerFacingError {
+  override name = "UploadFailure";
 }
 
 export interface BlobUploadOptions {
@@ -36,9 +27,6 @@ export interface BlobUploadOptions {
 
 /// 超过这个大小走分片直传：分片并行、失败分片自动重试，手机网络传大视频更稳。
 const MULTIPART_THRESHOLD_BYTES = 32 * 1024 * 1024;
-const NETWORK_FAILURE_MESSAGE = "上传失败，请检查网络后重试";
-/// 直传一直没有进展（见 stall-watchdog）：和「失败」分开说，商家知道不是文件的问题、再试一次就行
-export const UPLOAD_STALLED_MESSAGE = "上传卡住了，一直没有进展。请检查网络后再试一次";
 
 interface AssetPayload {
   asset?: {
@@ -48,10 +36,8 @@ interface AssetPayload {
     width?: number | null;
     height?: number | null;
   };
-  error?: string;
   code?: string;
-  retryable?: boolean;
-  action?: CustomerRecoveryAction;
+  reason?: string;
 }
 
 /**
@@ -93,27 +79,33 @@ export async function uploadBlobWithProgress({
   });
   const merged = mergeAbortSignals([signal, stall.signal]);
   try {
-    await put(ticket.pathname, file, {
-      access: "public",
-      token: ticket.clientToken,
-      contentType,
-      multipart: file.size > MULTIPART_THRESHOLD_BYTES,
-      abortSignal: merged.signal,
-      onUploadProgress: ({ loaded, percentage }) => {
-        watchdog.progress(loaded);
-        /// 100 留给登记完成：对象传完、资产还没入库时不该显示「已完成」
-        onProgress?.(Math.min(99, Math.round(percentage)));
-      },
-    });
+    /// 中止要当场算数：存储客户端在两次重试之间是干等的（越等越久，能到一两分钟），
+    /// 那时收到中止也要等到下一次重试才理会。网断了的那张图会一直停在「上传中」，取消也没反应。
+    await Promise.race([
+      put(ticket.pathname, file, {
+        access: "public",
+        token: ticket.clientToken,
+        contentType,
+        multipart: file.size > MULTIPART_THRESHOLD_BYTES,
+        abortSignal: merged.signal,
+        onUploadProgress: ({ loaded, percentage }) => {
+          watchdog.progress(loaded);
+          /// 100 留给登记完成：对象传完、资产还没入库时不该显示「已完成」
+          onProgress?.(Math.min(99, Math.round(percentage)));
+        },
+      }),
+      rejectOnAbort(merged.signal),
+    ]);
   } catch (error) {
     /// 商家自己取消的优先：取消就是取消，不报错
     if (signal?.aborted) throw abortError();
     if (stalled) {
       console.warn("[upload] direct upload stalled");
-      throw new Error(UPLOAD_STALLED_MESSAGE);
+      /// 和「没传上去」分开说：商家知道不是文件的问题，再试一次就行
+      throw new UploadFailure("UPLOAD_STALLED");
     }
     console.warn("[upload] direct upload failed", error instanceof Error ? error.name : error);
-    throw new Error(NETWORK_FAILURE_MESSAGE);
+    throw new UploadFailure("UPLOAD_FAILED");
   } finally {
     watchdog.stop();
     merged.release();
@@ -125,22 +117,28 @@ export async function uploadBlobWithProgress({
     signal,
   );
   const result = toUploadResult(completed);
-  if (!result) throw new Error(NETWORK_FAILURE_MESSAGE);
+  if (!result) throw new UploadFailure("UPLOAD_FAILED");
   onProgress?.(100);
   return result;
+}
+
+function rejectOnAbort(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    if (signal.aborted) reject(abortError());
+    signal.addEventListener("abort", () => reject(abortError()), { once: true });
+  });
 }
 
 function abortError(): DOMException {
   return new DOMException("上传已取消", "AbortError");
 }
 
-/// 手机相册、微信转存常见「.png 名字、JPEG 内容」：以文件签名为准声明类型，
+/// 手机相册、微信转存常见「.png 名字、JPEG 内容」，有的安卓文件管理器干脆不报类型：图片一律按文件签名声明类型，
 /// 与服务端中转同一口径（签名对不上的交给 complete 拒收并删对象）。
 async function uploadContentType(file: File): Promise<string> {
   try {
-    const header = new Uint8Array(await file.slice(0, 32).arrayBuffer());
-    const magic = validateMediaMagicBytes(header, file.type);
-    if (magic.ok && magic.detected.startsWith("image/")) return magic.detected;
+    const detected = detectMediaMime(new Uint8Array(await file.slice(0, 32).arrayBuffer()));
+    if (detected?.startsWith("image/") && (!file.type || file.type.startsWith("image/"))) return detected;
   } catch {
     // 读不到文件头就按浏览器报的类型走，由服务端兜底校验
   }
@@ -159,10 +157,23 @@ function toUploadResult(payload: AssetPayload): BlobUploadResult | null {
   };
 }
 
-function statusMessage(status: number): string {
-  if (status === 413) return "文件超过服务器单次上传上限，请压缩后重试。";
-  if (status === 401) return "登录已失效，请刷新页面重新登录。";
-  return `上传失败 (${status})`;
+/**
+ * 上传接口的失败 → 错误码。服务端给了细分原因就用它；没给就按状态码认。
+ * 服务端的 `code` 说的是另一件事时不照搬：「额度用完」在这里是上传空间，不是视频条数。
+ */
+export function uploadFailureCode(
+  status: number,
+  payload: { code?: string; reason?: string } | null,
+): CustomerErrorTextCode {
+  const reason = payload?.reason;
+  if (reason && Object.hasOwn(CUSTOMER_ERROR_COPY["zh-CN"], reason)) return reason as CustomerErrorTextCode;
+  if (payload?.code === "QUOTA_EXCEEDED") return "UPLOAD_QUOTA_EXCEEDED";
+  if (payload?.code === "STORAGE_UNAVAILABLE") return "STORAGE_UNAVAILABLE";
+  if (status === 401) return "AUTH_REQUIRED";
+  if (status === 413) return "FILE_TOO_LARGE";
+  if (status === 415) return "FILE_TYPE_NOT_SUPPORTED";
+  if (status === 429) return "RATE_LIMITED";
+  return "UPLOAD_FAILED";
 }
 
 async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
@@ -176,18 +187,13 @@ async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Pr
     });
   } catch {
     if (signal?.aborted) throw abortError();
-    throw new Error(NETWORK_FAILURE_MESSAGE);
+    throw new UploadFailure("UPLOAD_FAILED");
   }
   const payload = (await response.json().catch(() => null)) as
     | (AssetPayload & { ok?: boolean })
     | null;
   if (!response.ok || !payload || payload.ok !== true) {
-    throw new BlobUploadHttpError(payload?.error ?? statusMessage(response.status), {
-      status: response.status,
-      code: payload?.code,
-      retryable: payload?.retryable,
-      action: payload?.action,
-    });
+    throw new UploadFailure(uploadFailureCode(response.status, payload), response.status);
   }
   return payload as T;
 }

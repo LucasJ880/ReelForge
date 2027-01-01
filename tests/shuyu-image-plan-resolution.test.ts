@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ShuyuPlanUnavailableError,
-  selectAuditedImage2Plan,
+  selectAuditedImagePlan,
   parseShuyuCatalog,
 } from "../src/lib/providers/shuyu-catalog";
 
@@ -43,7 +43,7 @@ const LIVE_CATALOG = {
 };
 
 test("resolves the cheapest plan that meets the requested resolution", () => {
-  const plan = selectAuditedImage2Plan(parseShuyuCatalog(LIVE_CATALOG), "2K");
+  const plan = selectAuditedImagePlan(parseShuyuCatalog(LIVE_CATALOG), "2K");
   assert.equal(plan.planId, "image-plan-08");
   assert.equal(plan.resolution, "2K");
   assert.equal(plan.points, 28);
@@ -51,13 +51,13 @@ test("resolves the cheapest plan that meets the requested resolution", () => {
 
 test("a 1K request falls back to the lowest available tier", () => {
   /// 目录里已没有 1K；不能因此报错，应回落到最低可得档位。
-  const plan = selectAuditedImage2Plan(parseShuyuCatalog(LIVE_CATALOG), "1K");
+  const plan = selectAuditedImagePlan(parseShuyuCatalog(LIVE_CATALOG), "1K");
   assert.equal(plan.resolution, "2K");
   assert.equal(plan.points, 28);
 });
 
 test("a 4K request never silently downgrades", () => {
-  const plan = selectAuditedImage2Plan(parseShuyuCatalog(LIVE_CATALOG), "4K");
+  const plan = selectAuditedImagePlan(parseShuyuCatalog(LIVE_CATALOG), "4K");
   assert.equal(plan.resolution, "4K");
   assert.equal(plan.planId, "image-plan-09", "同档取积分最低者");
 });
@@ -68,14 +68,14 @@ test("a 4K request fails closed when the live catalog only has 2K", () => {
     data: [pricePlan("image-plan-08", "2K", 28)],
   };
   assert.throws(
-    () => selectAuditedImage2Plan(parseShuyuCatalog(twoKOnly), "4K"),
+    () => selectAuditedImagePlan(parseShuyuCatalog(twoKOnly), "4K"),
     ShuyuPlanUnavailableError,
     "高分辨率请求不得在供应商档位下线后静默降级",
   );
 });
 
 test("retired hardcoded plan ids are never selected", () => {
-  const plan = selectAuditedImage2Plan(parseShuyuCatalog(LIVE_CATALOG), "2K");
+  const plan = selectAuditedImagePlan(parseShuyuCatalog(LIVE_CATALOG), "2K");
   assert.ok(
     !["image-plan-01", "image-plan-07"].includes(plan.planId),
     "已下线的套餐 id 不得再被选中",

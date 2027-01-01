@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireOperator } from "@/lib/api-auth";
+import { customerApiError } from "@/lib/contracts/customer-api";
 import { db } from "@/lib/db";
 
 const actionSchema = z.object({
@@ -8,17 +9,33 @@ const actionSchema = z.object({
   resolutionNote: z.string().trim().min(1).max(2_000),
 });
 
+const stateChanged = (message: string) =>
+  NextResponse.json(
+    customerApiError({ code: "INVALID_STATE", message, retryable: false, action: "refresh_status" }),
+    { status: 409 },
+  );
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireOperator();
   if (!auth.ok) return auth.response;
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "处理说明不能为空" }, { status: 400 });
+  if (!parsed.success) {
+    return NextResponse.json(
+      customerApiError({ code: "VALIDATION_FAILED", message: "处理说明不能为空", retryable: false, action: "fix_request" }),
+      { status: 400 },
+    );
+  }
   const { id } = await params;
   const existing = await db.contentReport.findUnique({ where: { id }, select: { id: true, status: true, targetBriefId: true } });
-  if (!existing) return NextResponse.json({ error: "举报不存在" }, { status: 404 });
+  if (!existing) {
+    return NextResponse.json(
+      customerApiError({ code: "RESOURCE_NOT_FOUND", message: "举报不存在", retryable: false, action: "contact_support" }),
+      { status: 404 },
+    );
+  }
 
   if (parsed.data.action === "takedown") {
-    if (existing.status === "ACTIONED") return NextResponse.json({ error: "该举报已完成处理" }, { status: 409 });
+    if (existing.status === "ACTIONED") return stateChanged("该举报已完成处理");
     const result = await db.$transaction(async (tx) => {
       const brief = await tx.videoBrief.updateMany({
         where: { id: existing.targetBriefId, takedownAt: null },
@@ -30,7 +47,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         data: { status: "ACTIONED", reviewedById: auth.session.user.id, resolutionNote: parsed.data.resolutionNote, actionedAt: new Date() },
       });
     }).catch((error: unknown) => error instanceof Error && error.message === "TAKEDOWN_CAS_CONFLICT" ? null : Promise.reject(error));
-    if (!result) return NextResponse.json({ error: "视频已下架或状态已改变，请刷新" }, { status: 409 });
+    if (!result) return stateChanged("视频已下架或状态已改变，请刷新");
     return NextResponse.json({ report: result });
   }
 

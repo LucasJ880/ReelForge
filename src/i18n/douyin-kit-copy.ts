@@ -1,30 +1,37 @@
-import type { Locale } from "@/i18n/config";
+import type { DouyinCopy, DouyinKitErrorCode } from "@/lib/contracts/douyin-publish-kit";
+
+/// 参数不对、找不到、太频繁这几种是全站共用的说法，在 error-copy.ts；其余是这一页才有的
+type KitOnlyErrorCode = Exclude<DouyinKitErrorCode, "VALIDATION_FAILED" | "NOT_FOUND" | "RATE_LIMITED">;
+type KitErrors = Record<KitOnlyErrorCode, string>;
+type KitLimits = Record<keyof DouyinCopy, string>;
 
 /**
- * 抖音发布包的界面文案。纯数据：服务端页面取一份传给客户端面板。
- * 文案产物（标题 / 正文 / 话题）恒为中文——发的是抖音；界面语言跟随用户设置。
+ * 抖音发布包的文案，只有中文一份：发布包只在中文界面里给（发的是抖音，标题、话题和标识都是中文的），
+ * 别的语言的商家用成片页的「发布这条片」。纯数据：服务端页面传给客户端面板。
  */
-const zh = {
+export const DOUYIN_KIT_COPY = {
+  /** 成片页上的入口 */
+  entry: {
+    title: "发到抖音",
+    hint: "带「AI 生成」角标的成片、封面、标题和话题都准备好了。",
+    action: "抖音发布包",
+  },
   title: "抖音发布包",
   subtitle: "这条成片发抖音要用的全部东西：带「AI生成」标识的成片、封面、标题正文话题。下载后用手机或创作者中心人工发布，发完回来登记。",
   back: "返回成片",
   scope: "口径：本条成片（{id}）在抖音上的发布登记；素材与文案只在导出时生成，不计入任何额度",
   readingsLabel: "发布包读数",
-  readingRegistration: "发布登记",
   readingAccount: "登记账号",
   readingAccountEmpty: "还没登记",
   readingEndCard: "Aivora 尾卡",
   endCardOn: "加",
-  endCardOff: "不加",
-  endCardOnHint: "矩阵账号：片尾接「Aivora · 主页看更多」",
-  endCardOffHint: "仅内部矩阵账号",
+  endCardOnHint: "片尾接「Aivora · 主页看更多」",
   copyTitle: "标题 · 正文 · 话题",
   copyHint: "AI 起稿，可以直接改。改完的文案会过一遍广告法极限词检查。",
   generateCopy: "AI 起一版文案",
   regenerateCopy: "重新起稿",
   generatingCopy: "正在起稿…",
   cancel: "取消",
-  cancelled: "已取消，之前生成的内容保留不动。",
   fieldTitle: "标题",
   fieldTitleHint: "会印在封面上，{max} 字以内",
   fieldBody: "正文",
@@ -38,9 +45,13 @@ const zh = {
   adLawTitle: "命中广告法极限词，不能导出",
   adLawHint: "把标红的词改掉或删掉。检查的是一张固定词表：最高级、排名与唯一性、级别背书、绝对化承诺。",
   adLawIn: { title: "标题", body: "正文", hashtag: "话题" },
-  invalidTitle: "文案还不能导出",
+  invalid: {
+    title: "标题要 {min}–{max} 个字。",
+    body: "正文要 {min}–{max} 个字。",
+    hashtags: "话题要 {min}–{max} 个，每个不超过 {length} 个字。",
+  } as KitLimits,
   assetsTitle: "导出素材",
-  assetsHint: "发布版成片会重新编码一次，烧入常驻「AI生成」角标；封面是成片里的一帧加标题字。不调用任何生成，不扣额度。",
+  assetsHint: "发布版成片带常驻「AI生成」角标，片子里没有的会补上；封面是成片里的一帧加标题字。不调用任何生成，不扣额度。",
   renderAssets: "生成发布素材",
   rerenderAssets: "重新生成发布素材",
   renderCoverOnly: "只换封面",
@@ -57,7 +68,7 @@ const zh = {
   aiDeclaration: "发布时请勾选『内容由 AI 生成』声明",
   aiDeclarationHint: "抖音要求创作者主动声明 AI 生成内容；成片里的角标不能代替这一步。",
   registerTitle: "发布登记",
-  registerHint: "发完之后记下发到了哪个号。同一条成片只能登记给一个账号——矩阵号之间不发同一条片。",
+  registerHint: "发完之后记下发到了哪个号。同一条成片只能登记给一个账号。",
   registered: "已登记给",
   registeredAt: "登记时间",
   publishLink: "作品链接",
@@ -76,88 +87,18 @@ const zh = {
   unregisterHint: "撤销后这条成片可以改登记给别的账号；记录保留，只改状态。",
   unregistering: "正在撤销…",
   unregisterDone: "已撤销登记。",
-  registrationUnavailable: "发布登记暂不可用：数据库还没有执行 accountLabel 迁移。文案与素材不受影响。",
-  networkError: "网络错误，请重试。",
+  registrationUnavailable: "发布登记暂时用不了，文案和素材不受影响。",
+  failed: "没成功，请再试一次。",
+  errors: {
+    NOT_READY: "这条片还没做好，做好了再来。",
+    COPY_GENERATION_FAILED: "AI 这次没写出来，请再试一次，或者自己写。",
+    AD_LAW_TERMS: "文案里有广告法极限词，改掉才能导出。",
+    RENDER_FAILED: "发布素材没做成，请再试一次。",
+    CANCELLED: "已取消，之前生成的内容保留不动。",
+    PUBLISH_ACCOUNT_CONFLICT: "这条片已经登记给「{account}」了。要改登记，先撤销那一次。",
+    PUBLISH_REGISTRATION_INVALID: "请检查账号和作品链接。",
+    PUBLISH_REGISTRATION_UNAVAILABLE: "发布登记暂时用不了，请稍后再试。",
+  } as KitErrors,
 };
 
-const en: typeof zh = {
-  title: "Douyin publish kit",
-  subtitle: "Everything needed to post this video on Douyin: the video with a burned-in AI label, a cover, and the title, caption and hashtags. Download, post by hand, then log it here.",
-  back: "Back to video",
-  scope: "Scope: this video ({id}) and its Douyin publish log; assets and copy are produced on export and never count against any allowance",
-  readingsLabel: "Publish kit readings",
-  readingRegistration: "Publish log",
-  readingAccount: "Logged account",
-  readingAccountEmpty: "Not logged yet",
-  readingEndCard: "Aivora end card",
-  endCardOn: "On",
-  endCardOff: "Off",
-  endCardOnHint: "Matrix account: ends with “Aivora · 主页看更多”",
-  endCardOffHint: "Internal matrix accounts only",
-  copyTitle: "Title · Caption · Hashtags",
-  copyHint: "Drafted by AI and editable. Edited copy is checked against the advertising-law restricted terms.",
-  generateCopy: "Draft copy with AI",
-  regenerateCopy: "Draft again",
-  generatingCopy: "Drafting…",
-  cancel: "Cancel",
-  cancelled: "Cancelled. Anything already generated is kept.",
-  fieldTitle: "Title",
-  fieldTitleHint: "Printed on the cover, up to {max} characters",
-  fieldBody: "Caption",
-  fieldBodyHint: "Up to {max} characters",
-  fieldHashtags: "Hashtags",
-  fieldHashtagsHint: "{min}–{max}, separated by spaces or commas, without #",
-  copyButton: "Copy",
-  copied: "Copied",
-  copyAll: "Copy all (title + caption + hashtags)",
-  copyFailed: "Could not copy. Select the text and copy it manually.",
-  adLawTitle: "Restricted advertising terms found — export is blocked",
-  adLawHint: "Change or remove the highlighted terms. The check uses a fixed list: superlatives, rankings and exclusivity, authority claims, absolute promises.",
-  adLawIn: { title: "Title", body: "Caption", hashtag: "Hashtag" },
-  invalidTitle: "The copy cannot be exported yet",
-  assetsTitle: "Export assets",
-  assetsHint: "The video is re-encoded once with a permanent “AI生成” label; the cover is a frame from the video with the title on it. No generation is triggered and nothing is charged.",
-  renderAssets: "Build publish assets",
-  rerenderAssets: "Rebuild publish assets",
-  renderCoverOnly: "Update cover only",
-  rendering: "Building publish assets, usually under a minute…",
-  renderStale: "The copy changed and the cover still shows the old title. Rebuild before downloading.",
-  renderBlocked: "Fix the copy first",
-  renderNeedCopy: "Draft or enter the copy first",
-  video: "Publish video",
-  videoBadge: "“AI生成” label burned in",
-  videoEndCard: "With Aivora end card",
-  cover: "Cover",
-  downloadVideo: "Download video",
-  downloadCover: "Download cover",
-  aiDeclaration: "发布时请勾选『内容由 AI 生成』声明",
-  aiDeclarationHint: "Douyin requires creators to declare AI-generated content when posting; the burned-in label does not replace this step.",
-  registerTitle: "Publish log",
-  registerHint: "After posting, record which account it went to. One video can be logged to one account only — matrix accounts never post the same video.",
-  registered: "Logged to",
-  registeredAt: "Logged at",
-  publishLink: "Post link",
-  accountLabel: "Posted to account",
-  accountPlaceholder: "e.g. Aivora 好物号 01",
-  publishUrl: "Post link (optional)",
-  publishUrlPlaceholder: "https://www.douyin.com/video/…",
-  note: "Note (optional)",
-  register: "Log",
-  updateRegistration: "Update log",
-  registering: "Logging…",
-  registerDone: "Logged.",
-  unregister: "Remove log",
-  unregisterConfirm: "Confirm removal",
-  unregisterKeep: "Keep log",
-  unregisterHint: "After removal this video can be logged to another account; the record is kept and only its status changes.",
-  unregistering: "Removing…",
-  unregisterDone: "Log removed.",
-  registrationUnavailable: "Publish log is unavailable: the accountLabel database migration has not run yet. Copy and assets are unaffected.",
-  networkError: "Network error. Try again.",
-};
-
-export type DouyinKitCopy = typeof zh;
-
-export function getDouyinKitCopy(locale: Locale): DouyinKitCopy {
-  return locale === "en-US" ? en : zh;
-}
+export type DouyinKitCopy = typeof DOUYIN_KIT_COPY;

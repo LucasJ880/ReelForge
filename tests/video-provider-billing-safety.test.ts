@@ -10,6 +10,7 @@ import { db } from "../src/lib/db";
 import { planSegments } from "../src/lib/duration/segment-planner";
 import { mockDirectorPlan } from "./helpers/director-plan-fixture";
 import {
+  ProviderStatusUnavailableError,
   retryFailedVideoJob,
   __test__ as videoTest,
 } from "../src/lib/services/video-service";
@@ -98,7 +99,9 @@ function failedAcceptedJob() {
   };
 }
 
-test("RF-003: retry status lookup timeout makes acknowledgement unknown and submits zero new jobs", async (t) => {
+/// 2026-12-31 有意改掉的行为：以前查不到上一次的状态，就把这一行改成「确认未知」，从此怎么点都被拒绝，
+/// 供应商恢复、片子做完了也拿不回来。现在什么都不动：不提交、不补扣，下次点重试先问同一条。
+test("RF-003: retry status lookup timeout submits zero new jobs, charges nothing and leaves the row retryable", async (t) => {
   installRealMode(t);
   const row = failedAcceptedJob() as Record<string, unknown>;
   patch(t, db.videoJob as unknown as Record<string, unknown>, {
@@ -117,13 +120,15 @@ test("RF-003: retry status lookup timeout makes acknowledgement unknown and subm
     return { jobId: "must-not-exist" };
   });
 
+  const before = { ...row };
+  let charged = 0;
   await assert.rejects(
-    () => retryFailedVideoJob(String(row.id)),
-    /禁止重新提交|避免重复计费/,
+    () => retryFailedVideoJob(String(row.id), { charge: async () => { charged += 1; } }),
+    ProviderStatusUnavailableError,
   );
   assert.equal(submitCalls, 0);
-  assert.equal(row.submissionState, ProviderSubmissionState.ACK_UNKNOWN);
-  assert.match(String(row.userSafeError), /避免重复计费/);
+  assert.equal(charged, 0, "没重新开始就不能补扣额度");
+  assert.deepEqual(row, before);
 });
 
 test("RF-003: concurrent manual retries use CAS and create exactly one provider job", async (t) => {
@@ -171,7 +176,7 @@ test("RF-003: concurrent manual retries use CAS and create exactly one provider 
     }),
   });
   patch(t, db.finalVideo as unknown as Record<string, unknown>, {
-    update: async () => ({}),
+    updateMany: async () => ({ count: 1 }),
   });
   videoTest.__setStatusFetcherForTests(async () => ({
     jobId: "provider-original",

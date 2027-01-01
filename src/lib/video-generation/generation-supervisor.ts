@@ -32,9 +32,10 @@ import { randomUUID } from "node:crypto";
 import { classifyInput } from "@/lib/video-generation/input-classifier";
 import { classifyAsset } from "@/lib/video-generation/asset-classifier";
 import { heuristicBrief } from "@/lib/video-generation/creative-strategist";
-import { directorCaptionScript, directorVideoPrompt, directorVoiceLanguage } from "@/lib/video-generation/director-line";
-import type { DirectorJob } from "@/lib/video-generation/director-plan";
+import { directorCaptionScript, directorVideoPrompt } from "@/lib/video-generation/director-line";
+import { directorSpokenLanguage, type DirectorJob } from "@/lib/video-generation/director-plan";
 import { heuristicBible } from "@/lib/video-generation/consistency-bible";
+import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 import type { ConsistencyLock } from "@/lib/video-generation/style-templates";
 import { buildBrandPackagingPlan } from "@/lib/video-generation/brand-packaging";
 import { buildClipPlacementPlan } from "@/lib/video-generation/clip-placement-planner";
@@ -58,7 +59,7 @@ import {
 export function normalizePostProductionSettings(
   request: UnifiedVideoGenerationRequest,
 ): PostProductionPlan {
-  const language = request.language?.trim() || "en-US";
+  const language = request.language?.trim() || "en-CA";
   const voiceover = request.audio?.voiceover;
   const bgm = request.audio?.bgm;
   const captions = request.captions;
@@ -101,6 +102,7 @@ export function normalizePostProductionSettings(
       : {}),
     /// 右上角 Logo：勾了才进快照（没勾的成片快照里不多这个键）
     ...(request.cornerLogo === true ? { cornerLogo: true } : {}),
+    ...(request.aiLabel === true ? { aiLabel: true } : {}),
   };
 }
 
@@ -119,7 +121,8 @@ export async function buildPlan(
   },
 ): Promise<VideoGenerationPlan> {
   const director = options.director;
-  const postProduction = withDirectorVoiceover(normalizePostProductionSettings(request), director.job, request.rawPrompt);
+  const spokenLanguage = directorSpokenLanguage(director.job);
+  const postProduction = withDirectorVoiceover(normalizePostProductionSettings(request), director.job, spokenLanguage);
   /// 1. Ensure assets are classified. UI 大概率已经跑过 /api/video-generation/classify-asset；
   /// 但兜底再跑一次，保证 inferredRole 一定有合理值。
   const classifiedAssets = ensureClassified(request.attachments ?? []);
@@ -173,7 +176,7 @@ export async function buildPlan(
     classification,
     classifiedAssets,
     aiSegmentCount: Math.max(1, aiSlotCount),
-    language: request.language ?? "en-US",
+    language: spokenLanguage,
     styleTemplate,
     visualRefs,
   });
@@ -186,7 +189,7 @@ export async function buildPlan(
     classification,
     aspectRatio: request.selectedAspectRatio,
     consistencyBible,
-    language: request.language ?? "en-US",
+    language: spokenLanguage,
     styleTemplate,
     consistencyLocks,
     visualRefs,
@@ -268,10 +271,10 @@ export async function buildPlan(
 /**
  * 导演线路的后期设置：口播与配乐由出片模型原生给（脚本里写了声音和每句台词），所以口播一定开着，
  * 口播稿 = 脚本里的台词按先后连起来（字幕烧的就是它）。字幕开不开、配乐选没选、片尾落款照商家选的来。
+ * 语言取脚本里存的那个（字幕断行、语音识别都看它），不看界面语言、也不从描述里猜。
  */
-function withDirectorVoiceover(base: PostProductionPlan, job: DirectorJob, rawPrompt: string): PostProductionPlan {
+function withDirectorVoiceover(base: PostProductionPlan, job: DirectorJob, language: SpokenLanguage): PostProductionPlan {
   const script = directorCaptionScript(job);
-  const language = directorVoiceLanguage(rawPrompt);
   /// 配乐随片子一起出（脚本里写了 music）：曲库的曲子不再混进去，不然两段音乐叠在一起。
   /// 脚本里一句台词都没有（静物、沉浸声音这类风格）也一样：音轨仍是模型原生的，只是没有口播、没有字幕可烧。
   const nativeAudio = { bgm: { trackId: "none" as const, volume: 0 }, nativeMusic: true };

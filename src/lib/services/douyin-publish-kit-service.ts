@@ -2,7 +2,7 @@
  * 抖音发布包（2026-11-09）：成品库里一条已成片的单条视频 → 运营人工发抖音用的一份素材。
  *
  *   文案   起稿走 douyin-copy-service（fast 档 LLM），交给界面编辑；命中极限词不放行。
- *   成片   干净成片过同一个合成器再编码一次：烧入常驻「AI生成」角标；矩阵账号另加 Aivora 尾卡。
+ *   成片   过同一个合成器再编码一次：片子里没有「AI生成」就烧上；矩阵账号另加 Aivora 尾卡。两样都不用的直接给原片。
  *   封面   成片抽一帧 + 标题字，确定性合成（douyin-cover-compositor）。
  *   登记   发完回来登记账号，同一条成片只能登记给一个账号（publish-service）。
  *
@@ -17,6 +17,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { db } from "@/lib/db";
 import { checkAdLawCopy, type AdLawFieldHit } from "@/lib/compliance/ad-law-terms";
+import { AI_BADGE_TEXT, aiBadgeText } from "@/lib/compliance/ai-generated-badge";
 import {
   DOUYIN_PLATFORM,
   type DouyinCopy,
@@ -52,8 +53,10 @@ export interface DouyinKitContext {
   title: string;
   rawPrompt: string | null;
   voiceoverScript: string | null;
-  /** 干净成片（没有角标 / 尾卡的那条） */
+  /** 成片本身（还没为抖音加过角标、接过尾卡） */
   cleanVideoUrl: string;
+  /** 成片里已经有「AI生成」（做片时勾的）：片子和封面都不再叠第二个 */
+  labelled: boolean;
   thumbnailUrl: string | null;
   aspectRatio: string;
   durationSec: number | null;
@@ -72,6 +75,16 @@ function readVoiceoverScript(postProduction: unknown): string | null {
   return readString((audio as Record<string, unknown>).voiceover, "script");
 }
 
+/** 做片时勾了角标，而且写的是抖音认的「AI生成」（英语、法语片写的是各自的语言，不算）。 */
+export function hasDouyinAiLabel(postProduction: unknown, targetPlatform: string | null): boolean {
+  if (!postProduction || typeof postProduction !== "object") return false;
+  const { aiLabel, captions } = postProduction as Record<string, unknown>;
+  return (
+    aiLabel === true &&
+    aiBadgeText({ platform: targetPlatform, language: readString(captions, "language") }) === AI_BADGE_TEXT
+  );
+}
+
 /**
  * 取这条成片做发布包需要的信息。只认本人的单条订单；没成片 / 已下架 → null。
  * id = 成品库详情页的订单 id（与 /api/library/[id]/cancel 同一个口径）。
@@ -86,6 +99,7 @@ export async function loadDouyinKitContext(
       id: true,
       title: true,
       productInput: true,
+      targetPlatform: true,
       rounds: {
         orderBy: { roundIndex: "desc" },
         take: 1,
@@ -134,6 +148,7 @@ export async function loadDouyinKitContext(
     rawPrompt: readString(order.productInput, "rawPrompt"),
     voiceoverScript: readVoiceoverScript(brief.finalVideo?.postProduction ?? null),
     cleanVideoUrl,
+    labelled: hasDouyinAiLabel(brief.finalVideo?.postProduction ?? null, order.targetPlatform),
     thumbnailUrl: brief.finalVideo?.thumbnailUrl ?? brief.finalThumbnailUrl ?? null,
     aspectRatio: brief.aspectRatio || "9:16",
     durationSec: brief.durationSec ?? null,
@@ -242,7 +257,7 @@ export async function renderDouyinKitAssets(args: {
         "1",
         framePath,
       ],
-      { timeoutMs: 30_000, killSignal: "SIGKILL" },
+      { timeoutMs: 30_000 },
     );
     const { width, height } = resolveAspectResolution(context.aspectRatio);
     const cover = await composeDouyinCover({
@@ -250,6 +265,7 @@ export async function renderDouyinKitAssets(args: {
       title: copy.title,
       width,
       height,
+      label: !context.labelled,
     });
     const coverUrl = await uploadKitFile(
       `douyin-kits/${context.briefId}/cover-${stamp}.jpg`,
@@ -258,8 +274,12 @@ export async function renderDouyinKitAssets(args: {
     );
 
     if (!args.includeVideo) return { videoUrl: null, coverUrl, endCard: false };
+    /// 自己带着角标、又不接尾卡的片子就是发布版，不再编码一遍
+    if (context.labelled && !args.matrixAccount) {
+      return { videoUrl: context.cleanVideoUrl, coverUrl, endCard: false };
+    }
 
-    // 3) 发布版成片：同一个合成器再编码一次，烧入常驻「AI生成」角标；矩阵账号接一张 Aivora 尾卡
+    // 3) 发布版成片：同一个合成器再编码一次，片子里没有「AI生成」就烧上；矩阵账号接一张 Aivora 尾卡
     throwIfCancelled(args.signal);
     /// 动态 import：stitch-service 很重（Prisma + 合成器全家），只有真要出片时才加载
     const { composeAndPersistTimeline } = await import("@/lib/services/stitch-service");
@@ -293,7 +313,7 @@ export async function renderDouyinKitAssets(args: {
       clips,
       postProduction: null,
       platform: DOUYIN_PLATFORM,
-      aiBadge: true,
+      aiBadge: !context.labelled,
       checkpoint: async () => throwIfCancelled(args.signal),
     });
     return { videoUrl: composed.stitchedVideoUrl, coverUrl, endCard: args.matrixAccount };

@@ -8,20 +8,22 @@
  * GitHub Actions cron + sweep-service 降级为纯兜底。
  *
  * 双信号（INV-1）：
- *   信号 A（硬超时）  ：now > timeoutAt + 宽限        → 最终查询一次 Provider；
- *                                                   不可达才 FAILED
+ *   信号 A（失联太久）：连续很多次问不到 Provider，而且早过了 timeoutAt → FAILED reason=timeout
  *   信号 B（provider 僵死）：provider 仍报 running，但其 updated_at 距 created_at
  *     从未推进，且任务已存在超过 N 分钟                → FAILED reason=provider_stalled
  *
+ * ⚠️ 信号 A 改过（2026-12-31）：以前过了 timeoutAt 之后**一次**查不到就判死，而超过一成的
+ * 正常片子在那时还没出完。「没问到」不等于「没成」——片子照样在供应商那边跑、点数照样扣了，
+ * 所以单次或几次查不到只记次数、下一分钟再问。
+ *
  * ⚠️ 信号 B 语义修正（2026-07-20 真机取证）：火山 CN Ark 的 updated_at 在任务
  * running 期间**恒等于** created_at，只在到达终态时才推进——「未推进」是健康任务的
- * 正常状态，不是僵死证据。信号 B 因此只能作为晚于信号 A 的兜底（覆盖 timeoutAt
- * 缺失的旧任务），阈值必须显著大于正常生成时长（15s/1080p 实测 6-10 分钟）。
+ * 正常状态，不是僵死证据。信号 B 因此只能当兜底（覆盖 timeoutAt 缺失的旧任务），
+ * 阈值必须显著大于正常生成时长（15s/1080p 实测 6-10 分钟）。
  * 旧默认 8 分钟曾在批量验收中误杀 3 条健康任务（已付费、供应商侧照常完成）。
  *
  * 环境变量（分钟，均可配置）：
  *   VIDEO_JOB_DEADLINE_MIN   全局 deadline，默认 30（兼容旧 SEEDANCE_TIMEOUT_MIN）
- *   WATCHDOG_GRACE_MIN       信号 A 的宽限期，默认 2
  *   PROVIDER_STALL_MIN       信号 B 的僵死阈值，默认 30（必须 > 正常生成时长上限）
  */
 
@@ -52,9 +54,7 @@ export const WATCHDOG_STALLED_USER_ERROR =
  * 单条视频的全局 deadline（分钟）。
  *
  * 默认从 10 提到 30：0728 真机实测合作方渲染一条 15s 视频排队 + 出片可超过
- * 16 分钟，旧默认值会在供应商仍在正常渲染时判死，客户拿不到片子、积分照扣。
- * 看门狗在判死前还会再问一次供应商（见 reconcileVideoJob 的信号 A），
- * 这里的放宽只是让正常慢渲染不必依赖那层兜底。
+ * 16 分钟。过了它不判死，只是界面上算「比平时久」、失联多久才放弃从它起算。
  */
 export function videoJobDeadlineMin(): number {
   return Number(
@@ -64,24 +64,27 @@ export function videoJobDeadlineMin(): number {
   );
 }
 
-export function watchdogGraceMin(): number {
-  return Number(process.env.WATCHDOG_GRACE_MIN ?? "2");
-}
-
 export function providerStallMin(): number {
   return Number(process.env.PROVIDER_STALL_MIN ?? "30");
 }
 
+/// 每分钟问一次：连着半小时问不到，并且离 timeoutAt 又过了两个半小时（提交后约三小时），才当它没了
+export const STATUS_GIVE_UP_ERRORS = 30;
+export const STATUS_GIVE_UP_AFTER_DEADLINE_MIN = 150;
+
 /**
- * 信号 A：硬超时阈值。timeoutAt + 宽限已过仍非终态时触发最终 Provider 查询。
- * timeoutAt 为 null 的旧任务由 sweep 的 createdAt 兜底路径处理（保持既有行为）。
+ * 信号 A：失联太久，放弃并返还额度。pollErrors 是**连续**查不到的次数（查到一次就清零）。
+ * timeoutAt 为 null 的旧任务由 sweep 的绝对寿命上限处理。
  */
-export function isPastHardDeadline(
-  job: { timeoutAt: Date | null },
+export function shouldGiveUpOnStatus(
+  job: { timeoutAt: Date | null; pollErrors: number },
   now: Date = new Date(),
 ): boolean {
-  if (!job.timeoutAt) return false;
-  return now.getTime() > job.timeoutAt.getTime() + watchdogGraceMin() * 60_000;
+  return (
+    job.timeoutAt !== null &&
+    job.pollErrors >= STATUS_GIVE_UP_ERRORS &&
+    now.getTime() > job.timeoutAt.getTime() + STATUS_GIVE_UP_AFTER_DEADLINE_MIN * 60_000
+  );
 }
 
 export interface ProviderStallVerdict {
@@ -91,7 +94,7 @@ export interface ProviderStallVerdict {
 }
 
 /**
- * 信号 B：provider 僵死（晚于信号 A 的兜底，见模块头 2026-07-20 语义修正）。
+ * 信号 B：provider 僵死（见模块头 2026-07-20 语义修正）。
  * 供应商原始响应里 created_at / updated_at 为 unix 秒（数字）时才判；没有这两项就不判。火山 CN 实测：健康
  * running 任务的 updated_at 同样恒等于 created_at（仅终态推进），因此该信号
  * 无法区分「僵死」与「正常生成中」，阈值必须显著大于正常生成时长上限。

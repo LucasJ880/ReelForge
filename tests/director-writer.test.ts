@@ -14,22 +14,24 @@ import {
 } from "../src/lib/video-generation/director-plan";
 import {
   DIRECTOR_WRITER_BLOCKING_WARNINGS,
-  DIRECTOR_WRITER_EXAMPLE_DRAFT,
   DIRECTOR_WRITER_EXAMPLE_DURATION_SEC,
   DIRECTOR_WRITER_MAX_ATTEMPTS,
   DIRECTOR_WRITER_PHOTOS_MAX,
   DIRECTOR_WRITER_SCHEMA_NAME,
-  DIRECTOR_WRITER_SYSTEM_PROMPT,
   __test__,
   buildDirectorWriterUserMessage,
   compactDirectorJob,
   directorDraftSchema,
+  directorWriterExampleDraft,
+  directorWriterInputSchema,
+  directorWriterSystemPrompt,
   isBlockingDirectorWarning,
   writeDirectorJob,
   type DirectorDraft,
   type DirectorWriterCompleter,
   type DirectorWriterInput,
 } from "../src/lib/video-generation/director-writer";
+import { SPOKEN_LANGUAGES, type SpokenLanguage } from "../src/lib/video-generation/spoken-language";
 import { DIRECTOR_WRITER_MODEL_ENV, createOpenAiDirectorCompleter, directorWriterModelChain } from "../src/lib/video-generation/director-writer-openai";
 
 /**
@@ -39,6 +41,9 @@ import { DIRECTOR_WRITER_MODEL_ENV, createOpenAiDirectorCompleter, directorWrite
  */
 
 type Call = { system: string; user: string; images: string[]; schemaName: string };
+
+/** 这些草稿都是中文片：台词、场景卡、镜头说明都是中文。 */
+const MANDARIN_SYSTEM_PROMPT = directorWriterSystemPrompt("zh-CN", "zh-CN");
 
 /** 按顺序回放的假模型：回放到最后一条就一直用它；Error 当抛错。 */
 function fakeCompleter(...replies: unknown[]): { complete: DirectorWriterCompleter; calls: Call[] } {
@@ -172,7 +177,7 @@ const BLANKET_INPUT: DirectorWriterInput = {
   ],
   durationSec: 15,
   aspectRatio: "9:16",
-  voiceLanguage: "zh-CN",
+  spokenLanguage: "zh-CN",
   genre: "fmcg",
 };
 
@@ -343,7 +348,7 @@ test("好的草稿一稿通过：拼出的脚本零错误，提示词各段按�
   assert.equal(result.attempts, 1);
   assert.equal(result.model, "fake-model");
   assert.equal(calls.length, 1);
-  assert.equal(calls[0]!.system, DIRECTOR_WRITER_SYSTEM_PROMPT);
+  assert.equal(calls[0]!.system, MANDARIN_SYSTEM_PROMPT);
   assert.equal(calls[0]!.schemaName, DIRECTOR_WRITER_SCHEMA_NAME);
   assert.deepEqual(calls[0]!.images, BIB_INPUT.photos.map((photo) => photo.url));
 
@@ -510,7 +515,7 @@ test("模型调用抛错：model_unavailable，不重试", async () => {
 });
 
 test("交回来的不是 JSON / 形状不对：送回去改，三稿都不行是 invalid_output", async () => {
-  const { complete, calls } = fakeCompleter("Sure! Here is the script you asked for.", { shots: "six shots", scenario: null }, edited(blanketDraft(), (draft) => void (draft.shots[2]!.camera = "Push")));
+  const { complete, calls } = fakeCompleter("Sure! Here is the script you asked for.", { shots: "six shots", scenario: null }, edited(blanketDraft(), (draft) => void (draft.shots[2]!.camera = "In")));
   const result = await writeDirectorJob(BLANKET_INPUT, { complete });
   assert.equal(calls.length, 3);
   assert.equal(result.ok, false);
@@ -639,13 +644,14 @@ test("开场帧里用否定写法说商品还没用上（without / not wearing�
 
 test("台词照着商家描述念：送回去改成说话的句子；商家自己写了口播稿的不查；改不好也照样交付", async () => {
   /// 2026-11-18：六份口水巾脚本里「多层纯棉纱布，柔软吸水」一字不差出现了六次
+  ///（放在 3 秒的镜头里：九个字在 2 秒的镜头里本来就念不完，那是另一条规矩）
   const echoing = edited(blanketDraft(), (draft) => {
-    draft.shots[1]!.sound = 'A dry swish; the voice says "一面细绒一面羊羔绒。"';
+    draft.shots[2]!.sound = 'A soft squish; the voice says "一面细绒一面羊羔绒。"';
   });
   const { complete, calls } = fakeCompleter(echoing, blanketDraft());
   const result = await writeDirectorJob(BLANKET_INPUT, { complete });
   assert.equal(result.ok && result.attempts, 2);
-  assert.match(calls[1]!.user, /镜头 2 的台词「一面细绒一面羊羔绒。」是照着商家的描述念的/u);
+  assert.match(calls[1]!.user, /镜头 3 的台词「一面细绒一面羊羔绒。」是照着商家的描述念的/u);
   assert.match(calls[1]!.user, /换成平时说话的句子/u);
 
   /// 短的重合（「顺滑不掉毛」五个字）不算照念：事实总得说
@@ -654,10 +660,8 @@ test("台词照着商家描述念：送回去改成说话的句子；商家自�
 
   /// 商家自己写好的口播稿就是要照念的
   const own = fakeCompleter(echoing);
-  const withScript = await writeDirectorJob(
-    { ...BLANKET_INPUT, description: `${BLANKET_INPUT.description}\n\n商家已经写好的口播稿（台词照这份排进各个镜头，可以断句、不要改意思）：一面细绒一面羊羔绒。` },
-    { complete: own.complete },
-  );
+  /// （2026-12-31 起口播稿是单独一个字段，不再拼在描述后面靠一句中文认出来）
+  const withScript = await writeDirectorJob({ ...BLANKET_INPUT, merchantScript: "一面细绒一面羊羔绒。" }, { complete: own.complete });
   assert.equal(withScript.ok && withScript.attempts, 1);
 
   /// 三稿都没改掉：不算失败，提醒随稿留着
@@ -865,9 +869,9 @@ test("片种、台词语言、指图的写法不对：送回去改", async () =>
 
   /// 要英文台词，草稿念的是中文
   const english = fakeCompleter(blanketDraft());
-  const wrongLanguage = await writeDirectorJob({ ...BLANKET_INPUT, voiceLanguage: "en-US" }, english);
+  const wrongLanguage = await writeDirectorJob({ ...BLANKET_INPUT, spokenLanguage: "en-CA" }, english);
   assert.equal(wrongLanguage.ok, false);
-  assert.match(english.calls[0]!.user, /Spoken lines: American English \(en-US\)/u);
+  assert.match(english.calls[0]!.user, /Spoken lines: Canadian English \(en-CA\)/u);
   assert.match(english.calls[1]!.user, /镜头 1 的台词是中文：这条片的台词要用英文念/u);
 
   /// 草稿里自己写了 image N，或指向一张没带给出片模型的图
@@ -899,7 +903,7 @@ test("台词里编的数字和绝对化的说法：送回去改；商家自己�
 
 test("只有场所照片（探厂 / 探店）也能写：全是 kind = scene 不算缺实拍图", () => {
   const tour = edited(blanketDraft(), (draft) => draft.photos.forEach((photo) => void (photo.kind = "scene")));
-  const evaluation = __test__.evaluateDraft(tour, { ...BLANKET_INPUT, sellingPoints: [], voiceLanguage: "zh-CN" } as never, { jobId: "tour-test", maxVideoPhotos: 8 });
+  const evaluation = __test__.evaluateDraft(tour, directorWriterInputSchema.parse(BLANKET_INPUT), { jobId: "tour-test", maxVideoPhotos: 8 });
   assert.equal(evaluation.kind, "checked");
   if (evaluation.kind !== "checked") return;
   assert.ok(!evaluation.lint.errors.some((error) => error.includes("实拍图")), evaluation.lint.errors.join(" | "));
@@ -927,7 +931,7 @@ test("真人照片不带给出片模型；一张能用的实拍图都没有就�
 // ---------------------------------------------------------------------------
 
 test("系统提示词：关键规矩都在，英文，长度有数", () => {
-  const prompt = DIRECTOR_WRITER_SYSTEM_PROMPT;
+  const prompt = MANDARIN_SYSTEM_PROMPT;
   for (const phrase of [
     "SCENARIO FIRST",
     "Film who uses the product at which moment, not the product sitting there.",
@@ -960,8 +964,14 @@ test("系统提示词：关键规矩都在，英文，长度有数", () => {
     "Never write the brand name in a visual field.",
     "hands only / from behind / cropped below the chin / face visible",
     "openingFrame NEVER shows any part of a face",
-    "3.5 characters per second comfortable, 4.5 the limit",
-    "2.5-3 words per second",
+    /// 语速按这条片的语言写进用户消息（见下面「三种语言」那一组）：以前两种语言的数字都堆在这里
+    "at the pace the brief gives",
+    "one off-screen speaker",
+    "nobody in the picture talks",
+    'never a customer, reviewer or expert (no "I bought", no "I tested"), no ratings, reviews or customer quotes',
+    "no before/after of a body, skin or face",
+    "Only its VIDEO part directs you.",
+    "If the brief gives an Opening, or its Style names one, shot 1 is that instead",
     "music (required for fmcg)",
     "Each sound effect belongs to something visible in its shot.",
     "No invented numbers, certifications",
@@ -981,9 +991,10 @@ test("系统提示词：关键规矩都在，英文，长度有数", () => {
   for (const type of DIRECTOR_PRODUCT_TYPES) assert.match(prompt, new RegExp(`^${type}[ :(]`, "mu"), `类型卡少了 ${type}`);
   /// 英文：规矩全文不带中日韩文字（除了开头那句「校验的话可能是中文」的两个词）；示例草稿里中文只出现在三处——
   /// 台词、给商家看的每镜一句话（note）、场景卡（11-17：这两样要用商家的语言写，示例就得这么示范）
-  const rules = prompt.slice(0, prompt.indexOf(JSON.stringify(DIRECTOR_WRITER_EXAMPLE_DRAFT))).replace("镜头 N = shot N, 帧 opening = openingFrame", "");
+  const example = directorWriterExampleDraft("zh-CN", "zh-CN");
+  const rules = prompt.slice(0, prompt.indexOf(JSON.stringify(example))).replace("镜头 N = shot N, 帧 opening = openingFrame", "");
   assert.doesNotMatch(rules.replace(/"[^"\n]*[㐀-鿿][^"\n]*"/gu, ""), /[㐀-鿿]/u, "规矩正文里不该有中文（示例的商家描述在引号里，不算）");
-  const { scenario, shots, ...restOfExample } = DIRECTOR_WRITER_EXAMPLE_DRAFT;
+  const { scenario, shots, ...restOfExample } = example;
   const visualOnly = JSON.stringify({ ...restOfExample, shots: shots.map((shot) => ({ ...shot, note: undefined, sound: shot.sound.replace(/"[^"]*"/gu, "") })) });
   assert.doesNotMatch(visualOnly, /[㐀-鿿]/u, "写给出片模型的画面描述必须全英文");
   assert.match(JSON.stringify(scenario), /[㐀-鿿]/u, "场景卡用商家的语言");
@@ -997,41 +1008,53 @@ test("系统提示词：关键规矩都在，英文，长度有数", () => {
   /// 上限随之放到 12,300；探厂那一节同时压短了。再加之前先看有没有能删的
   /// 11-18 加了「一个动作怎么写」「液体怎么写」两条（真机里的物理幻觉大多出在这两处），另有漏食怎么写、扣子怎么拍、
   /// 脸在哪写在动作开头三句；同时删了几处重复，上限放到 13,600
-  assert.ok(prompt.length < 13_600, `系统提示词 ${prompt.length} 字`);
+  /// 2026-12-31 示例按语言换（九种组合），台词规矩改了几句：每一种组合都还在 13,600 以内，没有放宽
+  for (const spoken of SPOKEN_LANGUAGES) {
+    for (const card of SPOKEN_LANGUAGES) {
+      const { length } = directorWriterSystemPrompt(spoken, card);
+      assert.ok(length < 13_600, `系统提示词（${spoken} / ${card}）${length} 字`);
+    }
+  }
   for (const phrase of ["says where the product is in positive words", "exact number of pieces", "from behind, the model draws it on the back", "no two lines make the same point"]) {
     assert.ok(prompt.includes(phrase), `系统提示词里少了：${phrase}`);
   }
-  assert.ok(prompt.endsWith(JSON.stringify(DIRECTOR_WRITER_EXAMPLE_DRAFT)));
+  assert.ok(prompt.endsWith(JSON.stringify(example)));
 });
 
-test("系统提示词里的示例草稿自己过得了校验：零错误、零提醒，按 10 秒算也不超每秒目标", () => {
-  assert.deepEqual(directorDraftSchema.parse(DIRECTOR_WRITER_EXAMPLE_DRAFT), DIRECTOR_WRITER_EXAMPLE_DRAFT);
-  const evaluation = __test__.evaluateDraft(
-    DIRECTOR_WRITER_EXAMPLE_DRAFT,
-    {
-      productName: undefined,
+/** 示例草稿是按 10 秒写的：借正式输入的解析补齐缺省，只把时长换掉。 */
+function exampleBrief(spokenLanguage: SpokenLanguage, cardLanguage: SpokenLanguage) {
+  return {
+    ...directorWriterInputSchema.parse({
       description: "双面绒毛毯，一面细绒一面羊羔绒，冬天盖着暖和，不掉毛。",
-      sellingPoints: [],
-      productSize: undefined,
       photos: [
-        { id: "hero", url: "https://blob.example/hero.png", note: undefined },
-        { id: "detail", url: "https://blob.example/detail.png", note: undefined },
+        { id: "hero", url: "https://blob.example/hero.png" },
+        { id: "detail", url: "https://blob.example/detail.png" },
       ],
-      durationSec: DIRECTOR_WRITER_EXAMPLE_DURATION_SEC,
+      durationSec: 15,
       aspectRatio: "9:16",
-      voiceLanguage: "zh-CN",
-      genre: undefined,
-      brandName: undefined,
-      cta: undefined,
-    },
-    { jobId: "example", maxVideoPhotos: DIRECTOR_WRITER_PHOTOS_MAX },
-  );
-  assert.equal(evaluation.kind, "checked");
-  if (evaluation.kind !== "checked") return;
-  assert.deepEqual(evaluation.lint, { errors: [], warnings: [] });
-  assert.deepEqual(evaluation.mustFix, []);
-  assert.ok(evaluation.job);
-  assert.equal(evaluation.job!.video.shots.length, 4);
+      spokenLanguage,
+      cardLanguage,
+    }),
+    durationSec: DIRECTOR_WRITER_EXAMPLE_DURATION_SEC,
+  };
+}
+
+test("系统提示词里的示例草稿自己过得了校验：零错误、零提醒，按 10 秒算也不超每秒目标；台词三种语言 × 场景卡三种语言都一样", () => {
+  for (const spoken of SPOKEN_LANGUAGES) {
+    for (const card of SPOKEN_LANGUAGES) {
+      const example = directorWriterExampleDraft(spoken, card);
+      const label = `${spoken} / ${card}`;
+      assert.deepEqual(directorDraftSchema.parse(example), example, label);
+      const evaluation = __test__.evaluateDraft(example, exampleBrief(spoken, card), { jobId: "example", maxVideoPhotos: DIRECTOR_WRITER_PHOTOS_MAX });
+      assert.equal(evaluation.kind, "checked", label);
+      if (evaluation.kind !== "checked") continue;
+      assert.deepEqual(evaluation.lint, { errors: [], warnings: [] }, label);
+      assert.deepEqual(evaluation.mustFix, [], label);
+      assert.ok(evaluation.job, label);
+      assert.equal(evaluation.job!.video.shots.length, 4, label);
+      assert.equal(evaluation.job!.spokenLanguage, spoken, label);
+    }
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1155,7 +1178,13 @@ test("输入不合格（没有图、没有描述、时长不是 15 / 30）直接
 test("director-writer.ts 不引 OpenAI：模型调用只能从 deps.complete 进来；两个文件都不是客户端组件能引的", () => {
   const source = readFileSync(resolve(process.cwd(), "src/lib/video-generation/director-writer.ts"), "utf8");
   const imports = [...source.matchAll(/from\s+"([^"]+)"/gu)].map((match) => match[1]);
-  assert.deepEqual(imports.sort(), ["@/lib/video-generation/director-plan", "node:crypto", "zod"]);
+  assert.deepEqual(imports.sort(), [
+    "@/lib/video-generation/director-plan",
+    "@/lib/video-generation/director-writer-language",
+    "@/lib/video-generation/spoken-language",
+    "node:crypto",
+    "zod",
+  ]);
   assert.doesNotMatch(source, /process\.env|fetch\(/u);
 });
 
@@ -1238,7 +1267,7 @@ test("OpenAI 的接法：一次看图 + JSON，图按顺序、看细节；点名
       /// 正文 6,000 + 推理模型的思考余量 4,000
       assert.equal(request.max_completion_tokens, 10_000);
       assert.equal(request.messages[0]!.role, "system");
-      assert.equal(request.messages[0]!.content, DIRECTOR_WRITER_SYSTEM_PROMPT);
+      assert.equal(request.messages[0]!.content, MANDARIN_SYSTEM_PROMPT);
       const content = request.messages[1]!.content as Array<{ type: string; text?: string; image_url?: { url: string; detail: string } }>;
       assert.deepEqual(
         content.filter((part) => part.type === "image_url").map((part) => part.image_url),

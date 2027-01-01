@@ -6,13 +6,15 @@ type VideoDownloadLinkProps = {
   videoUrl: string;
   label: string;
   filename: string;
+  /** 手机上能直接分享时，下载退成次要按钮 */
+  variant?: "default" | "outline";
 };
 
 export function getCustomerDownloadUrl(videoUrl: string): string {
   return getDownloadUrl(videoUrl);
 }
 
-export function VideoDownloadLink({ videoUrl, label, filename }: VideoDownloadLinkProps) {
+export function VideoDownloadLink({ videoUrl, label, filename, variant = "default" }: VideoDownloadLinkProps) {
   return (
     <Button
       render={
@@ -21,7 +23,7 @@ export function VideoDownloadLink({ videoUrl, label, filename }: VideoDownloadLi
           download={filename}
         />
       }
-      size="sm"
+      variant={variant}
     >
       <Download aria-hidden />
       {label}

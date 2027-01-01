@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { uploadBlobSuccessSchema } from "../src/lib/contracts/upload-blob";
+import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
+import { filmRequest, storyboardRequestBody } from "../src/lib/create/creation-request";
+import { PHOTO } from "./helpers/create-page";
 
 test("upload succeeds without invoking AI review", async () => {
   /// 另一条当时一起守着的路由（/api/product-images）2026-11-16 随产品图工作台删除
@@ -74,10 +77,9 @@ test("media asset persistence hashes bytes and inspects image dimensions", async
 });
 
 test("active creation upload consumers use the server-issued asset ID", async () => {
-  const [xhr, uploadAssets, singleStudio] = await Promise.all([
+  const [xhr, uploadAssets] = await Promise.all([
     readFile("src/lib/upload/blob-xhr.ts", "utf8"),
     readFile("src/components/personal/upload-assets.ts", "utf8"),
-    readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8"),
   ]);
 
   /// 10-30 起直传 + 登记（ticket → Blob → complete），两条路径都经 toUploadResult 取服务端资产 ID
@@ -90,5 +92,10 @@ test("active creation upload consumers use the server-issued asset ID", async ()
   assert.match(uploadAssets, /id: asset\.id/);
   assert.match(uploadAssets, /url: asset\.url/);
 
-  assert.match(singleStudio, /toOwnedCreationRequest/);
+  /// 创作页交上去的两份请求带的都是素材 id；出片那份不带地址，由服务端按归属去查
+  const content = { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" as const };
+  assert.deepEqual(storyboardRequestBody(content, null).sourceAssetIds, [PHOTO.assetId]);
+  const film = filmRequest(content, { hasLogo: false, endCardPackage: null });
+  assert.deepEqual(film.attachments.map((entry) => entry.assetId), [PHOTO.assetId]);
+  assert.ok(!JSON.stringify(film).includes(PHOTO.url));
 });

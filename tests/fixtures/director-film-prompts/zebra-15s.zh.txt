@@ -1,0 +1,15 @@
+REFERENCES: image 1 = product shape, slat spacing and fabric texture; ignore its background; image 2 = bottom rail and chain detail only; ignore the hand holding it; image 3 = the exact opening frame: the video starts on this image; keep its setting, props and light throughout.
+
+Vertical 9:16, 15 seconds. A hand opens a zebra blind in a quiet living room and morning light sweeps in. Photorealistic handheld commercial, natural morning daylight, shallow depth of field.
+
+OPENING STATE: The blind is lowered with slats closed; a hand rests on the chain, the room is dim and warm.
+
+TIMELINE:
+Shot 1 (0-5s): The hand pulls the chain down slowly and the slats rotate open. Space: Window fills the frame, sofa edge at lower left, hand enters from the right. Framing: Medium shot, window centered, chain on the right third. Camera: Locked off with a slight handheld breathing. Light: Warm backlight through the fabric, soft shadows on the wall. Sound: Quiet room tone, the soft click of the chain.
+Shot 2 (5-15s): Light bands sweep across the room as the slats settle open. Space: Same window, light stripes travel over the sofa and floor. Framing: Slow reveal from the window to the lit room, product stays in the left half. Camera: Slow pull back, ending still. Light: Bright striped daylight, neutral white balance. Sound: The voice says "让早晨的光，按你的节奏进来。" over room tone.
+
+AUDIO: Voice: a calm adult female voice speaking Mandarin, close-mic and unhurried. Mix: the voice is clean and prominent, music sits lower under it.
+
+END STATE: The blind is open with even light bands, the hand has left the frame, the room is bright.
+
+THROUGHOUT: the slat count and spacing stay exactly as in image 1; No subtitles, no captions, no on-screen text.

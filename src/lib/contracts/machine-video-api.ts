@@ -5,6 +5,7 @@ import {
   customerRecoveryActions,
   isCustomerRecoverySemanticallyValid,
 } from "@/lib/contracts/customer-api";
+import { SPOKEN_LANGUAGES, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
  * 机器视频任务契约。
@@ -65,6 +66,8 @@ export const machineVideoCreateRequestSchema = z
     autoStart: z.boolean().default(false),
     /// 风格卡 id（只在 autoStart 时有意义；null / 不带 = 自动匹配）
     styleTemplateId: z.string().trim().max(MACHINE_VIDEO_STYLE_ID_MAX).nullish(),
+    /// 片子里说哪种语言（null / 不带 = 按描述猜）
+    spokenLanguage: z.enum(SPOKEN_LANGUAGES).nullish(),
   })
   .strict();
 
@@ -202,6 +205,7 @@ export function hashMachineVideoRequest(input: {
   assetIds: readonly string[];
   autoStart?: boolean;
   styleTemplateId?: string | null;
+  spokenLanguage?: SpokenLanguage | null;
 }): string {
   const canonical: Record<string, unknown> = {
     prompt: input.prompt.trim(),
@@ -215,5 +219,7 @@ export function hashMachineVideoRequest(input: {
     canonical.autoStart = true;
     canonical.styleTemplateId = input.styleTemplateId?.trim() || null;
   }
+  /// 同样只在带了的时候才算，老键照旧回放
+  if (input.spokenLanguage) canonical.spokenLanguage = input.spokenLanguage;
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }

@@ -12,11 +12,11 @@ export const SUPPORTED_UPLOAD_TYPES =
 export const SAFE_UPLOAD_PREFIX =
   /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
 
-export const UPLOAD_TOO_LARGE_MESSAGE =
-  "素材上传失败：单个文件不能超过 100MB。请压缩视频、裁短素材，或拆分后重新上传以获取服务器资产 ID。";
+/// 下面两句只给看接口返回的人看：页面按状态码说自己那句话（blob-xhr.ts 的 uploadFailureCode）
+export const UPLOAD_TOO_LARGE_MESSAGE = "单个文件不能超过 100MB。";
 
 export const UPLOAD_UNSUPPORTED_TYPE_MESSAGE =
-  "素材上传失败：当前 MVP 仅支持 mp4、mov、webm、png、jpg、webp、mp3、wav、m4a、aac。请转换格式后重试。";
+  "只收 mp4、mov、webm、png、jpg、webp、mp3、wav、m4a、aac 这几种格式。";
 
 export function extensionForMime(mimeType: string): string {
   switch (mimeType.toLowerCase()) {

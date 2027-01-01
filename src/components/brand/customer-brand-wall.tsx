@@ -1,5 +1,6 @@
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { SectionHead } from "@/components/exchange/section-head";
+import { SUNNYSHUTTER_CLIENT_LOCK_ID } from "@/lib/video-generation/client-lock-profiles";
 
 export type BrandWallEntry = {
   id: string;
@@ -25,6 +26,8 @@ function safePublicLogoUrl(value: string): boolean {
  *  - clientProfileId 非空 —— 真实交付客户；Aivora 自有预设（如 Aivora Clean）
  *    仍是可选用的全局品牌包，但不算客户，不进这面墙
  *  - logo 必须是公开静态路径，杜绝把签名 URL 渲染到对外展示位
+ *
+ * SunnyShutter 和我们是关联方，名字下面必须写明（docs/brand/CANADA_POSITIONING.md）。
  */
 export function filterPublicBrandWallEntries(
   entries: BrandWallEntry[],
@@ -41,10 +44,12 @@ export function CustomerBrandWall({
   entries,
   title,
   hint,
+  affiliate,
 }: {
   entries: BrandWallEntry[];
   title: string;
   hint: string;
+  affiliate: string;
 }) {
   const visible = filterPublicBrandWallEntries(entries);
   if (visible.length === 0) return null;
@@ -62,11 +67,14 @@ export function CustomerBrandWall({
             <BrandLogo
               src={entry.logoUrl}
               brandName={entry.brandName}
-              className="size-12 shrink-0 rounded-(--radius-sm) bg-(--brand-tile)"
+              className="size-12 shrink-0 rounded-(--radius-sm)"
               imageClassName="p-1"
             />
-            <span className="min-w-0 truncate text-subhead font-medium">
-              {entry.brandName}
+            <span className="min-w-0">
+              <span className="block truncate text-subhead font-medium">{entry.brandName}</span>
+              {entry.clientProfileId === SUNNYSHUTTER_CLIENT_LOCK_ID ? (
+                <span className="block text-meta text-muted-foreground">{affiliate}</span>
+              ) : null}
             </span>
           </li>
         ))}

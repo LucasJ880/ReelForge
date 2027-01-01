@@ -8,8 +8,12 @@ import {
   CUSTOMER_ROUTE_FALLBACKS,
   CUSTOMER_ROUTE_WALL_CELLS,
 } from "../src/components/platform/customer-route-state";
+import { getAuthCopy } from "../src/i18n/auth-copy";
+import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
+import { safeReturnPath } from "../src/lib/safe-return-path";
+import { count, createPageSource, renderCreatePage, tagOf } from "./helpers/create-page";
 
 /**
  * 1025 · B2 页面骨架与控件层：行情头 / WorkspacePage、选中态与空态、品牌、成片详情、
@@ -59,8 +63,11 @@ test("B2.1 WorkspacePage：标题只能是导航名（从字典取），不接�
   assert.equal(workspaceNavTitle("library", "zh-CN"), "成品库");
   assert.equal(workspaceNavTitle("brands", "zh-CN"), "品牌");
   assert.equal(workspaceNavTitle("create", "zh-CN"), "创作");
-  assert.equal(workspaceNavTitle("library", "en-US"), "Video library");
-  assert.equal(workspaceNavTitle("brands", "en-US"), "Brands");
+  /// 2027-01-01：英文页名改成手机底栏和指南里一直用的 Library / Brand（原来是 Video library / Brands）
+  assert.equal(workspaceNavTitle("library", "en-US"), "Library");
+  assert.equal(workspaceNavTitle("brands", "en-US"), "Brand");
+  assert.equal(workspaceNavTitle("library", "fr-CA"), "Bibliothèque");
+  assert.equal(workspaceNavTitle("brands", "fr-CA"), "Marque");
   /// 2026-11-16 删掉的两页不再是导航 id（字典里也没有它们的名字）
   assert.doesNotMatch(page, /"plan"|"wins"/);
 });
@@ -81,12 +88,14 @@ test("B2.1 一级区页面都用 WorkspacePage 开场，口号进副标题", () 
   assert.match(zh.brands.subtitle, /^存一次你的 Logo/);
   /// 创作页 2026-10-28 晚改成对话框优先（上线审核 §4，学 Runway 首页）：不再用行情头，
   /// 标题是一句轻问句，读数退成一行；「生成视频 / 产品图片」切换随产品图工作台 2026-11-16 删除
-  const studio = read("src/components/video-generation/streamlined-video-studio.tsx");
-  assert.doesNotMatch(studio, /<QuoteHeader\b/);
-  assert.match(studio, /<h1 id="create-hero-title" className="create-hero-title">\{copy\.heroTitle\}<\/h1>/);
-  assert.match(studio, /heroTitle: "今天想拍什么？"/);
-  assert.match(studio, /aria-label=\{copy\.readingsLabel\}\s+title=\{copy\.readingsScope\}/);
-  assert.doesNotMatch(studio, /CreateModeTabs|PRODUCT_IMAGE_STUDIO_ENTRY_ENABLED/);
+  const create = renderCreatePage("zh-CN", { returningUser: true });
+  assert.equal(count(create, "<h1"), 1);
+  assert.match(create, /<h1 id="create-hero-title" class="create-hero-title">今天想拍什么？<\/h1>/);
+  /// 2027-01-01：那一行读数挪到表单下面，只给出过成片的商家看；口径照旧写在悬停提示里
+  assert.match(tagOf(create, 'data-testid="create-readings"'), /^<dl aria-label="创作读数" title="统计口径：/);
+  assert.ok(create.indexOf('data-testid="create-readings"') > create.indexOf('data-testid="streamlined-generate-bar"'));
+  assert.ok(!renderCreatePage("zh-CN").includes('data-testid="create-readings"'));
+  assert.doesNotMatch(createPageSource(), /<QuoteHeader\b|CreateModeTabs|PRODUCT_IMAGE_STUDIO_ENTRY_ENABLED/);
 });
 
 test("B2.1 每个行情头都显式写出主行动与统计口径（新建批次、批次详情、成品库补齐口径）", () => {
@@ -102,8 +111,7 @@ test("B2.1 每个行情头都显式写出主行动与统计口径（新建批次
     }
   }
   assert.deepEqual(offenders, []);
-  const zh = getPlatformCopy("zh-CN");
-  assert.ok(zh.library.scope.length > 0);
+  for (const locale of LOCALES) assert.ok(getPlatformCopy(locale).library.scope.length > 0, locale);
 });
 
 /* ── B2.2 选中态与空态 ─────────────────────────────────────────────── */
@@ -138,7 +146,7 @@ test("B2.4 品牌页：一枚实心主钮在页头、预览底色走 token、去
   const manager = read("src/components/brand/brand-package-manager.tsx");
   assert.match(manager, /variant=\{channel\?\.draftOpen \? "outline" : "default"\}/);
   assert.match(manager, /<SectionHead/);
-  assert.match(manager, /<EmptyState compact/);
+  assert.match(manager, /<EmptyState\s+compact/);
   assert.doesNotMatch(page, /ProductAnchorManager|product-anchor/);
   const wall = read("src/components/brand/customer-brand-wall.tsx");
   assert.doesNotMatch(stripComments(wall), /TRUSTED BY|已服务客户|x-label/);
@@ -146,7 +154,9 @@ test("B2.4 品牌页：一枚实心主钮在页头、预览底色走 token、去
   for (const file of [manager, wall]) {
     assert.doesNotMatch(file, /bg-white|border-dashed border-border px-5|text-title font-medium">\{props\.title/);
   }
-  assert.match(manager, /bg-\(--brand-tile\)/);
+  /// Logo 底下那一小块跟着 Logo 的深浅走，别处不各写各的
+  assert.match(manager, /useLogoTile\(/);
+  assert.match(read("src/components/brand/use-logo-plate.ts"), /\? "bg-foreground" : "bg-\(--brand-tile\)"/);
   assert.match(read("src/styles/tokens.css"), /--brand-tile: var\(--surface-raised\);/);
   // AI Logo 提示不再说旧的「项目」
   assert.doesNotMatch(manager, /创建第一个项目|first project/);
@@ -174,10 +184,15 @@ test("B2.1 成片详情：行情头 + 状态记号，成片在制作过程之前
 /* ── B2.6 登录与法务 ───────────────────────────────────────────────── */
 
 test("B2.6 登录门：口号与首页同一定位（不再「赛出赢家」）；C1 起实心钮是登录 / 创建账号，「申请试点」描边", () => {
-  const zh = getPlatformCopy("zh-CN").auth;
-  const en = getPlatformCopy("en-US").auth;
+  const zh = getAuthCopy("zh-CN");
+  const en = getAuthCopy("en-US");
+  const fr = getAuthCopy("fr-CA");
   assert.doesNotMatch(`${zh.titleLead}${zh.titleAccent.join("")}${zh.subtitle}`, /赛出赢家|加仓|赢家/);
   assert.doesNotMatch(`${en.titleLead}${en.titleAccent.join(" ")}`, /Race|winner/i);
+  assert.equal(`${en.titleLead} ${en.titleAccent.join(" ")}`, "One product photo, one ad ready to post.");
+  assert.equal(`${fr.titleLead} ${fr.titleAccent.join(" ")}`, "Une photo de produit, une publicité prête à publier.");
+  /// 2027-01-01：只承诺约个电话。以前写「我们陪你把第一周跑起来」，没有人做这件事
+  for (const copy of [zh, en, fr]) assert.doesNotMatch(copy.pilotHint, /第一周|first week|première semaine/i);
   /// 2026-10-28 询盘入口下线、首页改「展厅」：登录门口号与首页同一句定位
   assert.equal(`${zh.titleLead}${zh.titleAccent.join("")}`, "一张商品图，拍成一条能直接发的广告。");
   // 宣言后半句按意群分段、各段不折行
@@ -192,14 +207,16 @@ test("B2.6 登录门：口号与首页同一定位（不再「赛出赢家」）
   assert.doesNotMatch(cta, /variant=\{/);
   assert.ok(read("src/components/landing/showroom-landing.tsx").includes('id="pilot-apply"'), "首页确有试点申请锚点");
   const login = read("src/app/(auth)/login/page.tsx");
-  assert.match(login, /<Button type="submit" disabled=\{loading\} className="w-full">/);
+  assert.match(login, /<Button type="submit" busy=\{loading\} className="w-full">/);
   assert.match(login, /href="\/register"/);
-  /// 登录后默认直达创作页（RF-009：不多一跳重定向）；新注册的人由注册页直接进 /app/welcome
-  assert.match(login, /: "\/app\/create";/);
+  /// 登录后默认直达创作页（RF-009：不多一跳重定向）；新注册的人由注册页直接进 /app/welcome。
+  /// 2027-01：去处改由 safeReturnPath 统一决定（地址栏的 from 只放行站内工作台），缺省仍是创作页
+  assert.match(login, /const from = safeReturnPath\(searchParams\.get\("from"\)\);/);
+  assert.equal(safeReturnPath(null), "/app/create");
 });
 
 test("B2.6 隐私 / 条款：正文没有运营待办与环境变量名，保留法务草案状态行", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const copy = getPublicPageCopy(locale);
     const text = JSON.stringify({ privacy: copy.privacy, terms: copy.terms });
     assert.doesNotMatch(text, /NEXT_PUBLIC_|运营负责人|Human operations|IAD1|Buddy|工程草案|engineering draft|launch configuration/i);
@@ -232,6 +249,7 @@ test("B2.7 404：双语、在品牌大厅里、回首页；工作区里的 404 �
   }
   assert.equal(getPlatformCopy("zh-CN").notFound.title, "页面不存在");
   assert.equal(getPlatformCopy("en-US").notFound.title, "Page not found");
+  assert.equal(getPlatformCopy("fr-CA").notFound.title, "Page introuvable");
 });
 
 /* ── B2.9 批次详情 ─────────────────────────────────────────────────── */
@@ -247,8 +265,7 @@ test("品牌、询盘有自己的加载 / 错误边界，壳层不再被冲掉",
     assert.match(error, /^"use client";/);
     assert.match(error, new RegExp(`<CustomerRouteError \\{\\.\\.\\.props\\} route="${route}" />`));
     assert.ok(CUSTOMER_ROUTE_FALLBACKS[route].startsWith("/app/"));
-    assert.ok(getPlatformCopy("zh-CN").routeStates.areas[route]);
-    assert.ok(getPlatformCopy("en-US").routeStates.areas[route]);
+    for (const locale of LOCALES) assert.ok(getPlatformCopy(locale).routeStates.areas[route], `${locale} ${route}`);
   }
 });
 
@@ -273,8 +290,10 @@ test("骨架按行情头结构画（无眉题短条、读数格数与页面一�
   for (const target of Object.values(CUSTOMER_ROUTE_FALLBACKS)) {
     assert.doesNotMatch(target, /\/app\/(plan|wins|racing|create\/images)/, target);
   }
-  assert.equal(
-    getPlatformCopy("zh-CN").routeStates.backTo.replace("{area}", getPlatformCopy("zh-CN").routeStates.areas.library),
-    "返回成品库",
-  );
+  /// 「返回」按钮是拼出来的：三种语言都要拼得通（法语的页面名有阴有阳，所以写「la page …」，不用挑冠词）
+  const back = { "en-US": "Back to Library", "fr-CA": "Retour à la page Bibliothèque", "zh-CN": "返回成品库" };
+  for (const locale of LOCALES) {
+    const copy = getPlatformCopy(locale).routeStates;
+    assert.equal(copy.backTo.replace("{area}", copy.areas.library), back[locale]);
+  }
 });

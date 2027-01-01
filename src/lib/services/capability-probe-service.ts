@@ -557,7 +557,7 @@ export type ShuyuBalanceOutcome =
 
 /**
  * Shuyu /prices 探测 + 余额 → 图像（故事板出图）与视频两条能力。
- *  - 视频：契约匹配 → 正常；套餐还在但漂移 → 不稳定（提交照常走、自动重试；生产没有可切的备用套餐）；视频套餐整体消失 → 暂停
+ *  - 视频：契约匹配 → 正常；没有一个套餐通过审计（漂移、或整体消失）→ 暂停：派发用同一把尺子，这时每条新片都会被拒，要等我们改好
  *  - 图像：没有可用的图像套餐 → 暂停
  *  - 余额不够一条 15 秒视频 / 一张图 → 对应能力暂停（提交必然 402）
  */
@@ -578,14 +578,9 @@ export function shuyuCapabilityObservations(
   const base: CapabilityDetail = { provider: "shuyu", ...(points !== null ? { balancePoints: points } : {}) };
 
   let video: CapabilityObservation;
-  if (result.videoPlansGone) {
-    video = { status: "unavailable", reason: "contract_drift", detail: { ...base, note: "no video plans" } };
-  } else if (!result.auditedPlanFound) {
-    video = {
-      status: "degraded",
-      reason: "contract_drift",
-      detail: { ...base, note: safeNote(result.drifts.map((drift) => drift.field).join(",")) },
-    };
+  if (!result.auditedPlanFound) {
+    const note = result.videoPlansGone ? "no video plans" : safeNote(result.drifts.map((drift) => drift.field).join(","));
+    video = { status: "unavailable", reason: "contract_drift", detail: { ...base, note } };
   } else {
     video = { status: "available", reason: "ok", detail: base };
   }

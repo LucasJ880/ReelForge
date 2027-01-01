@@ -4,6 +4,7 @@ import {
   VideoJobStatus,
 } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isMissingTableError, isUniqueViolation } from "@/lib/prisma-errors";
 import { SHUYU_VIDEO_SUBMIT_TIMEOUT_MS } from "@/lib/providers/shuyu";
 import {
   ACK_RECONCILE_ADAPTER,
@@ -27,8 +28,6 @@ import {
 import { resolveVideoRouteUnitPoints } from "@/lib/video-generation/video-route-cost";
 import {
   BALANCE_SAMPLE_PROVIDER,
-  isMissingTableError,
-  isUniqueViolation,
   readBalanceSamplesForJobs,
   readShuyuBalancePoints,
   type BalanceSampleRow,

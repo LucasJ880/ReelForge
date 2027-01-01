@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/config";
-import { SELF_REPORTED_SOURCES, getGrowthCopy } from "@/i18n/growth-copy";
+import { getGrowthCopy, selfReportedSourcesFor } from "@/i18n/growth-copy";
+import { PHONE_MAX_LENGTH } from "@/lib/leads/phone";
 import { Field, FormAlert, NativeSelect } from "./form-fields";
 import { compact, sendJson } from "./leads-api";
 
@@ -17,7 +18,7 @@ const EMPTY = { name: "", phone: "", email: "", serviceInterest: "", selfReporte
 export function ManualLeadForm({ locale }: { locale: Locale }) {
   const growth = getGrowthCopy(locale);
   const copy = growth.leads;
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "info"; text: string } | null>(null);
@@ -28,20 +29,22 @@ export function ManualLeadForm({ locale }: { locale: Locale }) {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setNotice(null);
-    if (!form.name.trim()) return setNotice({ tone: "error", text: growth.leadForm.invalid });
+    if (!form.name.trim()) return setNotice({ tone: "error", text: copy.nameRequired });
     if (!form.phone.trim() && !form.email.trim()) return setNotice({ tone: "error", text: copy.manualContactRequired });
     setBusy(true);
     const result = await sendJson<{ deduped?: boolean }>("/api/leads", "POST", compact(form));
     setBusy(false);
     if (!result.ok) {
-      return setNotice({
-        tone: "error",
-        text: result.reason === "phone_invalid" ? growth.leadForm.phoneInvalid : result.reason === "contact_required" ? copy.manualContactRequired : copy.actionFailed,
-      });
+      const reasons: Record<string, string> = {
+        phone_invalid: growth.leadForm.phoneInvalid,
+        contact_required: copy.manualContactRequired,
+        email_invalid: growth.leadForm.emailInvalid,
+      };
+      return setNotice({ tone: "error", text: reasons[result.reason] ?? copy.actionFailed });
     }
     setForm(EMPTY);
     setNotice({ tone: "info", text: result.data.deduped ? copy.manualDeduped : copy.manualCreated });
-    router.refresh();
+    refreshPage();
   }
 
   return (
@@ -52,7 +55,7 @@ export function ManualLeadForm({ locale }: { locale: Locale }) {
           <Input id="manual-name" value={form.name} onChange={set("name")} maxLength={80} required />
         </Field>
         <Field id="manual-phone" label={growth.leadForm.phone}>
-          <Input id="manual-phone" type="tel" value={form.phone} onChange={set("phone")} maxLength={32} />
+          <Input id="manual-phone" type="tel" value={form.phone} onChange={set("phone")} maxLength={PHONE_MAX_LENGTH} />
         </Field>
         <Field id="manual-email" label={growth.leadForm.email}>
           <Input id="manual-email" type="email" value={form.email} onChange={set("email")} maxLength={254} />
@@ -64,7 +67,7 @@ export function ManualLeadForm({ locale }: { locale: Locale }) {
       <Field id="manual-source" label={copy.manualSource}>
         <NativeSelect id="manual-source" value={form.selfReportedSource} onChange={set("selfReportedSource")}>
           <option value="">{growth.leadForm.choose}</option>
-          {SELF_REPORTED_SOURCES.map((key) => (
+          {selfReportedSourcesFor(locale).map((key) => (
             <option key={key} value={key}>
               {growth.selfReported[key]}
             </option>
@@ -75,7 +78,7 @@ export function ManualLeadForm({ locale }: { locale: Locale }) {
         <Textarea id="manual-message" value={form.message} onChange={set("message")} maxLength={1000} className="min-h-16" />
       </Field>
       {notice ? <FormAlert tone={notice.tone}>{notice.text}</FormAlert> : null}
-      <Button type="submit" variant="outline" disabled={busy}>
+      <Button type="submit" variant="outline" busy={busy}>
         {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
         {copy.manualSubmit}
       </Button>

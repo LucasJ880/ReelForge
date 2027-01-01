@@ -6,7 +6,7 @@ import { bumpRateLimit, hourlyWindowKey } from "./rate-limit-service";
  *
  * 这些入口不走月度计量，但每次都会真实花钱（LLM）或占用合成器函数。注册是公开的，没有这一层，
  * 任何账号都能用脚本把费用刷穿（bughunt #5）。
- * 2026-11-16：「内容计划」「图文出图」两个入口随「本周内容」删除，表里只剩抖音发布包的两条。
+ * 2026-11-16：「内容计划」「图文出图」两个入口随「本周内容」删除。
  *
  * 口径：
  * - 只在路由里、用户直接发起的那一下计数；批量内部调用与系统重试不走这里。
@@ -26,6 +26,24 @@ export const PAID_ACTION_RATE_LIMITS = {
     perHour: 30,
     envKey: "DOUYIN_KIT_RENDER_RATE_LIMIT_PER_HOUR",
     message: "发布素材生成过于频繁，请一小时后再试。",
+  },
+  /// 给成片套品牌（角标 / 尾卡）：函数内 ffmpeg 把整条片再编码一次
+  "brand-packaging": {
+    perHour: 30,
+    envKey: "BRAND_PACKAGING_RATE_LIMIT_PER_HOUR",
+    message: "套品牌用得太频繁了，请一小时后再试。",
+  },
+  /// 直传凭证：一张最多让人往存储里写 100MB，额度要到登记那一步才按实际大小扣
+  "upload-ticket": {
+    perHour: 120,
+    envKey: "UPLOAD_TICKET_RATE_LIMIT_PER_HOUR",
+    message: "上传太频繁了，请一小时后再试。",
+  },
+  /// 创作页「帮我写 / 帮我润色」：一次看图的 LLM
+  "prompt-draft": {
+    perHour: 30,
+    envKey: "PROMPT_DRAFT_RATE_LIMIT_PER_HOUR",
+    message: "帮写用得太频繁了，请一小时后再试，或直接自己写。",
   },
 } as const;
 

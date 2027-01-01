@@ -30,6 +30,10 @@ name: stitch-videos
 on:
   workflow_dispatch: {}
 
+# 只要取代码
+permissions:
+  contents: read
+
 concurrency:
   group: stitch-videos
   cancel-in-progress: false

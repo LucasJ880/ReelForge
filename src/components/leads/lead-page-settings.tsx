@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ExternalLink, Loader2 } from "lucide-react";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
-import { LOCALES, LOCALE_LABELS, type Locale } from "@/i18n/config";
+import { LOCALE_LABELS, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
+import { PHONE_MAX_LENGTH } from "@/lib/leads/phone";
 import { Field, FormAlert, NativeSelect } from "./form-fields";
 import { sendJson } from "./leads-api";
 
@@ -44,7 +45,7 @@ export function LeadPageSettings({
 }) {
   const growth = getGrowthCopy(locale);
   const copy = growth.leads;
-  const router = useRouter();
+  const { refreshPage } = usePageRefresh();
   const [form, setForm] = useState({ ...display, services: display.services.join("\n") });
   const [busy, setBusy] = useState(false);
   const [requesting, setRequesting] = useState(false);
@@ -76,7 +77,7 @@ export function LeadPageSettings({
       return setNotice({ tone: "error", text: result.reason === "phone_invalid" ? growth.leadForm.phoneInvalid : copy.actionFailed });
     }
     setNotice({ tone: "info", text: copy.pageSaved });
-    router.refresh();
+    refreshPage();
   }
 
   async function requestActivation() {
@@ -85,7 +86,7 @@ export function LeadPageSettings({
     const result = await sendJson("/api/leads/page/activation-request", "POST", {});
     setRequesting(false);
     if (!result.ok) return setNotice({ tone: "error", text: copy.actionFailed });
-    router.refresh();
+    refreshPage();
   }
 
   return (
@@ -99,7 +100,7 @@ export function LeadPageSettings({
         <dd className="flex min-w-0 flex-wrap items-center gap-3">
           {pageUrl ? (
             <>
-              <span className="truncate font-mono text-data text-foreground">{pageUrl}</span>
+              <span className="min-w-0 break-all font-mono text-data text-foreground">{pageUrl}</span>
               {enabled ? (
                 <a
                   href={pageUrl}
@@ -122,7 +123,7 @@ export function LeadPageSettings({
         {enabled ? null : requestedAt ? (
           <span className="text-meta text-foreground">{copy.pageRequested}</span>
         ) : (
-          <Button type="button" variant="outline" disabled={requesting} onClick={() => void requestActivation()}>
+          <Button type="button" variant="outline" busy={requesting} onClick={() => void requestActivation()}>
             {requesting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
             {requesting ? copy.pageRequesting : copy.pageRequest}
           </Button>
@@ -138,7 +139,7 @@ export function LeadPageSettings({
             <Input id="page-headline" value={form.headline} onChange={set("headline")} placeholder={growth.leadPage.defaultHeadline} maxLength={120} />
           </Field>
           <Field id="page-phone" label={copy.pagePhone}>
-            <Input id="page-phone" type="tel" value={form.phone} onChange={set("phone")} maxLength={32} />
+            <Input id="page-phone" type="tel" value={form.phone} onChange={set("phone")} maxLength={PHONE_MAX_LENGTH} />
           </Field>
           <Field id="page-region" label={copy.pageRegion}>
             <Input id="page-region" value={form.region} onChange={set("region")} maxLength={80} />
@@ -154,7 +155,7 @@ export function LeadPageSettings({
           <Field id="page-locale" label={copy.pageLocale}>
             <NativeSelect id="page-locale" value={form.locale} onChange={set("locale")}>
               <option value="">{copy.pageLocaleAuto}</option>
-              {LOCALES.map((code) => (
+              {PUBLISHED_LOCALES.map((code) => (
                 <option key={code} value={code}>
                   {LOCALE_LABELS[code]}
                 </option>
@@ -163,7 +164,7 @@ export function LeadPageSettings({
           </Field>
         </div>
         {notice ? <FormAlert tone={notice.tone}>{notice.text}</FormAlert> : null}
-        <Button type="submit" variant="outline" disabled={busy}>
+        <Button type="submit" variant="outline" busy={busy}>
           {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           {busy ? copy.saving : copy.pageSave}
         </Button>

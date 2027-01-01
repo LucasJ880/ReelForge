@@ -220,6 +220,11 @@ export function parseAppEnv(env: NodeJS.ProcessEnv | Record<string, string | und
   };
 }
 
+/** `https:` / `http:`；没写协议的网址（www.aivora.ca）读不出来，是 null。 */
+function protocolOf(address: string): string | null {
+  return URL.canParse(address) ? new URL(address).protocol : null;
+}
+
 /**
  * 加拿大 / 北美部署校验。
  * 返回 missing 列表（空 = 校验通过）。
@@ -257,6 +262,30 @@ export function validateDeploymentEnv(
     missing.push(
       "production runtime 禁止 mock 视频 provider（VIDEO_PROVIDER=mock、VIDEO_ENGINE_MOCK 非 false 或 AIVORA_DRY_RUN）",
     );
+  }
+
+  if (isProductionRuntime(env)) {
+    if (!env.CRON_SECRET?.trim()) {
+      missing.push("CRON_SECRET（缺了每个定时任务都回 503：不查进度、不合成、不退额度）");
+    }
+    if (!env.OPENAI_API_KEY?.trim()) missing.push("OPENAI_API_KEY（缺了写不了脚本，也就出不了片）");
+    if (!env.BLOB_READ_WRITE_TOKEN?.trim()) missing.push("BLOB_READ_WRITE_TOKEN（缺了照片传不上来，成片也存不下）");
+    if (app.appBaseUrl && !/^https?:$/.test(protocolOf(app.appBaseUrl) ?? "")) {
+      warnings.push("APP_BASE_URL / NEXT_PUBLIC_APP_URL 没写 https://：邮件里的链接都点不开");
+    }
+    const canEmail = Boolean(env.RESEND_API_KEY?.trim() && env.EMAIL_FROM?.trim());
+    if (!canEmail) {
+      warnings.push("没配 RESEND_API_KEY / EMAIL_FROM：片子做好了、找回密码、新询盘的邮件都发不出去");
+    }
+    const robot = env.OPS_ALERT_WEBHOOK_URL?.trim();
+    if (!robot || protocolOf(robot) !== "https:") {
+      const why = robot ? "OPS_ALERT_WEBHOOK_URL 不是 https:// 开头的地址，当没配" : "没配 OPS_ALERT_WEBHOOK_URL";
+      warnings.push(
+        canEmail
+          ? `${why}：团队告警改发邮件，同一类半小时最多一封`
+          : `${why}：出了事没有人会被通知，只进运行日志`,
+      );
+    }
   }
 
   return { ok: missing.length === 0, missing, warnings };

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { safeReturnPath } from "../src/lib/safe-return-path";
 
 const ROOT = process.cwd();
 
@@ -26,6 +27,8 @@ test("RF-009 login fallback is the final workspace route, not a redirect hop", a
     path.join(ROOT, "src/app/(auth)/login/page.tsx"),
     "utf8",
   );
-  assert.match(login, /"\/app\/create"/);
+  /// 落点搬进 safeReturnPath（登录页只认站内工作台的路径），缺省仍直接是创作页
+  assert.match(login, /const from = safeReturnPath\(searchParams\.get\("from"\)\);/);
+  assert.equal(safeReturnPath(null), "/app/create");
   assert.doesNotMatch(login, /searchParams\.get\("from"\) \|\| "\/"/);
 });

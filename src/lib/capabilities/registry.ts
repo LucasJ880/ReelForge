@@ -6,7 +6,7 @@
  * 由每小时探测 + 生产调用实时回写（capability-status-service / capability-probe-service）维护，
  * 界面只从这里取词与判定。
  *
- * 纯数据 + 纯函数，不引任何服务端模块：'use client' 组件与服务端页面都能安全 import
+ * 纯数据 + 纯函数，不引任何服务端模块：'use client' 组件与服务端页面都能安全引用
  * （client-bundle-safety 与 capability-registry 测试守着这一点）。
  *
  * 能力键说明：
@@ -62,8 +62,10 @@ export type CapabilityReason = (typeof CAPABILITY_REASONS)[number];
 /** 这条状态从哪来：定时探测 / 生产调用回写 / 由其它能力推断 / 只看配置。 */
 export type CapabilitySource = "probe" | "runtime" | "derived" | "config";
 
-export type Bilingual = { "zh-CN": string; "en-US": string };
-type Lang = keyof Bilingual;
+import type { Locale } from "@/i18n/config";
+
+/** 同一句话的三种语言。能力视图整份交给客户端（/api/capabilities），由页面按自己的语言取。 */
+type Words = Record<Locale, string>;
 
 /** 只给运维看的细节：不进客户视图，也不许放 key、请求体或完整报错。 */
 export type CapabilityDetail = {
@@ -119,139 +121,197 @@ export function isBlockingStatus(status: CapabilityStatus): boolean {
 /* ── 文案 ───────────────────────────────────────────────────────────── */
 
 type CapabilityCopy = {
-  label: Bilingual;
-  messages: Record<CapabilityStatus, Bilingual>;
+  label: Words;
+  messages: Record<CapabilityStatus, Words>;
 };
 
-function b(zh: string, en: string): Bilingual {
-  return { "zh-CN": zh, "en-US": en };
-}
+/// 对客户写明的模型名，这张表里各只写一处。出图那个 2027-02-10 之前要换（OPENING_FRAME_IMAGE_MODELS），换的时候改这一行
+const OPENING_FRAME_MODEL = "GPT Image 2";
+const VIDEO_MODEL = "Seedance 2.5";
 
 /**
  * 每个能力 × 每种状态一句人话：说清楚还有什么能用、系统改用什么。
- * 不写供应商名（客户文案门禁）；2026-11-17 起按用户要求写明实际用的模型（出片 Seedance 2.5、出图 GPT Image 2）。恢复后自动启用的一律写明。
+ * 不写供应商名（客户文案门禁）；2026-11-17 起按用户要求写明实际用的模型。恢复后自动启用的一律写明。
+ * 句子里的状态词（en pause / instable / configurée）和状态词典 state-vocab 的记号用同一套。
  */
 export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
   text: {
-    label: b("AI 写作", "AI writing"),
+    label: { "en-US": "AI writing", "fr-CA": "Écriture par IA", "zh-CN": "AI 写作" },
     messages: {
-      available: b(
-        "AI 写作正常：镜头脚本由 AI 导演撰写。",
-        "AI writing is on: shot scripts are written by the AI director.",
-      ),
-      degraded: b(
-        "AI 写作不稳定：写镜头脚本可能变慢或偶尔写不成；写不成不扣额度，再点一次就行。",
-        "AI writing is unstable: the shot script may be slow or occasionally fail. A failed attempt uses no credit; just try again.",
-      ),
-      unavailable: b(
-        "AI 写作暂停：现在写不了镜头脚本，故事板先生成不了；恢复后自动启用。",
-        "AI writing is paused: the shot script can't be written right now, so storyboards can't be generated; it resumes automatically.",
-      ),
-      not_configured: b(
-        "AI 写作尚未开通：还写不了镜头脚本。",
-        "AI writing isn't set up yet: shot scripts can't be written.",
-      ),
+      available: {
+        "en-US": "AI writing is on: our AI director writes your shot scripts.",
+        "fr-CA": "L'écriture par IA fonctionne\u00a0: notre réalisateur IA écrit vos scénarios.",
+        "zh-CN": "AI 写作正常：镜头脚本由 AI 导演撰写。",
+      },
+      degraded: {
+        "en-US":
+          "AI writing is unstable: a script may take longer, or fail now and then. A failed try doesn't count toward your monthly videos; just try again.",
+        "fr-CA":
+          "L'écriture par IA est instable\u00a0: un scénario peut prendre plus de temps, ou échouer à l'occasion. Un essai raté ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
+        "zh-CN": "AI 写作不稳定：写镜头脚本可能变慢或偶尔写不成；写不成不扣额度，再点一次就行。",
+      },
+      unavailable: {
+        "en-US": "AI writing is paused: scripts can't be written right now. It resumes automatically.",
+        "fr-CA": "L'écriture par IA est en pause\u00a0: aucun scénario ne peut être écrit pour l'instant. Elle reprendra toute seule.",
+        "zh-CN": "AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。",
+      },
+      not_configured: {
+        "en-US": "AI writing isn't set up yet, so scripts can't be written.",
+        "fr-CA": "L'écriture par IA n'est pas encore configurée\u00a0: aucun scénario ne peut être écrit.",
+        "zh-CN": "AI 写作尚未开通：还写不了镜头脚本。",
+      },
     },
   },
   vision: {
-    label: b("AI 看图", "AI vision"),
+    label: { "en-US": "AI photo reading", "fr-CA": "Analyse des photos par IA", "zh-CN": "AI 看图" },
     messages: {
       /// 只写现在真在用的事。成片画面质检 2026-11-16 整套删除，
       /// 看图这项能力现在用在出方案时看商品图：把商品的样子写进提示词与镜头卡。
-      available: b(
-        "AI 看图正常：写镜头脚本时会看你的商品图，把商品的样子写进每个镜头。",
-        "AI vision is on: your product photos are looked at while the shot script is written, so every shot describes the product as it really looks.",
-      ),
-      degraded: b(
-        "AI 看图不稳定：写镜头脚本时偶尔看不成商品图，脚本可能写不成；写不成不扣额度，再点一次就行。",
-        "AI vision is unstable: sometimes your product photos can't be looked at and the shot script may fail. A failed attempt uses no credit; just try again.",
-      ),
-      unavailable: b(
-        "AI 看图暂停：写镜头脚本要先看商品图，故事板先生成不了；恢复后自动启用，已经做好的成片不受影响。",
-        "AI vision is paused: the shot script is written from your product photos, so storyboards can't be generated right now. It resumes automatically, and finished videos are unaffected.",
-      ),
-      not_configured: b(
-        "AI 看图未开通：写镜头脚本要先看商品图，现在还写不了。",
-        "AI vision isn't set up: shot scripts can't be written.",
-      ),
+      available: {
+        "en-US": "Photo reading is on: the AI looks at your product photos before it writes, so the script describes your product.",
+        "fr-CA": "L'analyse des photos fonctionne\u00a0: l'IA regarde les photos de votre produit avant d'écrire, et le scénario le décrit.",
+        "zh-CN": "AI 看图正常：写镜头脚本时会看你的商品图，把商品的样子写进每个镜头。",
+      },
+      degraded: {
+        "en-US":
+          "Photo reading is unstable: now and then your photos can't be read and the script fails. A failed try doesn't count toward your monthly videos; just try again.",
+        "fr-CA":
+          "L'analyse des photos est instable\u00a0: il arrive que vos photos ne puissent pas être lues et que le scénario échoue. Un essai raté ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
+        "zh-CN": "AI 看图不稳定：写镜头脚本时偶尔看不成商品图，脚本可能写不成；写不成不扣额度，再点一次就行。",
+      },
+      unavailable: {
+        "en-US":
+          "Photo reading is paused: scripts are written from your product photos, so they can't be written right now. It resumes automatically, and finished videos aren't affected.",
+        "fr-CA":
+          "L'analyse des photos est en pause. Comme le scénario s'écrit à partir de vos photos, aucun ne peut être écrit pour l'instant. Elle reprendra toute seule, et vos vidéos terminées ne sont pas touchées.",
+        "zh-CN": "AI 看图暂停：写镜头脚本要先看商品图，现在写不了；恢复后自动启用，已经做好的成片不受影响。",
+      },
+      not_configured: {
+        "en-US": "Photo reading isn't set up yet, so scripts can't be written.",
+        "fr-CA": "L'analyse des photos n'est pas encore configurée\u00a0: aucun scénario ne peut être écrit.",
+        "zh-CN": "AI 看图未开通：写镜头脚本要先看商品图，现在还写不了。",
+      },
     },
   },
   image: {
-    label: b("开场画面出图（GPT Image 2）", "Opening frame (GPT Image 2)"),
+    label: {
+      "en-US": `Opening frames (${OPENING_FRAME_MODEL})`,
+      "fr-CA": `Images d'ouverture (${OPENING_FRAME_MODEL})`,
+      "zh-CN": `开场画面出图（${OPENING_FRAME_MODEL}）`,
+    },
     messages: {
-      available: b("开场画面出图正常。", "Storyboard images are rendering normally."),
-      degraded: b(
-        "开场画面出图不稳定：可能变慢或个别失败，失败的那一帧可以单独重出。",
-        "Storyboard images are unstable: they may be slow or occasionally fail, and a failed frame can be redone on its own.",
-      ),
-      unavailable: b(
-        "开场画面出图暂停：已出的帧都保留，恢复后自动启用。",
-        "Storyboard images are paused: frames already made are kept, and rendering resumes once it recovers.",
-      ),
-      not_configured: b("开场画面出图未开通。", "Storyboard images aren't set up."),
+      available: {
+        "en-US": "Opening frames are being made as usual.",
+        "fr-CA": "La création des images d'ouverture fonctionne normalement.",
+        "zh-CN": "开场画面出图正常。",
+      },
+      degraded: {
+        "en-US": "Opening frames are unstable: they may take longer, or fail now and then. A frame that fails can be made again on its own.",
+        "fr-CA":
+          "La création des images d'ouverture est instable\u00a0: elles peuvent prendre plus de temps, ou échouer à l'occasion. Une image ratée peut être refaite seule.",
+        "zh-CN": "开场画面出图不稳定：可能变慢或个别失败，失败的那一帧可以单独重出。",
+      },
+      unavailable: {
+        "en-US": "Opening frames are paused. The ones you already have are kept, and this resumes automatically.",
+        "fr-CA": "La création des images d'ouverture est en pause. Celles que vous avez déjà sont conservées, et elle reprendra toute seule.",
+        "zh-CN": "开场画面出图暂停：已出的帧都保留，恢复后自动启用。",
+      },
+      not_configured: {
+        "en-US": "Opening frames aren't set up yet.",
+        "fr-CA": "La création des images d'ouverture n'est pas encore configurée.",
+        "zh-CN": "开场画面出图未开通。",
+      },
     },
   },
   graphics: {
-    label: b("Logo", "Logos"),
+    label: { "en-US": "Logos", "fr-CA": "Logos", "zh-CN": "Logo" },
     messages: {
-      available: b("Logo 生成正常：Logo 由 AI 出图。", "Logo generation is on: logos are drawn by AI."),
-      degraded: b(
-        "Logo 生成不稳定：可能变慢；已出的 Logo 都保留。",
-        "Logo generation is unstable: it may be slow; finished logos are kept.",
-      ),
-      unavailable: b(
-        "Logo 生成暂停：可以先在品牌页上传现有 Logo；已出的 Logo 都保留，恢复后自动启用。故事板与视频不受影响。",
-        "Logo generation is paused: upload an existing logo on the Brands page for now. Finished logos are kept, and it resumes once it recovers. Storyboards and videos are unaffected.",
-      ),
-      not_configured: b(
-        "Logo 生成未开通：可以在品牌页上传现有 Logo。",
-        "Logo generation isn't set up: upload an existing logo on the Brands page.",
-      ),
+      available: {
+        "en-US": "Logo making is on: logos are drawn by AI.",
+        "fr-CA": "La création de logos fonctionne\u00a0: ils sont dessinés par l'IA.",
+        "zh-CN": "Logo 生成正常：Logo 由 AI 出图。",
+      },
+      degraded: {
+        "en-US": "Logo making is unstable and may take longer. Logos you already have are kept.",
+        "fr-CA": "La création de logos est instable et peut prendre plus de temps. Ceux que vous avez déjà sont conservés.",
+        "zh-CN": "Logo 生成不稳定：可能变慢；已出的 Logo 都保留。",
+      },
+      unavailable: {
+        "en-US":
+          "Logo making is paused. For now, you can upload a logo you already have on the Brand page. It resumes automatically; scripts, opening frames and videos aren't affected.",
+        "fr-CA":
+          "La création de logos est en pause. En attendant, vous pouvez téléverser un logo existant dans la page Marque. Elle reprendra toute seule; les scénarios, les images d'ouverture et les vidéos ne sont pas touchés.",
+        "zh-CN":
+          "Logo 生成暂停：可以先在品牌页上传现有 Logo；已出的 Logo 都保留，恢复后自动启用。脚本、开场画面和视频不受影响。",
+      },
+      not_configured: {
+        "en-US": "Logo making isn't set up yet. You can upload a logo you already have on the Brand page.",
+        "fr-CA": "La création de logos n'est pas encore configurée. Vous pouvez téléverser un logo existant dans la page Marque.",
+        "zh-CN": "Logo 生成未开通：可以在品牌页上传现有 Logo。",
+      },
     },
   },
   video: {
-    label: b("视频生成（Seedance 2.5）", "Video generation (Seedance 2.5)"),
+    label: {
+      "en-US": `Video creation (${VIDEO_MODEL})`,
+      "fr-CA": `Création de vidéos (${VIDEO_MODEL})`,
+      "zh-CN": `视频生成（${VIDEO_MODEL}）`,
+    },
     messages: {
-      available: b("视频生成正常。", "Video generation is running normally."),
-      /// 不承诺「已切换备用线路」：生产没有可切的备用套餐，只有自动重试。
-      degraded: b(
-        "视频生成线路有波动：正在自动重试，生成可能稍慢；已完成的成片不受影响。",
-        "The video line is fluctuating: we're retrying automatically, so generation may be slower. Finished videos are unaffected.",
-      ),
-      unavailable: b(
-        "视频生成暂停：暂时无法提交新视频；已完成的成片不受影响，恢复后自动启用。",
-        "Video generation is paused: new videos can't be submitted right now. Finished videos are unaffected, and it resumes once it recovers.",
-      ),
-      not_configured: b("视频生成未开通。", "Video generation isn't set up."),
+      available: {
+        "en-US": "Videos are being made as usual.",
+        "fr-CA": "La création de vidéos fonctionne normalement.",
+        "zh-CN": "视频生成正常。",
+      },
+      /// 不承诺「已切换备用线路」（生产没有可切的备用套餐），也不承诺「正在自动重试」：没做成的片自动再做一次的开关缺省是关的。
+      degraded: {
+        "en-US":
+          "Video creation is unstable: a video may take longer, not start, or fail. One that doesn't get made doesn't count toward your monthly videos; try again in a few minutes. Finished videos aren't affected.",
+        "fr-CA":
+          "La création de vidéos est instable\u00a0: une vidéo peut prendre plus de temps, ne pas démarrer ou échouer. Une vidéo qui n'a pas pu être créée ne compte pas dans vos vidéos du mois; réessayez dans quelques minutes. Vos vidéos terminées ne sont pas touchées.",
+        "zh-CN": "视频生成不稳定：可能变慢、开不了拍或偶尔做不成；没做成的不扣额度，过几分钟再试一次。已完成的成片不受影响。",
+      },
+      unavailable: {
+        "en-US":
+          "Video creation is paused: new videos can't be started right now. It resumes automatically, and finished videos aren't affected.",
+        "fr-CA":
+          "La création de vidéos est en pause\u00a0: aucune nouvelle vidéo ne peut être lancée pour l'instant. Elle reprendra toute seule, et vos vidéos terminées ne sont pas touchées.",
+        "zh-CN": "视频生成暂停：暂时无法提交新视频；已完成的成片不受影响，恢复后自动启用。",
+      },
+      not_configured: {
+        "en-US": "Video creation isn't set up yet.",
+        "fr-CA": "La création de vidéos n'est pas encore configurée.",
+        "zh-CN": "视频生成未开通。",
+      },
     },
   },
   email: {
-    label: b("邮件通知", "Email alerts"),
+    label: { "en-US": "Email alerts", "fr-CA": "Alertes par courriel", "zh-CN": "邮件通知" },
     messages: {
-      available: b("邮件通知正常：新询盘会发邮件提醒。", "Email alerts are on: new leads trigger an email."),
-      degraded: b(
-        "邮件通知不稳定：个别提醒可能延迟，站内角标照常更新。",
-        "Email alerts are unstable: some may be delayed; in-app badges still update.",
-      ),
-      unavailable: b(
-        "邮件通知暂停：新询盘不发邮件，站内角标照常提醒。",
-        "Email alerts are paused: new leads won't trigger emails, but in-app badges still notify you.",
-      ),
-      not_configured: b(
-        "邮件通知未开通：新询盘只在站内角标提醒。",
-        "Email alerts aren't set up: new leads show as in-app badges only.",
-      ),
+      /// 2026-12 起片子做好了 / 没做成也发邮件，不再只有新询盘
+      available: {
+        "en-US": "Email alerts are on: we write to you when a video is ready and when a new inquiry comes in.",
+        "fr-CA": "Les alertes par courriel fonctionnent\u00a0: nous vous écrivons quand une vidéo est prête et quand une nouvelle demande arrive.",
+        "zh-CN": "邮件通知正常：片子做好了、有新询盘都会发邮件提醒。",
+      },
+      degraded: {
+        "en-US": "Email alerts are unstable: some may arrive late. The counters in the menu stay up to date.",
+        "fr-CA": "Les alertes par courriel sont instables\u00a0: certaines peuvent arriver en retard. Les compteurs du menu, eux, restent à jour.",
+        "zh-CN": "邮件通知不稳定：个别提醒可能延迟，站内角标照常更新。",
+      },
+      unavailable: {
+        "en-US": "Email alerts are paused: no emails are going out right now. The counters in the menu still show what's new.",
+        "fr-CA": "Les alertes par courriel sont en pause\u00a0: aucun courriel ne part pour l'instant. Les compteurs du menu montrent toujours ce qu'il y a de nouveau.",
+        "zh-CN": "邮件通知暂停：眼下发不出邮件，站内角标照常提醒。",
+      },
+      not_configured: {
+        "en-US": "Email alerts aren't set up yet. The counters in the menu show what's new.",
+        "fr-CA": "Les alertes par courriel ne sont pas encore configurées. Les compteurs du menu montrent ce qu'il y a de nouveau.",
+        "zh-CN": "邮件通知未开通：有新消息只在站内角标提醒。",
+      },
     },
   },
 };
-
-export function capabilityLabel(key: CapabilityKey, locale: Lang): string {
-  return CAPABILITY_COPY[key].label[locale];
-}
-
-export function capabilityMessage(key: CapabilityKey, status: CapabilityStatus, locale: Lang): string {
-  return CAPABILITY_COPY[key].messages[status][locale];
-}
 
 /* ── 功能依赖 ───────────────────────────────────────────────────────── */
 
@@ -267,9 +327,7 @@ export type FeatureKey = (typeof FEATURE_KEYS)[number];
 type FeatureSpec = {
   /** 这个功能要哪些能力全部可用才能跑 */
   needs: readonly CapabilityKey[];
-  label: Bilingual;
-  /** 被挡住时系统改用什么 / 你可以先做什么 */
-  whenBlocked: Bilingual;
+  label: Words;
 };
 
 /**
@@ -277,48 +335,28 @@ type FeatureSpec = {
  * 周计划撰写、图文配图、产品图三项随页面一起删了（2026-11-16），状态页「影响哪些功能」不再列它们。
  */
 export const FEATURES: Record<FeatureKey, FeatureSpec> = {
-  /// 2026-11-17：导演线路是唯一的出片方式，镜头脚本只能由 AI 写——写不了就生成不了故事板，没有「按模板规划」这条退路了。
+  /// 2026-11-17：导演线路是唯一的出片方式，镜头脚本只能由 AI 写——写不了就没法往下走，没有「按模板规划」这条退路了。
   /// 「口播稿起草」这一项随功能一起删了（台词写在镜头脚本里）。
   scriptWriting: {
     /// 写脚本是一次「看图 + 写作」的调用：两样缺一样都写不成
     needs: ["text", "vision"],
-    label: b("镜头脚本", "Shot script"),
-    whenBlocked: b(
-      "暂时生成不了新的故事板；恢复后自动启用，已经做好的成片不受影响。",
-      "New storyboards can't be generated right now; this resumes automatically, and finished videos are unaffected.",
-    ),
+    label: { "en-US": "Scripts", "fr-CA": "Scénarios", "zh-CN": "镜头脚本" },
   },
   logo: {
     needs: ["graphics"],
-    label: b("Logo 生成", "Logo generation"),
-    whenBlocked: b(
-      "暂时不能生成 Logo，可以先在品牌页上传现有 Logo。",
-      "Logos can't be generated right now; upload an existing logo on the Brands page instead.",
-    ),
+    label: { "en-US": "Logo making", "fr-CA": "Création de logos", "zh-CN": "Logo 生成" },
   },
   storyboardFrames: {
     needs: ["image"],
-    label: b("故事板", "Storyboards"),
-    whenBlocked: b(
-      "故事板暂时出不了图；已出的帧都保留，恢复后可以单帧重出。",
-      "Storyboard frames can't render right now. Finished frames are kept and can be redone one by one after it recovers.",
-    ),
+    label: { "en-US": "Opening frames", "fr-CA": "Images d'ouverture", "zh-CN": "开场画面" },
   },
   videoGeneration: {
     needs: ["video"],
-    label: b("视频生成", "Video generation"),
-    whenBlocked: b(
-      "暂时无法提交新视频；已完成的成片不受影响。",
-      "New videos can't be submitted right now; finished videos are unaffected.",
-    ),
+    label: { "en-US": "Video creation", "fr-CA": "Création de vidéos", "zh-CN": "视频生成" },
   },
   leadEmail: {
     needs: ["email"],
-    label: b("询盘邮件提醒", "Lead email alerts"),
-    whenBlocked: b(
-      "新询盘不发邮件，站内角标照常提醒。",
-      "New leads won't trigger emails; in-app badges still notify you.",
-    ),
+    label: { "en-US": "Inquiry emails", "fr-CA": "Courriels de nouvelles demandes", "zh-CN": "询盘邮件提醒" },
   },
 };
 
@@ -368,8 +406,8 @@ export type PublicCapability = {
   checkedAt: string | null;
   /** 从什么时候开始不稳定 / 暂停 */
   failingSince: string | null;
-  label: Bilingual;
-  message: Bilingual;
+  label: Words;
+  message: Words;
   features: FeatureKey[];
 };
 
@@ -447,19 +485,8 @@ export function resolveCapabilities(input: {
   for (const record of input.records) {
     if (isCapabilityKey(record.key)) byKey.set(record.key, record);
   }
-  const counts: Record<CapabilityStatus, number> = {
-    available: 0,
-    degraded: 0,
-    unavailable: 0,
-    not_configured: 0,
-  };
-  let lastCheckedAt: string | null = null;
   const items = CAPABILITY_KEYS.map((key): PublicCapability => {
     const resolved = resolveOne(key, byKey, input.configured);
-    counts[resolved.status] += 1;
-    if (resolved.checkedAt && (!lastCheckedAt || laterOrEqual(resolved.checkedAt, lastCheckedAt))) {
-      lastCheckedAt = resolved.checkedAt;
-    }
     return {
       key,
       ...resolved,
@@ -468,14 +495,32 @@ export function resolveCapabilities(input: {
       features: featuresForCapability(key),
     };
   });
+  return summarize(items, input.now.toISOString());
+}
+
+function summarize(items: PublicCapability[], generatedAt: string): PublicCapabilities {
+  const counts: Record<CapabilityStatus, number> = { available: 0, degraded: 0, unavailable: 0, not_configured: 0 };
+  let lastCheckedAt: string | null = null;
+  for (const { status, checkedAt } of items) {
+    counts[status] += 1;
+    if (checkedAt && (!lastCheckedAt || laterOrEqual(checkedAt, lastCheckedAt))) lastCheckedAt = checkedAt;
+  }
   return {
-    generatedAt: input.now.toISOString(),
+    generatedAt,
     items,
     counts,
     paused: counts.unavailable > 0,
     unstable: counts.unavailable === 0 && counts.degraded > 0,
     lastCheckedAt,
   };
+}
+
+/** 「AI 生成 Logo」那颗按钮只有自己人看得到（品牌页） */
+const STAFF_ONLY: ReadonlySet<CapabilityKey> = new Set(["graphics"]);
+
+/** 商家看到的那一份：他们用不到的不列，坏了也不让他们的页面亮「部分 AI 能力暂停」。 */
+export function capabilitiesForCustomers(all: PublicCapabilities): PublicCapabilities {
+  return summarize(all.items.filter(({ key }) => !STAFF_ONLY.has(key)), all.generatedAt);
 }
 
 export function findCapability(
@@ -493,70 +538,19 @@ export type FeatureGate = {
   status: "available" | "degraded" | "blocked";
   blockedBy: CapabilityKey[];
   degradedBy: CapabilityKey[];
-  /** 被挡住 / 不稳定时给客户的一句话；正常时为 null */
-  message: Bilingual | null;
 };
-
-/** 中文接在拉丁字母后面时补一个空格（「Logo 暂不可用」），接在汉字后面不补。 */
-function zhAppend(head: string, tail: string): string {
-  return /[A-Za-z0-9]$/.test(head) ? `${head} ${tail}` : `${head}${tail}`;
-}
-
-/**
- * 被挡住的原因。英文写成「状态：名单」，不拼主谓一致（标签有单有复：Storyboard images / AI vision）。
- * zh：AI 写作、AI 看图暂不可用；邮件通知尚未开通
- * en：unavailable: AI writing, AI vision; not set up: Email alerts
- */
-function causePhrase(keys: CapabilityKey[], status: "unavailable" | "not_configured", locale: Lang): string {
-  const labels = keys.map((key) => capabilityLabel(key, locale));
-  if (locale === "zh-CN") return zhAppend(labels.join("、"), status === "unavailable" ? "暂不可用" : "尚未开通");
-  return `${status === "unavailable" ? "unavailable" : "not set up"}: ${labels.join(", ")}`;
-}
-
-function blockedMessage(feature: FeatureKey, capabilities: PublicCapability[]): Bilingual {
-  const spec = FEATURES[feature];
-  const paused = capabilities.filter((item) => item.status === "unavailable").map((item) => item.key);
-  const missing = capabilities.filter((item) => item.status === "not_configured").map((item) => item.key);
-  const sentence = (locale: Lang): string => {
-    const causes = [
-      paused.length ? causePhrase(paused, "unavailable", locale) : null,
-      missing.length ? causePhrase(missing, "not_configured", locale) : null,
-    ].filter((part): part is string => Boolean(part));
-    return locale === "zh-CN"
-      ? `${zhAppend(spec.label[locale], "暂停")}：${causes.join("；")}。${spec.whenBlocked[locale]}`
-      : `${spec.label[locale]} paused (${causes.join("; ")}). ${spec.whenBlocked[locale]}`;
-  };
-  return { "zh-CN": sentence("zh-CN"), "en-US": sentence("en-US") };
-}
-
-function degradedMessage(feature: FeatureKey, keys: CapabilityKey[]): Bilingual {
-  const spec = FEATURES[feature];
-  return {
-    "zh-CN": `${zhAppend(spec.label["zh-CN"], "可能变慢")}：${zhAppend(keys.map((key) => capabilityLabel(key, "zh-CN")).join("、"), "不稳定")}。`,
-    "en-US": `${spec.label["en-US"]} may be slow (unstable: ${keys.map((key) => capabilityLabel(key, "en-US")).join(", ")}).`,
-  };
-}
 
 /**
  * 一个功能现在能不能用。没有能力视图（老页面、读失败）时一律放行——
  * 我们自己的状态表出问题，不能变成拦客户的理由。
+ * 只回判断，话由用到它的页面自己说（2027-01-01：原来附带的那句说明没有一个页面在显示，删了）。
  */
 export function featureGate(capabilities: PublicCapabilities | null | undefined, feature: FeatureKey): FeatureGate {
-  const needs = FEATURES[feature].needs;
-  if (!capabilities) {
-    return { feature, status: "available", blockedBy: [], degradedBy: [], message: null };
-  }
-  const items = needs
+  const items = FEATURES[feature].needs
     .map((key) => findCapability(capabilities, key))
     .filter((item): item is PublicCapability => item !== null);
-  const blocking = items.filter((item) => isBlockingStatus(item.status));
-  const blockedBy = blocking.map((item) => item.key);
+  const blockedBy = items.filter((item) => isBlockingStatus(item.status)).map((item) => item.key);
   const degradedBy = items.filter((item) => item.status === "degraded").map((item) => item.key);
-  if (blockedBy.length > 0) {
-    return { feature, status: "blocked", blockedBy, degradedBy, message: blockedMessage(feature, blocking) };
-  }
-  if (degradedBy.length > 0) {
-    return { feature, status: "degraded", blockedBy, degradedBy, message: degradedMessage(feature, degradedBy) };
-  }
-  return { feature, status: "available", blockedBy, degradedBy, message: null };
+  const status = blockedBy.length > 0 ? "blocked" : degradedBy.length > 0 ? "degraded" : "available";
+  return { feature, status, blockedBy, degradedBy };
 }

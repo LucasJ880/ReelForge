@@ -275,10 +275,11 @@ WHERE status IN ('QUEUED', 'RUNNING')
 - [ ] Keep the existing approved real video-provider configuration. Production mock flags are forbidden; provider selection or a paid call is outside this checklist.
 - [ ] The existing `shuyu_api_key` secret is not a deployment signal and is not used by the current provider enum; do not rename, print, or exercise it here.
 - [ ] Confirm `vercel.json` contains minute crons for:
-  - `/api/cron/process-batches`
   - `/api/cron/poll-videos`
   - `/api/cron/stitch-dispatch`
-- [ ] Confirm the Vercel Production plan accepts minute cron schedules and the dashboard registers all three after deployment; otherwise roll back and do not start the 60-minute window.
+  - `/api/cron/machine-video-auto`
+  - `/api/cron/video-notifications`
+- [ ] Confirm the Vercel Production plan accepts minute cron schedules and the dashboard registers all four, plus the hourly `/api/cron/capability-probe`, after deployment; otherwise roll back and do not start the 60-minute window.
 - [ ] Deploy/promote the recorded release SHA to Vercel Production.
 - [ ] Record the new deployment ID, URL, Git SHA, start/end timestamps, and previous deployment ID. Do not send secret values.
 
@@ -287,9 +288,14 @@ WHERE status IN ('QUEUED', 'RUNNING')
 - [ ] `GET /api/health` returns HTTP 200 with:
   - `ok: true`;
   - `database: "connected"`;
+  - `schema: "in_sync"`;
+  - `release` equal to the deployed SHA.
+- [ ] `GET /api/health?check=scheduler` returns HTTP 200 within five minutes of the release. It returns 503 until polling and composing have both finished normally.
+- [ ] The same address with `Authorization: Bearer $CRON_SECRET` shows the full detail (visitors without the key only see the fields above):
   - `videoProviderStatus: "configured"`, never `"mock"`;
   - `envValidation.ok: true` and no missing values.
-- [ ] `GET /api/health?storage=ping` reports the approved IAD1 Vercel Blob store reachable without writing an object.
+- [ ] `GET /api/health?storage=ping`, with the same key, reports the approved IAD1 Vercel Blob store reachable without writing an object.
+- [ ] `GET /api/health/media`, with the same key, returns HTTP 200 and `"ok": true`. It draws a real end card and composes one second of video, so a native image or video library missing from the package shows up here before a customer finds it.
 - [ ] A request with a deliberately wrong cron bearer returns 401 and no scheduler heartbeat or DB mutation.
 - [ ] Login and the five `/app` areas load from the deployed SHA; no generation button is exercised.
 - [ ] Vercel logs contain `scheduler_heartbeat` start/finish events and no credential, connection string, prompt, or provider payload.

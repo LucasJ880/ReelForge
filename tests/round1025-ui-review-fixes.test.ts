@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test, { } from "node:test";
+import { LOCALES } from "../src/i18n/config";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { VIDEO_ROUTE_REGISTRY } from "../src/lib/video-generation/video-route-registry";
 import { READINGS } from "../src/lib/exchange/readings-registry";
 import { templateDisplayName, toBatchLibraryRow } from "../src/lib/services/unified-library-service";
 import { leadMilestone } from "../src/components/leads/lead-milestone";
+import { renderActionBar, tagOf, textOf } from "./helpers/create-page";
 
 /**
  * 1025 · UI 复核修复（LENS-1 … LENS-10）的回归测试。DB 一律打桩，不连数据库、不调供应商。
@@ -33,7 +35,7 @@ test("LENS-2 隐私政策点名唯一的客户视频线路的供应商（Shuyu�
   assert.doesNotMatch(en, /before adding a new processor/);
 });
 
-test("LENS-2 代码里真在调的外部供应商，中英两版处理方名单都点了名", () => {
+test("LENS-2 代码里真在调的外部供应商，每种语言的处理方名单都点了名", () => {
   /// 供应商模块 → 政策里应出现的名字（模块被删了这里会先红，提醒同步改政策）
   const wired: Array<[file: string, names: string[]]> = [
     ["src/lib/providers/shuyu.ts", ["Shuyu"]],
@@ -43,7 +45,7 @@ test("LENS-2 代码里真在调的外部供应商，中英两版处理方名单�
     ["src/lib/services/notification-service.ts", ["Resend"]],
     /// 2026-11-17 第 4 批：两条直连 Seedance 线路（BytePlus / 火山引擎）的代码已删，政策里那一句也去掉了。
   ];
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const body = getPublicPageCopy(locale).privacy.processors.body;
     for (const [file, names] of wired) {
       assert.ok(existsSync(file), `${file} 不存在：供应商变了，先同步隐私政策`);
@@ -63,9 +65,10 @@ test("LENS-2 询盘与试点申请的联系方式：写清用途与保存多久�
   assert.match(zh.information.body, /保存到你申请删除为止/);
   assert.match(en.information.body, /inquiry page or our pilot application form/);
   assert.match(en.information.body, /kept until you ask us to delete them/);
-  /// 2026-11-17 转正式版（CEO 定）：不再标「草案」，标签改成生效日期；保存期限、责任限制、管辖法律写明
-  assert.equal(zh.versionLabel, "2026 年 11 月 17 日生效");
-  assert.equal(en.versionLabel, "EFFECTIVE NOVEMBER 17, 2026");
+  /// 2026-11-17 转正式版（CEO 定）：不再标「草案」，标签改成生效日期；保存期限、责任限制、管辖法律写明。
+  /// 2027-01-01 两份文字按实际情况重写、加上法文，生效日期跟着改（日期的写法见 public-pages-i18n）
+  assert.equal(zh.versionLabel, "2027年1月1日起生效");
+  assert.equal(en.versionLabel, "Effective January 1, 2027");
 });
 
 /* ── LENS-1 读数墙：名字与口径在窄屏折行，不截断 ─────────────────────── */
@@ -152,16 +155,30 @@ test("LENS-7 手工登记表单用商家口吻的字段名，不借访客表单�
 /* ── LENS-3 客户看额度（成片条数），供应商积分只给内部角色 ─────────── */
 
 test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不再写死 900 积分", () => {
-  const studio = read("src/components/video-generation/streamlined-video-studio.tsx");
-  /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成 AI 故事板」（方案在里面一并出）
-  assert.match(studio, /createStoryboard: "生成 AI 故事板",/);
-  assert.match(studio, /createStoryboard: "Generate AI storyboard",/);
-  assert.doesNotMatch(studio, /reviewSpecs/);
-  assert.doesNotMatch(studio, /shuyuEstimate|"900"/);
-  assert.match(studio, /quotaHint: "提交时预占 1 条额度，失败与取消自动返还：本月已用 \{used\} \/ \{limit\} 条。"/);
-  assert.match(studio, /copy\.quotaHint\s*\.replace\("\{used\}", String\(readings\.quotaUsed\)\)\s*\.replace\("\{limit\}", String\(readings\.quotaLimit\)\)/);
-  /// 读数注册表：英文口径与中文一致（取消也返还）
-  assert.equal(READINGS.monthlyQuota.formula["en-US"], "Used (incl. in progress) ÷ plan limit · UTC month · failures and cancels refunded");
+  /// 2027-01-01：大按钮那一条是 create-action-bar.tsx，直接看渲染出来的字
+  const usage = { used: 12, limit: 30 };
+  const film = { kind: "film", frameId: "f0" } as const;
+  /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成脚本」（方案在里面一并出）
+  assert.match(textOf(renderActionBar({ usage })), /不占额度.*本月已用 12 \/ 30 条。 生成脚本$/);
+  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't count toward your monthly videos.*You've used 12 of 30 videos this month\. Write the script$/);
+  assert.match(textOf(renderActionBar({ usage, step: film, round: "open" })), /^提交时预占 1 条额度，失败与取消自动返还：本月已用 12 \/ 30 条。 用这一张，生成视频$/);
+  assert.match(
+    textOf(renderActionBar({ usage, step: film, round: "open", locale: "en-US" })),
+    /^This uses 1 of your 30 videos this month \(12 used so far\)\. You get it back if it fails or you cancel\. Use this frame and make the video$/,
+  );
+  const bar = read("src/components/video-generation/create-action-bar.tsx");
+  assert.doesNotMatch(bar, /reviewSpecs|shuyuEstimate|900|积分|credits?/);
+  /// 条数来自真实读数；那句话放得下（可以折行），以前在手机上被截掉后半句
+  assert.match(read("src/components/video-generation/streamlined-video-studio.tsx"), /\{ used: readings\.quotaUsed, limit: readings\.quotaLimit \}/);
+  assert.doesNotMatch(tagOf(renderActionBar({ usage }), 'data-testid="cost-line"'), /truncate|line-clamp|whitespace-nowrap/);
+  /// 读数注册表：三种语言的口径一致——正在做的也算，没做成和取消的都不算。
+  /// 2027-01-01：英文从一行算式（÷、UTC month、refunded）改成两句人话，这里跟着改成核对意思
+  const counted = {
+    "en-US": [/including those being made/, /fail or that you cancel don't count/],
+    "fr-CA": [/y compris celles en création/, /échouent ou que vous annulez ne comptent pas/],
+    "zh-CN": [/含生成中/, /失败与取消返还/],
+  };
+  for (const locale of LOCALES) for (const rule of counted[locale]) assert.match(READINGS.monthlyQuota.formula[locale], rule);
 });
 
 /* ── LENS-9 暂停横幅不露工程词 ──────────────────────────────────────── */

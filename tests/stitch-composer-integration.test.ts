@@ -8,7 +8,7 @@
  * 对象存储用内存替身，不连数据库 / 供应商 / Blob；本机没有 ffmpeg 时跳过。
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
@@ -23,12 +23,16 @@ import {
   resolveAiTailTrimSeconds,
 } from "../src/lib/services/stitch-composer";
 import { runClaimedStitchAttempt } from "../src/lib/services/stitch-service";
+import { packDirectorScript } from "../src/lib/video-generation/director-line";
+import { parseDirectorJob } from "../src/lib/video-generation/director-plan";
 import type { PostProductionPlan } from "../src/types/video-generation";
 import {
   fileUrl,
+  ffmpegHasLibass,
   ffmpegUsable,
   installMemoryStorage,
   makeClip,
+  useBundledCjkFont,
 } from "./helpers/synthetic-media";
 
 function patchModel(
@@ -231,6 +235,46 @@ test("integration · legacy 分支：AI 段语音安全裁尾 + 成片缩略图�
   assert.ok(probe.durationSec && probe.durationSec < 13 - 0.6, `trimmed total ${probe.durationSec}`);
 });
 
+/// 2027-01-01：以前悄悄照交，没有人知道
+test("integration · 视频模型交回来的片子比订的短：成片照交，告诉团队；差几帧的不算", async (t) => {
+  if (!(await ffmpegUsable())) return t.skip("ffmpeg not installed");
+  withEnv(t, { STITCH_AI_TAIL_TRIM_SEC: undefined });
+  const dir = mkdtempSync(path.join(tmpdir(), "composer-short-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  installMemoryStorage(t, dir);
+  const alerts: string[] = [];
+  for (const level of ["log", "warn", "error"] as const) {
+    const original = console[level];
+    console[level] = (...args: unknown[]) => void (String(args[0]).startsWith("[ops-alert]") && alerts.push(String(args[0])));
+    t.after(() => { console[level] = original; });
+  }
+  const clip = await makeClip(path.join(dir, "clip.mp4"), { durationSec: 4, audio: { kind: "tone", hz: 440, speechSec: 4 } });
+  const film = (id: string, orderedSec: number) => {
+    installFakeDb(t, {
+      id,
+      status: FinalVideoStatus.STITCHING,
+      stitchAttemptToken: "tok",
+      stitchAttempts: 0,
+      segmentCount: 1,
+      targetDurationSec: orderedSec,
+      thumbnailUrl: null,
+      postProduction: BGM_ONLY,
+      brief: { id: `brief_${id}`, aspectRatio: "9:16", videoGenerationPlan: null, contentAngle: null },
+      segments: [segment(0, fileUrl(clip), { segmentDurationSec: orderedSec })],
+    });
+    return composeFinalVideoForStitch({ finalVideoId: id });
+  };
+  assert.ok((await film("fv_whole", 4.5)).stitchedVideoUrl);
+  assert.deepEqual(alerts, [], "4 秒对 4.5 秒：不吵人");
+
+  const short = await film("fv_short", 15);
+  assert.ok(short.stitchedVideoUrl, "成片照交");
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /clip_too_short/);
+  assert.match(alerts[0], /fv_short/);
+  assert.match(alerts[0], /订的 15 秒，交回来 4\.0 秒/);
+});
+
 test("integration · assembly 分支：客户上传片段 + 客户选的品牌尾卡都进成片，尾卡不背字幕，缩略图写回", async (t) => {
   if (!(await ffmpegUsable())) return t.skip("ffmpeg not installed");
   withEnv(t, { STITCH_RUNTIME: "inprocess", STITCH_AI_TAIL_TRIM_SEC: undefined });
@@ -328,6 +372,76 @@ test("integration · assembly 分支：客户上传片段 + 客户选的品牌�
     composed.captionWindowSec !== null && Math.abs(composed.captionWindowSec - 9.2) < 0.1,
     `caption window ${composed.captionWindowSec}`,
   );
+});
+
+test("integration · 导演线路：字幕一句台词一条、落在自己的镜头里，按台词的语言断行，不看快照里写的语言", async (t) => {
+  if (!(await ffmpegUsable()) || !(await ffmpegHasLibass())) return t.skip("ffmpeg with libass not installed");
+  if (!useBundledCjkFont(t)) return t.skip("bundled CJK font package not installed");
+  withEnv(t, { CAPTION_SPEECH_ALIGN: undefined });
+  const dir = mkdtempSync(path.join(tmpdir(), "composer-director-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const uploads = installMemoryStorage(t, dir);
+  /// 两句话都没有句号：以前会连成一句、从第一个镜头一直挂到第二个
+  const lines = ["Encore les pieds gelés ?", "Enfilez ces bas de laine", "Chauds toute la journée"];
+  const directorLine = packDirectorScript({
+    job: parseDirectorJob({
+      id: "sb-composer-fr",
+      title: "Bas de laine",
+      genre: "fmcg",
+      productType: "soft",
+      aspectRatio: "9:16",
+      spokenLanguage: "fr-CA",
+      durationSec: 15,
+      references: [{ id: "photo-1", source: "https://blob.example.com/owner/socks.jpg", kind: "product", role: "grey wool socks; ignore the background" }],
+      frames: [{ id: "opening", references: ["photo-1"], variants: 1, prompt: "A bright living room in winter: a person, cropped below the chin, holds the folded grey wool socks from image 1 on a sofa." }],
+      video: {
+        openingFrame: "opening",
+        references: ["photo-1"],
+        logline: "Cold feet on a winter floor, then warm wool socks go on and stay on.",
+        look: "Handheld phone-style e-commerce ad, bright daylight, close shots, hard cuts.",
+        openingState: "Bare feet stand on a pale wooden floor beside a folded pair of grey socks.",
+        voice: "a warm young woman's voice speaking Quebec French",
+        music: "light bouncy pop beat around 115 bpm",
+        shots: lines.map((line, index) => ({
+          fromSec: index * 5,
+          toSec: index * 5 + 5,
+          action: `${index === 0 ? "" : "Hard cut. "}Hands only: a hand shows step ${index + 1} with the socks.`,
+          ...(index === 0 ? { space: "Pale wooden floor, sofa on the left.", light: "Bright window daylight." } : {}),
+          framing: "Close shot from the front.",
+          camera: "Locked off.",
+          sound: `A soft rustle; the voice says "${line}"`,
+        })),
+        endState: "The folded socks rest on the sofa arm, picture still.",
+        throughout: ["the socks stay exactly as image 1 in colour and knit"],
+      },
+    }),
+    scenario: null,
+    model: "test",
+    attempts: 1,
+    warnings: [],
+  });
+  const clip = await makeClip(path.join(dir, "clip.mp4"), { width: 360, height: 360, durationSec: 15, audio: { kind: "tone", hz: 440, speechSec: 15 }, color: "black" });
+  const row: FakeRow = {
+    id: "fv_director",
+    status: FinalVideoStatus.STITCHING,
+    stitchAttemptToken: "tok_director",
+    thumbnailUrl: null,
+    segmentCount: 1,
+    targetDurationSec: 15,
+    /// 快照里的口播稿是一整串，语言写的是界面语言
+    postProduction: {
+      audio: { voiceover: { enabled: true, voiceId: "default", language: "en-CA", script: lines.join(" ") }, bgm: { trackId: "none", volume: 0 }, nativeMusic: true },
+      captions: { enabled: true, style: "plain", language: "en-CA", position: "bottom", exportSrt: true },
+    },
+    brief: { id: "brief_director", aspectRatio: "1:1", videoGenerationPlan: null, directorPlan: { directorLine }, contentAngle: null },
+    segments: [segment(0, fileUrl(clip))],
+  };
+  installFakeDb(t, row);
+  await composeFinalVideoForStitch({ finalVideoId: row.id });
+  const srt = readFileSync(uploads.find((upload) => upload.key.endsWith(".srt"))!.file, "utf8");
+  const cues = srt.trim().split("\n\n").map((block) => block.split("\n"));
+  assert.deepEqual(cues.map(([, , text]) => text), ["Encore les pieds gelés?", "Enfilez ces bas de laine", "Chauds toute la journée"]);
+  assert.deepEqual(cues.map(([, time]) => time.slice(0, 8)), ["00:00:00", "00:00:05", "00:00:10"]);
 });
 
 test("b-roll（线路已删）：合成器认出旧的实拍图库成片就明确失败，绝不把图库原片当成片拼出去；经 runClaimedStitchAttempt 落成一次普通的合成失败", async (t) => {

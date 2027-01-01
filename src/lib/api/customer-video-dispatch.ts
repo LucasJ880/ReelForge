@@ -1,5 +1,6 @@
 import { classifyCustomerGenerationError } from "./customer-generation-error";
 import { z } from "zod";
+import type { CustomerErrorTextCode } from "@/i18n/error-copy";
 import {
   customerApiError,
   customerApiErrorCodes,
@@ -136,7 +137,29 @@ function normalizeDispatchRecoveryAction(
   return defaultDispatchRecoveryAction(code, retryable);
 }
 
+/**
+ * 同一个错误码下的具体情形：界面按它取更准的一句话（src/i18n/error-copy.ts，先认 reason 再认 code）。
+ * 存进库的答复重放时也只放行这几个。
+ */
+export const dispatchFailureReasons = [
+  "DISPATCH_INTERRUPTED",
+  "FILMING_LIMIT_REACHED",
+  "FILM_NOT_ACCEPTED",
+  "REQUEST_IN_PROGRESS",
+  "SCRIPT_RESTART_NEEDED",
+  "STORYBOARD_ALREADY_USED",
+  "STORYBOARD_INCOMPLETE",
+  "STORYBOARD_NOT_APPROVED",
+] as const satisfies readonly CustomerErrorTextCode[];
+type DispatchFailureReason = (typeof dispatchFailureReasons)[number];
+
+/** 不在名单里的原因不往外带，界面退回按 code 说的那句。 */
+export function dispatchFailureReason(value: unknown): DispatchFailureReason | undefined {
+  return dispatchFailureReasons.find((known) => known === value);
+}
+
 type DispatchErrorDetails = {
+  reason?: DispatchFailureReason;
   blockers?: string[];
   resource?: string;
   used?: number;
@@ -281,6 +304,7 @@ export type CustomerVideoDispatchFailure = {
   error: string;
   retryable: boolean;
   action: CustomerRecoveryAction;
+  reason?: DispatchFailureReason;
   blockers?: string[];
   resource?: string | null;
   used?: number | null;
@@ -414,6 +438,7 @@ export function toCustomerVideoDispatchResponse(
       )
     : undefined;
   const code = normalizeDispatchErrorCode(response.code);
+  const reason = dispatchFailureReason(response.reason);
   const retryable = normalizeDispatchRetryable(code, response.retryable);
   const action = normalizeDispatchRecoveryAction(
     response.action,
@@ -428,6 +453,7 @@ export function toCustomerVideoDispatchResponse(
       "暂时无法开始生成视频，请稍后重试",
     retryable,
     action,
+    ...(reason ? { reason } : {}),
     ...(stringOrNull(response.resource)
       ? { resource: stringOrNull(response.resource) }
       : {}),
@@ -451,9 +477,10 @@ export function toCustomerVideoDispatchResponse(
 export function toCustomerVideoDispatchError(
   args: CustomerVideoDispatchErrorInput,
 ): CustomerVideoDispatchFailure {
-  const { blockers, resource, used, limit, periodKey, ...error } = args;
+  const { reason, blockers, resource, used, limit, periodKey, ...error } = args;
   const response = toCustomerVideoDispatchResponse({
     ...customerApiError(error),
+    ...(reason ? { reason } : {}),
     ...(blockers ? { blockers } : {}),
     ...(resource ? { resource } : {}),
     ...(used != null ? { used } : {}),

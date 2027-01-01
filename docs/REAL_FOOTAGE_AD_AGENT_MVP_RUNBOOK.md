@@ -200,7 +200,7 @@ OPENAI_API_KEY= ENABLE_FFMPEG_RENDER=true ./node_modules/.bin/dotenv -e .env.loc
 - FootageShot: `24`
 - AdEditPlan: `5`
 - ReviewerAgent / QA: `5` 个计划均完成 review
-- Rendered MP4: `https://jke9jtodu89xlpcy.public.blob.vercel-storage.com/renders/cmoknflaj002nlit8o3n1efws.mp4`
+- Rendered MP4: `https://redacted.invalid/stored-file`
 - PublishRecord: `5`
 - MetricsSnapshot: `5`
 - ScoreReport: 已生成

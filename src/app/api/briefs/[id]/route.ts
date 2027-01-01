@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOperator } from "@/lib/api-auth";
+import { customerApiError } from "@/lib/contracts/customer-api";
 import { db } from "@/lib/db";
 import { updateBriefSchema } from "@/lib/validators";
 
@@ -33,7 +34,12 @@ export async function GET(
       videoJobs: { orderBy: { createdAt: "desc" } },
     },
   });
-  if (!brief) return NextResponse.json({ error: "Brief 不存在" }, { status: 404 });
+  if (!brief) {
+    return NextResponse.json(
+      customerApiError({ code: "RESOURCE_NOT_FOUND", message: "Brief 不存在", retryable: false, action: "contact_support" }),
+      { status: 404 },
+    );
+  }
   return NextResponse.json(brief);
 }
 
@@ -48,7 +54,10 @@ export async function PATCH(
   const parsed = updateBriefSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "参数错误", details: parsed.error.flatten() },
+      {
+        ...customerApiError({ code: "VALIDATION_FAILED", message: "参数错误", retryable: false, action: "fix_request" }),
+        details: parsed.error.flatten(),
+      },
       { status: 400 },
     );
   }

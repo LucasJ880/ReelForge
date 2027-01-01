@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Download, ImageIcon, Loader2, PenLine, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,15 +9,21 @@ import { SectionHead } from "@/components/exchange/section-head";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { MonoTag } from "@/components/exchange/mono-tag";
 import { LocalTime } from "@/components/exchange/local-time";
+import { usePageRefresh } from "@/components/exchange/use-page-refresh";
+import { VideoDownloadLink } from "@/components/library/video-download-link";
 import type { Locale } from "@/i18n/config";
 import type { DouyinKitCopy } from "@/i18n/douyin-kit-copy";
+import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { checkAdLawCopy, splitByAdLawHits } from "@/lib/compliance/ad-law-terms";
 import {
   cleanHashtag,
   DOUYIN_BODY_MAX,
+  DOUYIN_BODY_MIN,
+  DOUYIN_HASHTAG_LENGTH_MAX,
   DOUYIN_HASHTAG_MAX,
   DOUYIN_HASHTAG_MIN,
   DOUYIN_TITLE_MAX,
+  DOUYIN_TITLE_MIN,
   douyinCaptionText,
   douyinCopySchema,
   type DouyinCopy,
@@ -46,6 +51,12 @@ type Draft = {
 };
 
 const EMPTY_DRAFT: Draft = { title: "", body: "", hashtags: "", assets: null };
+
+const LIMITS: Record<keyof DouyinCopy, readonly [min: number, max: number]> = {
+  title: [DOUYIN_TITLE_MIN, DOUYIN_TITLE_MAX],
+  body: [DOUYIN_BODY_MIN, DOUYIN_BODY_MAX],
+  hashtags: [DOUYIN_HASHTAG_MIN, DOUYIN_HASHTAG_MAX],
+};
 
 function parseHashtags(raw: string): string[] {
   return raw
@@ -116,7 +127,7 @@ export function DouyinPublishKit({
   /** false = 数据库还没有 accountLabel 列，登记表单停用 */
   registrationAvailable: boolean;
 }) {
-  const router = useRouter();
+  const { refreshPage, refreshing } = usePageRefresh();
   const storageKey = `aivora:douyin-kit:${orderId}`;
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState<Busy>(null);
@@ -125,7 +136,6 @@ export function DouyinPublishKit({
   const [publishUrl, setPublishUrl] = useState(registration?.publishUrl ?? "");
   const [note, setNote] = useState(registration?.note ?? "");
   const [confirmUnregister, setConfirmUnregister] = useState(false);
-  const [pending, startTransition] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -157,18 +167,30 @@ export function DouyinPublishKit({
   const hasCopy = Boolean(draft.title.trim() || draft.body.trim() || hashtags.length);
   const adLaw = useMemo(() => checkAdLawCopy(candidate), [candidate]);
   const parsed = useMemo(() => douyinCopySchema.safeParse(candidate), [candidate]);
-  const invalidReason = hasCopy && !parsed.success ? (parsed.error.issues[0]?.message ?? null) : null;
+  const invalidField = hasCopy && !parsed.success ? (parsed.error.issues[0]?.path[0] as keyof DouyinCopy | undefined) : undefined;
+  const invalidReason = invalidField
+    ? copy.invalid[invalidField]
+        .replace("{min}", String(LIMITS[invalidField][0]))
+        .replace("{max}", String(LIMITS[invalidField][1]))
+        .replace("{length}", String(DOUYIN_HASHTAG_LENGTH_MAX))
+    : null;
   const exportable = parsed.success && adLaw.ok;
   const validCopy: DouyinCopy | null = parsed.success ? parsed.data : null;
   /// 封面印的是生成那一刻的标题：标题改过就不能再下那张旧封面
   const stale = Boolean(draft.assets && validCopy && draft.assets.title !== validCopy.title);
-  const working = busy !== null || pending;
+  const working = busy !== null || refreshing;
 
   function cancelWork() {
     abortRef.current?.abort();
   }
 
-  async function call<T>(url: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; aborted: boolean; code?: string; error?: string }> {
+  /** 服务端的报错原文是中文的：这一页才有的原因用这一页的话，别的用全站那张表。 */
+  function failureText(payload: { code?: string; existingAccountLabel?: string | null } | null): string {
+    const own = (copy.errors as Record<string, string | undefined>)[payload?.code ?? ""];
+    return own ? own.replace("{account}", payload?.existingAccountLabel ?? "") : customerErrorText(payload, locale, copy.failed);
+  }
+
+  async function call<T>(url: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; aborted: boolean; text: string }> {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
@@ -178,13 +200,14 @@ export function DouyinPublishKit({
         body: JSON.stringify(body),
         signal: controller.signal,
       });
-      const json = (await response.json().catch(() => null)) as (T & { ok?: boolean; code?: string; error?: string; message?: string }) | null;
+      const json = (await response.json().catch(() => null)) as (T & { ok?: boolean; code?: string }) | null;
       if (!response.ok || !json || json.ok === false) {
-        return { ok: false, aborted: false, code: json?.code, error: json?.error ?? json?.message };
+        return { ok: false, aborted: false, text: failureText(json) };
       }
       return { ok: true, data: json };
-    } catch {
-      return { ok: false, aborted: controller.signal.aborted };
+    } catch (error) {
+      const aborted = controller.signal.aborted;
+      return { ok: false, aborted, text: aborted ? copy.errors.CANCELLED : customerExceptionText(error, locale, copy.failed) };
     } finally {
       abortRef.current = null;
     }
@@ -196,12 +219,8 @@ export function DouyinPublishKit({
     const result = await call<{ copy: DouyinCopy }>(`/api/library/${orderId}/douyin-kit`, { action: "copy" });
     setBusy(null);
     if (!result.ok) {
-      /// LLM 失败就是失败：把服务端的原话给出来，不替它编一版文案
-      setFeedback({
-        area: "copy",
-        tone: result.aborted ? "ok" : "fault",
-        text: result.aborted ? copy.cancelled : (result.error ?? copy.networkError),
-      });
+      /// 起稿失败就是失败：不替它编一版文案
+      setFeedback({ area: "copy", tone: result.aborted ? "ok" : "fault", text: result.text });
       return;
     }
     updateDraft({
@@ -220,11 +239,7 @@ export function DouyinPublishKit({
     });
     setBusy(null);
     if (!result.ok) {
-      setFeedback({
-        area: "render",
-        tone: result.aborted ? "ok" : "fault",
-        text: result.aborted ? copy.cancelled : (result.error ?? copy.networkError),
-      });
+      setFeedback({ area: "render", tone: result.aborted ? "ok" : "fault", text: result.text });
       return;
     }
     const previous = draft.assets;
@@ -252,15 +267,11 @@ export function DouyinPublishKit({
     });
     setBusy(null);
     if (!result.ok) {
-      setFeedback({
-        area: "register",
-        tone: result.aborted ? "ok" : "fault",
-        text: result.aborted ? copy.cancelled : (result.error ?? copy.networkError),
-      });
+      setFeedback({ area: "register", tone: result.aborted ? "ok" : "fault", text: result.text });
       return;
     }
     setFeedback({ area: "register", tone: "ok", text: copy.registerDone });
-    startTransition(() => router.refresh());
+    refreshPage();
   }
 
   async function unregister() {
@@ -270,11 +281,11 @@ export function DouyinPublishKit({
     setBusy(null);
     setConfirmUnregister(false);
     if (!result.ok) {
-      setFeedback({ area: "register", tone: "fault", text: result.error ?? copy.networkError });
+      setFeedback({ area: "register", tone: "fault", text: result.text });
       return;
     }
     setFeedback({ area: "register", tone: "ok", text: copy.unregisterDone });
-    startTransition(() => router.refresh());
+    refreshPage();
   }
 
   const feedbackFor = (area: "copy" | "render" | "register") =>
@@ -409,7 +420,7 @@ export function DouyinPublishKit({
           </div>
         ) : invalidReason ? (
           <p role="status" className="text-meta text-gold">
-            {copy.invalidTitle}：{invalidReason}
+            {invalidReason}
           </p>
         ) : null}
 
@@ -453,10 +464,12 @@ export function DouyinPublishKit({
             )
           }
         />
-        <p className="text-meta text-muted-foreground">
-          <span className="x-label mr-2">{copy.readingEndCard}</span>
-          {matrixAccount ? copy.endCardOnHint : copy.endCardOffHint}
-        </p>
+        {matrixAccount ? (
+          <p className="text-meta text-muted-foreground">
+            <span className="x-label mr-2">{copy.readingEndCard}</span>
+            {copy.endCardOnHint}
+          </p>
+        ) : null}
         {busy === "render" ? (
           <p role="status" className="flex items-center gap-2 text-meta text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -478,6 +491,7 @@ export function DouyinPublishKit({
               {draft.assets.videoUrl ? (
                 <video
                   controls
+                  playsInline
                   preload="metadata"
                   poster={draft.assets.coverUrl}
                   src={draft.assets.videoUrl}
@@ -486,10 +500,9 @@ export function DouyinPublishKit({
                 />
               ) : null}
               {draft.assets.videoUrl && exportable ? (
-                <Button render={<a href={draft.assets.videoUrl} download={`aivora-douyin-${orderId}.mp4`} target="_blank" rel="noreferrer" />} size="sm" className="self-start">
-                  <Download aria-hidden />
-                  {copy.downloadVideo}
-                </Button>
+                <div>
+                  <VideoDownloadLink videoUrl={draft.assets.videoUrl} filename={`aivora-douyin-${orderId}.mp4`} label={copy.downloadVideo} />
+                </div>
               ) : null}
             </figure>
             <figure className="flex min-w-0 flex-col gap-2">
@@ -502,10 +515,9 @@ export function DouyinPublishKit({
                 data-testid="douyin-kit-cover"
               />
               {exportable && !stale ? (
-                <Button render={<a href={draft.assets.coverUrl} download={`aivora-douyin-${orderId}-cover.jpg`} target="_blank" rel="noreferrer" />} variant="outline" size="sm" className="self-start">
-                  <Download aria-hidden />
-                  {copy.downloadCover}
-                </Button>
+                <div>
+                  <VideoDownloadLink videoUrl={draft.assets.coverUrl} filename={`aivora-douyin-${orderId}-cover.jpg`} label={copy.downloadCover} variant="outline" />
+                </div>
               ) : null}
             </figure>
           </div>
@@ -591,7 +603,7 @@ export function DouyinPublishKit({
             />
           </label>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <Button type="submit" size="sm" variant={registration ? "outline" : "default"} disabled={!registrationAvailable || working || !accountLabel.trim()}>
+            <Button type="submit" size="sm" variant={registration ? "outline" : "default"} disabled={!registrationAvailable || !accountLabel.trim()} busy={working}>
               {busy === "register" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {busy === "register" ? copy.registering : registration ? copy.updateRegistration : copy.register}
             </Button>

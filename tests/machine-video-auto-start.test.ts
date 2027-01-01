@@ -41,6 +41,8 @@ import {
   type MachineAutomationUpdate,
   type MachineCancelDeps,
 } from "../src/lib/services/machine-video-automation-service";
+import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
+import { filmRequest } from "../src/lib/create/creation-request";
 import { buildMachineDispatchRequest } from "../src/lib/video-generation/machine-dispatch-request";
 import { unifiedVideoGenerationRequestSchema } from "../src/lib/schemas/unified-input";
 import { StoryboardRequestError } from "../src/lib/video-generation/storyboard-service";
@@ -368,10 +370,17 @@ test("派发请求体：和创作台缺省设置同一个形状，稳定、能�
   assert.deepEqual(english.audio?.voiceover, { enabled: false, voiceId: "warm-confident", language: "en-US", script: "" });
   assert.throws(() => buildMachineDispatchRequest({ ...task, durationSec: 60 }));
 
-  /// 和创作台的缺省值对得上（源码里的初始设置）
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /captionsEnabled: true,\s*captionStyle: "word_by_word",\s*captionPosition: "bottom",\s*exportSrt: true,\s*bgmTrackId: "none",/);
-  assert.match(studio, /voiceId: "warm-confident"/);
+  /// 和商家在创作页一项设置都不改、填同样内容提交的请求逐项相同（素材除外：页面带的是传好的照片）
+  const fromCreatePage = filmRequest(
+    {
+      prompt: task.prompt,
+      photos: [],
+      options: { ...DEFAULT_CREATE_OPTIONS, durationSec: 30, styleTemplateId: task.styleTemplateId, voiceoverScript: task.voiceoverScript },
+      spokenLanguage: "zh-CN",
+    },
+    { hasLogo: false, endCardPackage: null },
+  );
+  assert.deepEqual({ ...request, attachments: [] }, fromCreatePage);
 });
 
 // ---------------------------------------------------------------------------
@@ -500,6 +509,10 @@ function harness(initial: Partial<MachineAutomationRecord> = {}): Harness {
     },
     async readStoryboardStatus() {
       return h.storyboard ? { ...h.storyboard } : null;
+    },
+    /// 重画与真派发的那几条在 machine-video-driver.test.ts
+    async redrawOpeningFrame() {
+      return false;
     },
     async cancelStoryboard(runId) {
       h.calls.cancelledRuns.push(runId);
@@ -760,6 +773,12 @@ test("投影：机器开拍各阶段；合成好的成片就是可交付，封�
   );
   const cancelled = projectMachineVideoTask({ ...base, storyboard: null, automation: { state: "CANCELLED" } });
   assert.deepEqual([cancelled.status, cancelled.stage], ["cancelled", "auto_cancelled"]);
+  const redrawing = projectMachineVideoTask({ ...base, storyboard: { status: "FAILED" }, automation: { state: "STORYBOARD" } });
+  assert.deepEqual(
+    [redrawing.status, redrawing.stage, redrawing.failure],
+    ["queued", "storyboard_generating", null],
+    "开场画面没等到结果时会自动重画一次：这一分钟里报失败，机器人会以为没戏了、再建一个任务",
+  );
   const badStored = projectMachineVideoTask({
     ...base,
     storyboard: null,
@@ -777,6 +796,27 @@ test("投影：机器开拍各阶段；合成好的成片就是可交付，封�
     takedownAt: null,
     finalVideoUrl: null,
   };
+  const stopped = projectMachineVideoTask({
+    ...base,
+    storyboard: { status: "APPROVED" },
+    brief: { ...brief, status: "RENDER_FAILED" },
+    jobs: [{ status: "CANCELLED", submissionState: "ACCEPTED", submissionErrorClass: "customer_cancelled" }],
+    automation: { state: "DISPATCHED" },
+  });
+  assert.deepEqual([stopped.status, stopped.failure], ["cancelled", null], "拍到一半取消的是「已取消」，不是「失败、可以重试」");
+  /// 合成那条路会把 brief 标成 RENDER_FAILED：以前回「视频生成失败、可以重试」，机器人会再建一个任务、从头拍一遍
+  for (const status of ["RENDER_FAILED", "RENDERING"]) {
+    const uncut = projectMachineVideoTask({
+      ...base,
+      storyboard: { status: "APPROVED" },
+      brief: { ...brief, status },
+      finalVideo: { status: "FAILED", stitchedVideoUrl: null },
+      jobs: [{ status: "SUCCEEDED", outputVideoUrl: "https://provider.example/raw.mp4" }],
+      automation: { state: "DISPATCHED" },
+    });
+    assert.deepEqual([uncut.status, uncut.failure?.retryable, uncut.failure?.action], ["failed", false, "contact_support"], status);
+    assert.match(uncut.failure?.message ?? "", /画面已经拍好/);
+  }
   const ready = projectMachineVideoTask({
     ...base,
     storyboard: { status: "APPROVED" },
@@ -828,7 +868,12 @@ test("投影：机器开拍各阶段；合成好的成片就是可交付，封�
 // 取消
 // ---------------------------------------------------------------------------
 
-function cancelHarness(options: { state?: string | null; run?: { status: string; videoBriefId: string | null; deliveryOrderId: string | null } | null }) {
+function cancelHarness(options: {
+  state?: string | null;
+  run?: { status: string; videoBriefId: string | null; deliveryOrderId: string | null } | null;
+  /// 驱动器这一刻正拿着租约提交
+  submitting?: boolean;
+}) {
   const automation = options.state === null
     ? null
     : {
@@ -859,6 +904,9 @@ function cancelHarness(options: { state?: string | null; run?: { status: string;
     },
     async readAutomation() {
       return automation ? { ...automation } : null;
+    },
+    async claim() {
+      return !options.submitting;
     },
     async update(_id, expectedState, data) {
       if (!automation || automation.state !== expectedState) return false;
@@ -928,7 +976,7 @@ test("取消：排队中 → 取消、退名额、腾出提交标识；再取消
   if (!foreign.ok) assert.equal(foreign.status, 404);
 });
 
-test("取消：故事板阶段停故事板；派发中 409；开拍后走成品库取消；已结束 409", async () => {
+test("取消：故事板阶段停故事板；正在提交 409；开拍后走成品库取消；已结束 409", async () => {
   const storyboard = cancelHarness({ state: "STORYBOARD", run: { status: "GENERATING", videoBriefId: null, deliveryOrderId: null } });
   const stopped = await cancelMachineVideoTaskWithDeps(USER_ID, TASK_ID, storyboard.deps);
   assert.equal(stopped.ok, true);
@@ -936,10 +984,16 @@ test("取消：故事板阶段停故事板；派发中 409；开拍后走成品�
   assert.equal(storyboard.automation?.state, "CANCELLED");
   assert.equal(storyboard.calls.released, 0, "建过故事板不退名额");
 
-  const dispatching = cancelHarness({ state: "DISPATCHING", run: { status: "APPROVED", videoBriefId: null, deliveryOrderId: null } });
+  /// 派发阶段只有真的在提交的那一刻才拒绝；隔一阵再交的空档里可以取消（2026-12-31，以前整个阶段都拒绝，最长四十多分钟）
+  const approved = { status: "APPROVED", videoBriefId: null, deliveryOrderId: null };
+  const dispatching = cancelHarness({ state: "DISPATCHING", run: approved, submitting: true });
   const busy = await cancelMachineVideoTaskWithDeps(USER_ID, TASK_ID, dispatching.deps);
   assert.equal(busy.ok, false);
   if (!busy.ok) assert.deepEqual([busy.status, busy.code], [409, "INVALID_STATE"]);
+  const between = cancelHarness({ state: "DISPATCHING", run: approved });
+  const halted = await cancelMachineVideoTaskWithDeps(USER_ID, TASK_ID, between.deps);
+  assert.equal(halted.ok, true);
+  assert.deepEqual([between.automation?.state, between.calls.cancelledRuns, between.calls.released], ["CANCELLED", 1, 0]);
 
   const started = cancelHarness({ state: "DISPATCHED", run: { status: "APPROVED", videoBriefId: "brief_1", deliveryOrderId: "order_1" } });
   const cancelledVideo = await cancelMachineVideoTaskWithDeps(USER_ID, TASK_ID, started.deps);

@@ -5,6 +5,7 @@ import {
   type AssetClassification,
 } from "@/lib/video-generation/asset-classifier";
 import { classifyAssetRequestSchema } from "@/lib/schemas/unified-input";
+import { customerApiError } from "@/lib/contracts/customer-api";
 
 /**
  * POST /api/video-generation/classify-asset
@@ -25,7 +26,10 @@ export async function POST(req: NextRequest) {
   const parsed = classifyAssetRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, error: "参数错误", issues: parsed.error.flatten() },
+      {
+        ...customerApiError({ code: "VALIDATION_FAILED", message: "参数错误", retryable: false, action: "fix_request" }),
+        issues: parsed.error.flatten(),
+      },
       { status: 400 },
     );
   }

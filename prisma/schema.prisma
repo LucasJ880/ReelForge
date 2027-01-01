@@ -2627,3 +2627,66 @@ model ProviderBalanceSample {
   @@unique([videoJobId, reason])
   @@index([provider, takenAt])
 }
+
+/// 一条视频任务的每一次供应商提交（2026-12-31）：供应商明确失败并退点后系统自动再提交一次时，
+/// 前一次的任务编号与结局记在这里——VideoJob 上只留得下当前这一次。派发熔断也读它：
+/// 自动重投把失败藏在「还在生成」里，不读这张表，供应商大面积失败时熔断就看不见。
+/// 独立的表、没有外键：表没建时自动重投整个不启用，出片照旧。
+model VideoJobAttempt {
+  id                 String    @id @default(cuid())
+  videoJobId         String
+  /// 第几次提交（1 起）
+  attempt            Int
+  provider           String
+  externalJobId      String?
+  providerRequestKey String?
+  /// 供应商给的终态，如 refunded
+  rawStatus          String?
+  points             Int?
+  submittedAt        DateTime?
+  endedAt            DateTime
+  createdAt          DateTime  @default(now())
+
+  @@unique([videoJobId, attempt])
+  @@index([provider, endedAt(sort: Desc)])
+}
+
+/// 「片子做好了 / 没做成」的邮件（2026-12-31）：一条片一种结局一轮只发一次，由定时任务发，和出片互不影响。
+/// 独立的表、没有外键：表没建时只是不发邮件。
+model VideoNotification {
+  id            String    @id @default(cuid())
+  videoBriefId  String
+  orderId       String
+  userId        String
+  /// READY | FAILED
+  kind          String
+  /// 做好了恒为 0；没做成按重试次数，每一轮各发一次
+  round         Int       @default(0)
+  /// PENDING | SENDING | SENT | SKIPPED | FAILED
+  state         String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  claimedAt     DateTime?
+  sentAt        DateTime?
+  /// 内部错误分类；不存邮箱、不存邮件服务商的原文
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([videoBriefId, kind, round])
+  @@index([state, nextAttemptAt])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// 账号设置（2026-12-31）：界面语言（发邮件时用，cookie 只在浏览器里）、要不要收成片邮件、
+/// 登录凭证从什么时候起才算数（重置密码后把其他设备上的登录作废）。
+/// 独立的表、没有外键：读不到就按缺省走。
+model AccountSetting {
+  userId             String    @id
+  locale             String?
+  filmEmailsOff      Boolean   @default(false)
+  /// 早于这个时刻签发的登录凭证一律无效；null = 不限
+  sessionsValidAfter DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}

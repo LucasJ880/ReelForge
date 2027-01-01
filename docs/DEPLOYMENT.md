@@ -1,176 +1,116 @@
-# Aivora 部署指南（Vercel + Neon Postgres）
+# 部署
 
-## 1. 所需外部服务
+生产：Vercel（Pro，每分钟的定时任务要它）+ Neon Postgres + Vercel Blob。合并到 `main` 就自动部署生产；推任何别的分支都会生成一个预览部署。
 
-| 服务 | 用途 | 必需 |
+## 1. 用到的外部服务
+
+| 服务 | 用来做什么 | 缺了会怎样 |
 |---|---|---|
-| Vercel | Next.js 托管 + Cron + Blob 存储 | ✅ |
-| Neon Postgres | 数据库 | ✅ |
-| OpenAI API | LLM（调研/卖点/Angle/脚本/QA/蒸馏） | MVP 可用 mock，生产必需 |
-| BytePlus ModelArk international (Seedance) | 文本/图生视频 | MVP 可用 mock，生产必需 |
+| Vercel | 网站、定时任务、文件存储（Blob） | 全站不可用 |
+| Neon Postgres | 数据库 | 全站不可用 |
+| 出图 / 出片供应商（`SHUYU_API_KEY`） | 开场画面 GPT Image 2、出片 Seedance 2.5 | 创作页能打开，不能出片 |
+| OpenAI（`OPENAI_API_KEY`） | AI 导演写脚本、看商品图 | 写不了脚本，也就不能出片 |
+| Resend（`RESEND_API_KEY`、`EMAIL_FROM`） | 找回密码、新询盘、片子做好了的邮件 | 都发不出去；开通步骤见 [ops/resend-email-setup.md](./ops/resend-email-setup.md) |
 
-## 2. 环境变量清单
+## 2. 环境变量
 
-参考 `.env.example`。最少需要：
+每一个的含义写在 [`.env.example`](../.env.example)。生产至少要有：
 
-```
-# === 必填 ===
-DATABASE_URL=postgresql://...neon.tech/...?sslmode=require
-AUTH_SECRET=$(openssl rand -hex 32)
-NEXTAUTH_URL=https://aivora.your.domain
-NEXT_PUBLIC_APP_URL=https://aivora.your.domain
-BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
-CRON_SECRET=$(openssl rand -hex 16)
+`DATABASE_URL`、`AUTH_SECRET`、`NEXTAUTH_URL`、`NEXT_PUBLIC_APP_URL`、`BLOB_READ_WRITE_TOKEN`、`CRON_SECRET`、`OPENAI_API_KEY`、`SHUYU_API_KEY`、`VIDEO_ENGINE_MOCK=false`。
 
-# 首次 seed SUPER_ADMIN（仅首次 db:seed 生效）
-SEED_ADMIN_EMAIL=ops@yourdomain.com
-SEED_ADMIN_PASSWORD=ChangeMe-1234
+强烈建议再配：`RESEND_API_KEY` + `EMAIL_FROM`、`OPS_ALERT_WEBHOOK_URL`（出了事有人知道）、`AIVORA_CONTACT_EMAIL`（页面上写的联系邮箱）。
 
-# LLM（不填则走 mock）
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-4o-mini
+功能开关（机器开拍、提交对账、失败自动重投、成片邮件……）和各自的代价写在 [CLAUDE.md §4.5](../CLAUDE.md)。**环境变量只在部署那一刻读入，改完要重新部署才生效。**
 
-# Seedance（不填或 VIDEO_ENGINE_MOCK=true 则走 mock）
-BYTEPLUS_ARK_API_KEY=...
-ARK_BASE_URL=https://ark.ap-southeast.bytepluses.com/api/v3
-ARK_VIDEO_MODEL=dreamina-seedance-2-0-260128
-ARK_VIDEO_I2V_MODEL=           # 留空则复用 ARK_VIDEO_MODEL
-VIDEO_ENGINE_MOCK=true         # Phase 0 / 未批准真实调用时保持 true
-
-# === 强烈推荐（让市场调研变"真实"） ===
-APIFY_TOKEN=apify_api_...      # 不填则 discovery 仅走 LLM 常识模式
-
-# === 客户 Demo：数字人 Provider（默认 mock） ===
-DIGITAL_HUMAN_PROVIDER=mock     # 拿到 HeyGen key 后改为 heygen
-HEYGEN_API_KEY=
-HEYGEN_AVATAR_ID=
-HEYGEN_VOICE_ID=
-
-# === 可选 ===
-TIKTOK_CLIENT_KEY=             # V2 全自动发布预留
-TIKTOK_CLIENT_SECRET=
-```
-
-## 3. 部署流水
+缺了哪一项，带着机器密钥打开健康检查就会列出来（不带密钥只回六项，不说缺什么）：
 
 ```bash
-# 1) Vercel 项目关联
-vercel link
-
-# 2) 设置环境变量（推荐 vercel.com 界面批量导入）
-vercel env add DATABASE_URL production
-# ... 其余同步
-
-# 3) 首次推 schema & seed 超级管理员
-vercel env pull .env.production.local
-npx dotenv -e .env.production.local -- npx prisma db push
-npx dotenv -e .env.production.local -- tsx prisma/seed.ts
-
-# 4) 部署
-vercel --prod
+curl -s -H "Authorization: Bearer $CRON_SECRET" https://<域名>/api/health
 ```
 
-**Cron 独立需求**：Vercel Hobby 最多 2 个 Cron/天，Pro 起 60 秒粒度；我们需要 2 分钟粒度，Pro 或 Team 即可。
+## 3. 发布顺序
 
-## 4. Vercel Cron
+1. **这次改动带迁移吗？** 看 `prisma/migrations/` 有没有新目录。有就**先迁移、再合并**：构建命令不会替你跑迁移，代码先上线会因为缺表缺列直接报错。
+   迁移只走这一条（owner 角色直连生产库）：
 
-### 4.1 Hobby（当前）：cron 被禁用
+   ```bash
+   npm run db:migrate:deploy
+   ```
 
-Vercel Hobby 套餐**禁止**每分钟 / 每小时的 cron（只允许 `0 X * * *` 每天 1 次），`*/2 * * * *` 会直接让整个部署失败报 "Hobby accounts are limited to daily cron jobs"。
+   不要用 `prisma db push` 或 `prisma migrate dev` 碰生产。数据库只加表、加列，不删。
 
-因此 `vercel.json` 在 Hobby 下**没有 crons 配置**。Seedance 任务状态需要外部触发：
+   迁移建的表归 owner，网站用的是另一个数据库账号（生产 `DATABASE_URL` 里的用户名）。加了新表，就在 Neon 的 SQL Editor 里核对它读写得了：
 
-**方案 A：本地后台跑（最简单）**
+   ```sql
+   select tablename from pg_tables
+   where schemaname = 'public' and tablename <> '_prisma_migrations'
+     and not (has_table_privilege('<网站的账号>', format('%I.%I', schemaname, tablename), 'SELECT')
+          and has_table_privilege('<网站的账号>', format('%I.%I', schemaname, tablename), 'INSERT')
+          and has_table_privilege('<网站的账号>', format('%I.%I', schemaname, tablename), 'UPDATE'));
+   ```
+
+   一行都不出就对了。出来的表，逐个补 `grant select, insert, update, delete on "<表名>" to "<网站的账号>";`。
+   漏了也不会全站打不开：只有用到这张表的功能停着，日志里有一条 `[db] 应用的数据库账号没有权限读写表 …`。
+2. 合并到 `main`，等 Vercel 部署完成。
+3. 打开 `/api/health`：`ok` 应为 `true`，`schema` 应为 `in_sync`（`behind` = 有迁移还没跑），`release` 应是刚合并的那个提交。
+   几分钟后 `scheduler` 应为 `ok`（轮询与合成两个定时任务 5 分钟内都正常跑完过）。
+   站外的拨测服务请盯 `/api/health?check=scheduler`：定时任务停了就回 503，只看状态码即可。
+   再带上 `Authorization: Bearer $CRON_SECRET` 打开 `/api/health/media`，也要是 `ok: true`（为什么见第 7 节）。
+4. GitHub Actions 的 `prod-smoke` 会自动对生产跑一遍（登录、上传、创作页能打开；不点生成、不花额度）。
+
+## 4. 定时任务（`vercel.json`）
+
+| 路径 | 多久 | 做什么 |
+|---|---|---|
+| `/api/cron/poll-videos` | 每分钟 | 向供应商查进度、存成片、清理卡住的任务、退回没做成的额度、提交对账 |
+| `/api/cron/stitch-dispatch` | 每分钟 | 合成：字幕、角标、落款、配乐 |
+| `/api/cron/machine-video-auto` | 每分钟 | 机器接口建的任务自动往下走 |
+| `/api/cron/video-notifications` | 每分钟 | 片子做好 / 没做成的邮件（没配发信、或 `VIDEO_EMAIL_NOTIFICATIONS=off` 时不发）；顺带巡检：供应商成批失败、片子堵着、定时任务停了、有视频举报没处理就告警 |
+| `/api/cron/capability-probe` | 每小时 | 核对供应商的价目表和余额；每天第一次顺带清理没传完的上传和 31 天没动的限流计数 |
+
+Vercel 调用时自带 `Authorization: Bearer <CRON_SECRET>`；没配 `CRON_SECRET` 的话每个任务都回 503，片子会一直停在「生成中」。
+
+## 5. 预览部署
+
+推分支就会有一个预览网址。**预览用的是哪个数据库，取决于 Vercel 里 Preview 环境的 `DATABASE_URL`。** 如果它和生产是同一个值，在预览里点的每一下都是真数据、真扣费。
+建议给 Preview 单独配一个库，并设 `VIDEO_ENGINE_MOCK=true`。
+
+## 6. 回滚
+
+Vercel 项目首页 → Production Deployment 那一格 → **Instant Rollback**，选上一个好的部署（Pro 可以选任何一个上过生产、还没删掉的）。
+上过生产的部署不能再点一次 Promote（[说明](https://vercel.com/docs/deployments/promoting-a-deployment)）。数据库只加不删，旧代码认得新库，不用回滚迁移。
+
+回滚之后（[说明](https://vercel.com/docs/instant-rollback)）：
+
+- **再合并到 `main` 也不会自动上线了。** 修好之后，在同一格点 **Manage**，选新的部署并确认（或运行 `vercel promote <新部署的网址>`），自动上线才恢复。
+- 旧部署带的是它当时的环境变量和定时任务，后来改的不算数。
+- 回到 2026-12-31 之前的版本时，品牌名超过 24 个字符、或行动指引超过 28 个字符的片子，旧版合成不了，会判失败（告警里写着 `POST_PRODUCTION_INVALID`）。别让商家重做一条：换回新版，额度一分钟内退回，商家在那条片子上点再试一次，不用重新出片就能做完。
+- 这段时间里合成的片子不带商家自己勾的 AI 标注（给抖音做的照带）。
+
+## 7. 打包产物检查
+
+测试全过、构建成功，不等于打包出来的函数能跑：构建只按静态分析挑文件，漏了一个原生库，线上才会报错。
+动了 `next.config.ts`、字体、配乐、媒体代码，或者升级了 `next`、`sharp`、`prisma`、`ffmpeg-static` 之后，先在本机跑：
 
 ```bash
-# 在开发机开一个 tmux / screen 长期跑
-CRON_SECRET=<your secret> DOMAIN=https://reelforge-delta.vercel.app \
-  bash -c 'while true; do \
-    curl -s -X POST "$DOMAIN/api/cron/poll-videos" \
-         -H "Authorization: Bearer $CRON_SECRET" | head -1; \
-    sleep 120; \
-  done'
+npm run build && node scripts/check-function-packages.mjs
 ```
 
-**方案 B：GitHub Actions（免费，每 5 分钟）**
+它按 Next 写下的文件清单查两件事，有一件不对就报错：
 
-在仓库添加 `.github/workflows/poll-videos.yml`：
+- **大小**：Vercel 一个函数缺省最多 250 MB，超了这次部署会失败（线上还是上一版）。合成那个函数带着 ffmpeg 和两份中文字体，
+  离上限最近。不够用了，在 `next.config.ts` 的 `runtimeTracingExcludes` 里排除用不到的文件；或者在 Vercel 里设
+  `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`（测试版功能，上限提到 5 GB）。
+- **图片库的原生文件**：`sharp` 0.35 起接口文件名带版本号，Next 16.2 认不出来、漏带配套的原生库，靠 `imageRuntimeTracingIncludes` 写明。
+  漏了的话，传照片、片尾落款、右上角 Logo、封面都打不开，而单测和构建一个都不会红。
 
-```yaml
-name: poll-videos
-on:
-  schedule: [ { cron: "*/5 * * * *" } ]
-jobs:
-  poll:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -fsS -X POST "${{ secrets.APP_URL }}/api/cron/poll-videos" \
-               -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
-```
+发布之后再看一次 `/api/health/media`：它在线上真画一张片尾、真合成一小段，`ok` 是 `true` 才算图片和合成都能用。
 
-仓库 Secrets 里加 `APP_URL` 和 `CRON_SECRET`。
+## 8. 常见故障
 
-### 4.2 升级到 Pro 之后
-
-把 `vercel.json` 改回：
-
-```json
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    { "path": "/api/cron/poll-videos", "schedule": "*/2 * * * *" }
-  ]
-}
-```
-
-Pro 下 Vercel 自动给 cron 请求带 `Authorization: Bearer <CRON_SECRET>`（需与环境变量一致）。
-
-## 5. 部署后冒烟（5 分钟）
-
-### 5.1 内部闭环冒烟
-
-1. 访问 `/login`，用 seed 账号登录 → 应自动跳转 `/orders`
-2. 新建一个测试交付单（任何 SKU）
-3. 点击「执行调研 + 卖点」→ 若 `OPENAI_API_KEY` 未配置，应看到 mock 提示但仍写入数据库
-4. 开启第一轮 → 生成 angle（5 条）
-5. 任意 brief → 生成脚本 / 分镜 / 触发渲染
-6. 等 2–4 分钟（Cron 周期），或手动访问 `/api/cron/poll-videos`（带 Auth）
-7. 进入 `/qa`，AI 初审应已出现打分
-8. 通过 → `/publish` 出现待发布记录
-9. 模拟回填 post_id → 确认上线 → `/metrics` 上传一条 CSV
-10. 回 Round 详情 → 打分 + 排名 → 蒸馏
-
-### 5.2 客户 Demo 冒烟
-
-1. 访问 `/demo/ai-video`（公开隐藏入口，无需登录）
-2. 在 iPad 竖屏尺寸下确认页面单列展示正常
-3. 选择实拍视频、经纪人音频和数字人形象文件
-4. 点击「生成 Demo 流程」→ 应返回 mock 结果、脚本、流程时间线和预览视频
-5. 如果 `DIGITAL_HUMAN_PROVIDER=heygen`，确认缺少 HeyGen 凭证时自动降级为可演示 mock，不影响客户演示
-
-如果 1–10 都能顺畅跑完，部署即完成。
-
-## 6. 监控 & 告警（建议）
-
-- Vercel Observability / Logs 上监控：
-  - `/api/cron/poll-videos` 的 200/500 比例
-  - `/api/briefs/[id]/render` 错误
-  - `/api/rounds/[id]/distill` 错误
-- Neon：监控 `VideoJob` 表中长时间 `RUNNING` 未结束的任务
-- 单独报警：`DeliveryOrder.status = FAILED` / `VideoBriefStatus = RENDER_FAILED`
-
-## 7. 回滚
-
-- Vercel：`vercel rollback <deployment-url>`
-- Prisma：schema 修改走正式 migration（`db:migrate`），避免 `db:push`；回滚通过反向 migration
-
-## 8. 访问控制
-
-系统仅供内部账号使用。不开放注册。
-- 新增用户：`/settings`（仅 SUPER_ADMIN 可见）
-- 删除用户：`/settings` 中点击垃圾桶
-- 角色：
-  - SUPER_ADMIN：全权 + 账号管理
-  - OPERATOR：交付单 / 轮次 / 渲染 / 发布 / 数据
-  - REVIEWER：QA 队列
+| 现象 | 原因与办法 |
+|---|---|
+| 迁移报 `42501 must be owner of table` | 用了普通连接串。改用 `npm run db:migrate:deploy`；之前的失败记录先 `prisma migrate resolve --rolled-back <迁移名>` |
+| 迁移报 `P1002` 超时 | 锁泄漏在连接池里。迁移本身可重复执行时用 `npm run db:migrate:deploy:unlock`，不要去杀生产连接 |
+| 片子一直停在「生成中」 | `/api/health` 的 `scheduler`；带密钥再看 `oldestRunningMinutes`（在跑的里面最久的一条跑了多少分钟）；然后搜日志 `poll-videos`（每轮开始、结束各一行）、`[video]`（哪一条查不到进度）、`[stitch]`（出完了没合成好） |
+| 出片全部失败 | 带密钥看 `/api/health` 的供应商配置；搜日志 `[ops-alert]`（余额见底、价目表变了都会报）；供应商把型号下架也会这样（见 `.env.example` 的 `OPENING_FRAME_IMAGE_MODELS`） |

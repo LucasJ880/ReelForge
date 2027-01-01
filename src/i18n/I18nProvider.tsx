@@ -1,97 +1,58 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-import {
-  DEFAULT_LOCALE,
-  LOCALE_COOKIE,
-  LOCALE_STORAGE_KEY,
-  type Locale,
-  isLocale,
-  normalizeLocale,
-} from "./config";
+import { createContext, useContext, useMemo } from "react";
+import { SessionContext } from "next-auth/react";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, type Locale } from "./config";
 import { getDictionary } from "./dictionaries";
+import { addressAfterSwitch } from "./public-address";
 import { translate } from "./translate";
 import type { TranslationKey } from "./types";
 
 interface I18nContextValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
-  t: (key: TranslationKey | string, params?: Record<string, string | number>) => string;
+  /** 键写错、或字典里已经删掉的键，编译不过 */
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export interface I18nProviderProps {
-  initialLocale?: Locale;
-  children: React.ReactNode;
+/**
+ * 记下选择，然后整页重新打开，而不是 router.refresh()：
+ * 生产（next start）实测 refresh() 被静默吞掉 —— 点击后没有任何对当前路由的 RSC 请求发出，
+ * 页面文案停在旧语言；偶尔生效时还会与上一次切换竞态（旧语言的响应后到，覆盖新选择）。
+ * dev 模式正常，所以这个 bug 只在线上暴露。切语言是低频且刻意的操作，整页重开最稳。
+ */
+function switchLocale(next: Locale, signedIn: boolean) {
+  document.cookie = `${LOCALE_COOKIE}=${next}; max-age=${LOCALE_COOKIE_MAX_AGE}; path=/; SameSite=Lax`;
+  if (signedIn) saveAccountLocale(next);
+  const target = addressAfterSwitch(window.location.href, next);
+  if (target === window.location.href) window.location.reload();
+  else window.location.assign(target);
 }
 
-export function I18nProvider({ initialLocale, children }: I18nProviderProps) {
-  const [locale, setLocaleState] = useState<Locale>(
-    initialLocale ?? DEFAULT_LOCALE,
-  );
+/** 登录的人切语言，账号上也记一份：发给他的邮件跟着换。页面马上要重开，keepalive 让请求发得完；没记上不影响切换。 */
+function saveAccountLocale(locale: Locale) {
+  void fetch("/api/account/locale", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locale }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
 
-  // 与 RSC 一致：以 cookie（= 服务端 initialLocale）为准，避免 localStorage 与页面语言错位
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const cookie = readCookie(LOCALE_COOKIE);
-    const resolved: Locale = isLocale(cookie)
-      ? cookie
-      : (initialLocale ?? DEFAULT_LOCALE);
-    try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, resolved);
-    } catch {
-      /// localStorage 可能被禁用
-    }
-    if (resolved !== locale) {
-      setLocaleState(resolved);
-    }
-    syncHtmlLang(resolved);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialLocale]);
-
-  const setLocale = useCallback(
-    (next: Locale) => {
-      setLocaleState(next);
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
-        } catch {
-          /// ignore
-        }
-        writeCookie(LOCALE_COOKIE, next);
-        syncHtmlLang(next);
-        /**
-         * 整页 reload 而不是 router.refresh()：
-         * 生产（next start）实测 refresh() 被静默吞掉 —— 点击后没有任何
-         * 对当前路由的 RSC 请求发出，页面文案停在旧语言；偶尔生效时还会
-         * 与上一次切换竞态（旧语言的响应后到，覆盖新选择）。dev 模式正常，
-         * 所以这个 bug 只在线上暴露。切语言是低频且刻意的操作，
-         * reload 是保证所有 RSC 段落一致换语言的最稳做法（行业通行）。
-         */
-        window.location.reload();
-      }
-    },
-    [],
-  );
-
-  const dict = useMemo(() => getDictionary(locale), [locale]);
-
-  const value = useMemo<I18nContextValue>(
-    () => ({
-      locale,
-      setLocale,
+/** 语言以服务端给的为准（地址 → cookie → 浏览器语言），整页文字和这里永远是同一种。 */
+export function I18nProvider({ initialLocale, children }: { initialLocale: Locale; children: React.ReactNode }) {
+  /// 直接读 context：useSession() 在没有 SessionProvider 的地方会抛错
+  const signedIn = Boolean(useContext(SessionContext)?.data?.user);
+  const value = useMemo<I18nContextValue>(() => {
+    const dict = getDictionary(initialLocale);
+    return {
+      locale: initialLocale,
+      setLocale: (next) => switchLocale(next, signedIn),
       t: (key, params) => translate(dict, key, params),
-    }),
-    [locale, setLocale, dict],
-  );
+    };
+  }, [initialLocale, signedIn]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
@@ -108,23 +69,4 @@ export function useI18n(): I18nContextValue {
     };
   }
   return ctx;
-}
-
-function readCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(
-    new RegExp("(?:^|; )" + name.replace(/[.$?*|{}()[\]\\/+^]/g, "\\$&") + "=([^;]*)"),
-  );
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-function writeCookie(name: string, value: string) {
-  if (typeof document === "undefined") return;
-  const oneYear = 60 * 60 * 24 * 365;
-  document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${oneYear}; path=/; SameSite=Lax`;
-}
-
-function syncHtmlLang(locale: Locale) {
-  if (typeof document === "undefined") return;
-  document.documentElement.lang = normalizeLocale(locale);
 }

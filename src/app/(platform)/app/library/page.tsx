@@ -1,5 +1,7 @@
 import { libraryHeadline } from "@/lib/library/display-title";
-import { groupLibraryRows } from "@/lib/library/group-rows";
+import { needsChangeFirst } from "@/lib/library/film-failure";
+import { groupLibraryRows, libraryGroupName, quoteSpokenLine } from "@/lib/library/group-rows";
+import { matchesSearch } from "@/lib/library/search";
 import Link from "next/link";
 import Image from "next/image";
 import { getServerSession } from "next-auth";
@@ -12,7 +14,6 @@ import {
   countPublishRegistered,
   loadNeedsAttention,
   loadProductionCounts,
-  type NeedsAttentionItem,
 } from "@/lib/services/exchange-readings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,8 +23,10 @@ import { BrandPackageButton } from "@/components/library/brand-package-button";
 import { BRAND_END_CARD_ENTRY_ENABLED } from "@/lib/brand/brand-end-card-policy";
 import { FailuresAckButton } from "@/components/library/failures-ack-button";
 import { LibraryHighlight } from "@/components/library/library-highlight";
+import { RetryVideoButton } from "@/components/library/video-actions";
 import { ProcessingRefresher } from "@/components/library/processing-refresher";
-import { peekPendingStoryboardForUser } from "@/lib/video-generation/storyboard-service";
+import { UnfinishedRounds } from "@/components/library/unfinished-rounds";
+import { listPendingStoryboardsForUser } from "@/lib/video-generation/storyboard-service";
 import { AiGeneratedLabel } from "@/components/compliance/ai-generated-label";
 import { LocalTime } from "@/components/exchange/local-time";
 import type { QuoteStat } from "@/components/exchange/quote-header";
@@ -31,7 +34,9 @@ import { WorkspacePage } from "@/components/exchange/workspace-page";
 import { EmptyState } from "@/components/exchange/empty-state";
 import { SectionHead } from "@/components/exchange/section-head";
 import { StatusTick } from "@/components/exchange/status-tick";
-import { getPlatformCopy, type PlatformCopy } from "@/i18n/platform-copy";
+import { filmContactHref, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
+import { getPlatformCopy } from "@/i18n/platform-copy";
+import { formatNumber, plural } from "@/i18n/format";
 import { getServerLocale } from "@/i18n/server";
 import { readingFormula, readingName } from "@/lib/exchange/readings-registry";
 import { libraryRowState } from "@/lib/exchange/state-vocab";
@@ -57,22 +62,6 @@ function detailLinkProps(row: UnifiedLibraryRow): { target?: "_blank"; rel?: str
   return row.source === "batch" && (row.brandedVideoUrl ?? row.videoUrl) ? { target: "_blank", rel: "noreferrer" } : {};
 }
 
-/** 英文界面的失败原因按 code 取译文（服务端 classify 给的是中文客户文案）。 */
-function failureReason(item: NeedsAttentionItem, english: boolean, failures: PlatformCopy["generationFailures"]): string {
-  if (!english) return item.reason;
-  switch (item.code) {
-    case "SUBMISSION_ACK_UNKNOWN":
-      return failures.acknowledgementUnknown;
-    case "ASSET_MISSING":
-      return failures.assetMissing;
-    case "PROVIDER_TIMEOUT":
-      return failures.providerTimeout;
-    default:
-      return failures.providerError;
-  }
-}
-
-
 /** 浏览器标签页的标题：跟导航名走（之前每一页都是同一句英文站名，开几个标签分不清） */
 export async function generateMetadata() {
   return { title: `${workspaceNavTitle("library", await getServerLocale())} · Aivora` };
@@ -87,42 +76,41 @@ export default async function PlatformLibraryPage({
   if (!session?.user?.id) redirect("/login?from=/app/library");
   const userId = session.user.id;
   const params = await searchParams;
-  const query = params.q?.trim().toLocaleLowerCase() ?? "";
+  const query = typeof params.q === "string" ? params.q.trim() : "";
   const highlight = typeof params.highlight === "string" && params.highlight ? params.highlight : null;
   const locale = await getServerLocale();
   /// 行标题里的模板名按界面语言取（英文界面不挂中文模板名）
-  const [library, attention, production, finished, brandPackages, pendingStoryboard, publishRegistered] = await Promise.all([
+  const [library, attention, production, finished, brandPackages, unfinishedRounds, publishRegistered] = await Promise.all([
     loadUnifiedLibrary(userId, { locale }),
     loadNeedsAttention(userId),
     loadProductionCounts(userId),
     countFinished(userId),
     listWorkspaceBrandPackagesForUser(userId),
-    /// 还没走完的一轮故事板（出帧中 / 等确认 / 已确认没派发 / 有帧失败）：只读一行
-    peekPendingStoryboardForUser(userId),
-    /// 第三格读数：读不到不挡成品库（按 0 显示）
-    countPublishRegistered(userId).catch(() => 0),
+    /// 还没开拍的几轮（在画开场画面 / 等挑 / 挑好了没开拍 / 没画成）
+    listPendingStoryboardsForUser(userId),
+    /// 第三格读数：发布登记是抖音发布包里的一步，只有中文界面有。读不到不挡成品库（按 0 显示）
+    locale === "zh-CN" ? countPublishRegistered(userId).catch(() => 0) : 0,
   ]);
   const preferredBrandPackage = brandPackages.find((brandPackage) => brandPackage.isDefault)
     ?? brandPackages[0]
     ?? null;
-  const matches = (title: string, id: string) =>
-    !query || title.toLocaleLowerCase().includes(query) || id.toLocaleLowerCase().includes(query);
   /// 图文帖只摆已经做好的：排图文、出配图的「本周内容」2026-11-16 删了，没出图的帖子在这里已经没有可做的事。
   /// 以前出好的图文帖是成品，照旧留在「成片 · 图文」里。
   const rows = library.rows.filter(
-    (row) => matches(row.title, row.id) && (row.source !== "post" || row.status === "ready"),
+    /// 卡片上看得见的都搜得到：描述、存好的商品名、开头那句台词
+    (row) => matchesSearch(query, [row.title, row.product?.name, row.hook, row.id]) && (row.source !== "post" || row.status === "ready"),
   );
-  const failures = attention.items.filter((item) => matches(item.title, item.rowId));
-  const allCopy = getPlatformCopy(locale);
-  const copy = allCopy.library;
-  const english = locale === "en-US";
+  const failures = attention.items.filter((item) => matchesSearch(query, [item.title, item.rowId]));
+  const rounds = unfinishedRounds.filter((round) => matchesSearch(query, [round.prompt, round.id]));
+  const copy = getPlatformCopy(locale).library;
+  const film = getFilmPageCopy(locale);
   const supportEmail = contactEmail();
   const isHighlighted = (rowId: string) => (highlight === rowId ? "true" : undefined);
 
   /*
    * 成品库按「一条生产线」的业务对象与阶段组织（PRD §4.3 按业务对象 / §10.5 新 IA）：
    *   需要处理   —— 近 7 天失败、未重试成功、没看过的视频（与导轨红色徽标同一个查询）。
-   *   生产线上   —— 供应商侧真在生成的视频（点入可跟踪/取消）。挂光束。
+   *   正在做     —— 供应商侧真在生成的视频（点入可跟踪/取消）。挂光束。
    *   排队与暂停 —— 还没开始或已暂停的视频：不挂光束、不写 0%。
    *   成片·视频 / 成片·图文 —— 按业务对象分区。图文只摆以前出好的（「本周内容」2026-11-16 删了，不再有新的）。
    * 交付/发布：成片就绪后由青砚侧 aivora-sync 自动拉取、Postiz 排期（PRD O2）。
@@ -137,7 +125,7 @@ export default async function PlatformLibraryPage({
   /// 成片按商品分栏：最近做过的商品在最上面，样片栏放最后
   const productGroups = groupLibraryRows(readyVideoRows);
   const readyPostRows = rows.filter((row) => row.status === "ready" && isPost(row));
-  const nothing = rows.length === 0 && failures.length === 0;
+  const nothing = rows.length === 0 && failures.length === 0 && rounds.length === 0;
 
   /* 持仓读数墙：这页在整条生产线里的位置，名字与口径来自读数注册表，与壳层同源；能去的格子整格可点。 */
   const workflow: QuoteStat[] = [
@@ -159,14 +147,14 @@ export default async function PlatformLibraryPage({
           <Plus aria-hidden />{copy.create}
         </Button>
       }
-      readingsLabel={copy.workflowHint}
+      readingsLabel={copy.readingsLabel}
       readings={workflow}
       scope={copy.scope}
     >
       {highlight ? <LibraryHighlight rowId={highlight} /> : null}
       {/* 有东西在途时列表自己更新（20 秒一次，页面在后台不拉）：派发后商家被带到这里，
-          之前「生产线上」的百分比不会动，成片要手动刷新才出现 */}
-      {makingRows.length > 0 || waitingRows.length > 0 || pendingStoryboard?.status === "GENERATING" ? (
+          之前「正在做」的百分比不会动，成片要手动刷新才出现 */}
+      {makingRows.length > 0 || waitingRows.length > 0 || rounds.some((round) => round.status === "GENERATING") ? (
         <ProcessingRefresher intervalMs={20_000} />
       ) : null}
       {library.truncated ? (
@@ -175,34 +163,25 @@ export default async function PlatformLibraryPage({
         </p>
       ) : null}
 
-      {pendingStoryboard && !query ? (
-        /* 故事板不在成品库的任何一栏里：离开创作页后，这是唯一能把人带回去的入口 */
-        <Link
-          /// resume=1：明确要接着处理这一轮——创作页不带这个参数时，失败的旧故事板不再自动填回表单
-          href="/app/create?resume=1"
-          data-testid="library-pending-storyboard"
-          className="x-panel flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        >
-          {pendingStoryboard.status === "GENERATING" ? <span className="x-live" aria-hidden /> : null}
-          <div className="min-w-0 flex-1">
-            <p className={pendingStoryboard.status === "AWAITING_APPROVAL" ? "text-body font-medium text-gold" : "text-body font-medium"}>
-              {copy.pendingStoryboard[pendingStoryboard.status]
-                .replace("{ready}", String(pendingStoryboard.readyFrames))
-                .replace("{total}", String(pendingStoryboard.totalFrames))}
-            </p>
-            <p className="font-mono text-data tabular-nums text-muted-foreground">
-              <LocalTime iso={pendingStoryboard.updatedAt.toISOString()} locale={locale} variant="relative" />
-            </p>
-          </div>
-          <span className="shrink-0 text-meta text-accent">{copy.pendingStoryboard.action}</span>
-          <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />
-        </Link>
+      {/* 只摆着搜到的几条：说一声，并给回到全部的路，不然以为别的片都没了 */}
+      {query ? (
+        <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body text-muted-foreground" data-testid="library-search">
+          <span className="min-w-0 wrap-anywhere">{copy.searchResults.replace("{query}", () => query)}</span>
+          <Link
+            href="/app/library"
+            className="rounded-(--radius-sm) text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {copy.searchClear}
+          </Link>
+        </p>
       ) : null}
+
+      {rounds.length > 0 ? <UnfinishedRounds rounds={rounds} locale={locale} /> : null}
 
       {nothing ? (
         <EmptyState
           data-route-state="empty"
-          body={query ? copy.noResults.replace("{query}", query) : copy.empty}
+          body={query ? copy.noResults.replace("{query}", () => query) : copy.empty}
           action={{ label: copy.create, href: "/app/create", icon: <ArrowRight aria-hidden /> }}
         />
       ) : (
@@ -217,44 +196,43 @@ export default async function PlatformLibraryPage({
                 action={<FailuresAckButton copy={{ acknowledge: copy.acknowledge, acknowledging: copy.acknowledging, acknowledgeFailed: copy.acknowledgeFailed }} />}
               />
               <ul className="x-panel overflow-hidden">
-                {failures.map((item) => (
-                  <li
-                    key={item.rowId}
-                    data-library-row={item.rowId}
-                    data-highlighted={isHighlighted(item.rowId)}
-                    className="grid gap-x-4 gap-y-2 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:items-center"
-                  >
-                    <StatusTick entity="item" state="failed" locale={locale} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-body font-medium" title={item.title}>{libraryHeadline(item.title)}</p>
-                      <p className="text-meta text-muted-foreground">{failureReason(item, english, allCopy.generationFailures)}</p>
-                      <p className="font-mono text-data tabular-nums text-tertiary">
-                        {copy.sourceLabels[item.kind]} · <LocalTime iso={item.at.toISOString()} locale={locale} variant="relative" />
-                        {item.action === "contact_support" && !supportEmail ? <> · {copy.supportHint} {item.rowId}</> : null}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {item.action === "contact_support" ? (
-                        supportEmail ? (
-                          <Button
-                            render={<a href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Aivora support · ${item.rowId}`)}`} />}
-                            variant="outline"
-                            size="sm"
-                          >
-                            {copy.contactSupport}
+                {failures.map((item) => {
+                  const { happened, credit, startOver, contactUs } = filmProblemText(locale, item);
+                  /// 服务端会拒绝再试的不摆那个按钮
+                  const retry = item.retryBlocked ? null : <RetryVideoButton briefId={item.briefId} contactEmail={supportEmail} variant="outline" />;
+                  const change = <Button render={<Link href={item.retryHref} />} variant="outline">{startOver}</Button>;
+                  return (
+                    <li
+                      key={item.rowId}
+                      data-library-row={item.rowId}
+                      data-highlighted={isHighlighted(item.rowId)}
+                      className="flex flex-col gap-3 border-b border-border px-4 py-3 last:border-b-0 lg:flex-row lg:items-center lg:justify-between"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={item.href}
+                          title={item.title}
+                          className="line-clamp-2 rounded-(--radius-sm) text-body font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {libraryHeadline(item.title)}
+                        </Link>
+                        <p className="mt-0.5 text-pretty text-body text-danger">{happened}</p>
+                        <p className="text-pretty text-meta text-muted-foreground">
+                          {credit ? <>{credit} · </> : null}
+                          <LocalTime iso={item.at.toISOString()} locale={locale} variant="relative" />
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-start gap-2 lg:max-w-[28rem] lg:justify-end xl:max-w-[38rem]">
+                        {needsChangeFirst(item.cause) ? <>{change}{retry}</> : <>{retry}{change}</>}
+                        {contactUs ? (
+                          <Button render={<a href={filmContactHref(locale, supportEmail, item.rowId)} />} variant="outline">
+                            {film.problem.contact}
                           </Button>
-                        ) : null
-                      ) : item.retryHref ? (
-                        <Button render={<Link href={item.retryHref} />} variant="outline" size="sm">
-                          {copy.regenerate}
-                        </Button>
-                      ) : null}
-                      <Button render={<Link href={item.href} />} variant="ghost" size="sm">
-                        {copy.viewDetail}<ArrowRight aria-hidden />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
               {attention.total > failures.length && !query ? (
                 <p className="text-meta text-muted-foreground">{copy.failedMore.replace("{n}", String(attention.total - failures.length))}</p>
@@ -277,22 +255,20 @@ export default async function PlatformLibraryPage({
                     <Link
                       href={detailHref(row)}
                       className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                      aria-label={`${row.title} ${copy.viewProgress}`}
+                      aria-label={`${libraryGroupName(row)} ${copy.viewProgress}`}
                     >
                       <span className="x-live" aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-body font-medium" title={row.title}>{libraryHeadline(row.title)}</p>
+                        <p className="line-clamp-2 text-body font-medium" title={row.title}>{libraryGroupName(row)}</p>
                         <p className="font-mono text-data tabular-nums text-muted-foreground">
-                          {copy.sourceLabels[row.source]} · {copy.statuses[row.status]} ·{" "}
-                          {row.elapsedMinutes !== null && row.elapsedMinutes > 0
-                            ? copy.waitingElapsed.replace("{n}", String(row.elapsedMinutes))
-                            : <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="relative" />}
+                          {film.waiting.steps[row.status === "assembling" ? "finishing" : "filming"]}
+                          {row.elapsedMinutes ? ` · ${copy.waitingElapsed.replace("{n}", String(row.elapsedMinutes))}` : null}
                         </p>
                       </div>
                       <div className="hidden w-40 shrink-0 sm:block">
-                        <Progress value={row.progress} aria-label={`${row.title} ${copy.progress}`} />
+                        <Progress value={row.progress} locale={locale} aria-label={copy.progress.replace("{title}", libraryGroupName(row))} />
                       </div>
-                      <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{row.progress}%</span>
+                      <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{formatNumber(locale, row.progress / 100, { style: "percent" })}</span>
                       <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />
                     </Link>
                   </li>
@@ -316,13 +292,13 @@ export default async function PlatformLibraryPage({
                     <Link
                       href={detailHref(row)}
                       className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                      aria-label={`${row.title} ${copy.viewProgress}`}
+                      aria-label={`${libraryGroupName(row)} ${copy.viewProgress}`}
                     >
-                      <StatusTick entity="item" state={libraryRowState(row.status)} locale={locale} className="w-20 shrink-0" />
+                      <StatusTick entity="item" state={libraryRowState(row.status)} locale={locale} className="w-24 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-body font-medium" title={row.title}>{libraryHeadline(row.title)}</p>
+                        <p className="line-clamp-2 text-body font-medium" title={row.title}>{libraryGroupName(row)}</p>
                         <p className="font-mono text-data tabular-nums text-muted-foreground">
-                          {copy.sourceLabels[row.source]} · <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="relative" />
+                          <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="relative" />
                         </p>
                       </div>
                       <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />
@@ -358,7 +334,7 @@ export default async function PlatformLibraryPage({
                           {thumbs.length > 0 ? (
                             <span className="flex shrink-0 -space-x-3 group-open/product:hidden" aria-hidden>
                               {thumbs.map((url, index) => (
-                                <span key={url} className="relative block h-12 w-[1.6875rem] overflow-hidden rounded-(--radius-sm) border border-border bg-sunken" style={{ zIndex: 3 - index }}>
+                                <span key={index} className="relative block h-12 w-[1.6875rem] overflow-hidden rounded-(--radius-sm) border border-border bg-sunken" style={{ zIndex: 3 - index }}>
                                   <Image src={url} alt="" fill unoptimized sizes="27px" className="object-cover" />
                                 </span>
                               ))}
@@ -366,13 +342,13 @@ export default async function PlatformLibraryPage({
                           ) : null}
                           <span className="min-w-0 flex-1">
                             <span className="flex min-w-0 items-center gap-2">
-                              <h3 className="truncate text-body font-medium" title={newest?.title}>{group.name}</h3>
+                              <h3 className="line-clamp-2 text-body font-medium" title={newest?.title}>{group.name}</h3>
                               {group.isShowcase ? (
                                 <Badge variant="secondary" className="shrink-0" title={copy.showcaseHint}>{copy.showcaseBadge}</Badge>
                               ) : null}
                             </span>
                             <span className="block font-mono text-data tabular-nums text-muted-foreground">
-                              {copy.groupCount.replace("{n}", String(group.rows.length))}
+                              {plural(locale, group.rows.length, copy.groupCount)}
                               {" · "}
                               {copy.groupLatest}{" "}
                               <LocalTime iso={group.latest.toISOString()} locale={locale} variant="relative" />
@@ -381,7 +357,7 @@ export default async function PlatformLibraryPage({
                           <ChevronDown className="size-4 shrink-0 text-tertiary transition-transform group-open/product:rotate-180" aria-hidden />
                         </summary>
                       {/* 一栏一条横排：手机上左右划，桌面上放得下就一排看完。竖版 9:16 原比例，不裁成横版缩略图 */}
-                      <ul className="flex min-w-0 snap-x gap-3 overflow-x-auto px-4 pb-4 pt-1 [scrollbar-width:thin]">
+                      <ul className="flex min-w-0 snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 pt-1 [scrollbar-width:thin]">
                         {group.rows.map((row) => {
                           const href = detailHref(row);
                           return (
@@ -409,13 +385,13 @@ export default async function PlatformLibraryPage({
                                     </div>
                                   )}
                                   {row.durationSec ? (
-                                    <span className="absolute right-1.5 top-1.5 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">{row.durationSec}s</span>
+                                    <span className="absolute right-1.5 top-1.5 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">{copy.seconds.replace("{n}", String(row.durationSec))}</span>
                                   ) : null}
                                   <AiGeneratedLabel className="absolute bottom-1.5 left-1.5" compact />
                                 </div>
                                 {/* 同一件商品的几条片靠开头那句台词区分；没有台词的老片写画幅 */}
-                                <p className="mt-2 truncate text-meta text-foreground" title={row.hook ?? row.title}>
-                                  {row.hook ? `「${row.hook}」` : row.aspectRatio ?? copy.aspectPending}
+                                <p className="mt-2 line-clamp-2 text-meta text-foreground" title={row.hook ?? row.title}>
+                                  {row.hook ? quoteSpokenLine(row.hook) : row.aspectRatio ?? copy.aspectPending}
                                 </p>
                                 <p className="flex items-center gap-1.5 font-mono text-data tabular-nums text-muted-foreground">
                                   <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="datetime" />
@@ -435,6 +411,7 @@ export default async function PlatformLibraryPage({
                                   brandPackageId={BRAND_END_CARD_ENTRY_ENABLED ? preferredBrandPackage?.id ?? null : null}
                                   brandedVideoUrl={row.brandedVideoUrl}
                                   aspectRatio={row.aspectRatio}
+                                  locale={locale}
                                   copy={{
                                     package: copy.brandPackage,
                                     packaging: copy.brandPackaging,

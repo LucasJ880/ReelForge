@@ -8,18 +8,23 @@ import {
   VideoJobStatus,
 } from "@prisma/client";
 import { db } from "@/lib/db";
+import { PRE_DELIVERY_RENDER_STATUSES } from "@/lib/video-generation/brief-delivery-state";
+import { AUTO_RETRY_SCHEDULED_CLASS } from "@/lib/video-generation/refund-auto-retry-policy";
+import { BRIEF_STITCH_FAILED_MESSAGE } from "@/lib/video-generation/stitch-failure";
+import { settleLostDispatchRequests } from "./dispatch-request-sweep";
 import {
   HISTORICAL_DISPATCH_CUTOFF,
   QUARANTINE_RELEASED,
   isHistoricalDispatchQuarantined,
   isRealVideoDispatchMode,
 } from "./historical-dispatch-quarantine";
-import { MAX_STITCH_ATTEMPTS, rollbackRestitch } from "./stitch-service";
+import { MAX_STITCH_ATTEMPTS, alertStitchFailed, rollbackRestitch } from "./stitch-service";
 import {
   quotaRefundCutoff,
   reconcileUndeliveredQuotaRefunds,
   type QuotaRefundReconcileResult,
 } from "./quota-refund-service";
+import { CUSTOMER_CANCELLED_CLASS } from "./single-video-cancel-service";
 
 /**
  * Sweep Service —— 孤儿/超时任务清扫器。
@@ -28,7 +33,10 @@ import {
  * 超时后转为**用户可见的失败状态**（UI 有人话错误 + 重试按钮），绝不静默挂起。
  * 清扫本身零计费：只做 DB 状态迁移，不调任何外部生成 API。
  *
- * 三类清扫目标：
+ * 清扫目标：
+ *
+ *  0. 提交途中进程没了的 VideoJob（停在 SUBMITTING、没有任务号，满 15 分钟）—— 见 sweepLostSubmissions。
+ *     → FAILED + ACK_UNKNOWN，告警请人核对供应商那边有没有建单。
  *
  *  1. VideoJob 超时 —— RUNNING/QUEUED 且超过 timeoutAt + 宽限期；
  *     或 timeoutAt 为 null（部分创建路径提交前不设）且 createdAt 超过兜底时长。
@@ -63,6 +71,10 @@ import {
  *
  *  4. 自助派发中途异常留下的「无任务 brief」—— 严格限定范围，见
  *     sweepJoblessSelfServeBriefs；内部代运营流程的 brief 不受影响。
+ *
+ *  5. 任务都结束了、却还停在「出片中」的 brief —— 见 sweepUnsettledBriefs，重新汇总一次。
+ *
+ *  6. 中途没了的派发请求（扣了额度、没建出片子）—— 见 dispatch-request-sweep.ts。
  *
  * FinalVideo 判 FAILED 后会同步 brief → RENDER_FAILED + errorMessage，
  * 保证列表页/详情页立即可见。
@@ -104,14 +116,21 @@ const JOBLESS_BRIEF_ROUTE_BOUND_MS = () =>
 /// 请求已写回终态时也留 2 分钟余量，避开「刚建 brief、正要建任务」的窗口。
 const JOBLESS_BRIEF_SETTLED_GRACE_MS = 2 * 60_000;
 
+/// 提交片子的接口最长跑 300 秒；过了一刻钟还停在「提交中」，就不会再有人来写它了
+const LOST_SUBMISSION_MS = 15 * 60_000;
+/// 同键对账（ack-reconcile）只认传输层超时那一类，不会来碰这种行
+const LOST_SUBMISSION_CLASS = "acknowledgement_unknown:process_lost";
+/// 轮询和清扫在同一条定时任务里先后跑：刚问过供应商的不再问一遍
+const RECENTLY_CHECKED_MS = 3 * 60_000;
+/// 任务结束到汇总到片子上只差一步；隔这么久还没汇总就是那一步丢了
+const UNSETTLED_BRIEF_MS = 5 * 60_000;
+
 const JOB_TIMEOUT_USER_ERROR =
   "视频生成超时，已自动停止。点击「重试」可继续（不会重复扣费）。";
 const STITCH_TIMEOUT_ERROR =
   "合成超时，已自动停止。点击「重试」将从已完成的片段继续合成。";
 const AWAIT_STITCH_TIMEOUT_ERROR =
   "合成排队超时，请点击「重试」从已完成的片段继续合成。";
-const BRIEF_STITCH_FAILED_MESSAGE =
-  "视频片段已生成，但最终合成未完成。点击「重试」可从已有片段继续，不会重新生成。";
 /// 孤儿 FinalVideo 没有 brief，这段只进运维字段，客户看不到。
 const ORPHAN_FINAL_VIDEO_ERROR =
   "sweep: orphan FinalVideo (no brief, no segments) archived as FAILED";
@@ -135,6 +154,12 @@ export interface SweepResult {
   failedOrphanFinalVideos: string[];
   /// 自助派发中途异常、一个任务都没建出来的 brief → RENDER_FAILED
   failedJoblessBriefs: string[];
+  /// 提交途中进程没了 → FAILED + 确认未知的 job
+  lostSubmissions?: string[];
+  /// 任务都结束了却还停在「出片中」→ 重新汇总过的 brief
+  resettledBriefs?: string[];
+  /// 中途没了、这一轮收了口的派发请求
+  settledDispatchRequests?: string[];
   /// 按条返还对账（D1）的结果；对账整体出错时为 null（不影响清扫本身）
   quotaRefunds?: QuotaRefundReconcileResult | null;
 }
@@ -151,21 +176,25 @@ export async function sweepStuckTasks(now = new Date()): Promise<SweepResult> {
     failedJoblessBriefs: [],
   };
 
+  /// 先于超时清扫：停在「提交中」的行要记成「确认未知」，不能被当成普通超时请商家重试
+  result.lostSubmissions = await sweepLostSubmissions(now).catch(skipped("lost submission"));
   await sweepTimedOutJobs(now, result);
   await sweepStuckStitching(now, result);
   await sweepAwaitingStitchTimeout(now, result);
-  /// 两段新清扫各自兜住异常：它们出错不能拖垮上面三段既有的收口。
+  /// 下面几段各自兜住异常：它们出错不能拖垮上面三段既有的收口。
   await sweepOrphanFinalVideos(now, result).catch((err) =>
     console.warn("[sweep] orphan FinalVideo sweep failed:", (err as Error).message),
   );
   await sweepJoblessSelfServeBriefs(now, result).catch((err) =>
     console.warn("[sweep] jobless brief sweep failed:", (err as Error).message),
   );
+  result.resettledBriefs = await sweepUnsettledBriefs(now).catch(skipped("unsettled brief"));
 
   /// 按条返还对账（D1）放在清扫末尾：刚被判死的条目同一轮就能对账；
   /// 它自带逐条容错，这里再兜一层——对账出任何错都不能让清扫失败。
   /// 没有数据库连接串（单测 / 纯前端联调）时没有可对的账，直接跳过。
   if (process.env.DATABASE_URL) {
+    result.settledDispatchRequests = await settleLostDispatchRequests(now).catch(skipped("lost dispatch request"));
     try {
       result.quotaRefunds = await reconcileUndeliveredQuotaRefunds(now);
     } catch (err) {
@@ -174,6 +203,23 @@ export async function sweepStuckTasks(now = new Date()): Promise<SweepResult> {
     }
   }
   return result;
+}
+
+function skipped(what: string) {
+  return (err: unknown): string[] => {
+    console.warn(`[sweep] ${what} sweep failed:`, (err as Error).message);
+    return [];
+  };
+}
+
+/** 把任务的结果汇总回片子；一条出错不连累别的，漏掉的由 sweepUnsettledBriefs 补。 */
+async function syncBriefs(briefIds: Iterable<string>): Promise<void> {
+  const { syncBriefStatus } = await import("./video-service");
+  for (const briefId of briefIds) {
+    await syncBriefStatus(briefId).catch((err) =>
+      console.warn(`[sweep] syncBriefStatus(${briefId}) failed:`, (err as Error).message),
+    );
+  }
 }
 
 /**
@@ -262,6 +308,80 @@ function activeBatchQueueWhere(
       },
     },
   };
+}
+
+/// 停在「提交中」、没有任务号的单条任务（批量任务有自己的租约回收）。
+function lostSubmissionsWhere(now: Date): Prisma.VideoJobWhereInput {
+  const cutoff = new Date(now.getTime() - LOST_SUBMISSION_MS);
+  return {
+    status: { in: [VideoJobStatus.RUNNING, VideoJobStatus.QUEUED] },
+    submissionState: ProviderSubmissionState.SUBMITTING,
+    externalJobId: null,
+    batchJobId: null,
+    AND: [
+      videoJobSweepEligibilityWhere(),
+      { OR: [{ submittedAt: { lt: cutoff } }, { submittedAt: null, createdAt: { lt: cutoff } }] },
+    ],
+  };
+}
+
+/**
+ * 0. 提交途中进程没了（平台杀掉、发版）：供应商那边有没有建单，我们谁也不知道。
+ * 以前要等截止时间加宽限（约 40 分钟）才判成「超时」，还请商家点重试——可这样的行一重试就被拒，也没人知道。
+ * 现在照实记成「提交确认未知」并告警；额度由末尾的对账返还。
+ */
+async function sweepLostSubmissions(now: Date): Promise<string[]> {
+  const lost = await db.videoJob.findMany({
+    where: lostSubmissionsWhere(now),
+    select: {
+      id: true,
+      videoBriefId: true,
+      createdAt: true,
+      submissionState: true,
+      externalJobId: true,
+      providerRequestKey: true,
+      videoRouteSnapshot: true,
+      dispatchQuarantineDecision: true,
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: 20,
+  });
+  const marked: string[] = [];
+  const briefIds = new Set<string>();
+  for (const job of lost) {
+    /// 纵深防御：查询条件将来被改坏时，已经受理的、还在隔离栏里的行也绝不在这里判失败。
+    if (job.submissionState !== ProviderSubmissionState.SUBMITTING || job.externalJobId) continue;
+    if (isHistoricalDispatchQuarantined(job)) continue;
+    const { SUBMISSION_ACK_UNKNOWN_USER_ERROR, alertSubmissionAckUnknown } = await import("./video-service");
+    const failed = await db.videoJob.updateMany({
+      where: {
+        id: job.id,
+        status: { in: [VideoJobStatus.RUNNING, VideoJobStatus.QUEUED] },
+        submissionState: ProviderSubmissionState.SUBMITTING,
+        externalJobId: null,
+        providerRequestKey: job.providerRequestKey,
+      },
+      data: {
+        status: VideoJobStatus.FAILED,
+        submissionState: ProviderSubmissionState.ACK_UNKNOWN,
+        submissionErrorClass: LOST_SUBMISSION_CLASS,
+        errorMessage: "[provider:ack_unknown] 提交途中进程中断，供应商是否建单未知",
+        userSafeError: SUBMISSION_ACK_UNKNOWN_USER_ERROR,
+        finishedAt: now,
+      },
+    });
+    if (failed.count === 0) continue;
+    marked.push(job.id);
+    if (job.videoBriefId) briefIds.add(job.videoBriefId);
+    await alertSubmissionAckUnknown({
+      jobId: job.id,
+      providerRequestKey: job.providerRequestKey,
+      routeId: job.videoRouteSnapshot,
+      reason: "提交途中进程中断（平台杀掉或发版），没等到供应商回音",
+    });
+  }
+  await syncBriefs(briefIds);
+  return marked;
 }
 
 /// 1. VideoJob 超时
@@ -360,6 +480,8 @@ async function sweepTimedOutJobs(now: Date, result: SweepResult) {
       availableAt: true,
       externalJobId: true,
       timeoutAt: true,
+      lastCheckedAt: true,
+      submissionErrorClass: true,
       dispatchQuarantineDecision: true,
     },
     take: 50,
@@ -374,6 +496,13 @@ async function sweepTimedOutJobs(now: Date, result: SweepResult) {
     /// 仍不能把隔离任务改成 FAILED 后送进 retry 重提路径。
     if (isHistoricalDispatchQuarantined(job)) continue;
 
+    /// 排上了自动重投、却一直没交出去：第一次已经退点、第二次没发出去，要留成商家可以重试的失败
+    if (job.submissionErrorClass === AUTO_RETRY_SCHEDULED_CLASS) {
+      const { giveUpScheduledRefundRetry } = await import("./video-service");
+      if (await giveUpScheduledRefundRetry(job, "排上之后一直没交出去")) result.timedOutJobs.push(job.id);
+      continue;
+    }
+
     /// 绝对上限按「这一轮」起点算：重试过的行从重试那一刻重新计寿命。
     const beyondAbsoluteCap = roundStartedAt(job) < absoluteCutoff;
 
@@ -381,11 +510,15 @@ async function sweepTimedOutJobs(now: Date, result: SweepResult) {
     /// reconcileVideoJob 内联了 watchdog 双信号——还在渲染就保活（供应商还在
     /// 干活的付费任务绝不丢弃）、完成就收割、供应商不可达才 FAILED。
     if (job.externalJobId && !beyondAbsoluteCap) {
+      const justChecked =
+        job.lastCheckedAt && now.getTime() - job.lastCheckedAt.getTime() < RECENTLY_CHECKED_MS;
       try {
-        const { reconcileVideoJob } = await import("./video-service");
-        await reconcileVideoJob(job.id);
-        result.reconciledJobs.push(job.id);
-        if (job.videoBriefId) briefIds.add(job.videoBriefId);
+        if (!justChecked) {
+          const { reconcileVideoJob } = await import("./video-service");
+          await reconcileVideoJob(job.id);
+          result.reconciledJobs.push(job.id);
+          if (job.videoBriefId) briefIds.add(job.videoBriefId);
+        }
         if (keptAliveOverdueMinutes(job.timeoutAt, now) !== null) overdueReconciled.push(job.id);
       } catch (err) {
         /// reconcile 本身异常（非供应商不可达）：留给下一轮，绝对上限兜底。
@@ -427,12 +560,7 @@ async function sweepTimedOutJobs(now: Date, result: SweepResult) {
   await alertKeptAliveJobs(overdueReconciled, now);
 
   /// 聚合回 brief（RENDER_FAILED + errorMessage 人话）—— 复用 video-service 逻辑
-  const { syncBriefStatus } = await import("./video-service");
-  for (const briefId of briefIds) {
-    await syncBriefStatus(briefId).catch((err) =>
-      console.warn(`[sweep] syncBriefStatus(${briefId}) failed:`, (err as Error).message),
-    );
-  }
+  await syncBriefs(briefIds);
 }
 
 /// 2. FinalVideo 卡 STITCHING（runner 失联）
@@ -496,6 +624,7 @@ async function sweepStuckStitching(now: Date, result: SweepResult) {
       if (updated.count > 0) {
         result.failedStitching.push(fv.id);
         if (fv.brief?.id) await markBriefStitchFailed(fv.brief.id);
+        await alertStitchFailed(fv.id, STITCH_TIMEOUT_ERROR);
       }
     }
   }
@@ -556,6 +685,7 @@ async function sweepAwaitingStitchTimeout(now: Date, result: SweepResult) {
     if (updated.count > 0) {
       result.failedAwaitingStitch.push(fv.id);
       if (fv.brief?.id) await markBriefStitchFailed(fv.brief.id);
+      await alertStitchFailed(fv.id, AWAIT_STITCH_TIMEOUT_ERROR);
     }
   }
 }
@@ -699,10 +829,58 @@ function joblessSelfServeBriefWhere(): Prisma.VideoBriefWhereInput {
   };
 }
 
+/**
+ * 5. 任务都结束了、至少一条没成，片子却还停在「出片中」：任务刚写完、还没汇总到片子上就断了。
+ * 只有「没做成」才会退额度，停在这里额度就一直退不了、商家一直看着进度条。重新汇总一次。
+ */
+async function sweepUnsettledBriefs(now: Date): Promise<string[]> {
+  const unsettled = await db.videoBrief.findMany({
+    where: unsettledBriefWhere(now),
+    select: { id: true },
+    orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+    take: 20,
+  });
+  const briefIds = unsettled.map((brief) => brief.id);
+  await syncBriefs(briefIds);
+  return briefIds;
+}
+
+function unsettledBriefWhere(now: Date): Prisma.VideoBriefWhereInput {
+  /// 与 isCurrentSegmentJob 同一口径：被换掉的旧段、还没换上的重做都不代表这条片
+  const current: Prisma.VideoJobWhereInput = {
+    supersededAt: null,
+    OR: [{ replacesJobId: null }, { finalVideoId: { not: null } }],
+  };
+  return {
+    status: { in: [VideoBriefStatus.RENDER_QUEUED, VideoBriefStatus.RENDERING] },
+    createdAt: { gte: quotaRefundCutoff() },
+    updatedAt: { lt: new Date(now.getTime() - UNSETTLED_BRIEF_MS) },
+    videoJobs: {
+      none: { AND: [current, { status: { in: [VideoJobStatus.QUEUED, VideoJobStatus.RUNNING] } }] },
+      some: {
+        AND: [
+          current,
+          {
+            OR: [
+              { status: VideoJobStatus.FAILED },
+              { status: VideoJobStatus.CANCELLED, submissionErrorClass: CUSTOMER_CANCELLED_CLASS },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
 async function markBriefStitchFailed(briefId: string) {
   await db.videoBrief
-    .update({
-      where: { id: briefId },
+    .updateMany({
+      /// 已经拿到成片的、已经判了失败的不动
+      where: {
+        id: briefId,
+        finalVideoUrl: null,
+        status: { in: [...PRE_DELIVERY_RENDER_STATUSES], not: VideoBriefStatus.RENDER_FAILED },
+      },
       data: {
         status: VideoBriefStatus.RENDER_FAILED,
         errorMessage: BRIEF_STITCH_FAILED_MESSAGE,
@@ -728,4 +906,6 @@ export const __test__ = {
   orphanFinalVideoWhere,
   awaitingStitchCandidateWhere,
   joblessSelfServeBriefWhere,
+  lostSubmissionsWhere,
+  unsettledBriefWhere,
 };

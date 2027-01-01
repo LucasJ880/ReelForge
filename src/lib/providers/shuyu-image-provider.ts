@@ -4,7 +4,7 @@ import type {
   ShuyuImageQuality,
   ShuyuResolution,
 } from "./shuyu-catalog";
-import { SHUYU_IMAGE_ASPECT_RATIOS, selectAuditedImage2Plan } from "./shuyu-catalog";
+import { OPENING_FRAME_MODEL, SHUYU_IMAGE_ASPECT_RATIOS, selectAuditedImagePlan } from "./shuyu-catalog";
 import { randomUUID } from "node:crypto";
 import { isDryRun } from "@/lib/config/dry-run";
 import { isProductionRuntime } from "@/lib/config/env";
@@ -51,7 +51,7 @@ function mockPlan(resolution: ShuyuResolution): AuditedShuyuImagePlan {
     model: "gpt-image-2",
     resolution,
     points,
-    family: "gpt-image-2",
+    family: OPENING_FRAME_MODEL,
     aspectRatios: [...SHUYU_IMAGE_ASPECT_RATIOS],
   };
 }
@@ -65,7 +65,7 @@ export interface SubmitShuyuImageTaskInput extends ShuyuFetchOptions {
   resolution: ShuyuResolution;
   inputImages?: string[];
   planSnapshot?: AuditedShuyuImagePlan;
-  /// 点名质量档（见 selectAuditedImage2Plan）；不传 = 同分辨率取最便宜的一档
+  /// 点名质量档（见 selectAuditedImagePlan）；不传 = 同分辨率取最便宜的一档
   quality?: ShuyuImageQuality;
   onPlanSelected?: (plan: AuditedShuyuImagePlan) => Promise<void>;
 }
@@ -99,7 +99,7 @@ export async function submitShuyuImageTask(
       planSnapshot = input.planSnapshot;
     } else {
       const plans = await getAvailableShuyuImagePlans(input);
-      planSnapshot = selectAuditedImage2Plan({ imagePlans: plans }, input.resolution, {
+      planSnapshot = selectAuditedImagePlan({ imagePlans: plans }, input.resolution, {
         ...(input.quality ? { quality: input.quality } : {}),
       });
     }

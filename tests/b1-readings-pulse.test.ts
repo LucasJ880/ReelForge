@@ -1,19 +1,22 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
 import {
   loadPulse,
+  loadTightFilmingAllowance,
   loadVideoQuota,
   needsAttentionSince,
   NEEDS_ATTENTION_WINDOW_DAYS,
 } from "../src/lib/services/exchange-readings";
 import {
   READINGS,
+  formatRate,
   quotaStat,
   readingStat,
   type ReadingId,
 } from "../src/lib/exchange/readings-registry";
+import { LOCALES } from "../src/i18n/config";
 import { PULSE_INTERVAL_MS } from "../src/lib/exchange/pulse";
 
 /**
@@ -38,7 +41,7 @@ function stub(t: TestContext, calls: Calls, model: string, method: string, impl:
 const NOW = new Date("2026-10-25T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
-function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; trial?: boolean; used?: number } = {}) {
+function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; trial?: boolean; used?: number; filmed?: number } = {}) {
   const calls: Calls = {};
   stub(t, calls, "workspace", "findUnique", (args) => {
     const select = (args as { select?: Record<string, unknown> }).select ?? {};
@@ -60,7 +63,10 @@ function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; tri
     contentAngle: { round: { deliveryOrder: { id: "order-ready-1", title: "保温杯通勤广告" } } },
   }));
   stub(t, calls, "lead", "count", () => 6);
-  stub(t, calls, "userUsagePeriod", "findMany", () => [{ resource: "VIDEO_DISPATCH", amount: options.used ?? 2 }]);
+  stub(t, calls, "userUsagePeriod", "findMany", () => [
+    { resource: "VIDEO_DISPATCH", amount: options.used ?? 2 },
+    { resource: "SEEDANCE_SEGMENT", amount: options.filmed ?? 2 },
+  ]);
   stub(t, calls, "batchJob", "findMany", () => [{
     id: "batch-abcde",
     productName: null,
@@ -111,36 +117,67 @@ test("需要处理：近 7 天、在「看过了」之后——徽标从 ack 那
 
 test("额度格读真实用量，试用账号的上限是 3 条（不是 PlanEntitlement 的 30）", async (t) => {
   installPulseStubs(t, { trial: true, used: 2 });
-  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial" });
+  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", filmingUsedUp: false });
+});
+
+test("试用两条片重拍了四次：条数还剩一条，能拍的总量先用完了", async (t) => {
+  installPulseStubs(t, { trial: true, used: 2, filmed: 6 });
+  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", filmingUsedUp: true });
+});
+
+test("重拍之前说还能做几条：只在剩下的不比没用的条数多时才说；还宽裕就不说", async (t) => {
+  /// 试用：3 条、总量 6。什么都没做，重拍一两次也不占掉答应过的条数
+  const calls = installPulseStubs(t, { trial: true, used: 1, filmed: 2 });
+  assert.equal(await loadTightFilmingAllowance("user-1"), null);
+  /// 一条片重拍了三次：还剩 2 条没用，总量也只剩 2——再重拍一次，就少一条新片
+  db.userUsagePeriod.findMany = (async () => [
+    { resource: "VIDEO_DISPATCH", amount: 1 },
+    { resource: "SEEDANCE_SEGMENT", amount: 4 },
+  ]) as unknown as typeof db.userUsagePeriod.findMany;
+  assert.equal(await loadTightFilmingAllowance("user-1"), 2);
+  db.userUsagePeriod.findMany = (async () => [
+    { resource: "VIDEO_DISPATCH", amount: 2 },
+    { resource: "SEEDANCE_SEGMENT", amount: 6 },
+  ]) as unknown as typeof db.userUsagePeriod.findMany;
+  assert.equal(await loadTightFilmingAllowance("user-1"), 0);
+  assert.equal(calls["userUsagePeriod.findMany"]?.length, 1);
 });
 
 test("额度格：入门版按 quota-tiers 的 30 条；用满时上金色", async (t) => {
   installPulseStubs(t, { trial: false, used: 30 });
   const quota = await loadVideoQuota("user-1");
-  assert.deepEqual(quota, { used: 30, limit: 30, plan: "starter" });
+  assert.deepEqual(quota, { used: 30, limit: 30, plan: "starter", filmingUsedUp: false });
   assert.equal(quotaStat(quota.used, quota.limit, "zh-CN").tone, "winner");
   assert.equal(quotaStat(1, 30, "zh-CN").value, "1 / 30");
   assert.equal(quotaStat(1, 30, "zh-CN").tone, "neutral");
 });
 
 test("注册表：同名必同值——每种语言里名字唯一，零不上色、大于零才上色", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const names = (Object.keys(READINGS) as ReadingId[]).map((id) => READINGS[id].name[locale]);
     assert.equal(new Set(names).size, names.length, `${locale} 读数名重复`);
+    for (const id of Object.keys(READINGS) as ReadingId[]) assert.ok(READINGS[id].formula[locale].trim(), `${locale} ${id} 没写口径`);
   }
   assert.equal(readingStat("generating", 0, "zh-CN").tone, "neutral");
   assert.equal(readingStat("generating", 2, "zh-CN").tone, "live");
   assert.equal(readingStat("needsAttention", 1, "zh-CN").tone, "fault");
   assert.equal("awaitingImages" in READINGS, false);
+  /// 百分号跟着语言写：法语和数字之间有一个不换行的空格；没有样本写「—」，不写 0
+  assert.deepEqual(LOCALES.map((locale) => formatRate(79, locale)), ["79%", "79\u00a0%", "79%"]);
+  assert.equal(formatRate(null, "fr-CA"), "—");
   // 视频侧读数名不出现「成交」
   for (const id of Object.keys(READINGS) as ReadingId[]) assert.doesNotMatch(READINGS[id].name["zh-CN"], /成交/);
 });
 
 test("各页读数都从注册表与 exchange-readings 取，不再各算各的", () => {
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /readingStat\("generating", readings\.generating, locale\)/);
-  assert.match(studio, /quotaStat\(readings\.quotaUsed, readings\.quotaLimit, locale\)/);
-  assert.doesNotMatch(studio, /import (?!type )[^;]*from "@\/lib\/services\//, "client studio 只拿纯数字（服务端模块只能 import type）");
+  /// 2027-01-01：创作页的读数搬进 create-extras.tsx（表单下面那几格）
+  const extras = readFileSync("src/components/video-generation/create-extras.tsx", "utf8");
+  assert.match(extras, /readingStat\("generating", readings\.generating, locale\)/);
+  assert.match(extras, /quotaStat\(readings\.quotaUsed, readings\.quotaLimit, locale\)/);
+  for (const file of readdirSync("src/components/video-generation")) {
+    const source = readFileSync(`src/components/video-generation/${file}`, "utf8");
+    assert.doesNotMatch(source, /import (?!type )[^;]*from "@\/lib\/services\//, `${file}：客户端只拿纯数字（服务端模块只能 import type）`);
+  }
 
   const create = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   assert.match(create, /loadVideoQuota\(userId\)/);

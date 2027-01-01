@@ -1,13 +1,11 @@
 "use client";
 
-import { SurfaceRouteError } from "@/components/layout/surface-route-error";
+import { ErrorNotice } from "@/components/layout/error-notice";
 
-export default function ErrorBoundary({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  return <SurfaceRouteError area="public" error={error} reset={reset} />;
+export default function PublicError({ error }: { error: Error & { digest?: string } }) {
+  return (
+    <div className="flex justify-center px-4 py-12 sm:py-16">
+      <ErrorNotice error={error} />
+    </div>
+  );
 }

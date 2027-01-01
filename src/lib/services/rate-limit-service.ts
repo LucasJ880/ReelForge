@@ -30,12 +30,19 @@ export function dailyWindowKey(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/** 几分钟一格的窗口（minutes 要能整除 60）：到下一格自动清零。 */
+export function minutesWindowKey(minutes: number, date = new Date()): string {
+  const slot = Math.floor(date.getUTCMinutes() / minutes) * minutes;
+  return `${hourlyWindowKey(date)}:${String(slot).padStart(2, "0")}`;
+}
+
+/** 记一次，超过上限就抛。返回这个窗口里到现在一共记了几次。 */
 export async function bumpRateLimit(
   bucketKey: string,
   windowKey: string,
   max: number,
   message?: string,
-): Promise<void> {
+): Promise<number> {
   const row = await db.rateLimitBucket.upsert({
     where: { bucketKey_windowKey: { bucketKey, windowKey } },
     create: { bucketKey, windowKey, count: 1 },
@@ -45,6 +52,7 @@ export async function bumpRateLimit(
   if (row.count > max) {
     throw new RateLimitExceededError(message);
   }
+  return row.count;
 }
 
 /**
@@ -55,6 +63,20 @@ export async function releaseRateLimit(bucketKey: string, windowKey: string): Pr
     where: { bucketKey, windowKey, count: { gt: 0 } },
     data: { count: { decrement: 1 } },
   });
+}
+
+/** 这个窗口从头计（例如密码终于输对了，之前输错的那几次不再算数）。 */
+export async function clearRateLimit(bucketKey: string, windowKey: string): Promise<void> {
+  await db.rateLimitBucket.updateMany({ where: { bucketKey, windowKey }, data: { count: 0 } });
+}
+
+/** 只看不计：这个桶本窗口已经记了几次。 */
+export async function readRateLimitCount(bucketKey: string, windowKey: string): Promise<number> {
+  const row = await db.rateLimitBucket.findUnique({
+    where: { bucketKey_windowKey: { bucketKey, windowKey } },
+    select: { count: true },
+  });
+  return row?.count ?? 0;
 }
 
 /**

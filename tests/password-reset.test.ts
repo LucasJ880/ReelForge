@@ -2,19 +2,22 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
+import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { NextRequest } from "next/server";
 
 import { db } from "../src/lib/db";
 import { middleware } from "../src/middleware";
+import { getAuthCopy } from "../src/i18n/auth-copy";
+import { LOCALES } from "../src/i18n/config";
 import { getPasswordResetCopy } from "../src/i18n/password-reset-copy";
-import { getPlatformCopy } from "../src/i18n/platform-copy";
 import {
   PASSWORD_BCRYPT_COST,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   passwordPolicyViolation,
 } from "../src/lib/config/password-policy";
+import { DEFAULT_RETURN_PATH } from "../src/lib/safe-return-path";
 import { passwordResetEmailMessage, sendPasswordResetEmail } from "../src/lib/services/notification-service";
 import { RateLimitExceededError, hashVisitorNetwork } from "../src/lib/services/rate-limit-service";
 import {
@@ -36,6 +39,8 @@ import {
 } from "../src/lib/services/password-reset-service";
 import { POST as postResetRequest } from "../src/app/api/auth/password-reset/request/route";
 import { POST as postResetConfirm } from "../src/app/api/auth/password-reset/confirm/route";
+
+const CJK = /[㐀-鿿！-｠　-〿]/;
 
 /**
  * 1025 整合轮 · 密码找回。全部不连库、不发信：
@@ -73,6 +78,11 @@ function matches(row: object, where: Where): boolean {
     if (condition === null) return value === null;
     if (condition instanceof Date) return value instanceof Date && value.getTime() === condition.getTime();
     if (typeof condition === "object") {
+      const { in: list, mode } = condition as { in?: string[]; mode?: string };
+      if (list) {
+        assert.equal(mode, "insensitive", "the only list condition used here ignores case");
+        return list.some((item) => item.toLowerCase() === String(value).toLowerCase());
+      }
       const gt = (condition as { gt?: unknown }).gt;
       assert.ok(gt instanceof Date, `unsupported where condition on ${key}`);
       return value instanceof Date && value.getTime() > gt.getTime();
@@ -81,10 +91,16 @@ function matches(row: object, where: Where): boolean {
   });
 }
 
-function createFakePrisma(seed: { users: UserRow[]; tokens?: TokenRow[] }) {
+/// 生产库还没跑到建表的那次迁移时，Prisma 报的错
+function missingTable() {
+  return new Prisma.PrismaClientKnownRequestError("The table does not exist", { code: "P2021", clientVersion: "test" });
+}
+
+function createFakePrisma(seed: { users: UserRow[]; tokens?: TokenRow[]; settingsTableMissing?: boolean }) {
   const state = {
     users: seed.users.map((row) => ({ ...row })),
     tokens: (seed.tokens ?? []).map((row) => ({ ...row })),
+    sessionsValidAfter: {} as Record<string, Date>,
   };
   const log: string[] = [];
   let sequence = 0;
@@ -98,6 +114,13 @@ function createFakePrisma(seed: { users: UserRow[]; tokens?: TokenRow[] }) {
       log.push("adminUser.findUnique");
       const row = state.users.find((user) => matches(user, args.where));
       return row ? { id: row.id, email: row.email, disabledAt: row.disabledAt } : null;
+    },
+    async findMany(args: { where: Where; take: number }) {
+      log.push("adminUser.findMany");
+      return state.users
+        .filter((user) => matches(user, args.where))
+        .slice(0, args.take)
+        .map((row) => ({ id: row.id, email: row.email, disabledAt: row.disabledAt }));
     },
     async updateMany(args: { where: Where; data: Partial<UserRow> }) {
       log.push("adminUser.updateMany");
@@ -120,7 +143,7 @@ function createFakePrisma(seed: { users: UserRow[]; tokens?: TokenRow[] }) {
         userId: row.userId,
         expiresAt: row.expiresAt,
         usedAt: row.usedAt,
-        user: { disabledAt: owner?.disabledAt ?? null },
+        user: { email: owner?.email ?? "", disabledAt: owner?.disabledAt ?? null },
       };
     },
     async updateMany(args: { where: Where; data: Partial<TokenRow> }) {
@@ -144,7 +167,15 @@ function createFakePrisma(seed: { users: UserRow[]; tokens?: TokenRow[] }) {
     deleteMany: forbidDelete,
   };
 
-  const tx = { adminUser, passwordResetToken };
+  const accountSetting = {
+    async upsert(args: { where: { userId: string }; update: { sessionsValidAfter: Date } }) {
+      log.push("accountSetting.upsert");
+      if (seed.settingsTableMissing) throw missingTable();
+      state.sessionsValidAfter[args.where.userId] = args.update.sessionsValidAfter;
+    },
+  };
+
+  const tx = { adminUser, passwordResetToken, accountSetting };
 
   /// 事务串行（Postgres 里第二个 UPDATE 等第一个事务的行锁，再按提交后的值重判 WHERE）；
   /// 回调抛错就恢复快照，模拟回滚。
@@ -154,12 +185,14 @@ function createFakePrisma(seed: { users: UserRow[]; tokens?: TokenRow[] }) {
       const snapshot = {
         users: state.users.map((row) => ({ ...row })),
         tokens: state.tokens.map((row) => ({ ...row })),
+        sessionsValidAfter: { ...state.sessionsValidAfter },
       };
       try {
         return await fn(tx);
       } catch (error) {
         state.users = snapshot.users;
         state.tokens = snapshot.tokens;
+        state.sessionsValidAfter = snapshot.sessionsValidAfter;
         log.push("rollback");
         throw error;
       }
@@ -234,6 +267,7 @@ function requestHarness(fake: ReturnType<typeof createFakePrisma>, overrides: Pa
     rateLimit: async (bucketKey, windowKey, max) => {
       rateCalls.push({ bucketKey, windowKey, max });
     },
+    isKnownNetwork: async () => false,
     defer: (task) => {
       deferred.push(task);
     },
@@ -257,6 +291,7 @@ function confirmDeps(fake: ReturnType<typeof createFakePrisma>, overrides: Parti
     store: fake.store,
     now: () => NOW,
     hashPassword: async (password) => `hashed:${password}`,
+    forgiveSignIn: async () => undefined,
     ...overrides,
   };
   return deps;
@@ -306,7 +341,14 @@ test("令牌格式：只认 43 位 base64url", () => {
 test("有效期 30 分钟；到点即失效；用过 / 账号停用 / 不存在都不能用", () => {
   assert.equal(resetTokenExpiresAt(NOW).getTime() - NOW.getTime(), 30 * MINUTE);
   assert.equal(RESET_TOKEN_TTL_MS, 30 * MINUTE);
-  const record = { id: "t", userId: "u", expiresAt: new Date(NOW.getTime() + MINUTE), usedAt: null, userDisabledAt: null };
+  const record = {
+    id: "t",
+    userId: "u",
+    userEmail: "u@shop.ca",
+    expiresAt: new Date(NOW.getTime() + MINUTE),
+    usedAt: null,
+    userDisabledAt: null,
+  };
   assert.equal(resetTokenState(record, NOW), "valid");
   assert.equal(resetTokenState({ ...record, expiresAt: NOW }, NOW), "invalid", "expiry instant is already invalid");
   assert.equal(resetTokenState({ ...record, expiresAt: new Date(NOW.getTime() - 1) }, NOW), "invalid");
@@ -378,7 +420,7 @@ test("限流：网段每小时 + 邮箱每小时 / 每天三个桶；桶键是�
     windowKey: "2026-10-25T16",
     max: PASSWORD_RESET_RATE_LIMIT.perNetworkPerHour,
   });
-  assert.match(hourly.bucketKey, /^password-reset:email-hour:[0-9a-f]{32}$/);
+  assert.match(hourly.bucketKey, /^password-reset:email-hour:[0-9a-f]{32}:[0-9a-f]{32}$/);
   assert.equal(hourly.windowKey, "2026-10-25T16");
   assert.equal(hourly.max, PASSWORD_RESET_RATE_LIMIT.perEmailPerHour);
   assert.match(daily.bucketKey, /^password-reset:email-day:[0-9a-f]{32}$/);
@@ -393,6 +435,32 @@ test("限流：网段每小时 + 邮箱每小时 / 每天三个桶；桶键是�
     second.rateCalls.map((call) => call.bucketKey),
     first.rateCalls.map((call) => call.bucketKey),
   );
+});
+
+test("别人替店主点「忘记密码」：每小时的名额各算各的，店主常用的网段当天照样要得到链接", async () => {
+  const fake = createFakePrisma({ users: seedUsers() });
+  const counts = new Map<string, number>();
+  const known = hashVisitorNetwork("203.0.113.9");
+  const harness = requestHarness(fake, {
+    rateLimit: async (bucketKey, windowKey, max) => {
+      const count = (counts.get(`${bucketKey}|${windowKey}`) ?? 0) + 1;
+      counts.set(`${bucketKey}|${windowKey}`, count);
+      if (count > max) throw new RateLimitExceededError();
+    },
+    isKnownNetwork: async ({ ip }) => hashVisitorNetwork(ip) === known,
+  });
+  const ask = (ip: string) =>
+    requestPasswordReset({ email: "owner@sunnyshutter.ca", ip, locale: "en-US" }, harness.deps).then(
+      () => "sent",
+      (error) => (error instanceof RateLimitExceededError ? "refused" : Promise.reject(error)),
+    );
+  const stranger: string[] = [];
+  for (let network = 1; network <= 6; network += 1) {
+    for (let index = 0; index < 4; index += 1) stranger.push(await ask(`198.51.${network}.7`));
+  }
+  assert.equal(stranger.filter((result) => result === "sent").length, PASSWORD_RESET_RATE_LIMIT.perEmailPerDay, "一天一个邮箱最多收这么多封");
+  assert.equal(await ask("192.0.2.50"), "refused", "没见过的网段，当天的名额已经用完");
+  assert.equal(await ask("203.0.113.9"), "sent", "店主自己的网段");
 });
 
 test("超限：存在与不存在的邮箱都抛 RateLimitExceededError，不查账号、不排后续任务", async () => {
@@ -486,6 +554,23 @@ test("响应之后那一半绝不抛：查库失败 / 发信失败都只回 send
   assert.equal(fake.state.tokens[0]?.requestedIp, null, "unknown IP is stored as null, not as a hash of 'unknown'");
 });
 
+test("带大写的老账号也收得到重置信；同一邮箱有两种写法时各找各的，分不清就不发", async () => {
+  const account = (id: string, email: string): UserRow => ({ id, email, hashedPassword: "old-hash", disabledAt: null });
+  const sentTo = async (users: UserRow[], typed: string) => {
+    const harness = requestHarness(createFakePrisma({ users }));
+    await requestPasswordReset({ email: typed, ip: "203.0.113.9", locale: "en-US" }, harness.deps);
+    await harness.flush();
+    return harness.emails.map((email) => email.to);
+  };
+  assert.deepEqual(await sentTo([account("u-1", "Jane@Shop.ca")], "jane@shop.ca"), ["Jane@Shop.ca"]);
+  assert.deepEqual(await sentTo([account("u-1", "jane@shop.ca")], "JANE@shop.ca "), ["jane@shop.ca"]);
+  const two = [account("u-1", "Jane@Shop.ca"), account("u-2", "jane@shop.ca")];
+  assert.deepEqual(await sentTo(two, "Jane@Shop.ca"), ["Jane@Shop.ca"]);
+  assert.deepEqual(await sentTo(two, "jane@shop.ca"), ["jane@shop.ca"]);
+  const unclear = [account("u-1", "Jane@Shop.ca"), account("u-2", "JANE@shop.ca")];
+  assert.deepEqual(await sentTo(unclear, "jane@shop.ca"), []);
+});
+
 /* ── 确认：校验、CAS、只能用一次 ───────────────────────────────────── */
 
 test("确认：密码不合规先拒（不碰库）；令牌格式不对不碰库；令牌不存在 → invalid_or_expired", async () => {
@@ -556,6 +641,61 @@ test("确认成功：写新密码、令牌用掉、同一用户其余未用链�
   assert.equal(userById(fake, "u-active").hashedPassword, "hashed:new-password-1");
 });
 
+test("换完密码：别的设备从这一刻起要重新登录，和写密码同一个事务；输错的次数按这个账号清掉", async () => {
+  const fake = createFakePrisma({ users: seedUsers(), tokens: [tokenRow("tok-a", TOKEN_A)] });
+  const forgiven: unknown[] = [];
+  const result = await confirmPasswordReset(
+    { token: TOKEN_A.token, password: "new-password-1", ip: "203.0.113.9" },
+    confirmDeps(fake, {
+      forgiveSignIn: async (source) => {
+        forgiven.push(source);
+      },
+    }),
+  );
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(fake.state.sessionsValidAfter, { "u-active": NOW });
+  assert.equal(fake.log.filter((entry) => entry === "$transaction").length, 1);
+  assert.deepEqual(forgiven, [{ email: "owner@sunnyshutter.ca", ip: "203.0.113.9" }]);
+});
+
+test("没换成就谁也不用重新登录，次数也不清", async () => {
+  const fake = createFakePrisma({ users: seedUsers(), tokens: [tokenRow("tok-a", TOKEN_A)] });
+  let forgiven = 0;
+  const result = await confirmPasswordReset(
+    { token: TOKEN_A.token, password: "new-password-1" },
+    confirmDeps(fake, {
+      hashPassword: async (password) => {
+        userById(fake, "u-active").disabledAt = NOW;
+        return `hashed:${password}`;
+      },
+      forgiveSignIn: async () => {
+        forgiven += 1;
+      },
+    }),
+  );
+  assert.equal(result.ok, false);
+  assert.deepEqual(fake.state.sessionsValidAfter, {});
+  assert.equal(forgiven, 0);
+});
+
+test("账号设置表还没建：密码照样换成，链接照样只能用一次", async () => {
+  const fake = createFakePrisma({
+    users: seedUsers(),
+    tokens: [tokenRow("tok-a", TOKEN_A), tokenRow("tok-b", TOKEN_B)],
+    settingsTableMissing: true,
+  });
+  assert.deepEqual(await confirmPasswordReset({ token: TOKEN_A.token, password: "new-password-1" }, confirmDeps(fake)), {
+    ok: true,
+  });
+  assert.equal(userById(fake, "u-active").hashedPassword, "hashed:new-password-1");
+  assert.equal(tokenById(fake, "tok-a").usedAt?.getTime(), NOW.getTime());
+  assert.equal(tokenById(fake, "tok-b").usedAt?.getTime(), NOW.getTime());
+  assert.deepEqual(await confirmPasswordReset({ token: TOKEN_A.token, password: "again-password" }, confirmDeps(fake)), {
+    ok: false,
+    reason: "invalid_or_expired",
+  });
+});
+
 test("CAS：同一链接并发提交两次，只有一次成功，密码只写一次", async () => {
   const fake = createFakePrisma({ users: seedUsers(), tokens: [tokenRow("tok-a", TOKEN_A)] });
   let hashes = 0;
@@ -618,7 +758,7 @@ test("默认用 bcrypt 12 轮写新密码（与注册同一口径）", async () 
   const fake = createFakePrisma({ users: seedUsers(), tokens: [tokenRow("tok-a", TOKEN_A)] });
   const result = await confirmPasswordReset(
     { token: TOKEN_A.token, password: "brand-new-password" },
-    { store: fake.store, now: () => NOW },
+    confirmDeps(fake, { hashPassword: undefined }),
   );
   assert.deepEqual(result, { ok: true });
   const stored = userById(fake, "u-active").hashedPassword;
@@ -691,7 +831,7 @@ function forbidDb(t: TestContext) {
     throw new Error("this request must not touch the database");
   };
   patch(t, db.rateLimitBucket, { upsert: boom });
-  patch(t, db.adminUser, { findUnique: boom, updateMany: boom });
+  patch(t, db.adminUser, { findUnique: boom, findMany: boom, updateMany: boom });
   patch(t, db.passwordResetToken, { findUnique: boom, updateMany: boom, create: boom });
   patch(t, db, { $transaction: boom });
 }
@@ -750,6 +890,7 @@ test("申请路由：注册过 / 没注册 / 已停用 → 同样的 200；只�
   patch(t, db.rateLimitBucket, { upsert: async () => ({ count: 1 }) });
   patch(t, db.adminUser, {
     findUnique: async (args: { where: { email: string } }) => accounts.get(args.where.email) ?? null,
+    findMany: async () => [],
   });
   patch(t, db, {
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
@@ -779,7 +920,9 @@ test("申请路由：注册过 / 没注册 / 已停用 → 同样的 200；只�
   assert.equal(call.url, "https://api.resend.com/emails");
   const payload = JSON.parse(String(call.init.body)) as { to: string[]; subject: string; text: string };
   assert.deepEqual(payload.to, ["owner@sunnyshutter.ca"]);
-  assert.equal(payload.subject, "Reset your Aivora password / 重置你的 Aivora 密码");
+  /// 2027-01-01：信只用申请时那个页面的语言写。原来中英两段叠在一起，法语商家打开先看到的是看不懂的两种话
+  assert.equal(payload.subject, "Reset your Aivora password");
+  assert.doesNotMatch(payload.text, CJK);
   const token = /reset-password\?token=([A-Za-z0-9_-]{43})/.exec(payload.text)?.[1];
   assert.ok(token, "the email carries the reset link");
   assert.ok(payload.text.includes(`https://app.aivora.test/reset-password?token=${token}`));
@@ -836,10 +979,11 @@ test("确认路由：令牌不存在 → INVALID_OR_EXPIRED；有效令牌 → 2
             userId: "u-active",
             expiresAt: new Date(Date.now() + 10 * MINUTE),
             usedAt: null,
-            user: { disabledAt: null },
+            user: { email: "owner@sunnyshutter.ca", disabledAt: null },
           }
         : null,
   });
+  patch(t, db.rateLimitBucket, { upsert: async () => ({ count: 1 }), updateMany: async () => ({ count: 0 }) });
   const record = (op: string) => async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
     txLog.push({ op, where: args.where, data: args.data });
     return { count: 1 };
@@ -849,6 +993,10 @@ test("确认路由：令牌不存在 → INVALID_OR_EXPIRED；有效令牌 → 2
       fn({
         passwordResetToken: { updateMany: record("passwordResetToken.updateMany") },
         adminUser: { updateMany: record("adminUser.updateMany") },
+        accountSetting: {
+          upsert: (args: { where: Record<string, unknown>; update: Record<string, unknown> }) =>
+            record("accountSetting.upsert")({ where: args.where, data: args.update }),
+        },
       }),
   });
 
@@ -862,10 +1010,12 @@ test("确认路由：令牌不存在 → INVALID_OR_EXPIRED；有效令牌 → 2
   assert.deepEqual(await ok.json(), { ok: true });
   assert.deepEqual(
     txLog.map((entry) => entry.op),
-    ["passwordResetToken.updateMany", "adminUser.updateMany", "passwordResetToken.updateMany"],
+    ["passwordResetToken.updateMany", "adminUser.updateMany", "passwordResetToken.updateMany", "accountSetting.upsert"],
   );
-  const [claim, write, supersede] = txLog;
-  assert.ok(claim && write && supersede);
+  const [claim, write, supersede, cutoff] = txLog;
+  assert.ok(claim && write && supersede && cutoff);
+  assert.deepEqual(cutoff.where, { userId: "u-active" });
+  assert.ok(cutoff.data.sessionsValidAfter instanceof Date, "earlier sign-ins stop counting from now on");
   assert.equal(claim.where.id, "tok-a");
   assert.equal(claim.where.usedAt, null, "CAS on usedAt: null");
   assert.ok((claim.where.expiresAt as { gt?: unknown }).gt instanceof Date, "CAS also requires expiresAt > now");
@@ -893,16 +1043,18 @@ test("middleware：/forgot-password、/reset-password 与两个接口匿名可�
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("x-middleware-next"), "1", path);
   }
-  for (const path of ["/forgot-password-evil", "/reset-passwordx", "/app/create"]) {
+  const workspace = await middleware(new NextRequest(`${origin}/app/create`));
+  assert.equal(workspace.status, 307);
+  assert.equal(new URL(workspace.headers.get("location") ?? "").pathname, "/login");
+  /// 2027-01-01 起工作区以外的陌生网址不再跳登录，交给「找不到页面」；长得像的前缀也是这个待遇
+  for (const path of ["/forgot-password-evil", "/reset-passwordx"]) {
     const response = await middleware(new NextRequest(`${origin}${path}`));
-    assert.equal(response.status, 307, path);
-    assert.equal(new URL(response.headers.get("location") ?? "").pathname, "/login", path);
+    assert.equal(response.headers.get("x-middleware-next"), "1", path);
+    assert.equal(response.headers.get("location"), null, path);
   }
 });
 
 /* ── 文案与邮件 ─────────────────────────────────────────────────────── */
-
-const CJK = /[㐀-鿿！-｠　-〿]/;
 
 function keyShape(value: unknown): unknown {
   if (value && typeof value === "object") {
@@ -921,57 +1073,60 @@ function entries(value: unknown, path = ""): Array<[string, string]> {
 
 const placeholders = (text: string) => [...text.matchAll(/\{[a-z]+\}/g)].map((match) => match[0]).sort();
 
-test("文案：中英结构一致、全部非空、英文无中文；占位符两种语言逐条对得上", () => {
-  const zh = getPasswordResetCopy("zh-CN");
+test("文案：三种语言结构一致、全部非空、英法文里没有中文；占位符逐条对得上", () => {
   const en = getPasswordResetCopy("en-US");
-  assert.deepEqual(keyShape(en), keyShape(zh));
-  const zhEntries = new Map(entries(zh));
-  for (const [path, text] of entries(en)) {
-    assert.ok(text.trim().length > 0, `en${path} is empty`);
-    assert.doesNotMatch(text, CJK, `en${path}: ${text}`);
-    const zhText = zhEntries.get(path) ?? "";
-    assert.ok(zhText.trim().length > 0, `zh${path} is empty`);
-    assert.deepEqual(placeholders(text), placeholders(zhText), `placeholders differ at ${path}`);
+  for (const locale of LOCALES) {
+    const copy = getPasswordResetCopy(locale);
+    assert.deepEqual(keyShape(copy), keyShape(en), locale);
+    const english = new Map(entries(en));
+    for (const [path, text] of entries(copy)) {
+      assert.ok(text.trim().length > 0, `${locale}${path} is empty`);
+      if (locale !== "zh-CN") assert.doesNotMatch(text, CJK, `${locale}${path}: ${text}`);
+      assert.deepEqual(placeholders(text), placeholders(english.get(path) ?? ""), `placeholders differ at ${locale}${path}`);
+    }
   }
   assert.deepEqual(placeholders(en.email.help), ["{contact}"]);
   assert.deepEqual(placeholders(en.forgot.sent), ["{minutes}"]);
 
-  const zhAuth = getPlatformCopy("zh-CN").auth;
-  const enAuth = getPlatformCopy("en-US").auth;
-  assert.equal(zhAuth.forgotPassword, "忘记密码？");
-  assert.equal(enAuth.forgotPassword, "Forgot password?");
-  for (const text of [enAuth.forgotPassword, enAuth.passwordResetDone]) assert.doesNotMatch(text, CJK);
-  assert.ok(zhAuth.passwordResetDone.length > 0);
+  assert.equal(getAuthCopy("zh-CN").forgotPassword, "忘记密码？");
+  assert.equal(getAuthCopy("en-US").forgotPassword, "Forgot password?");
+  assert.equal(getAuthCopy("fr-CA").forgotPassword, "Mot de passe oublié?");
+  assert.ok(LOCALES.every((locale) => getAuthCopy(locale).passwordResetDone.length > 0));
 });
 
 test("申请页的回执是中性的：不说「没找到账号」，也不说「已发送到你的邮箱」", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const forgot = getPasswordResetCopy(locale).forgot;
     const neutral = `${forgot.sent}${forgot.sentHint}`;
-    assert.doesNotMatch(neutral, /不存在|没有找到|未注册|not found|no account|doesn't exist|does not exist/i);
+    assert.doesNotMatch(
+      neutral,
+      /不存在|没有找到|未注册|not found|no account|doesn't exist|does not exist|introuvable|aucun compte|n'existe pas/i,
+      locale,
+    );
   }
   assert.match(getPasswordResetCopy("en-US").forgot.sent, /^If that email has an Aivora account/);
+  assert.match(getPasswordResetCopy("fr-CA").forgot.sent, /^Si ce courriel correspond à un compte Aivora/);
   assert.match(getPasswordResetCopy("zh-CN").forgot.sent, /^如果这个邮箱注册过 Aivora/);
 });
 
-test("重置邮件：中英双语、两段都带链接、按申请时的语言排序、主题没有换行", () => {
+/// 2027-01-01：以前中英两段叠着写，现在一封信只用申请时那个页面的语言
+test("重置邮件：只用申请时那个页面的语言写，链接只出现一次，主题没有换行", () => {
   const link = `https://app.aivora.test/reset-password?token=${TOKEN_A.token}`;
-  const en = passwordResetEmailMessage({ link, locale: "en-US", expiresInMinutes: 30, contact: "help@aivora.test" });
-  const zh = passwordResetEmailMessage({ link, locale: "zh-CN", expiresInMinutes: 30, contact: "help@aivora.test" });
-  const enIntro = getPasswordResetCopy("en-US").email.intro;
-  const zhIntro = getPasswordResetCopy("zh-CN").email.intro;
-
-  assert.equal(en.subject, "Reset your Aivora password / 重置你的 Aivora 密码");
-  assert.equal(zh.subject, "重置你的 Aivora 密码 / Reset your Aivora password");
-  assert.doesNotMatch(en.subject + zh.subject, /[\r\n]/);
-  assert.ok(en.text.indexOf(enIntro) < en.text.indexOf(zhIntro));
-  assert.ok(zh.text.indexOf(zhIntro) < zh.text.indexOf(enIntro));
-  for (const message of [en, zh]) {
-    assert.equal(message.text.split(link).length - 1, 2, "the link appears in both language blocks");
+  const subjects: string[] = [];
+  for (const locale of LOCALES) {
+    const message = passwordResetEmailMessage({ link, locale, expiresInMinutes: 30, contact: "help@aivora.test" });
+    subjects.push(message.subject);
+    assert.doesNotMatch(message.subject, /[\r\n]/);
+    assert.ok(message.text.startsWith(getPasswordResetCopy(locale).email.intro), locale);
+    for (const other of LOCALES.filter((entry) => entry !== locale)) {
+      assert.ok(!message.text.includes(getPasswordResetCopy(other).email.ignore), `${locale} email also speaks ${other}`);
+    }
+    assert.equal(message.text.split(link).length - 1, 1, "one link");
     assert.match(message.text, /30/);
     assert.match(message.text, /help@aivora\.test/);
     assert.doesNotMatch(message.text, /\{minutes\}|\{contact\}/);
   }
+  assert.deepEqual(subjects, ["Reset your Aivora password", "Réinitialisez votre mot de passe Aivora", "重置你的 Aivora 密码"]);
 });
 
 test("sendPasswordResetEmail：没配只记日志；Resend 拒收 / 网络异常都不抛", async () => {
@@ -1038,10 +1193,12 @@ test("登录页：「忘记密码？」在密码框下、提交钮之上；提�
   const login = read("src/app/(auth)/login/page.tsx");
   const passwordInput = login.indexOf('id="password"');
   const forgotLink = login.indexOf('href="/forgot-password"');
-  const submit = login.indexOf('<Button type="submit" disabled={loading} className="w-full">');
+  const submit = login.indexOf('<Button type="submit" busy={loading} className="w-full">');
   assert.ok(passwordInput > 0 && forgotLink > passwordInput && submit > forgotLink);
   assert.match(login, /\{copy\.forgotPassword\}/);
-  assert.match(login, /: "\/app\/create";/);
+  /// 回到哪里改由 safeReturnPath 判（只认站内工作台的路径），默认落点仍是创作页
+  assert.match(login, /const from = safeReturnPath\(searchParams\.get\("from"\)\);/);
+  assert.equal(DEFAULT_RETURN_PATH, "/app/create");
   assert.match(login, /searchParams\.get\("reset"\) === "done"/);
   assert.match(login, /\{copy\.passwordResetDone\}/);
 });

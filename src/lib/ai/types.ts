@@ -115,6 +115,8 @@ export interface AiVisionAnalyzeOptions {
   tier?: "vision" | "fast" | "director";
   /** 点名一个模型排在这一档回退链的最前：只给这一次调用换模型（导演写手的 OPENAI_DIRECTOR_WRITER_MODEL）。 */
   model?: string;
+  /** 调用方等不下去时用它把请求停掉（导演写手有时间预算）。 */
+  signal?: AbortSignal;
 }
 
 /**

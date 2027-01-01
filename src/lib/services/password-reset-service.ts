@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import type { Locale } from "@/i18n/config";
 import { PASSWORD_BCRYPT_COST, passwordPolicyViolation } from "@/lib/config/password-policy";
 import { isDemoAccountEmail, isReservedTestEmail } from "@/lib/demo-account";
+import { isMissingTableError } from "@/lib/prisma-errors";
+import { findAccountByEmail, normalizeAccountEmail } from "@/lib/services/account-lookup-service";
 import {
   appBaseUrl,
   emailConfig,
@@ -19,6 +21,8 @@ import {
   hashVisitorNetwork,
   hourlyWindowKey,
 } from "@/lib/services/rate-limit-service";
+import { forgetSessionCutoff, writeSessionCutoff } from "@/lib/services/session-cutoff-service";
+import { forgiveSignInFailures, isKnownSignInNetwork } from "@/lib/services/sign-in-throttle-service";
 
 /**
  * 密码找回（1025 整合轮）。
@@ -26,8 +30,9 @@ import {
  * 申请（requestPasswordReset）：
  *  - 永不透露邮箱是否注册：注册过、没注册、已停用，响应内容一样；查账号、写令牌、发信全部放到
  *    响应之后（runAfterResponse），连耗时也不随账号存在与否变化。
- *  - 限流先于一切账号查询：按访客网段每小时、按邮箱每小时 / 每天计数（桶键都是单向哈希，
+ *  - 限流先于一切账号查询：按访客网段每小时、按「邮箱 + 网段」每小时、按邮箱每天计数（桶键都是单向哈希，
  *    库里不存原始 IP 与邮箱）。429 对存在与不存在的邮箱一视同仁，同样不泄露账号。
+ *    每天那一条不拦这个账号登录成功过的网段：不然别人替店主点几次「忘记密码」，店主自己当天就再也要不到链接。
  *  - 只有「发信没开通」（缺 RESEND_API_KEY / EMAIL_FROM / 站点根地址）返回 unavailable——
  *    这是全站配置，与具体账号无关；前端据此改为给联系邮箱。
  *  - 停用账号、演示账号（共享口令，重置会把所有人锁在外面）、保留测试域名账号（邮件投递不到）一律不发。
@@ -36,17 +41,17 @@ import {
  *
  * 确认（confirmPasswordReset）：
  *  - 校验存在、未用、未过期、账号未停用；bcrypt 12 轮（与注册同一口径，见 password-policy）。
- *  - 一个事务里先对 usedAt: null 做条件更新（CAS）占住令牌、再写新密码、再作废同一用户其余未用的链接；
- *    任何一步对不上就整体回滚。并发提交同一个令牌只有一个成功。
- *
- * 已知边界：JWT 会话无状态，重置密码不会让其它设备上已登录的会话失效（与停用账号的复核是两回事）。
+ *  - 一个事务里先对 usedAt: null 做条件更新（CAS）占住令牌、再写新密码、再作废同一用户其余未用的链接、
+ *    再记下「此刻之前的登录不再算数」；任何一步对不上就整体回滚。并发提交同一个令牌只有一个成功。
+ *  - 别的设备上的登录随之失效，最多晚一分钟（session-cutoff-service 的缓存）。记这一刻的表还没建时
+ *    密码照样换成，只是别的设备要等会话自己到期——和以前一样。
  */
 
 export const RESET_TOKEN_BYTES = 32;
 export const RESET_TOKEN_TTL_MINUTES = 30;
 export const RESET_TOKEN_TTL_MS = RESET_TOKEN_TTL_MINUTES * 60 * 1000;
 
-/// 访客网段（IPv4 /24、IPv6 /48）每小时 10 次；同一邮箱每小时 3 次、每天 6 次（防邮件轰炸，也护住发信额度）
+/// 访客网段（IPv4 /24、IPv6 /48）每小时 10 次，其中同一邮箱 3 次；同一邮箱不分网段每天 6 次（防邮件轰炸，也护住发信额度）
 export const PASSWORD_RESET_RATE_LIMIT = {
   perNetworkPerHour: 10,
   perEmailPerHour: 3,
@@ -70,6 +75,7 @@ export type ResetAccount = { id: string; email: string; disabledAt: Date | null 
 export type ResetTokenRecord = {
   id: string;
   userId: string;
+  userEmail: string;
   expiresAt: Date;
   usedAt: Date | null;
   userDisabledAt: Date | null;
@@ -101,11 +107,15 @@ export type PasswordResetDeps = {
   env?: NodeJS.ProcessEnv;
   now?: () => Date;
   rateLimit?: (bucketKey: string, windowKey: string, max: number, message?: string) => Promise<void>;
+  /// 这个网段最近登录成功过这个账号（不吃「每天」那一条）；默认 isKnownSignInNetwork
+  isKnownNetwork?: (source: { email: string; ip: string | null; now: Date }) => Promise<boolean>;
   /// 把「查账号 + 写令牌 + 发信」挪到响应之后；默认 runAfterResponse
   defer?: (task: () => Promise<unknown>) => void;
   sendEmail?: SendResetEmail;
   random?: (size: number) => Buffer;
   hashPassword?: (password: string) => Promise<string>;
+  /// 换完密码，之前输错的次数不再算数，不然本人拿着新密码还被拦在登录页；默认 forgiveSignInFailures
+  forgiveSignIn?: (source: { email: string; ip: string | null }) => Promise<void>;
 };
 
 /* ── 纯函数 ─────────────────────────────────────────────────────────── */
@@ -143,10 +153,6 @@ export function buildResetLink(baseUrl: string, token: string): string {
   return `${baseUrl.replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(token)}`;
 }
 
-export function normalizeResetEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
 /** 哪些账号收得到重置邮件：停用、演示（共享口令）、保留测试域名（投递不到）都不发。 */
 export function isResettableAccount(account: ResetAccount): boolean {
   if (account.disabledAt) return false;
@@ -157,7 +163,10 @@ export function isResettableAccount(account: ResetAccount): boolean {
 
 /* ── Prisma 实现 ────────────────────────────────────────────────────── */
 
-export type PasswordResetPrismaClient = Pick<PrismaClient, "adminUser" | "passwordResetToken" | "$transaction">;
+export type PasswordResetPrismaClient = Pick<
+  PrismaClient,
+  "adminUser" | "passwordResetToken" | "accountSetting" | "$transaction"
+>;
 
 /// 事务里 CAS 没抢到：抛出它让 Prisma 回滚整笔事务
 class ResetTokenNotClaimed extends Error {
@@ -170,10 +179,7 @@ class ResetTokenNotClaimed extends Error {
 export function prismaPasswordResetStore(client: PasswordResetPrismaClient = db): PasswordResetStore {
   return {
     findAccountByEmail(email) {
-      return client.adminUser.findUnique({
-        where: { email },
-        select: { id: true, email: true, disabledAt: true },
-      });
+      return findAccountByEmail(email, { id: true, email: true, disabledAt: true }, client);
     },
 
     async issueToken({ userId, tokenHash, expiresAt, requestedIp, now }) {
@@ -197,13 +203,14 @@ export function prismaPasswordResetStore(client: PasswordResetPrismaClient = db)
           userId: true,
           expiresAt: true,
           usedAt: true,
-          user: { select: { disabledAt: true } },
+          user: { select: { email: true, disabledAt: true } },
         },
       });
       return row
         ? {
             id: row.id,
             userId: row.userId,
+            userEmail: row.user.email,
             expiresAt: row.expiresAt,
             usedAt: row.usedAt,
             userDisabledAt: row.user.disabledAt,
@@ -212,8 +219,8 @@ export function prismaPasswordResetStore(client: PasswordResetPrismaClient = db)
     },
 
     async consumeToken({ tokenId, userId, hashedPassword, now }) {
-      try {
-        await client.$transaction(async (tx) => {
+      const consume = (endSessions: boolean) =>
+        client.$transaction(async (tx) => {
           /// CAS：只有「仍未用且未过期」的那一行能被占住；并发的第二个请求在这里拿到 count 0
           const claimed = await tx.passwordResetToken.updateMany({
             where: { id: tokenId, userId, usedAt: null, expiresAt: { gt: now } },
@@ -231,7 +238,15 @@ export function prismaPasswordResetStore(client: PasswordResetPrismaClient = db)
             where: { userId, usedAt: null },
             data: { usedAt: now },
           });
+          if (endSessions) await writeSessionCutoff(tx, userId, now);
         });
+      try {
+        await consume(true).catch((error: unknown) => {
+          /// 表还没建：上面那一笔已经整体回滚，不带这一步重来一次，不能因此换不了密码
+          if (!isMissingTableError(error)) throw error;
+          return consume(false);
+        });
+        forgetSessionCutoff(userId);
         return true;
       } catch (error) {
         if (error instanceof ResetTokenNotClaimed) return false;
@@ -248,7 +263,6 @@ export async function requestPasswordReset(
   deps: PasswordResetDeps = {},
 ): Promise<{ delivery: PasswordResetDelivery }> {
   const env = deps.env ?? process.env;
-  const email = normalizeResetEmail(input.email);
 
   /// 发信没开通是全站配置，跟这个邮箱有没有账号无关；也不必再计数（这条路什么都不发）
   const baseUrl = appBaseUrl(env);
@@ -256,29 +270,32 @@ export async function requestPasswordReset(
 
   const now = (deps.now ?? (() => new Date()))();
   const rateLimit = deps.rateLimit ?? bumpRateLimit;
-  const emailKey = hashVisitorKey(`password-reset-email:${email}`);
+  const emailKey = hashVisitorKey(`password-reset-email:${normalizeAccountEmail(input.email)}`);
+  const networkKey = hashVisitorNetwork(input.ip);
   /// 计数先于任何账号查询：超限抛 RateLimitExceededError（路由回 429），对存在 / 不存在的邮箱一样
   await rateLimit(
-    `password-reset:net:${hashVisitorNetwork(input.ip)}`,
+    `password-reset:net:${networkKey}`,
     hourlyWindowKey(now),
     PASSWORD_RESET_RATE_LIMIT.perNetworkPerHour,
     RATE_LIMIT_MESSAGE,
   );
   await rateLimit(
-    `password-reset:email-hour:${emailKey}`,
+    `password-reset:email-hour:${emailKey}:${networkKey}`,
     hourlyWindowKey(now),
     PASSWORD_RESET_RATE_LIMIT.perEmailPerHour,
     RATE_LIMIT_MESSAGE,
   );
-  await rateLimit(
-    `password-reset:email-day:${emailKey}`,
-    dailyWindowKey(now),
-    PASSWORD_RESET_RATE_LIMIT.perEmailPerDay,
-    RATE_LIMIT_MESSAGE,
-  );
+  if (!(await (deps.isKnownNetwork ?? isKnownSignInNetwork)({ email: input.email, ip: input.ip, now }))) {
+    await rateLimit(
+      `password-reset:email-day:${emailKey}`,
+      dailyWindowKey(now),
+      PASSWORD_RESET_RATE_LIMIT.perEmailPerDay,
+      RATE_LIMIT_MESSAGE,
+    );
+  }
 
   const defer = deps.defer ?? runAfterResponse;
-  defer(() => issuePasswordReset({ email, ip: input.ip, locale: input.locale, now, baseUrl }, deps));
+  defer(() => issuePasswordReset({ ...input, now, baseUrl }, deps));
   return { delivery: "email" };
 }
 
@@ -292,7 +309,7 @@ export async function issuePasswordReset(
 ): Promise<PasswordResetIssueOutcome> {
   try {
     const store = deps.store ?? prismaPasswordResetStore();
-    const account = await store.findAccountByEmail(normalizeResetEmail(input.email));
+    const account = await store.findAccountByEmail(input.email);
     if (!account || !isResettableAccount(account)) return "skipped";
 
     const { token, tokenHash } = generateResetToken(deps.random);
@@ -341,7 +358,7 @@ export async function inspectPasswordResetToken(
 }
 
 export async function confirmPasswordReset(
-  input: { token: string; password: string },
+  input: { token: string; password: string; ip?: string | null },
   deps: PasswordResetDeps = {},
 ): Promise<ConfirmPasswordResetResult> {
   /// 密码规则先查：不碰库就能答复
@@ -366,5 +383,7 @@ export async function confirmPasswordReset(
     hashedPassword,
     now: clock(),
   });
-  return consumed ? { ok: true } : { ok: false, reason: "invalid_or_expired" };
+  if (!consumed) return { ok: false, reason: "invalid_or_expired" };
+  await (deps.forgiveSignIn ?? forgiveSignInFailures)({ email: record.userEmail, ip: input.ip ?? null });
+  return { ok: true };
 }

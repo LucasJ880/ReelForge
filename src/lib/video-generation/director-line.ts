@@ -2,7 +2,7 @@
  * 线上创作台的导演线路（2026-11-17，线上对齐第 2 步）：让线上出的片和 Claude 这边 `npm run director` 出的片
  * 用同一套规则、同一个提示词拼法。
  *
- *   建故事板：导演写手（director-writer）看图写一份镜头脚本 → 只出一张开场帧（buildFramePrompt）
+ *   建故事板：导演写手（director-writer）看图写一份镜头脚本 → 出开场画面（buildFramePrompt）
  *   出片：    整条片一次生成，提示词就是 buildVideoPrompt(job)，参考图 = 实拍图在前、开场帧最后
  *   合成：    字幕按脚本里每句台词所在镜头的时间烧（scriptSpeechWords）；口播与配乐由出片模型原生给
  *
@@ -12,13 +12,21 @@
  *
  * 只能在服务端引（director-plan 用了 node:crypto）。客户端要的判断与类型在 director-line-policy.ts。
  */
+import { z } from "zod";
+import { detectHookAngle, stripHookAngle, type HookAngleId } from "@/lib/create/hook-angles";
 import {
   buildFramePrompt,
   buildVideoPrompt,
+  DIRECTOR_SHOT_ITEM_MAX,
+  DIRECTOR_VIDEO_PROMPT_MAX,
+  directorSpokenLanguage,
   directorSpokenLines,
   parseDirectorJob,
   partScript,
+  quotedLines,
   scriptSpeechWords,
+  speechUnits,
+  spokenLineSeconds,
   videoReferenceOrder,
   type DirectorJob,
 } from "@/lib/video-generation/director-plan";
@@ -29,8 +37,14 @@ import {
   type DirectorWriterInput,
   type DirectorWriterScenario,
 } from "@/lib/video-generation/director-writer";
-import { directorStyle, type DirectorScriptView } from "@/lib/video-generation/director-line-policy";
-import { directorStyleBrief } from "@/lib/video-generation/director-style-briefs";
+import { directorStyle, type DirectorLineEdit, type DirectorScriptView } from "@/lib/video-generation/director-line-policy";
+import { DIRECTOR_OPENING_BRIEFS, directorStyleBrief } from "@/lib/video-generation/director-style-briefs";
+import {
+  guessSpokenLanguage,
+  normalizeSpokenLanguage,
+  spokenLineFit,
+  type SpokenLanguage,
+} from "@/lib/video-generation/spoken-language";
 
 export const DIRECTOR_SCRIPT_KIND = "director_script";
 
@@ -46,6 +60,8 @@ export interface StoredDirectorScript {
   warnings: string[];
   /// 每个镜头给商家看的一句话（商家的语言），与 job.video.shots 一一对应；旧脚本 / 模型没写 = null
   shotNotes: Array<string | null>;
+  /// 台词用哪种语言念。2026-12-31 之前的脚本没存这一项：读的时候按台词的字猜
+  spokenLanguage: SpokenLanguage;
 }
 
 /** 故事板出图一次最多带几张参考图（Shuyu 图像档的硬顶是 6）。实拍图超过这个数只用前几张。 */
@@ -57,6 +73,10 @@ export const DIRECTOR_LINE_WRITER_CALL_TIMEOUT_MS = 120_000;
 /** 剩下的时间不够再写一稿（一稿实测几十秒）就收手。 */
 const DIRECTOR_LINE_MIN_ROOM_FOR_NEXT_DRAFT_MS = 70_000;
 
+/**
+ * 语言只存在记录这一层，不写进 job：job 的解析是严格的，里面多一个字段，回滚到旧版本之后
+ * 所有新建的故事板就都读不出来了。读回来时 readStoredDirectorScript 再补进 job。
+ */
 export function packDirectorScript(result: {
   job: DirectorJob;
   scenario: DirectorWriterScenario | null;
@@ -65,15 +85,17 @@ export function packDirectorScript(result: {
   warnings: string[];
   shotNotes?: ReadonlyArray<string | null>;
 }): Record<string, unknown> {
+  const { spokenLanguage, ...job } = result.job;
   return {
     kind: DIRECTOR_SCRIPT_KIND,
     version: 1,
-    job: compactDirectorJob(result.job),
+    job: compactDirectorJob(job),
     scenario: result.scenario,
     model: result.model,
     attempts: result.attempts,
     warnings: result.warnings.slice(0, 20),
     shotNotes: result.job.video.shots.map((_, index) => result.shotNotes?.[index] ?? null),
+    spokenLanguage: spokenLanguage ?? directorSpokenLanguage(result.job),
   };
 }
 
@@ -116,7 +138,9 @@ export function readStoredDirectorScript(value: unknown): StoredDirectorScript |
   const record = value as Record<string, unknown>;
   if (record.kind !== DIRECTOR_SCRIPT_KIND || record.version !== 1) return null;
   try {
-    const job = parseDirectorJob(record.job);
+    const parsed = parseDirectorJob(record.job);
+    const spokenLanguage = normalizeSpokenLanguage(record.spokenLanguage) ?? directorSpokenLanguage(parsed);
+    const job: DirectorJob = { ...parsed, spokenLanguage };
     const scenario =
       record.scenario && typeof record.scenario === "object" && !Array.isArray(record.scenario)
         ? (record.scenario as DirectorWriterScenario)
@@ -133,6 +157,7 @@ export function readStoredDirectorScript(value: unknown): StoredDirectorScript |
         const note = Array.isArray(record.shotNotes) ? record.shotNotes[index] : null;
         return typeof note === "string" && note.trim() ? note.trim() : null;
       }),
+      spokenLanguage,
     };
   } catch {
     return null;
@@ -166,9 +191,66 @@ export function directorScriptView(script: StoredDirectorScript): DirectorScript
         action: shot.action.replace(/^Hard cut\.\s*/u, ""),
         note: script.shotNotes[index] ?? null,
         line: spoken.length > 0 ? spoken.join(" ") : null,
+        lines: lines
+          .filter((line) => line.shot === index + 1)
+          .map((line, position) => ({ line: position, text: line.text, seconds: spokenLineSeconds(script.job, line) })),
       };
     }),
+    spokenLanguage: script.spokenLanguage,
   };
+}
+
+/** 改台词的请求体。这里只挡形状不对的；字行不行由 replaceDirectorLines 一句一句说。 */
+export const directorLineEditsSchema = z
+  .object({
+    lines: z
+      .array(
+        z
+          .object({ shot: z.number().int().min(1).max(30), line: z.number().int().min(0).max(20), text: z.string().max(2_000) })
+          .strict(),
+      )
+      .min(1)
+      .max(60),
+  })
+  .strict();
+
+export type DirectorLineReplacement =
+  | { ok: true; stored: Record<string, unknown> }
+  | { ok: false; reason: "LINE_TEXT_INVALID" | "LINE_TOO_LONG" | "NOT_FOUND"; shot: number; line: number };
+
+/**
+ * 把商家改的台词换进存着的脚本：只动那一句引号里的字，其余一个字都不碰。出片提示词、念稿和字幕都从引号里的字来，
+ * 所以改这一处，三样一起变。有一句不行就整批不收，并说明是哪一句。
+ */
+export function replaceDirectorLines(
+  stored: Record<string, unknown>,
+  edits: readonly DirectorLineEdit[],
+): DirectorLineReplacement {
+  const next = structuredClone(stored) as { job: { video: { shots: Array<{ sound: string }> } } };
+  const refuse = (reason: "LINE_TEXT_INVALID" | "LINE_TOO_LONG" | "NOT_FOUND", { shot, line }: DirectorLineEdit) =>
+    ({ ok: false, reason, shot, line }) as const;
+  for (const edit of edits) {
+    const text = edit.text.trim();
+    /// 引号会把这一句截断，换行会把出片提示词的格式撑坏；只有标点的一句念不出来
+    if (/["\r\n\u2028\u2029]/u.test(text) || speechUnits(text).length === 0) return refuse("LINE_TEXT_INVALID", edit);
+    const shot = next.job.video.shots[edit.shot - 1];
+    const quote = shot && quotedLines(shot.sound)[edit.line];
+    if (!quote) return refuse("NOT_FOUND", edit);
+    shot.sound = shot.sound.slice(0, quote.start) + text + shot.sound.slice(quote.end);
+    if (shot.sound.length > DIRECTOR_SHOT_ITEM_MAX) return refuse("LINE_TOO_LONG", edit);
+  }
+  /// 全部换完再量：同一个镜头里有两句时，一句长了另一句能用的时间就短
+  const script = readStoredDirectorScript(next);
+  if (!script) throw new Error("the edited director script no longer reads back");
+  const lines = directorSpokenLines(script.job);
+  for (const edit of edits) {
+    const spoken = lines.filter((candidate) => candidate.shot === edit.shot)[edit.line]!;
+    if (spokenLineFit(spoken.text, script.spokenLanguage, spokenLineSeconds(script.job, spoken)) === "too_long") {
+      return refuse("LINE_TOO_LONG", edit);
+    }
+  }
+  if (directorVideoPrompt(script.job).length > DIRECTOR_VIDEO_PROMPT_MAX) return refuse("LINE_TOO_LONG", edits.at(-1)!);
+  return { ok: true, stored: next };
 }
 
 function referenceUrl(job: DirectorJob, id: string): string | null {
@@ -218,14 +300,17 @@ export function directorScriptSpeechWords(job: DirectorJob): Array<{ text: strin
   return scriptSpeechWords(directorSpokenLines(job), { fromSec: 0, toSec: job.durationSec });
 }
 
-/** 台词用什么语言念：商家的描述里有汉字就是中文，否则英文。 */
-export function directorVoiceLanguage(description: string): "zh-CN" | "en-US" {
-  return /[㐀-鿿]/u.test(description) ? "zh-CN" : "en-US";
-}
-
 export interface DirectorLineWriteInput {
   /// 商家的原话
   description: string;
+  /// 商家选的台词语言；没给（旧客户端、机器接口）就看要念的那份稿子，没有稿子看描述
+  spokenLanguage?: SpokenLanguage | null;
+  /// 商家界面的语言：场景卡和每镜说明用它写
+  interfaceLocale?: string | null;
+  /// 商家选的开场；没给就看描述末尾有没有带着「换个开头」加的那一句
+  openingAngle?: HookAngleId | null;
+  brandName?: string | null;
+  callToAction?: string | null;
   durationSec: number;
   aspectRatio: "9:16" | "16:9" | "1:1";
   /// 商家实拍图（公开 https 地址），按上传顺序
@@ -248,19 +333,24 @@ export interface DirectorLineWriteDeps {
   callTimeoutMs?: number;
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+class WriterCallTimeout extends Error {}
+
+/** 到点就不等了，并且把请求真的停掉：只是不再等它的话，模型那头照样写完、照样计费。 */
+function callWithin<T>(call: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms);
+    timer = setTimeout(() => {
+      reject(new WriterCallTimeout(`director writer call timed out after ${Math.round(ms / 1000)}s`));
+      controller.abort();
+    }, ms);
   });
-  return Promise.race([promise, timeout]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
+  return Promise.race([call(controller.signal), timeout]).finally(() => clearTimeout(timer));
 }
 
 /**
  * 给一轮故事板写镜头脚本。任何失败（模型不可用、输出不合格、超出时间、输入不合格）都返回 ok: false + 原因，
- * 绝不抛：调用方据此退回老的故事板，并记一条降级。
+ * 绝不抛：调用方据此明说没写成、把名额还回去，并记一条降级。
  */
 export async function writeDirectorScriptForStoryboard(
   input: DirectorLineWriteInput,
@@ -272,25 +362,43 @@ export async function writeDirectorScriptForStoryboard(
   const callTimeoutMs = deps.callTimeoutMs ?? DIRECTOR_LINE_WRITER_CALL_TIMEOUT_MS;
   const remaining = () => budgetMs - (now() - startedAt);
   const narration = input.voiceoverScript?.trim();
-  const description = narration
-    ? `${input.description.trim()}\n\n商家已经写好的口播稿（台词照这份排进各个镜头，可以断句、不要改意思）：${narration}`
-    : input.description.trim();
+  /// 「换个开头」以前是在描述后面补一句话：认出来、从描述里拿掉，按单独一栏交给写手
+  const description = stripHookAngle(input.description);
+  const opening = input.openingAngle ?? detectHookAngle(input.description);
   const style = directorStyle(input.styleTemplateId);
   const writerInput: DirectorWriterInput = {
     description: description.slice(0, 4_000),
     photos: input.photos.slice(0, DIRECTOR_LINE_MAX_PHOTOS),
     durationSec: input.durationSec === 30 ? 30 : 15,
     aspectRatio: input.aspectRatio,
-    voiceLanguage: directorVoiceLanguage(input.description),
+    spokenLanguage: input.spokenLanguage ?? guessSpokenLanguage(narration || description, "en-CA"),
+    cardLanguage: normalizeSpokenLanguage(input.interfaceLocale) ?? undefined,
+    merchantScript: narration?.slice(0, 4_000),
+    openingBrief: opening ? DIRECTOR_OPENING_BRIEFS[opening] : undefined,
+    brandName: input.brandName?.trim().slice(0, 80),
+    cta: input.callToAction?.trim().slice(0, 120),
     /// 选了风格：片种和拍法要求都照风格卡；「自动匹配」两样都不给，由写手按商品定
     ...(style ? { genre: style.genre, styleBrief: directorStyleBrief(style.id) ?? undefined } : {}),
   };
-  const complete: DirectorWriterCompleter = async (args) => {
+  const call = async (args: Parameters<DirectorWriterCompleter>[0]) => {
     const room = remaining();
     if (room <= 5_000) throw new Error("director writer ran out of its time budget");
-    const result = await withTimeout(deps.complete(args), Math.min(callTimeoutMs, room), "director writer call");
+    const result = await callWithin((signal) => deps.complete({ ...args, signal }), Math.min(callTimeoutMs, room));
     complete.model = deps.complete.model;
     return result;
+  };
+  let firstCall = true;
+  const complete: DirectorWriterCompleter = async (args) => {
+    /// 第一稿就没等到：手上还什么都没有，剩下的时间够再写一稿就再试一次。后面的稿子不重来——前一稿多半已经能用
+    const mayRetry = firstCall;
+    firstCall = false;
+    try {
+      return await call(args);
+    } catch (error) {
+      if (!mayRetry || !(error instanceof WriterCallTimeout) || remaining() < DIRECTOR_LINE_MIN_ROOM_FOR_NEXT_DRAFT_MS) throw error;
+      console.warn(`[director-line] first draft: ${error.message}, trying once more`);
+      return call(args);
+    }
   };
   try {
     const result = await writeDirectorJob(writerInput, {
@@ -309,8 +417,8 @@ export async function writeDirectorScriptForStoryboard(
       return { ok: false, cause: `director writer ${result.reason} after ${result.attempts} draft(s): ${result.lastErrors.slice(0, 3).join(" | ")}` };
     }
     /// 出片要的每张图都得是公开的 https 地址，而且提示词在供应商上限之内——这里不满足就别往下走
-    const opening = directorOpeningFrame(result.job);
-    if (opening.inputImageUrls.length !== (result.job.frames[0]?.references.length ?? 0)) {
+    const frame = directorOpeningFrame(result.job);
+    if (frame.inputImageUrls.length !== (result.job.frames[0]?.references.length ?? 0)) {
       return { ok: false, cause: "director script references a photo without a public https address" };
     }
     const packed = {

@@ -55,6 +55,7 @@ test("FFmpeg plan ducks licensed BGM under native speech", () => {
   assert.match(plan.filterComplex, /sidechaincompress/);
   assert.match(plan.filterComplex, /volume=0\.25/);
   assert.match(plan.filterComplex, /atrim=end=8/);
+  assert.match(plan.filterComplex, /afade=t=out:st=7\.2:d=0\.8/);
   assert.match(plan.filterComplex, /loudnorm=I=-16:TP=-1\.5/);
   assert.deepEqual(plan.bgmInputArgs, ["-stream_loop", "-1"]);
 });
@@ -79,6 +80,7 @@ test("licensed BGM catalog has an explicit no-music option and attribution", () 
 test("english scripts split at sentence and phrase boundaries, never mid-phrase", () => {
   /// 0804 brand-logo 验收回归：旧逻辑不认 ASCII 句号 + 空格/逗号同权，
   /// 烧出 “Not in this bedroom. Custom blackout / curtains from …” 这类腰斩字幕。
+  /// 2026-12-31 有意改：竖版字幕放大、让开平台按钮列之后一行更窄，长的那句从两条变成三条，仍断在词组之间
   const script =
     "Morning glare again? Not in this bedroom. Custom blackout curtains from SunnyShutter, measured and made for your exact window. Soft light when you want it, total blackout when you need it.";
   const cues = buildDeterministicCues(script, 14.3);
@@ -87,7 +89,8 @@ test("english scripts split at sentence and phrase boundaries, never mid-phrase"
     [
       "Morning glare again?",
       "Not in this bedroom.",
-      "Custom blackout curtains from SunnyShutter,",
+      "Custom blackout curtains",
+      "from SunnyShutter,",
       "measured and made for your exact window.",
       "Soft light when you want it,",
       "total blackout when you need it.",
@@ -145,7 +148,8 @@ test("buildTimedCues：按 readableChunks 的断句规则分组，起止取组�
     [
       "Morning glare again?",
       "Not in this bedroom.",
-      "Custom blackout curtains from SunnyShutter,",
+      "Custom blackout curtains",
+      "from SunnyShutter,",
       "measured and made for your exact window.",
     ],
   );
@@ -165,8 +169,8 @@ test("buildTimedCues：按 readableChunks 的断句规则分组，起止取组�
 test("karaoke：每词 {\\kf<厘秒>}，厘秒合计等于 cue 时长；Karaoke 样式金前景白底色，Captions 样式原样", () => {
   const cues = buildTimedCues(ZH_WORDS, { language: "zh-CN" });
   const ass = renderAssCaptions(cues, { aspectRatio: "9:16", position: "bottom", style: "karaoke", language: "zh-CN" });
-  assert.match(ass, /^Style: Captions,Noto Sans SC,58,&H00FFFFFF,&H0000D7FF,/mu, "Captions 样式不动");
-  assert.match(ass, /^Style: Karaoke,Noto Sans SC,58,&H0000D7FF,&H00FFFFFF,/mu, "Karaoke：Primary 金 / Secondary 白");
+  assert.match(ass, /^Style: Captions,Noto Sans SC,88,&H00FFFFFF,&H0000D7FF,/mu, "Captions 样式不动");
+  assert.match(ass, /^Style: Karaoke,Noto Sans SC,88,&H0000D7FF,&H00FFFFFF,/mu, "Karaoke：Primary 金 / Secondary 白");
   assert.match(ass, /^; Language: zh-CN$/mu);
   const dialogues = ass.split("\n").filter((line) => line.startsWith("Dialogue:"));
   assert.equal(dialogues.length, cues.length, "karaoke 每个 cue 一条 Dialogue");
@@ -265,17 +269,18 @@ test("没有逐词时间戳：karaoke / word_by_word 都回退到整句渲染，
   );
 });
 
-// 改动前（9179ab6）renderAssCaptions 的完整输出，逐字节锁住：没有逐词时间戳时三种样式都不许变
+// renderAssCaptions 的完整输出，逐字节锁住：没有逐词时间戳时三种样式都不许变。
+// 2026-12-31 有意改过一次样式行：竖版 58→88、横版 48→72，描边跟着加粗（4→6、细体 2→4），竖版边距让开各平台的界面。
 const GOLDEN_PLAIN =
-  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,58,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,0,0,0,0,100,100,0,0,1,2,1,2,80,80,150,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:03.03,Captions,,0,0,0,,一拧即开，随时补水。\nDialogue: 0,0:00:03.03,0:00:06.00,Captions,,0,0,0,,点击下方链接立即预约。\n";
+  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,88,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,0,0,0,0,100,100,0,0,1,4,1,2,195,195,687,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:03.03,Captions,,0,0,0,,一拧即开，随时补水。\nDialogue: 0,0:00:03.03,0:00:06.00,Captions,,0,0,0,,点击下方链接立即预约。\n";
 const GOLDEN_WORD_BY_WORD =
-  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,58,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,4,1,2,80,80,150,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:03.03,Captions,,0,0,0,,一拧即开，随时补水。\nDialogue: 0,0:00:03.03,0:00:06.00,Captions,,0,0,0,,点击下方链接立即预约。\n";
+  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,88,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,6,1,2,195,195,687,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:03.03,Captions,,0,0,0,,一拧即开，随时补水。\nDialogue: 0,0:00:03.03,0:00:06.00,Captions,,0,0,0,,点击下方链接立即预约。\n";
 const GOLDEN_KARAOKE =
-  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,58,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,4,1,2,80,80,150,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:03.03,Captions,,0,0,0,,一拧即开，随时补水。\nDialogue: 0,0:00:03.03,0:00:06.00,Captions,,0,0,0,,点击下方链接立即预约。\n";
+  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,88,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,6,1,2,195,195,687,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:03.03,Captions,,0,0,0,,一拧即开，随时补水。\nDialogue: 0,0:00:03.03,0:00:06.00,Captions,,0,0,0,,点击下方链接立即预约。\n";
 const GOLDEN_EN_16_9_TOP =
-  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,48,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,4,1,8,80,80,90,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:01.85,Captions,,0,0,0,,Morning glare again?\nDialogue: 0,0:00:01.85,0:00:04.00,Captions,,0,0,0,,Not in this bedroom.\n";
+  "[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Captions,Noto Sans SC,72,&H00FFFFFF,&H0000D7FF,&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,6,1,8,80,80,90,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:01.85,Captions,,0,0,0,,Morning glare again?\nDialogue: 0,0:00:01.85,0:00:04.00,Captions,,0,0,0,,Not in this bedroom.\n";
 
-test("golden：没有 words 时 plain / word_by_word / karaoke（带 language）输出与改动前逐字节相等", () => {
+test("golden：没有 words 时 plain / word_by_word / karaoke（带 language）输出逐字节不变", () => {
   const cues = buildDeterministicCues("一拧即开，随时补水。点击下方链接立即预约。", 6);
   const golden = { plain: GOLDEN_PLAIN, word_by_word: GOLDEN_WORD_BY_WORD, karaoke: GOLDEN_KARAOKE } as const;
   for (const style of ["plain", "word_by_word", "karaoke"] as const) {

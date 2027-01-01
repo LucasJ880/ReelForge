@@ -40,9 +40,11 @@ test("even SunnyShutter stays clean when the user selects no brand package", () 
 });
 
 test("workspace brand package is tenant-scoped and wired into creation and delivery UI", async () => {
-  const [schema, service, studio, page, button, assembly, packaging] = await Promise.all([
+  const [schema, service, endCard, studio, page, button, assembly, packaging] = await Promise.all([
     readFile("prisma/schema.prisma", "utf8"),
     readFile("src/lib/services/workspace-brand-package-service.ts", "utf8"),
+    /// 2027-01-01：品牌尾卡那一步搬进自己的文件，选中了哪个包仍由创作页记着、交给请求体
+    readFile("src/components/video-generation/brand-end-card-field.tsx", "utf8"),
     readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8"),
     readFile("src/app/(platform)/app/create/page.tsx", "utf8"),
     readFile("src/components/library/brand-package-button.tsx", "utf8"),
@@ -54,8 +56,9 @@ test("workspace brand package is tenant-scoped and wired into creation and deliv
   /// 租户范围（本人工作区 + 有权限时的全局包）收在 global-brand-access.ts。
   assert.match(service, /visibleBrandPackageScope\(userId\)/);
   assert.match(service, /logoAsset/);
-  assert.match(studio, /data-testid="streamlined-brand-package"/);
-  assert.match(studio, /selectedBrandPackageId/);
+  assert.match(endCard, /data-testid="streamlined-brand-package"/);
+  assert.match(studio, /brandPackages\.find\(\(entry\) => entry\.id === endCardPackageId\)/);
+  assert.match(studio, /filmRequest\(content, \{ hasLogo: logoUrl !== null, endCardPackage \}\)/);
   assert.match(page, /listWorkspaceBrandPackagesForUser/);
   assert.match(button, /brandPackageId/);
   assert.doesNotMatch(button, /clientProfileId: "sunnyshutter"/);

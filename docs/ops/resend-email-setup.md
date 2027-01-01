@@ -1,16 +1,19 @@
 # 开通邮件提醒（Resend）
 
-Aivora 的两类提醒邮件已经写好，只差一个发信账号：
+Aivora 的邮件都已经写好，只差一个发信账号。配好就自动开始发，不用再开别的开关：
 
-- **试点申请提醒**：落地页有人提交试点申请 → 发给创始人（默认 `lucas@sunnyshutter.ca`）。
-- **新询盘提醒**：商家询盘页有人留资 → 发给该工作区的 owner（owner 被停用时只发给创始人）。
+| 邮件 | 发给谁 | 什么时候 |
+|---|---|---|
+| 片子做好了 | 提交这条片的商家 | 可以观看、下载之后一两分钟内。一条片只发一封，换字幕、重做一段不再发 |
+| 片子没做成 | 提交这条片的商家 | 这一轮失败、额度退回满 5 分钟之后。重试后又失败，会再发一封 |
+| 找回密码 | 账号的注册邮箱 | 在 `/forgot-password` 申请时。链接 30 分钟内有效、只能用一次 |
+| 新询盘 | 该工作区的 owner | 商家询盘页有人留资时。owner 被停用时改给创始人一条提醒，不带访客的任何信息 |
+| 试点申请 | 创始人 | 落地页有人提交时 |
+| 团队告警 | 创始人 | 没配群机器人（`OPS_ALERT_WEBHOOK_URL`）、或机器人没收下时。同一类告警半小时最多一封 |
 
-没配之前，这些提醒只写服务器日志，数据照常入库，后台都能看到。
-（创始人每日汇总邮件 2026-11-16 已下线，不再发。）
-
-另有**密码找回邮件**（`/forgot-password` → 发给账号的注册邮箱，链接 30 分钟内有效、只能用一次）也走同一个发信账号。
-链接的站点根地址取 `APP_BASE_URL` / `NEXT_PUBLIC_APP_URL`，都没配时用 Vercel 的生产域名；从不取请求的 Host 头。
-没配发信之前，找回页会请用户写信到对外联系邮箱（`src/lib/config/contact.ts`），由人工核对后在后台重置。
+没配之前：片子照常出，只是商家不知道做好了或没做成；询盘和试点申请照常入库，后台都能看到；
+找回页会请用户写信到对外联系邮箱（`src/lib/config/contact.ts`），由人工核对后在后台重置；
+群机器人也没配的话，出了事没有人会被通知，只进运行日志。
 
 ## 一、在 Resend 建账号和发信域名（约 15 分钟 + 等 DNS 生效）
 
@@ -25,7 +28,7 @@ Aivora 的两类提醒邮件已经写好，只差一个发信账号：
 4. 左侧 **API Keys → Create API Key**：Permission 选 **Sending access**，Domain 选刚验证的域名。
    复制以 `re_` 开头的 key（只显示一次）。
 
-## 二、在 Vercel 填三个环境变量（约 3 分钟）
+## 二、在 Vercel 填环境变量（约 3 分钟）
 
 Vercel → 项目 **reelforge** → **Settings → Environment Variables**，环境勾 **Production**：
 
@@ -33,7 +36,9 @@ Vercel → 项目 **reelforge** → **Settings → Environment Variables**，环
 |---|---|
 | `RESEND_API_KEY` | 上一步复制的 `re_…` |
 | `EMAIL_FROM` | `Aivora <notify@notify.sunnyshutter.ca>`（@ 后面必须是第 2 步验证过的域名） |
-| `AIVORA_FOUNDER_EMAIL` | 可不填：代码默认就是 `lucas@sunnyshutter.ca` |
+| `AIVORA_FOUNDER_EMAIL` | 可不填：代码默认就是 `lucas@sunnyshutter.ca`。试点申请与团队告警发到这里 |
+| `APP_BASE_URL` | 有自己的域名就填它（如 `https://<域名>`），邮件里的链接都从它拼。不填用 Vercel 的生产域名；从不取请求的 Host 头 |
+| `VIDEO_EMAIL_NOTIFICATIONS` | 不用填。填 `off` = 成片邮件一封都不发，别的邮件照常 |
 
 保存后在 **Deployments** 里对最新一次部署点 **Redeploy**（环境变量要重新部署才生效）。
 
@@ -42,6 +47,21 @@ Vercel → 项目 **reelforge** → **Settings → Environment Variables**，环
 在生产落地页 <https://reelforge-delta.vercel.app/#pilot-apply> 用自己的另一个邮箱提交一次试点申请，
 `lucas@sunnyshutter.ca` 应在 1 分钟内收到「试点申请」邮件。收不到的话：先看 Resend 后台 **Emails** 里有没有这封
 （有 = 被收件箱拦了，去垃圾箱找；没有 = key 或 `EMAIL_FROM` 填错，检查域名是否 Verified）。
+
+成片邮件等团队下一次自己出片时顺便核对，不用为它专门花一条片的点数：提交后关掉页面，做好之后一两分钟内应该收到一封。
+没收到就在 Vercel 日志里搜 `"scheduler":"video-notifications"`，看 `details` 里的 `outcome`：
+`disabled` = 发信、站点地址或 `AUTH_SECRET` 没配齐，或者总闸关着；`no_table` = 迁移还没执行；`ok` = 在正常跑，再看 `sent` / `retrying` / `failed` 各几封。
+
+## 四、成片邮件的规矩
+
+- 先执行迁移 `20261231200000_film_notification_and_auto_retry`（`npm run db:migrate:deploy`）。表没建时这个功能是空操作。
+- 不补发：开通之前出的片一封都不发。
+- 不发给：机器任务（它们走签名回调）、演示 / 测试 / 已停用的账号、自己关掉了这类邮件的账号，以及商家自己取消的片。
+- 语言按账号上次用的界面语言，没有记录就按这条片的语言，再没有就用英文。文案在 `src/i18n/film-email-copy.ts`。
+- 页脚有一个不用登录就能关掉这类邮件的链接（`/privacy/film-emails`）。点开只是看，按了按钮才关，收件箱的安全扫描不会误关。
+- 每一封在表 `VideoNotification` 里有一行（状态、试了几次、没发的原因），日志搜 `[film-email]`。
+- 一条片一封。免费档一天 100 封，快用满时在 Resend 升级，否则超出的那几封要等重试，试四次还不行就不发了。
+- 页脚现在写的是品牌名和联系邮箱，没有公司通信地址：仓库里没有这个信息，要加上就告诉开发。
 
 ## 说明
 

@@ -1,5 +1,5 @@
 import type { Locale } from "./config";
-import type { LandingHeroScene } from "@/lib/config/landing-media";
+import type { LandingHeroScene, LandingProof } from "@/lib/config/landing-media";
 
 /**
  * 获客闭环（1025 · A5）的全部界面文案：公开首页（试点申请）、商家询盘页 /l/[slug]、
@@ -13,7 +13,7 @@ import type { LandingHeroScene } from "@/lib/config/landing-media";
 
 /// 同意文本版本：改下方 consent 文案时必须同时改版本号。
 export const PILOT_CONSENT_VERSION = "pilot-2026-10-25";
-export const LEAD_CONSENT_VERSION = "lead-2026-10-25";
+export const LEAD_CONSENT_VERSION = "lead-2027-01-01";
 
 export const LEAD_STATUSES = ["NEW", "CONTACTED", "BOOKED", "WON", "LOST"] as const;
 export type LeadStatusKey = (typeof LEAD_STATUSES)[number];
@@ -25,7 +25,7 @@ export type LeadSourceKey = (typeof LEAD_SOURCES)[number];
 export const TRACKED_LINK_CHANNELS = ["ig_bio", "google_business", "facebook", "qr", "other"] as const;
 export type TrackedLinkChannel = (typeof TRACKED_LINK_CHANNELS)[number];
 
-/// 「您从哪里看到我们」：访客自报来源，存 key，展示时再翻译。
+/// 「你从哪里看到我们」：访客自报来源，存 key，展示时再翻译。
 export const SELF_REPORTED_SOURCES = [
   "instagram",
   "facebook",
@@ -38,6 +38,13 @@ export const SELF_REPORTED_SOURCES = [
 ] as const;
 export type SelfReportedSource = (typeof SELF_REPORTED_SOURCES)[number];
 
+const CHINESE_ONLY_SOURCES: readonly SelfReportedSource[] = ["xiaohongshu", "wechat"];
+
+/** 「从哪里看到我们」给出的选项：小红书、微信只在中文界面里列；以前存下的值照旧认得、照旧显示。 */
+export function selfReportedSourcesFor(locale: Locale): SelfReportedSource[] {
+  return SELF_REPORTED_SOURCES.filter((key) => locale === "zh-CN" || !CHINESE_ONLY_SOURCES.includes(key));
+}
+
 export const PREFERRED_TIMES = ["weekday_daytime", "weekday_evening", "weekend", "anytime"] as const;
 export type PreferredTime = (typeof PREFERRED_TIMES)[number];
 
@@ -45,83 +52,67 @@ export type PreferredTime = (typeof PREFERRED_TIMES)[number];
 export const MONTHLY_LEAD_SPEND = ["none", "under_300", "300_1000", "over_1000", "unsure"] as const;
 export type MonthlyLeadSpend = (typeof MONTHLY_LEAD_SPEND)[number];
 
+/** 一个小标题加一两句话：步骤、样片说明、须知都是这个形状。 */
+type TitledText = { title: string; body: string };
+
 interface GrowthCopy {
   landing: {
     metaTitle: string;
     metaDescription: string;
     home: string;
     signIn: string;
-    /** 标题按意群分行（避免在词中间折行）；最后一行是宣言的后半句（信号青）。整句见 metaTitle 与读屏。 */
-    titleLines: string[];
-    subtitle: string;
+    /** 登录着来申请试点的人，「登录」那个位置换成这一句，去成品库 */
+    backToVideos: string;
     /** 主行动（全页唯一实心钮）：自助注册，免费试做。 */
     trial: string;
-    /** 主行动下一行：试用额度与不绑卡的事实。 */
-    trialHint: string;
-    /** 次行动：申请 30 天陪跑试点（跳到申请表）。 */
+    /** 次行动：申请 30 天试点（跳到申请表）。 */
     apply: string;
-    /** 行情条上的公开事实；{templates} / {samples} 换成模板库真实计数，取不到整条不显示。 */
-    tape: string[];
-    tapeLabel: string;
-    heroWallLabel: string;
+    /** 首屏四段视频的名字，给读屏用；登录页左半屏放的是同一组。 */
     heroScenes: Record<LandingHeroScene, string>;
-    heroNote: string;
-    /** 「样例」：一周样例里的界面示意，不是任何人的数据。 */
-    sampleTag: string;
-    weekTitle: string;
-    weekHint: string;
-    week: Array<{ day: string; title: string; body: string }>;
-    weekSpecimen: {
-      days: string[];
-      storyboard: string;
-      linkCodes: string[];
-      inquiryName: string;
-      inquiryNeed: string;
-      inquiryAt: string;
-    };
-    proofTitle: string;
-    proofHint: string;
-    proofTag: string;
-    proofNote: string;
-    proofItems: string[];
-    templateCounts: string;
-    pathsTitle: string;
-    paths: Array<{ title: string; points: string[]; cta: string }>;
-    rulesTitle: string;
-    rules: Array<{ title: string; body: string }>;
     applyTitle: string;
     applyLead: string;
     applyNext: string[];
+    /** 申请表旁边的另一条路，后面跟 trial 链接：不等我们，自己先注册试做。 */
+    applySelf: string;
     privacy: string;
     terms: string;
-    /** 2026-10-28 首页展厅（学 Seedance 2.5 官网）：一句标题、一句话、三个等宽胶囊；每节一个标题 + 一句话 + 配对轮播。 */
+    contact: string;
+    footerNav: string;
+    footerOrigin: string;
+    footerAi: string;
+    /** 各节按页面从上到下的顺序。 */
     showroom: {
-      nav: { samples: string; how: string; apply: string };
+      nav: { label: string; samples: string; how: string; apply: string };
+      /** 里面的不断行空格（\u00a0）是为了换行时不把一个词组拆开。 */
       heroTitle: string;
       heroLead: string;
+      heroNote: string;
       ctaSamples: string;
       sceneLabel: string;
-      pairsTitle: string;
-      pairsBody: string;
-      inputChip: string;
-      outputChip: string;
-      pairNames: Record<"commerce-beauty-texture" | "commerce-food-sizzle" | "commerce-outdoor-rugged", string>;
-      storyboardTitle: string;
-      storyboardBody: string;
-      storyboardChip: string;
+      samplesTitle: string;
+      /** SunnyShutter 是关联方：哪种语言都必须写明，不能当第三方客户讲。 */
+      samplesBody: string;
+      samples: Record<LandingProof, TitledText>;
+      stepsTitle: string;
+      steps: TitledText[];
+      exampleTitle: string;
+      exampleBody: string;
+      /** 毛毯那条片的真实脚本。英文、法文的台词已经烧在各自那份样片的字幕里（landing-media.ts），改这里就得重做片子。 */
       scriptSample: {
-        frameChip: string;
+        inputs: string;
+        /** 两张商品图和开场画面里有什么，给读屏用；顺序与 LANDING_SCRIPT_SAMPLE.productImages 一致。 */
+        inputAlts: readonly [string, string];
+        frame: string;
+        frameAlt: string;
         head: string;
         meta: string;
-        videoName: string;
         shots: ReadonlyArray<{ time: string; action: string; line: string | null }>;
         noLine: string;
+        film: string;
+        filmNote: string;
       };
-      deliveredTitle: string;
-      deliveredBody: string;
-      deliveredChip: string;
-      prev: string;
-      next: string;
+      trustTitle: string;
+      trust: TitledText[];
     };
   };
   pilotForm: {
@@ -143,10 +134,11 @@ interface GrowthCopy {
     consent: string;
     submit: string;
     submitting: string;
-    successTitle: string;
     successBody: string;
     contactRequired: string;
     consentRequired: string;
+    /** 哪一栏不对就写在哪一栏下面 */
+    fieldInvalid: Record<"email" | "phone" | "whatsapp" | "wechat", string>;
     invalid: string;
     rateLimited: string;
     rateLimitedContact: string;
@@ -157,13 +149,15 @@ interface GrowthCopy {
     metaTitle: string;
     defaultHeadline: string;
     defaultIntro: string;
+    /** 商家还没写店名时的代称，用在句子中间 */
     fallbackBusiness: string;
     callUs: string;
     services: string;
     region: string;
     poweredBy: string;
     privacy: string;
-    switchLocale: string;
+    /** 语言链接那一组的名字，给读屏用 */
+    language: string;
   };
   leadForm: {
     label: string;
@@ -180,11 +174,11 @@ interface GrowthCopy {
     consent: string;
     submit: string;
     submitting: string;
-    successTitle: string;
     successBody: string;
+    nameRequired: string;
     phoneInvalid: string;
     consentRequired: string;
-    invalid: string;
+    emailInvalid: string;
     rateLimited: string;
     genericError: string;
     callFallback: string;
@@ -226,6 +220,8 @@ interface GrowthCopy {
     moveTo: string;
     conflict: string;
     actionFailed: string;
+    /** 手工登记没写客户称呼、追踪链接没起名 */
+    nameRequired: string;
     manualTitle: string;
     manualHint: string;
     /** 手工登记是商家替客户填：字段用商家的口吻，不借访客表单的「怎么称呼你」。 */
@@ -257,8 +253,6 @@ interface GrowthCopy {
     qrNote: string;
     destinationRejected: string;
     pageTitle: string;
-    pageEnabled: string;
-    pageDisabled: string;
     pageAddress: string;
     pageNoAddress: string;
     pageAdminOnly: string;
@@ -310,6 +304,7 @@ interface GrowthCopy {
     hostsInvalid: string;
     activeTitle: string;
     activeEmpty: string;
+    requestedOn: string;
   };
   statuses: Record<LeadStatusKey, string>;
   sources: Record<LeadSourceKey, string>;
@@ -321,112 +316,59 @@ interface GrowthCopy {
 
 const ZH: GrowthCopy = {
   landing: {
-    metaTitle: "Aivora · 一张商品图，拍成能直接发的广告",
-    metaDescription:
-      "给小商家的 AI 短视频工作室：上传商品图，写一句想拍什么，逐帧确认故事板后生成带口播和字幕的竖屏广告。免费试做 3 条视频。",
+    metaTitle: "Aivora · 用商品图做视频广告",
+    metaDescription: "几张商品图，做成一条 15 或 30 秒的视频广告。脚本和开场画面先给你看，你点头了才出片。在加拿大设计开发。",
     home: "Aivora 首页",
     signIn: "登录",
-    titleLines: ["内容我们来做，", "询盘你来数。"],
-    subtitle:
-      "给上门服务的小商家——窗帘、装修、清洁、园艺。每周的短视频和图文由 Aivora 出，再配一张询盘页和按渠道区分的追踪链接：每条询盘从哪来、跟进到哪一步，都记在你的工作台里。",
+    backToVideos: "回到我的视频",
     trial: "免费试做 3 条",
-    trialHint: "注册即用 · 每月 3 条视频额度 · 不用绑卡",
-    apply: "申请 30 天陪跑",
-    tape: [
-      "模板库 {templates} 个风格",
-      "{samples} 个有真机样片",
-      "故事板逐帧确认后才生成",
-      "失败与取消返还额度",
-      "每个渠道一条追踪链接",
-      "每条询盘记下来源",
-      "中文 / English",
-    ],
-    tapeLabel: "Aivora 的公开事实",
-    heroWallLabel: "AI 生成的商品广告镜头",
+    apply: "申请 30 天试点",
     heroScenes: {
       serum: "精华 · 光与玻璃",
       coffee: "咖啡 · 热气慢镜",
       candle: "香薰 · 烛光与烟",
       splash: "面霜 · 水花定格",
     },
-    heroNote: "画面由 Aivora 接入的视频模型生成，用来展示画质与镜头；不是客户实拍，也不是客户数据。",
-    sampleTag: "样例",
-    weekTitle: "一周会发生什么",
-    weekHint: "一家窗饰店的一周",
-    week: [
-      { day: "周一", title: "排一周", body: "说一句你的生意和地区，Aivora 排好 7 天的短视频和图文；你确认之后才发。" },
-      { day: "周二", title: "出片", body: "上传作品照片，先出 AI 故事板逐帧确认，再生成竖版成片；不满意随时取消，额度返还。" },
-      { day: "周三", title: "发出去", body: "每个渠道一条追踪链接：IG 主页、Google 商家主页、Facebook、门店二维码。" },
-      { day: "周四", title: "询盘进来", body: "客人在你的询盘页留下电话，自动记一笔，并标明来自哪个渠道。" },
-      { day: "周日", title: "数清楚", body: "从新询盘到成交，每一步都有时间；读数只来自追踪到的数据，不替你估算。" },
-    ],
-    weekSpecimen: {
-      days: ["一", "二", "三", "四", "五", "六", "日"],
-      storyboard: "AI 故事板 · 逐帧确认",
-      linkCodes: ["/t/k7q2m", "/t/g4b9x", "/t/q8r1n"],
-      inquiryName: "王女士",
-      inquiryNeed: "客厅电动卷帘，想约周六上门量尺",
-      inquiryAt: "周四 19:42",
-    },
-    proofTitle: "真实交付",
-    proofHint: "SunnyShutter 窗饰",
-    proofTag: "关联方",
-    proofNote:
-      "SunnyShutter 是 Aivora 的关联方，不是第三方客户。这三条竖版广告由 Aivora 生成，结构分别是痛点狙击、前后对比和成果前置。",
-    proofItems: ["痛点狙击 · 清晨刺眼阳光", "前后对比 · 卧室遮光改造", "成果前置 · 奶油色卧室"],
-    templateCounts: "模板库：{templates} 个风格模板，其中 {samples} 个有真机样片",
-    pathsTitle: "两种开始方式",
-    paths: [
-      {
-        title: "自己做",
-        points: ["注册即用，每月 3 条视频额度", "上传作品照片 → AI 故事板 → 竖版成片", "生成你的询盘页预览，满意再申请开通"],
-        cta: "免费试做 3 条",
-      },
-      {
-        title: "我们陪你做 30 天",
-        points: ["每周的短视频和图文由我们出，你确认后再发", "开通询盘页，按渠道建好追踪链接", "第 30 天对着追踪到的询盘一起复盘"],
-        cta: "申请 30 天陪跑",
-      },
-    ],
-    rulesTitle: "规则写在前面",
-    rules: [
-      { title: "失败与取消不计数", body: "生成失败、被质检拦下或你取消的内容，都不算进交付。" },
-      {
-        title: "价格与结果承诺单独约定",
-        body: "试点费用和结果承诺的具体数字，按你的生意在申请后一对一约定，这里不写。",
-      },
-      { title: "只看追踪到的数字", body: "我们不替你估算效果：读数只来自询盘页、追踪链接和你手工登记的询盘。" },
-      { title: "随时可停", body: "不想继续就停；已交付的内容和询盘记录照样保留。" },
-    ],
-    applyTitle: "申请 30 天陪跑",
-    applyLead: "留下至少一种联系方式。我们会用它和你约时间，先了解你的生意，再定试点安排。",
-    applyNext: ["我们用你留下的方式联系你", "约一次通话，了解你卖什么、在哪些平台发视频", "约定试点内容、费用与结果口径后再开通"],
+    applyTitle: "想有人带着做？一起试 30 天",
+    applyLead: "说说你的生意，留一个联系方式。我们先约一次简短的通话，谈好了再开始。",
+    applyNext: ["我们按你留的方式联系你", "简短通个话：你卖什么、在哪里发视频", "谈好做什么、多少钱、怎么看效果，之后才开始"],
+    applySelf: "想自己先试试？",
     privacy: "隐私政策",
     terms: "服务条款",
+    contact: "联系我们",
+    footerNav: "条款与联系方式",
+    footerOrigin: "在加拿大设计开发，在安大略省运营。",
+    footerAi: "本页的视频和图片均由 AI 生成。",
     showroom: {
-      nav: { samples: "样片", how: "怎么做", apply: "申请陪跑" },
-      heroTitle: "Aivora",
-      heroLead: "给小商家的短视频工作室：一张商品图起稿，按你点头的故事板拍成片，口播和字幕一次带齐。",
+      nav: { label: "本页内容", samples: "样片", how: "怎么做", apply: "30 天试点" },
+      heroTitle: "把一张商品图，做成一条视频广告",
+      heroLead: "Aivora 给加拿大的小商家用。放几张商品图，说说你卖什么；脚本和开场画面你点头之后，就能拿到一条 15 或 30 秒的广告，口播、配乐、字幕都带上。",
+      heroNote: "不用绑信用卡。在加拿大设计开发。",
       ctaSamples: "看样片",
-      sceneLabel: "AI 生成场景",
-      pairsTitle: "一张商品图，拍成一条广告",
-      pairsBody: "上传商品实拍，AI 导演先写好镜头脚本、出两张开场画面让你挑，再一次拍完 15 或 30 秒成片；商品长什么样，成片里就是什么样。",
-      inputChip: "商品图",
-      outputChip: "成片",
-      pairNames: {
-        "commerce-beauty-texture": "精华液 · 质感特写",
-        "commerce-food-sizzle": "咖啡 · 现做现拍",
-        "commerce-outdoor-rugged": "背包 · 户外实景",
+      sceneLabel: "AI 生成的氛围画面",
+      samplesTitle: "用 Aivora 做的三条广告",
+      samplesBody: "给关联方 SunnyShutter 做的窗帘广告，每条 15 秒，这里放的是静音版。它和我们有关联，不算第三方评价。",
+      samples: {
+        problem: { title: "早晨刺眼的阳光", body: "先拍麻烦，再拍怎么解决。" },
+        before_after: { title: "亮房间变暗房间", body: "同一个房间的前后对比。" },
+        result: { title: "先看结果", body: "先拍装好之后的房间，再拍近处的布料。" },
       },
-      storyboardTitle: "按你点头的故事板拍",
-      storyboardBody: "每个镜头拍什么、说哪句话都写在脚本里，连同画面先给你看，确认了才开拍；不对路就改一句描述重来，这一步不花视频额度。",
-      storyboardChip: "镜头脚本",
+      stepsTitle: "怎么做",
+      steps: [
+        { title: "放上商品图", body: "一到九张商品实拍，再写一两句你卖什么。不知道怎么写？Aivora 可以照着图帮你起草。" },
+        { title: "脚本你先点头", body: "几分钟后，你会看到逐个镜头的脚本（每句台词都写明）和两张开场画面，挑一张。不对路就改描述重来，这一步不算一条视频。" },
+        { title: "拿到成片", body: "整条片一次做完，一般 10 到 15 分钟，偶尔更久，页面可以关。没做成的、你取消的，都不算条数。" },
+        { title: "改成你的样子", body: "之后还能换字幕样式和结尾那句话，不算新的一条。下载文件，发到你的客人常看的地方。" },
+      ],
+      exampleTitle: "一个真实的例子，从头到尾",
+      exampleBody: "这是我们自己的测试商品，两张商品图也是 AI 生成的。你做广告时，用的是自己商品的实拍。",
       scriptSample: {
-        frameChip: "开场画面",
-        head: "双面绒毛毯 · 镜头脚本",
-        meta: "15 秒 · 6 个镜头 · 我们自己的测试商品",
-        videoName: "按这份脚本拍出来的成片",
-        noLine: "不说话，配乐落拍",
+        inputs: "商品图",
+        inputAlts: ["叠好的绿色绒毛毯，掀开一角露出白色羊羔绒", "两面之间缝边的近照"],
+        frame: "开场画面",
+        frameAlt: "一只手伸向沙发上叠好的毯子",
+        head: "镜头脚本",
+        meta: "双面绒毛毯 · 15 秒 · 6 个镜头",
         shots: [
           { time: "0–2 秒", action: "手按进毯面，绒毛陷到指根", line: "摸一下就回不去！" },
           { time: "2–4 秒", action: "指尖划过绒面，留下一道深色的痕", line: "细绒面，顺滑不掉毛。" },
@@ -435,12 +377,17 @@ const ZH: GrowthCopy = {
           { time: "10–13 秒", action: "从背后看，她把毯子裹上肩，往沙发里一靠", line: "裹上它，沙发秒变暖窝。" },
           { time: "13–15 秒", action: "叠好的毯子停在沙发上，手轻拍一下", line: "今天就带走！" },
         ],
+        noLine: "不说话，只有配乐",
+        film: "成片",
+        filmNote: "原片是普通话口播，这里放的是静音版。",
       },
-      deliveredTitle: "真实交付",
-      deliveredBody: "关联方 SunnyShutter 用 Aivora 做的三条窗饰广告，已在他们的渠道上投放。",
-      deliveredChip: "已投放",
-      prev: "上一组",
-      next: "下一组",
+      trustTitle: "先跟你说清楚",
+      trust: [
+        { title: "在加拿大设计开发", body: "我们在安大略省运营，服务条款适用安大略省法律。" },
+        { title: "用了哪些 AI 模型", body: "出片用 Seedance\u00a02.5，开场画面用 GPT\u00a0Image\u00a02，都是别家公司的模型。你的图片和描述会在加拿大境外处理，涉及哪些服务都写在隐私政策里。" },
+        { title: "AI 会出错", body: "商品的细节可能拍得不对，发布前请先看一遍。TikTok、Instagram、Facebook 和 YouTube 还要求给逼真的 AI 视频打上标签。" },
+        { title: "东西还是你的", body: "你上传的内容，权利归你。我们不卖你的图片、视频和描述。" },
+      ],
     },
   },
   pilotForm: {
@@ -462,10 +409,15 @@ const ZH: GrowthCopy = {
     consent: "我同意 Aivora 用我留下的联系方式联系我，商量试点事宜；这些信息不会用于其他用途。",
     submit: "提交申请",
     submitting: "提交中…",
-    successTitle: "收到了",
     successBody: "我们会用你留下的联系方式和你约时间。",
     contactRequired: "请至少留一种联系方式：邮箱、电话、WhatsApp 或微信。",
     consentRequired: "请先勾选同意，我们才能联系你。",
+    fieldInvalid: {
+      email: "邮箱地址不太对，请检查一下。",
+      phone: "电话号码不太对，要写成 416-555-0199 这样。",
+      whatsapp: "WhatsApp 号码不太对，要写成 +1 416-555-0199 这样。",
+      wechat: "微信号不太对：只有字母、数字、下划线和减号。",
+    },
     invalid: "有一项填得不太对，请检查后再提交。",
     rateLimited: "提交太频繁了，请过一会儿再试。",
     rateLimitedContact: "也可以直接写信到 {email}。",
@@ -476,13 +428,13 @@ const ZH: GrowthCopy = {
     metaTitle: "预约与询价",
     defaultHeadline: "预约 · 询价",
     defaultIntro: "留下电话和想做的项目，我们会尽快联系你确认时间。",
-    fallbackBusiness: "我们",
+    fallbackBusiness: "商家",
     callUs: "直接致电",
     services: "服务项目",
     region: "服务地区",
     poweredBy: "询盘页由 Aivora 提供",
     privacy: "隐私说明",
-    switchLocale: "English",
+    language: "语言",
   },
   leadForm: {
     label: "预约表单",
@@ -491,19 +443,20 @@ const ZH: GrowthCopy = {
     email: "邮箱（选填）",
     service: "想做的项目",
     serviceOther: "其他",
-    servicePlaceholder: "例如：上门量尺、厨房翻新、定期保洁",
+    servicePlaceholder: "例如：上门量尺、定期保洁",
     preferredTime: "方便的时间（选填）",
-    source: "您从哪里看到我们（选填）",
+    source: "你从哪里看到我们（选填）",
     message: "补充说明（选填）",
     choose: "请选择",
-    consent: "我同意 {business} 用我留下的电话或邮箱联系我，处理这次预约。信息由 Aivora 代为保存，只用于这次询盘。",
+    consent:
+      "我同意把以上信息交给 {business}，由对方通过电话或邮箱联系我，处理这次询价或预约。这个页面由 Aivora 提供，信息由它代为保存，不作别的用途。",
     submit: "提交预约",
     submitting: "提交中…",
-    successTitle: "已收到",
     successBody: "{business} 会尽快联系你确认时间。",
-    phoneInvalid: "请填写有效的电话号码。",
+    nameRequired: "请填写怎么称呼你。",
+    phoneInvalid: "请填写电话号码，例如 416-555-0199；有分机就写 416-555-0199 转 12。",
     consentRequired: "请先勾选同意，商家才能联系你。",
-    invalid: "有一项填得不太对，请检查后再提交。",
+    emailInvalid: "请检查邮箱地址，再提交一次。",
     rateLimited: "提交太频繁了，请过一会儿再试。",
     genericError: "没提交成功，请再试一次。",
     callFallback: "着急的话可以直接致电 {phone}。",
@@ -511,7 +464,7 @@ const ZH: GrowthCopy = {
   },
   leads: {
     title: "询盘",
-    subtitle: "每条询盘从哪来、跟进到哪一步。读数只来自询盘页、追踪链接和你手工登记的询盘，不做估算。",
+    subtitle: "看每条询盘从哪来，联系客人，再记下跟进到哪一步。",
     statsLabel: "询盘读数",
     inquiries7: "询盘 · 7 天",
     inquiriesCaption: "30 天 {n} 条",
@@ -520,10 +473,10 @@ const ZH: GrowthCopy = {
     topSource: "来源第一 · 30 天",
     topSourceCaption: "{n} 条 · 占 {pct}%",
     topSourceEmpty: "30 天内还没有询盘",
-    scope: "按提交时间滚动统计 · 同一访客 30 分钟内的点击只算一次 · 归档的询盘不计入",
+    scope: "按提交时间统计。同一个人 30 分钟内点几次只算一次；归档的询盘不计入。",
     openPage: "打开询盘页",
     listTitle: "询盘列表",
-    listHint: "最近 200 条 · 状态改动会记下时间",
+    listHint: "最近 200 条。跟进到哪一步，就把状态改到哪一步。",
     listEmpty: "还没有询盘。询盘页开通后，表单提交会自动出现在这里；电话来的可以在下面手工登记。",
     columns: {
       when: "时间",
@@ -544,6 +497,7 @@ const ZH: GrowthCopy = {
     moveTo: "改为",
     conflict: "这条询盘刚被改过，已刷新，请再操作一次。",
     actionFailed: "没改成功，请再试一次。",
+    nameRequired: "请先填写名称。",
     manualTitle: "手工登记",
     manualHint: "电话、到店或熟人介绍来的询盘",
     manualName: "客户称呼",
@@ -561,7 +515,7 @@ const ZH: GrowthCopy = {
     linkLabelPlaceholder: "例如：IG 主页链接",
     linkChannel: "渠道",
     linkDestination: "跳转到（选填）",
-    linkDestinationHint: "留空则跳到你的询盘页；外部网址只能用 Aivora 登记过的 https 域名。",
+    linkDestinationHint: "留空就跳到你的询盘页。想跳到自己的网站，先写信给我们把网址加进来（只支持 https）。",
     linkCreate: "新建链接",
     linkCreated: "已建好。",
     linkCopy: "复制",
@@ -572,13 +526,11 @@ const ZH: GrowthCopy = {
     linkClicks: "点击",
     linkToPage: "询盘页",
     qrNote: "二维码：把链接交给印刷厂或用手机生成二维码即可。",
-    destinationRejected: "这个网址不能用：只允许 Aivora 登记过的 https 商家域名。",
+    destinationRejected: "这个网址还没加进来。写信告诉我们你的网站地址（只支持 https），加好就能用。",
     pageTitle: "询盘页",
-    pageEnabled: "已开通",
-    pageDisabled: "未开通",
     pageAddress: "地址",
     pageNoAddress: "还没有地址",
-    pageAdminOnly: "地址与开通状态由 Aivora 管理员设置。",
+    pageAdminOnly: "要改地址或停用这个页面，写信给我们。",
     pageNotEnabledHint: "询盘页由 Aivora 开通并分配地址：点「申请开通」，我们会尽快联系你。下面的展示内容现在就能先填好。",
     pageRequest: "申请开通",
     pageRequesting: "提交中…",
@@ -587,8 +539,8 @@ const ZH: GrowthCopy = {
     pageHeadline: "页面标题",
     pageIntro: "介绍",
     pageServices: "服务项目",
-    pageServicesHint: "每行一项，最多 12 项",
-    pagePhone: "联系电话（表单出错时给访客的备用电话）",
+    pageServicesHint: "每行一项，最多 12 项，每项不超过 60 个字",
+    pagePhone: "联系电话（会显示在页面上）",
     pageRegion: "服务地区",
     pageLocale: "页面默认语言",
     pageLocaleAuto: "跟随访客",
@@ -625,8 +577,9 @@ const ZH: GrowthCopy = {
     slugInvalid: "地址格式不对：2–64 位小写字母、数字或连字符，不能以连字符开头或结尾。",
     slugRequired: "开通前要先设地址。",
     hostsInvalid: "有域名格式不对：只填域名，不带 https:// 和路径。",
-    activeTitle: "已设地址的工作台",
+    activeTitle: "已设地址、或在等开通的账号",
     activeEmpty: "还没有开通询盘页的商家。",
+    requestedOn: "{date} 申请开通",
   },
   statuses: {
     NEW: "新询盘",
@@ -675,164 +628,109 @@ const ZH: GrowthCopy = {
 
 const EN: GrowthCopy = {
   landing: {
-    metaTitle: "Aivora · Turn one product photo into a ready-to-post ad",
+    metaTitle: "Aivora | Video ads from your product photos",
     metaDescription:
-      "An AI short-video studio for small businesses: upload a product photo, say what to shoot, approve the storyboard frame by frame, and get a vertical ad with voice-over and captions. Make 3 videos free.",
+      "Turn a few product photos into a 15 or 30-second video ad. You approve the script and the opening frame first. Designed and developed in Canada.",
     home: "Aivora home",
     signIn: "Sign in",
-    titleLines: ["We make the content.", "You count the inquiries."],
-    subtitle:
-      "For local service businesses — blinds, renovation, cleaning, landscaping. Aivora produces your weekly short videos and posts, plus an inquiry page and per-channel tracked links: every inquiry, where it came from and how far it got, is logged in your dashboard.",
+    backToVideos: "Back to my videos",
     trial: "Make 3 videos free",
-    trialHint: "Start right after sign-up · 3 videos a month · no card needed",
     apply: "Apply for the 30-day pilot",
-    tape: [
-      "{templates} style templates",
-      "{samples} with verified renders",
-      "Storyboard approved frame by frame before generation",
-      "Failures and cancellations refund quota",
-      "One tracked link per channel",
-      "Every inquiry logged with its source",
-      "Chinese and English",
-    ],
-    tapeLabel: "Public facts about Aivora",
-    heroWallLabel: "AI-generated product ad shots",
     heroScenes: {
       serum: "Serum · Light and glass",
       coffee: "Coffee · Slow-motion pour",
       candle: "Candle · Flame and smoke",
       splash: "Face cream · Frozen splash",
     },
-    heroNote: "Generated by the video models Aivora runs, to show image quality and camera work — not customer footage or customer data.",
-    sampleTag: "Sample",
-    weekTitle: "What a week looks like",
-    weekHint: "A week at a window-shade shop",
-    week: [
-      {
-        day: "Mon",
-        title: "Plan the week",
-        body: "Describe your business and area in a sentence; Aivora lays out seven days of short videos and posts. Nothing goes out until you approve it.",
-      },
-      {
-        day: "Tue",
-        title: "Make the videos",
-        body: "Upload photos of your work, approve an AI storyboard frame by frame, then render the vertical video. Cancel any time and the quota comes back.",
-      },
-      {
-        day: "Wed",
-        title: "Post them",
-        body: "One tracked link per channel: Instagram bio, Google Business Profile, Facebook, an in-store QR code.",
-      },
-      {
-        day: "Thu",
-        title: "Inquiries arrive",
-        body: "A customer leaves a phone number on your inquiry page; it's logged automatically with the channel it came from.",
-      },
-      {
-        day: "Sun",
-        title: "Count them",
-        body: "From new inquiry to won, every step is timestamped. Readings come only from tracked data — we never estimate for you.",
-      },
-    ],
-    weekSpecimen: {
-      days: ["M", "T", "W", "T", "F", "S", "S"],
-      storyboard: "AI storyboard · approve each frame",
-      linkCodes: ["/t/k7q2m", "/t/g4b9x", "/t/q8r1n"],
-      inquiryName: "Ms. Wang",
-      inquiryNeed: "Motorized roller shades for the living room — wants a Saturday measure",
-      inquiryAt: "Thu 19:42",
-    },
-    proofTitle: "Real deliveries",
-    proofHint: "SunnyShutter window coverings",
-    proofTag: "Related party",
-    proofNote:
-      "SunnyShutter is a related party of Aivora, not an independent customer. These three vertical ads were generated with Aivora — a pain-point opener, a before-and-after and a result-first cut.",
-    proofItems: ["Pain point · Harsh morning sun", "Before and after · Bedroom blackout", "Result first · Cream bedroom"],
-    templateCounts: "Template library: {templates} styles, {samples} with verified renders",
-    pathsTitle: "Two ways to start",
-    paths: [
-      {
-        title: "Do it yourself",
-        points: [
-          "Start right after sign-up, 3 videos a month",
-          "Work photos → AI storyboard → vertical video",
-          "Preview your inquiry page, then ask us to switch it on",
-        ],
-        cta: "Make 3 videos free",
-      },
-      {
-        title: "We run it with you for 30 days",
-        points: [
-          "We produce your weekly videos and posts; you approve before anything goes out",
-          "We open your inquiry page and set up a tracked link per channel",
-          "On day 30 we review the tracked inquiries together",
-        ],
-        cta: "Apply for the 30-day pilot",
-      },
-    ],
-    rulesTitle: "Ground rules, up front",
-    rules: [
-      {
-        title: "Failures and cancellations don't count",
-        body: "Anything that fails to generate, is stopped by our quality check, or that you cancel is never counted as delivered.",
-      },
-      {
-        title: "Pricing and guarantees are agreed per pilot",
-        body: "Pilot fees and the numbers behind any results guarantee are agreed one-to-one after you apply, based on your business — not listed here.",
-      },
-      {
-        title: "Only tracked numbers count",
-        body: "We don't estimate results for you: readings come only from your inquiry page, tracked links and the inquiries you log.",
-      },
-      { title: "Stop any time", body: "Stop whenever you like; delivered content and your inquiry log stay on record." },
-    ],
-    applyTitle: "Apply for the 30-day pilot",
-    applyLead: "Leave at least one way to reach you. We'll use it to book a time, learn about your business, then plan the pilot.",
+    applyTitle: "Want a hand? Try it with us for 30 days",
+    applyLead: "Tell us about your business and how to reach you. We'll set up a short call before anything starts.",
     applyNext: [
       "We reach out using the contact you leave",
       "A short call about what you sell and where you post videos",
-      "We agree scope, fees and how results are measured before anything starts",
+      "We agree on the work, the cost and how to measure it, and only then start",
     ],
+    applySelf: "Rather start on your own?",
     privacy: "Privacy",
     terms: "Terms",
+    contact: "Contact",
+    footerNav: "Policies and contact",
+    footerOrigin: "Designed and developed in Canada. Operated from Ontario.",
+    footerAi: "The videos and images on this page are AI-generated.",
     showroom: {
-      nav: { samples: "Samples", how: "How it works", apply: "Apply" },
-      heroTitle: "Aivora",
-      heroLead: "A video studio for small businesses: start from one product photo, shoot from the storyboard you approve, and get voice-over and captions in one go.",
+      nav: { label: "On this page", samples: "Samples", how: "How it works", apply: "30-day pilot" },
+      heroTitle: "Turn a product\u00a0photo into a video\u00a0ad",
+      heroLead:
+        "Aivora is for Canadian small businesses. Add a few photos, say what you sell, and approve the script and opening frame. You get an ad of 15 or 30 seconds, with voice, music and captions.",
+      heroNote: "No credit card. Designed and developed in Canada.",
       ctaSamples: "See samples",
-      sceneLabel: "AI-generated scene",
-      pairsTitle: "One product photo, one finished ad",
-      pairsBody: "Upload real photos of your product. The AI director writes the shot script, shows you two opening frames to pick from, then films a 15 or 30-second ad in one go. The product looks the way it really does.",
-      inputChip: "Product photo",
-      outputChip: "Finished ad",
-      pairNames: {
-        "commerce-beauty-texture": "Serum · texture close-ups",
-        "commerce-food-sizzle": "Coffee · made to order",
-        "commerce-outdoor-rugged": "Backpack · on the trail",
+      sceneLabel: "AI-generated mood clip",
+      samplesTitle: "Three ads made with Aivora",
+      samplesBody:
+        "Curtain ads for our affiliate SunnyShutter, 15\u00a0seconds each, shown here without sound. We're related companies, so this isn't an independent review.",
+      samples: {
+        problem: { title: "Harsh morning sun", body: "Starts with the problem, then shows the fix." },
+        before_after: { title: "Bright room, then dark", body: "A before and after in one room." },
+        result: { title: "The finished look", body: "Opens with the result, then the fabric up close." },
       },
-      storyboardTitle: "Filmed from the storyboard you approve",
-      storyboardBody: "What each shot shows and which line is spoken is written in the script, and you see it with the picture before anything is filmed. If it misses the point, change one sentence and try again; this step uses no video credit.",
-      storyboardChip: "Shot script",
+      stepsTitle: "How it works",
+      steps: [
+        {
+          title: "Add your photos",
+          body: "One to nine photos of the real product, and a sentence or two about what you sell. Not sure what to write? Aivora can draft it from your photos.",
+        },
+        {
+          title: "Approve the script",
+          body: "In a few minutes you get a shot-by-shot script, with every spoken line, and two opening frames to pick from. Not right? Change your description and try again. This step doesn't use up a video.",
+        },
+        {
+          title: "Get your ad",
+          body: "It's made in one go, usually in 10 to 15 minutes, sometimes longer, and you can close the page. A video that fails, or that you cancel, doesn't count.",
+        },
+        {
+          title: "Make it yours",
+          body: "Change the caption style or the closing line afterwards without using up another video. Then download the file and post it where your customers are.",
+        },
+      ],
+      exampleTitle: "One real example, start to finish",
+      exampleBody: "This is our own test product, and its two pictures were made with AI too. For your ad, you'd use photos of the real thing.",
       scriptSample: {
-        frameChip: "Opening frame",
-        head: "Double-sided fleece blanket · shot script",
-        meta: "15 seconds · 6 shots · our own test product, voiced in Mandarin",
-        videoName: "The ad filmed from this script",
-        noLine: "No line; the music hits",
-        shots: [
-          { time: "0–2s", action: "A hand presses in and the pile sinks to the knuckles", line: "One touch and you won't go back!" },
-          { time: "2–4s", action: "Fingertips rake the pile and leave a darker trail", line: "Fine pile, smooth, no shedding." },
-          { time: "4–7s", action: "A corner flips open; the hand squeezes the sherpa inside", line: "Flip it over: sherpa." },
-          { time: "7–10s", action: "Two hands shake the blanket open until it fills the frame", line: null },
-          { time: "10–13s", action: "Seen from behind, she wraps it round her shoulders and sinks into the sofa", line: "Wrap up and the sofa turns into a nest." },
-          { time: "13–15s", action: "The folded blanket rests on the sofa; a hand gives it a pat", line: "Take it home today!" },
+        inputs: "Product pictures",
+        inputAlts: [
+          "A folded green fleece blanket, one corner turned back to show the white sherpa side",
+          "Close-up of the stitched edge where the two sides meet",
         ],
+        frame: "Opening frame",
+        frameAlt: "A hand reaching for the folded blanket on a sofa",
+        head: "Script",
+        meta: "Reversible fleece blanket, 15 seconds, 6 shots",
+        shots: [
+          { time: "0–2 s", action: "A hand sinks into the fleece", line: "One touch and you're hooked!" },
+          { time: "2–4 s", action: "Fingertips brush the pile and leave a darker trail", line: "Velvety smooth, and it doesn't shed." },
+          { time: "4–7 s", action: "A corner flips over; the hand squeezes the sherpa inside", line: "Flip it over: it's sherpa." },
+          { time: "7–10 s", action: "Two hands shake the blanket open until it fills the frame", line: null },
+          { time: "10–13 s", action: "Seen from behind, she wraps up and sinks into the sofa", line: "Wrap up and the sofa turns into a nest." },
+          { time: "13–15 s", action: "The folded blanket sits on the sofa; a hand pats it", line: "Take it home today!" },
+        ],
+        noLine: "No line here, just music",
+        film: "Finished ad",
+        filmNote: "The original is voiced in Mandarin. For this page we translated the captions and left the sound out.",
       },
-      deliveredTitle: "Delivered work",
-      deliveredBody: "Three window-shade ads our affiliate SunnyShutter made with Aivora and runs on its own channels.",
-      deliveredChip: "Running",
-      prev: "Previous",
-      next: "Next",
+      trustTitle: "What you should know",
+      trust: [
+        { title: "Designed and developed in Canada", body: "We run the service from Ontario, and Ontario law applies to our terms." },
+        {
+          title: "We name the AI models",
+          body: "Videos are made with Seedance\u00a02.5 and opening frames with GPT Image\u00a02, both from other companies. Your photos and description are processed outside Canada; our privacy policy lists the services involved.",
+        },
+        {
+          title: "AI makes mistakes",
+          body: "Details of a product can come out wrong, so watch every video before you post it. TikTok, Instagram, Facebook and YouTube also ask you to label realistic AI videos.",
+        },
+        {
+          title: "Your files stay yours",
+          body: "You keep your rights to what you upload. We don't sell your photos, videos or descriptions.",
+        },
+      ],
     },
   },
   pilotForm: {
@@ -840,7 +738,7 @@ const EN: GrowthCopy = {
     name: "Your name",
     company: "Business name",
     industry: "What your business does",
-    industryPlaceholder: "e.g. home textiles, baby products, blinds installation",
+    industryPlaceholder: "e.g. bedding, home decor",
     city: "City",
     contactGroup: "How to reach you (at least one)",
     email: "Email",
@@ -854,27 +752,32 @@ const EN: GrowthCopy = {
     consent: "I agree that Aivora may contact me using the details above to discuss a pilot. They won't be used for anything else.",
     submit: "Submit application",
     submitting: "Submitting…",
-    successTitle: "Got it",
     successBody: "We'll reach out using the contact you left to book a time.",
-    contactRequired: "Please leave at least one contact: email, phone, WhatsApp or WeChat.",
+    contactRequired: "Please leave an email or a phone number.",
     consentRequired: "Please tick the consent box so we can contact you.",
-    invalid: "Something doesn't look right — please check the form and try again.",
-    rateLimited: "Too many submissions — please try again in a little while.",
+    fieldInvalid: {
+      email: "Check the email address.",
+      phone: "Check the phone number. It should look like 416-555-0199.",
+      whatsapp: "Check the WhatsApp number. It should look like +1 416-555-0199.",
+      wechat: "Check the WeChat ID. It has only letters, numbers, underscores and hyphens.",
+    },
+    invalid: "Something doesn't look right. Check the form and try again.",
+    rateLimited: "Too many submissions. Try again in a little while.",
     rateLimitedContact: "You can also email {email}.",
     genericError: "That didn't go through. Please try again.",
     honeypot: "Leave this field empty",
   },
   leadPage: {
-    metaTitle: "Book & get a quote",
-    defaultHeadline: "Book a visit · Get a quote",
-    defaultIntro: "Leave your number and what you need — we'll call to confirm a time.",
-    fallbackBusiness: "our team",
+    metaTitle: "Bookings and quotes",
+    defaultHeadline: "Book a visit or ask for a quote",
+    defaultIntro: "Leave your number and tell us what you need. We'll call to confirm a time.",
+    fallbackBusiness: "the business",
     callUs: "Call us",
     services: "Services",
     region: "Service area",
     poweredBy: "Inquiry page by Aivora",
     privacy: "Privacy",
-    switchLocale: "中文",
+    language: "Language",
   },
   leadForm: {
     label: "Booking form",
@@ -883,41 +786,40 @@ const EN: GrowthCopy = {
     email: "Email (optional)",
     service: "What you need",
     serviceOther: "Something else",
-    servicePlaceholder: "e.g. blinds install, kitchen refresh, deep clean",
+    servicePlaceholder: "e.g. blinds, deep clean",
     preferredTime: "Best time to reach you (optional)",
     source: "Where did you hear about us? (optional)",
     message: "Anything else (optional)",
     choose: "Choose",
     consent:
-      "I agree that {business} may contact me by the phone or email above about this booking. Aivora stores this information on their behalf, only for this inquiry.",
-    submit: "Request booking",
+      "I agree that {business} receives these details and may call or email me about this request. Aivora, the service behind this page, stores them on their behalf and uses them for nothing else.",
+    submit: "Send my request",
     submitting: "Sending…",
-    successTitle: "Request received",
-    successBody: "{business} will be in touch shortly to confirm a time.",
-    phoneInvalid: "Please enter a valid phone number.",
-    consentRequired: "Please tick the consent box so the business can contact you.",
-    invalid: "Something doesn't look right — please check the form and try again.",
-    rateLimited: "Too many submissions — please try again in a little while.",
+    successBody: "All set: {business} will be in touch shortly to confirm a time.",
+    nameRequired: "Enter your name.",
+    phoneInvalid: "Enter a phone number, such as 416-555-0199 or 416-555-0199 ext. 12.",
+    consentRequired: "Check the consent box so the business can contact you.",
+    emailInvalid: "Check the email address, then try again.",
+    rateLimited: "Too many submissions. Try again in a little while.",
     genericError: "That didn't go through. Please try again.",
     callFallback: "In a hurry? Call {phone}.",
     honeypot: "Leave this field empty",
   },
   leads: {
     title: "Inquiries",
-    subtitle:
-      "Where every inquiry came from and how far it got. Readings come only from your inquiry page, tracked links and inquiries you log — nothing is estimated.",
-    statsLabel: "Inquiry readings",
+    subtitle: "See where inquiries come from, get back to people and note where things stand.",
+    statsLabel: "Your inquiry numbers",
     inquiries7: "Inquiries · 7 days",
     inquiriesCaption: "{n} in 30 days",
     clicks7: "Clicks · 7 days",
     clicksCaption: "{n} in 30 days · link previews excluded",
     topSource: "Top source · 30 days",
-    topSourceCaption: "{n} inquiries · {pct}%",
+    topSourceCaption: "Inquiries: {n} · {pct}%",
     topSourceEmpty: "No inquiries in 30 days",
-    scope: "Rolling windows by submission time · repeat clicks from one visitor within 30 min count once · archived inquiries excluded",
+    scope: "Counted by when people wrote. Several clicks by one person within 30 minutes count once. Archived inquiries are left out.",
     openPage: "Open inquiry page",
     listTitle: "Inquiry log",
-    listHint: "Latest 200 · status changes are time-stamped",
+    listHint: "Your latest 200. Change the status as you follow up.",
     listEmpty: "No inquiries yet. Once your inquiry page is live, form submissions land here automatically; log phone inquiries below.",
     columns: {
       when: "Time",
@@ -927,7 +829,7 @@ const EN: GrowthCopy = {
       status: "Status",
       actions: "Actions",
     },
-    selfReported: "Said: {source}",
+    selfReported: "They said: {source}",
     verified: "Verified",
     markVerified: "Mark as verified",
     unmarkVerified: "Unverify",
@@ -936,8 +838,9 @@ const EN: GrowthCopy = {
     archiveBody: "Archived inquiries no longer count in your numbers. The record is kept.",
     confirmCancel: "Cancel",
     moveTo: "Move to",
-    conflict: "This inquiry just changed — refreshed. Please try again.",
+    conflict: "This inquiry was just changed. The page is up to date now; please try again.",
     actionFailed: "That didn't save. Please try again.",
+    nameRequired: "Enter a name.",
     manualTitle: "Log an inquiry",
     manualHint: "Phone calls, walk-ins and referrals",
     manualName: "Customer name",
@@ -946,16 +849,16 @@ const EN: GrowthCopy = {
     manualContactRequired: "Add a phone number or email so you can follow up.",
     manualSubmit: "Log it",
     manualCreated: "Logged.",
-    manualDeduped: "An inquiry with the same contact arrived in the last 7 days — merged into it.",
+    manualDeduped: "An inquiry with the same contact arrived in the last 7 days, so the two were merged.",
     linksTitle: "Tracked links",
-    linksHint: "One per channel: your Instagram bio, Google Business Profile, Facebook, or printed as a QR code.",
+    linksHint: "One per channel: Instagram bio, Google Business, Facebook, QR code.",
     linksEmpty: "No tracked links yet.",
     linksDisabled: "Tracked links become available once your inquiry page is live.",
     linkLabel: "Name",
     linkLabelPlaceholder: "e.g. Instagram bio link",
     linkChannel: "Channel",
     linkDestination: "Send visitors to (optional)",
-    linkDestinationHint: "Leave empty to use your inquiry page; external URLs must be on an https domain registered by Aivora.",
+    linkDestinationHint: "Leave empty to use your inquiry page. To send people to your own website, write to us first so we can allow its address (https only).",
     linkCreate: "Create link",
     linkCreated: "Created.",
     linkCopy: "Copy",
@@ -966,13 +869,11 @@ const EN: GrowthCopy = {
     linkClicks: "Clicks",
     linkToPage: "Inquiry page",
     qrNote: "QR code: hand the link to your printer or turn it into a QR code on your phone.",
-    destinationRejected: "That URL isn't allowed: only https domains registered by Aivora.",
+    destinationRejected: "We haven't allowed that address yet. Write to us to add your website (https only).",
     pageTitle: "Inquiry page",
-    pageEnabled: "Live",
-    pageDisabled: "Not live",
     pageAddress: "Address",
     pageNoAddress: "No address yet",
-    pageAdminOnly: "The address and live status are set by an Aivora admin.",
+    pageAdminOnly: "To change the address or take the page down, write to us.",
     pageNotEnabledHint: "Aivora switches inquiry pages on and assigns the address: request activation and we'll be in touch. You can fill in the content below now.",
     pageRequest: "Request activation",
     pageRequesting: "Sending…",
@@ -981,8 +882,8 @@ const EN: GrowthCopy = {
     pageHeadline: "Page title",
     pageIntro: "Introduction",
     pageServices: "Services",
-    pageServicesHint: "One per line, up to 12",
-    pagePhone: "Phone (shown to visitors if the form fails)",
+    pageServicesHint: "One per line, up to 12, 60 characters each",
+    pagePhone: "Phone (shown on your page)",
     pageRegion: "Service area",
     pageLocale: "Default page language",
     pageLocaleAuto: "Follow the visitor",
@@ -1019,8 +920,9 @@ const EN: GrowthCopy = {
     slugInvalid: "Invalid address: 2–64 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
     slugRequired: "Set an address before switching the page on.",
     hostsInvalid: "A domain is invalid: enter the domain only, without https:// or a path.",
-    activeTitle: "Accounts with an address",
+    activeTitle: "Accounts with an address, or waiting for one",
     activeEmpty: "No inquiry pages switched on yet.",
+    requestedOn: "Asked on {date}",
   },
   statuses: {
     NEW: "New",
@@ -1067,10 +969,329 @@ const EN: GrowthCopy = {
   },
 };
 
-const COPY: Record<Locale, GrowthCopy> = { "zh-CN": ZH, "en-US": EN };
+/** 法文（魁北克）。除管理员面板外每一条都必须有，漏一条编译就报错；面板只有我们自己看，显示英文。 */
+const FR: Omit<GrowthCopy, "admin"> = {
+  landing: {
+    metaTitle: "Aivora | Des publicités vidéo à partir de vos photos",
+    metaDescription:
+      "Transformez quelques photos en publicité vidéo de 15 ou 30\u00a0secondes. Vous approuvez d'abord le scénario et l'image d'ouverture. Conçu et développé au Canada.",
+    home: "Accueil Aivora",
+    signIn: "Se connecter",
+    backToVideos: "Revenir à mes vidéos",
+    trial: "Créer 3\u00a0vidéos gratuitement",
+    apply: "Projet pilote de 30\u00a0jours",
+    heroScenes: {
+      serum: "Sérum · Lumière et verre",
+      coffee: "Café · Versé au ralenti",
+      candle: "Bougie · Flamme et fumée",
+      splash: "Crème pour le visage · Éclaboussure figée",
+    },
+    applyTitle: "Besoin d'un coup de main? Essayez Aivora avec nous pendant 30\u00a0jours",
+    applyLead: "Parlez-nous de votre entreprise et dites-nous comment vous joindre. Tout commence par un court appel.",
+    applyNext: [
+      "Nous communiquons avec vous aux coordonnées que vous laissez",
+      "Un court appel sur ce que vous vendez et sur les endroits où vous publiez vos vidéos",
+      "Nous ne commençons qu'une fois d'accord sur le travail, le coût et la façon de mesurer les résultats",
+    ],
+    applySelf: "Vous préférez commencer par vous-même?",
+    privacy: "Confidentialité",
+    terms: "Conditions",
+    contact: "Nous joindre",
+    footerNav: "Politiques et coordonnées",
+    footerOrigin: "Conçu et développé au Canada. Exploité depuis l'Ontario.",
+    footerAi: "Les vidéos et les images de cette page sont générées par\u00a0IA.",
+    showroom: {
+      nav: { label: "Sur cette page", samples: "Exemples", how: "Fonctionnement", apply: "Projet pilote" },
+      heroTitle: "Transformez une photo de\u00a0produit en\u00a0publicité\u00a0vidéo",
+      heroLead:
+        "Aivora s'adresse aux petites entreprises d'ici. Ajoutez quelques photos, dites ce que vous vendez, puis approuvez le scénario et l'image d'ouverture. Vous recevez une publicité de 15 ou 30\u00a0secondes, avec voix, musique et sous-titres.",
+      heroNote: "Sans carte de crédit. Conçu et développé au Canada.",
+      ctaSamples: "Voir des exemples",
+      sceneLabel: "Ambiance générée par IA",
+      samplesTitle: "Trois publicités réalisées avec Aivora",
+      samplesBody:
+        "Des publicités de rideaux de 15\u00a0secondes pour SunnyShutter, présentées ici sans le son. Cette entreprise nous est affiliée\u00a0: ce n'est donc pas un avis indépendant.",
+      samples: {
+        problem: { title: "Le soleil du matin", body: "On part du problème, puis on montre la solution." },
+        before_after: { title: "De la clarté à la noirceur", body: "Un avant-après dans la même pièce." },
+        result: { title: "Le résultat d'abord", body: "La pièce terminée, puis le tissu de près." },
+      },
+      stepsTitle: "Comment ça fonctionne",
+      steps: [
+        {
+          title: "Ajoutez vos photos",
+          body: "D'une à neuf photos du vrai produit, et une phrase ou deux sur ce que vous vendez. Vous manquez d'inspiration? Aivora peut rédiger le texte à partir de vos photos.",
+        },
+        {
+          title: "Approuvez le scénario",
+          body: "En quelques minutes, vous recevez un scénario plan par plan, avec chaque réplique, et deux images d'ouverture au choix. Ça ne convient pas? Modifiez votre description et recommencez. Cette étape ne compte pas comme une vidéo.",
+        },
+        {
+          title: "Recevez votre publicité",
+          body: "Elle est produite d'un seul coup, habituellement en 10 à 15\u00a0minutes, parfois plus, et vous pouvez fermer la page. Une vidéo qui échoue ou que vous annulez ne compte pas.",
+        },
+        {
+          title: "Ajoutez votre touche",
+          body: "Changez ensuite le style des sous-titres ou la phrase de fin sans utiliser une autre vidéo. Puis téléchargez le fichier et publiez-le là où sont vos clients.",
+        },
+      ],
+      exampleTitle: "Un vrai exemple, du début à la fin",
+      exampleBody:
+        "C'est notre propre produit d'essai, et ses deux images ont aussi été générées par\u00a0IA. Pour votre publicité, vous utiliserez des photos du vrai produit.",
+      scriptSample: {
+        inputs: "Images du produit",
+        inputAlts: [
+          "Une couverture verte pliée, un coin relevé sur le côté blanc en sherpa",
+          "Gros plan sur la bordure cousue entre les deux côtés",
+        ],
+        frame: "Image d'ouverture",
+        frameAlt: "Une main s'approche de la couverture pliée sur un sofa",
+        head: "Scénario",
+        meta: "Couverture réversible en molleton, 15\u00a0secondes, 6\u00a0plans",
+        shots: [
+          { time: "0–2\u00a0s", action: "Une main s'enfonce dans le molleton", line: "La toucher, c'est l'adopter!" },
+          { time: "2–4\u00a0s", action: "Les doigts effleurent le poil et laissent une trace plus foncée", line: "Poil fin, tout doux, zéro peluche." },
+          { time: "4–7\u00a0s", action: "Un coin se retourne; la main serre le sherpa à l'intérieur", line: "De l'autre côté\u00a0: du sherpa." },
+          { time: "7–10\u00a0s", action: "Deux mains secouent la couverture jusqu'à ce qu'elle remplisse l'image", line: null },
+          { time: "10–13\u00a0s", action: "Vue de dos, elle s'enveloppe et se laisse tomber dans le sofa", line: "Emmitouflez-vous, le sofa devient un nid." },
+          { time: "13–15\u00a0s", action: "La couverture pliée repose sur le sofa; une main la tapote", line: "Elle est à vous dès aujourd'hui!" },
+        ],
+        noLine: "Aucune réplique, seulement la musique",
+        film: "Publicité terminée",
+        filmNote: "La version originale est narrée en mandarin. Pour cette page, nous avons traduit les sous-titres et retiré le son.",
+      },
+      trustTitle: "Bon à savoir",
+      trust: [
+        {
+          title: "Conçu et développé au Canada",
+          body: "Nous exploitons le service depuis l'Ontario, et les lois de l'Ontario s'appliquent à nos conditions d'utilisation.",
+        },
+        {
+          title: "Nous nommons les modèles d'IA",
+          body: "Les vidéos sont produites avec Seedance\u00a02.5 et les images d'ouverture avec GPT Image\u00a02, deux modèles créés par d'autres entreprises. Vos photos et votre description sont traitées à l'extérieur du Canada; notre politique de confidentialité énumère les services concernés.",
+        },
+        {
+          title: "L'IA se trompe parfois",
+          body: "Certains détails d'un produit peuvent être mal rendus\u00a0: regardez chaque vidéo avant de la publier. TikTok, Instagram, Facebook et YouTube demandent aussi d'indiquer qu'une vidéo réaliste est générée par\u00a0IA.",
+        },
+        {
+          title: "Vos fichiers restent à vous",
+          body: "Vous conservez vos droits sur ce que vous téléversez. Nous ne vendons ni vos photos, ni vos vidéos, ni vos descriptions.",
+        },
+      ],
+    },
+  },
+  pilotForm: {
+    label: "Demande de projet pilote",
+    name: "Votre nom",
+    company: "Nom de l'entreprise",
+    industry: "Ce que fait votre entreprise",
+    industryPlaceholder: "p. ex. literie, décoration",
+    city: "Ville",
+    contactGroup: "Vos coordonnées (au moins une)",
+    email: "Courriel",
+    phone: "Téléphone",
+    whatsapp: "WhatsApp",
+    wechat: "WeChat",
+    website: "Site Web ou page de réseau social (facultatif)",
+    spend: "Dépenses de promotion par mois, environ (publicité, frais de plateforme)",
+    spendPlaceholder: "Choisir (facultatif)",
+    message: "De quoi aimeriez-vous parler d'abord? (facultatif)",
+    consent: "J'accepte qu'Aivora communique avec moi aux coordonnées ci-dessus pour discuter d'un projet pilote. Elles ne serviront à rien d'autre.",
+    submit: "Envoyer la demande",
+    submitting: "Envoi en cours…",
+    successBody: "Nous vous joindrons aux coordonnées que vous avez laissées pour fixer un appel.",
+    contactRequired: "Laissez-nous une adresse courriel ou un numéro de téléphone.",
+    consentRequired: "Cochez la case de consentement pour que nous puissions vous joindre.",
+    fieldInvalid: {
+      email: "Vérifiez l'adresse courriel.",
+      phone: "Vérifiez le numéro de téléphone. Il devrait ressembler à 514\u00a0555-0199.",
+      whatsapp: "Vérifiez le numéro WhatsApp. Il devrait ressembler à +1\u00a0514\u00a0555-0199.",
+      wechat: "Vérifiez l'identifiant WeChat. Il contient seulement des lettres, des chiffres, des traits de soulignement et des traits d'union.",
+    },
+    invalid: "Un champ semble incorrect. Vérifiez le formulaire, puis réessayez.",
+    rateLimited: "Trop de demandes en peu de temps. Réessayez un peu plus tard.",
+    rateLimitedContact: "Vous pouvez aussi nous écrire à {email}.",
+    genericError: "La demande n'a pas été envoyée. Réessayez.",
+    honeypot: "Laissez ce champ vide",
+  },
+  leadPage: {
+    metaTitle: "Rendez-vous et soumissions",
+    defaultHeadline: "Demandez une soumission ou un rendez-vous",
+    defaultIntro: "Laissez votre numéro et dites-nous ce qu'il vous faut. Nous vous appellerons pour fixer un moment.",
+    fallbackBusiness: "l'entreprise",
+    callUs: "Appelez-nous",
+    services: "Services",
+    region: "Région desservie",
+    poweredBy: "Page de demandes créée avec Aivora",
+    privacy: "Confidentialité",
+    language: "Langue",
+  },
+  leadForm: {
+    label: "Formulaire de rendez-vous",
+    name: "Votre nom",
+    phone: "Téléphone",
+    email: "Courriel (facultatif)",
+    service: "Ce qu'il vous faut",
+    serviceOther: "Autre chose",
+    servicePlaceholder: "p. ex. stores, grand ménage",
+    preferredTime: "Meilleur moment pour vous joindre (facultatif)",
+    source: "Comment avez-vous entendu parler de nous? (facultatif)",
+    message: "Autre chose à ajouter? (facultatif)",
+    choose: "Choisir",
+    consent:
+      "J'accepte que {business} reçoive ces renseignements et communique avec moi par téléphone ou par courriel au sujet de cette demande. Aivora, le service qui fait fonctionner cette page, les conserve pour le compte de l'entreprise et ne s'en sert pour rien d'autre.",
+    submit: "Envoyer ma demande",
+    submitting: "Envoi en cours…",
+    successBody: "C'est noté\u00a0: {business} communiquera avec vous sous peu pour fixer un moment.",
+    nameRequired: "Entrez votre nom.",
+    phoneInvalid: "Entrez un numéro de téléphone, p. ex. 514 555-0199 ou 514 555-0199, poste 12.",
+    consentRequired: "Cochez la case de consentement pour que l'entreprise puisse vous joindre.",
+    emailInvalid: "Vérifiez l'adresse courriel, puis réessayez.",
+    rateLimited: "Trop de demandes en peu de temps. Réessayez un peu plus tard.",
+    genericError: "La demande n'a pas été envoyée. Réessayez.",
+    callFallback: "C'est urgent? Appelez au {phone}.",
+    honeypot: "Laissez ce champ vide",
+  },
+  leads: {
+    title: "Demandes",
+    subtitle: "Voyez d'où vient chaque demande, rappelez vos clients et notez où vous en êtes.",
+    statsLabel: "Vos demandes en chiffres",
+    inquiries7: "Demandes · 7\u00a0jours",
+    inquiriesCaption: "{n} en 30\u00a0jours",
+    clicks7: "Clics · 7\u00a0jours",
+    clicksCaption: "{n} en 30\u00a0jours · aperçus de liens exclus",
+    topSource: "Source principale · 30\u00a0jours",
+    topSourceCaption: "Demandes\u00a0: {n} · {pct}\u00a0%",
+    topSourceEmpty: "Aucune demande en 30\u00a0jours",
+    scope:
+      "Selon la date d'envoi. Plusieurs clics d'une même personne en 30\u00a0minutes comptent pour un seul. Les demandes archivées ne sont pas comptées.",
+    openPage: "Ouvrir la page de demandes",
+    listTitle: "Liste des demandes",
+    listHint: "Vos 200\u00a0demandes les plus récentes. Changez l'état à mesure que vous faites le suivi.",
+    listEmpty:
+      "Aucune demande pour l'instant. Une fois votre page en ligne, les formulaires envoyés s'affichent ici automatiquement; notez ci-dessous les demandes reçues par téléphone.",
+    columns: {
+      when: "Date",
+      who: "Contact",
+      service: "Besoin",
+      source: "Source",
+      status: "État",
+      actions: "Actions",
+    },
+    selfReported: "D'après le client\u00a0: {source}",
+    verified: "Vérifiée",
+    markVerified: "Marquer comme vérifiée",
+    unmarkVerified: "Retirer la vérification",
+    archive: "Archiver",
+    archiveTitle: "Archiver la demande de {name}?",
+    archiveBody: "Une demande archivée ne compte plus dans vos chiffres. Elle est conservée.",
+    confirmCancel: "Annuler",
+    moveTo: "Passer à",
+    conflict: "Cette demande vient d'être modifiée; la page est à jour. Réessayez.",
+    actionFailed: "Le changement n'a pas été enregistré. Réessayez.",
+    nameRequired: "Entrez un nom.",
+    manualTitle: "Noter une demande",
+    manualHint: "Appels, visites en magasin et recommandations",
+    manualName: "Nom du client",
+    manualService: "Ce dont le client a besoin",
+    manualSource: "Comment le client vous a trouvé (facultatif)",
+    manualContactRequired: "Ajoutez un téléphone ou un courriel pour pouvoir faire un suivi.",
+    manualSubmit: "Enregistrer",
+    manualCreated: "Demande notée.",
+    manualDeduped: "Une demande avec les mêmes coordonnées est arrivée au cours des 7\u00a0derniers jours; les deux ont été fusionnées.",
+    linksTitle: "Liens de suivi",
+    linksHint: "Un lien par canal\u00a0: bio Instagram, fiche Google, Facebook, code QR.",
+    linksEmpty: "Aucun lien de suivi pour l'instant.",
+    linksDisabled: "Vous pourrez créer des liens de suivi une fois votre page de demandes en ligne.",
+    linkLabel: "Nom",
+    linkLabelPlaceholder: "p. ex. lien de la bio Instagram",
+    linkChannel: "Canal",
+    linkDestination: "Diriger les visiteurs vers (facultatif)",
+    linkDestinationHint:
+      "Laissez vide pour utiliser votre page de demandes. Pour diriger les gens vers votre site, écrivez-nous d'abord\u00a0: nous autoriserons son adresse (https seulement).",
+    linkCreate: "Créer le lien",
+    linkCreated: "Lien créé.",
+    linkCopy: "Copier",
+    linkCopied: "Copié",
+    linkArchive: "Désactiver",
+    linkArchiveTitle: "Désactiver «\u00a0{name}\u00a0»?",
+    linkArchiveBody: "Un lien désactivé ne fonctionne plus, même là où il est déjà imprimé ou publié. L'historique des clics est conservé.",
+    linkClicks: "Clics",
+    linkToPage: "Page de demandes",
+    qrNote: "Code QR\u00a0: donnez le lien à votre imprimeur ou créez un code QR avec votre téléphone.",
+    destinationRejected: "Cette adresse n'est pas encore autorisée. Écrivez-nous pour ajouter votre site (https seulement).",
+    pageTitle: "Page de demandes",
+    pageAddress: "Adresse",
+    pageNoAddress: "Pas encore d'adresse",
+    pageAdminOnly: "Pour changer l'adresse ou retirer la page, écrivez-nous.",
+    pageNotEnabledHint:
+      "Aivora met votre page en ligne et lui attribue une adresse\u00a0: demandez l'activation et nous communiquerons avec vous. Vous pouvez déjà remplir le contenu plus bas.",
+    pageRequest: "Demander l'activation",
+    pageRequesting: "Envoi en cours…",
+    pageRequested: "Demande envoyée · nous communiquerons avec vous quand la page sera en ligne",
+    pageBusinessName: "Nom de l'entreprise",
+    pageHeadline: "Titre de la page",
+    pageIntro: "Présentation",
+    pageServices: "Services",
+    pageServicesHint: "Un par ligne, 12 au maximum, 60\u00a0caractères chacun",
+    pagePhone: "Téléphone (affiché sur votre page)",
+    pageRegion: "Région desservie",
+    pageLocale: "Langue par défaut de la page",
+    pageLocaleAuto: "Selon la langue du visiteur",
+    pageSave: "Enregistrer",
+    pageSaved: "Enregistré.",
+    saving: "Enregistrement…",
+  },
+  statuses: {
+    NEW: "Nouvelle",
+    CONTACTED: "Contactée",
+    BOOKED: "Rendez-vous pris",
+    WON: "Conclue",
+    LOST: "Perdue",
+  },
+  sources: {
+    lead_page: "Page de demandes",
+    tracked_link: "Lien de suivi",
+    booth: "Kiosque",
+    manual: "Notée à la main",
+  },
+  channels: {
+    ig_bio: "Bio Instagram",
+    google_business: "Fiche Google",
+    facebook: "Facebook",
+    qr: "Code QR",
+    other: "Autre canal",
+  },
+  selfReported: {
+    instagram: "Instagram",
+    facebook: "Facebook",
+    google: "Google ou Google Maps",
+    tiktok: "TikTok",
+    xiaohongshu: "Xiaohongshu",
+    wechat: "WeChat",
+    referral: "Recommandation",
+    other: "Autre",
+  },
+  preferredTimes: {
+    weekday_daytime: "En semaine, le jour",
+    weekday_evening: "En semaine, le soir",
+    weekend: "La fin de semaine",
+    anytime: "N'importe quand",
+  },
+  spend: {
+    none: "Rien pour l'instant",
+    under_300: "Moins de 300\u00a0$",
+    "300_1000": "De 300 à 1\u00a0000\u00a0$",
+    over_1000: "Plus de 1\u00a0000\u00a0$",
+    unsure: "Je préfère ne pas le dire",
+  },
+};
+
+const COPY: Record<Locale, GrowthCopy> = { "en-US": EN, "fr-CA": { ...FR, admin: EN.admin }, "zh-CN": ZH };
 
 export function getGrowthCopy(locale: Locale): GrowthCopy {
-  return COPY[locale] ?? ZH;
+  return COPY[locale];
 }
 
 /** 简单占位替换：{key} → value。 */

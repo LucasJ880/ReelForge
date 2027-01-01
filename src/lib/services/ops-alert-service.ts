@@ -9,27 +9,41 @@
  *    按域名选报文形状，认不出的域名发通用 JSON；
  *  - 去重复用 RateLimitBucket 当闩锁（不加表）：同一个 dedupeKey 在一个窗口
  *    （默认一小时，可选一天）里只发第一条；
- *  - 没配地址：照样去重，然后把告警打进错误日志（至少 Vercel 日志里搜得到 `[ops-alert]`）；
+ *  - 没配地址、或群机器人发不出去：改发邮件给内部收件人（founderNotifyEmail，绝不发给客户），
+ *    同一类告警半小时最多一封；邮件也没配就只进错误日志（至少 Vercel 日志里搜得到 `[ops-alert]`）；
  *  - 只在线上 Next 服务端发（与能力状态回写同一口径）：单测子进程、本地 `next dev`（.env.local 直连生产库）
  *    只打日志、不碰库、不外发。OPS_ALERT_FORCE=1 给脚本用；
- *  - 永不抛出、单次外发 5 秒超时：告警失败不能拖垮它所在的 cron / 请求。
+ *  - 永不抛出、外发都有超时（群机器人 5 秒、邮件 8 秒）：告警失败不能拖垮它所在的 cron / 请求。
  *
  * 报文纪律：只写任务号、状态、计数与供应商报错摘要；不写客户姓名、邮箱、素材地址。
  * 调用方给的每一行都会截断并抹掉形似密钥的片段。
  *
- * 刻意不静态 import `@/lib/db` / rate-limit-service：capability-status-service 会懒加载本模块，
- * 而它被每个 provider import——数据库客户端只在真要占闩锁时才加载。
+ * 刻意不静态 import `@/lib/db` / rate-limit-service / notification-service：capability-status-service 会懒加载本模块，
+ * 而它被每个 provider import——数据库客户端与发信只在真要用时才加载。
  */
-
 
 export const OPS_ALERT_KINDS = [
   "capability_down",
   "capability_recovered",
   "job_kept_alive",
   "stitch_failed",
+  /// 2027-01-01：视频模型交回来的片子比订的短（成片照交，告诉团队）
+  "clip_too_short",
   "submit_ack_unknown",
   "cron_overrun",
   "provider_low_balance",
+  /// 2026-12-31：供应商成批退点、查不到任务状态、判了失败却迟迟不退点；片子积压；定时任务停摆
+  "provider_failure_rate",
+  "provider_status_unreachable",
+  "provider_refund_stuck",
+  "film_backlog",
+  "scheduler_stalled",
+  /// 2027-01-01：提交出片的请求中途断了，额度已退回、故事板已放开（dispatch-request-sweep）
+  "dispatch_interrupted",
+  /// 2027-01-01：所有试用账号一天合用的开场画面用完了（storyboard-limits）
+  "trial_frames_used_up",
+  /// 2027-01-01：客户举报了一支视频（ops-monitor-service），处理办法见 docs/ops/content-reports.md
+  "content_report",
 ] as const;
 export type OpsAlertKind = (typeof OPS_ALERT_KINDS)[number];
 
@@ -43,7 +57,7 @@ export interface OpsAlert {
   lines?: string[];
 }
 
-export type OpsAlertOutcome = "sent" | "logged" | "duplicate" | "disabled" | "failed";
+export type OpsAlertOutcome = "sent" | "emailed" | "logged" | "duplicate" | "disabled" | "failed";
 
 export interface OpsAlertResult {
   outcome: OpsAlertOutcome;
@@ -56,7 +70,9 @@ export interface OpsAlertDeps {
   webhookUrl: () => string | null;
   /** 占去重闩锁：true = 本窗口第一条。抛错视为「占到了」（宁可重复，不可漏报） */
   claim: (bucketKey: string, windowKey: string) => Promise<boolean>;
-  post: (url: string, body: unknown) => Promise<{ ok: boolean; status: number }>;
+  post: (url: string, body: unknown) => Promise<{ ok: boolean; status: number; refusedWith?: number }>;
+  /** 群机器人用不上时的退路：发给内部收件人；没配发信或没发出去返回 false */
+  email?: (message: { subject: string; text: string }) => Promise<boolean>;
   now: () => Date;
   log: (message: string) => void;
 }
@@ -141,14 +157,39 @@ async function claimInDb(bucketKey: string, windowKey: string): Promise<boolean>
   return (await countRateLimitHit(bucketKey, windowKey)) === 1;
 }
 
-async function postJson(url: string, body: unknown): Promise<{ ok: boolean; status: number }> {
+/// 飞书、钉钉、企业微信的机器人拒收（关键词、签名、频率）时也回 HTTP 200，要看正文里的 code / errcode：0 才是收下了
+const CODE_IN_BODY_HOST = /(?:^|\.)(?:feishu\.cn|larksuite\.com|dingtalk\.com|weixin\.qq\.com)$/;
+
+async function robotRefusal(url: string, response: Response): Promise<number | undefined> {
+  if (!CODE_IN_BODY_HOST.test(new URL(url).hostname)) return undefined;
+  const answer = (await response.json().catch(() => null)) as { code?: unknown; errcode?: unknown } | null;
+  const code = Number(answer?.errcode ?? answer?.code ?? 0);
+  return code === 0 ? undefined : code;
+}
+
+async function postJson(url: string, body: unknown): ReturnType<OpsAlertDeps["post"]> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(POST_TIMEOUT_MS),
   });
-  return { ok: response.ok, status: response.status };
+  const refusedWith = await robotRefusal(url, response);
+  return { ok: response.ok && refusedWith === undefined, status: response.status, refusedWith };
+}
+
+/** 邮件的半小时格：`2026-11-09T21:00` / `2026-11-09T21:30`。 */
+export function opsAlertEmailWindowKey(now: Date): string {
+  return `${now.toISOString().slice(0, 14)}${now.getUTCMinutes() < 30 ? "00" : "30"}`;
+}
+
+async function emailTeam(message: { subject: string; text: string }): Promise<boolean> {
+  /// 有的用例把 enabled 换成 true 来测整条流程：单测里照样一封都不真发
+  if (process.env.NODE_TEST_CONTEXT) return false;
+  const { emailConfig, founderEmail, sendEmail } = await import("@/lib/services/notification-service");
+  const config = emailConfig();
+  const to = founderEmail();
+  return config && to ? sendEmail({ to: [to], ...message }, config) : false;
 }
 
 const defaultDeps: OpsAlertDeps = {
@@ -156,23 +197,39 @@ const defaultDeps: OpsAlertDeps = {
   webhookUrl: () => opsAlertWebhookUrl(),
   claim: claimInDb,
   post: postJson,
+  email: emailTeam,
   now: () => new Date(),
   log: (message) => console.error(message),
 };
+
+/** 同一类告警半小时最多一封；「邮件发不出去」本身不拿邮件报。发没发出去都不抛。 */
+async function emailAlert(alert: OpsAlert, text: string, deps: OpsAlertDeps): Promise<boolean> {
+  if (!deps.email || alert.dedupeKey.startsWith("capability:email:")) return false;
+  const slot = `${OPS_ALERT_BUCKET_PREFIX}email:${alert.kind}`;
+  if (!(await deps.claim(slot, opsAlertEmailWindowKey(deps.now())).catch(() => true))) return false;
+  return deps
+    .email({
+      subject: text.split("\n", 1)[0] ?? alert.kind,
+      text: `${text}\n\n同一类告警半小时最多发一封邮件，其余的在运行日志里搜 [ops-alert] ${alert.kind}。`,
+    })
+    .catch(() => false);
+}
 
 /**
  * 发一条运维告警。永不抛出。
  *  - disabled：当前环境不外发（单测 / 本地），只打日志；
  *  - duplicate：本窗口已发过同一个 dedupeKey；
- *  - logged：没配 webhook，已写进错误日志；
- *  - sent / failed：外发结果（失败同样写日志，不重试——下个窗口还会再报）。
+ *  - sent：群机器人收下了；
+ *  - emailed：没配群机器人（或它没收下），已改发邮件给内部收件人；
+ *  - logged / failed：群机器人没配 / 没收下，邮件也没发出去，已写进错误日志（不重试——下个窗口还会再报）。
  */
 export async function sendOpsAlert(alert: OpsAlert, overrides: Partial<OpsAlertDeps> = {}): Promise<OpsAlertResult> {
   const deps = { ...defaultDeps, ...overrides };
   try {
     const text = opsAlertText(alert);
+    const logLine = `${alert.kind} ${text.replace(/\n/g, " | ")}`;
     if (!deps.enabled()) {
-      deps.log(`[ops-alert] (未外发：非线上环境) ${alert.kind} ${text.replace(/\n/g, " | ")}`);
+      deps.log(`[ops-alert] (未外发：非线上环境) ${logLine}`);
       return { outcome: "disabled" };
     }
     const bucketKey = `${OPS_ALERT_BUCKET_PREFIX}${alert.dedupeKey}`.slice(0, 180);
@@ -181,16 +238,24 @@ export async function sendOpsAlert(alert: OpsAlert, overrides: Partial<OpsAlertD
     if (!first) return { outcome: "duplicate" };
 
     const url = deps.webhookUrl();
-    if (!url) {
-      deps.log(`[ops-alert] (未配置 OPS_ALERT_WEBHOOK_URL) ${alert.kind} ${text.replace(/\n/g, " | ")}`);
-      return { outcome: "logged" };
+    let failure: string | null = null;
+    if (url) {
+      failure = await deps.post(url, opsAlertRequestBody(url, alert)).then(
+        ({ ok, status, refusedWith }) => (ok ? null : refusedWith === undefined ? `http_${status}` : `robot_${refusedWith}`),
+        (error: unknown) => (error instanceof Error ? error.name : "UnknownError"),
+      );
+      if (!failure) return { outcome: "sent" };
     }
-    const response = await deps.post(url, opsAlertRequestBody(url, alert));
-    if (!response.ok) {
-      deps.log(`[ops-alert] 外发失败 HTTP ${response.status}：${alert.kind} ${text.replace(/\n/g, " | ")}`);
-      return { outcome: "failed", detail: `http_${response.status}` };
+    if (await emailAlert(alert, text, deps)) {
+      deps.log(`[ops-alert] (已发邮件) ${logLine}`);
+      return { outcome: "emailed" };
     }
-    return { outcome: "sent" };
+    if (failure) {
+      deps.log(`[ops-alert] 外发失败 ${failure}：${logLine}`);
+      return { outcome: "failed", detail: failure };
+    }
+    deps.log(`[ops-alert] (未配置 OPS_ALERT_WEBHOOK_URL) ${logLine}`);
+    return { outcome: "logged" };
   } catch (error) {
     const name = error instanceof Error ? error.name : "UnknownError";
     try {

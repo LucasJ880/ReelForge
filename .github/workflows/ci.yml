@@ -1,0 +1,87 @@
+name: ci
+
+# 每个 PR（推一次跑一遍）、每次合进 main：类型、lint、全套测试、密钥扫描，几样并行。
+#
+# 不用仓库 Secret、不部署、不碰生产：测试不连数据库（没有 DATABASE_URL），也不调供应商（没有任何钥匙）。
+# 每一步都是本机同一条命令，红了在本机照着跑就能重现。
+#
+# 「全绿才能合并」要在 GitHub 上打开，工作流自己管不了：Settings → Branches → main →
+# Require a pull request、Require status checks（types / lint / tests 1–3 / secrets），并禁止 force push。
+
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 同一个分支连着推：只留最新那一轮
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # 数据库的类型是生成出来的，跳过安装脚本之后要自己生成
+      - run: npx prisma generate
+      - run: npm run typecheck
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+
+  tests:
+    name: tests ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # 一份红了另外两份照样跑完，一次看到全部失败
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      # 合成的测试真的会跑 ffmpeg，用的就是线上那一份
+      - run: node node_modules/ffmpeg-static/install.js
+      - run: node --import tsx --test --test-shard=${{ matrix.part }}/3 tests/*.test.ts
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 要看每个提交新增的行，所以取全部历史
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node scripts/scan-secrets.mjs --since origin/main

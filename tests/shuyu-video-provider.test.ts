@@ -12,6 +12,7 @@ import {
   ProviderSubmissionError,
   shouldAutomaticallyRetrySubmission,
 } from "../src/lib/video-generation/providers/submission-error";
+import { looksLikeContentRefusal } from "../src/lib/video-generation/refund-auto-retry-policy";
 
 const pricePayload = {
   object: "list",
@@ -165,6 +166,34 @@ test("Shuyu omits unsupported generate_audio while preserving the audio prompt",
     "Spoken dialogue requested by the caller.",
     "原生口播指令必须原样保留在 prompt 中",
   );
+});
+
+test("a failed task keeps the supplier's own reason, scrubbed; a running one and the merchant's words stay out", async () => {
+  const lookup = (payload: Record<string, unknown>) =>
+    new ShuyuVideoProvider("studio-video", {
+      env: { SHUYU_API_KEY: "canonical-key" },
+      fetchImpl: async () => new Response(JSON.stringify({ task_id: "task-1", ...payload }), { status: 200 }),
+    }).getVideoJobStatus("task-1");
+
+  const refused = await lookup({
+    status: "refunded",
+    prompt: "A cream for sensitive skin",
+    error: { code: "OutputVideoSensitiveContentDetected", message: "see https://cdn.example.com/a.mp4?sig=1 with Bearer abc123" },
+    fail_reason: "x".repeat(900),
+  });
+  assert.match(refused.errorMessage!, /^Shuyu generation failed and provider points were refunded \| error: /);
+  assert.match(refused.errorMessage!, /OutputVideoSensitiveContentDetected/);
+  assert.match(refused.errorMessage!, /fail_reason: x+/);
+  assert.doesNotMatch(refused.errorMessage!, /cdn\.example|abc123|sensitive skin/);
+  assert.ok(refused.errorMessage!.length < 400);
+  assert.ok(looksLikeContentRefusal(refused.errorMessage), "说得清是内容没过审，就不原样再交一次");
+
+  const random = await lookup({ status: "refunded", prompt: "A cream for sensitive skin", error_code: 0 });
+  assert.equal(random.errorMessage, "Shuyu generation failed and provider points were refunded | error_code: 0");
+  assert.equal(looksLikeContentRefusal(random.errorMessage), false, "商家写的字不算供应商的理由");
+  assert.equal((await lookup({ status: "failed", message: "upstream crashed" })).errorMessage, "message: upstream crashed");
+  assert.equal((await lookup({ status: "refunded" })).errorMessage, "Shuyu generation failed and provider points were refunded");
+  assert.equal((await lookup({ status: "processing", message: "rendering" })).errorMessage, undefined);
 });
 
 test("Shuyu status mapping waits through refund states and only fails after refunded", async () => {

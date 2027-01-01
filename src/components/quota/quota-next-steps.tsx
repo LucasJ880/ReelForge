@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  PILOT_APPLY_HREF,
-  quotaContactHref,
-  quotaNextStepsCopy,
-  type QuotaCopyLocale,
-} from "@/lib/quota-next-steps";
+import type { Locale } from "@/i18n/config";
+import { PILOT_APPLY_HREF, QUOTA_NEXT_STEPS, quotaContactHref } from "@/lib/quota-next-steps";
 import { cn } from "@/lib/utils";
 
+/// 360px 宽的手机上，法语那颗按钮和邮箱各自都比提醒框宽：折行，不伸到框外面去
+const WRAPS = "h-auto min-h-(--control-height) max-w-full py-1.5 text-left whitespace-normal";
+
 /**
- * 额度用完时的两个真实入口（2026-10-25 审计 A7）：申请陪跑试点（/#pilot-apply）与联系我们。
+ * 额度用完时的两个真实入口（2026-10-25 审计 A7）：申请试点（首页那张申请表）与联系我们。
  *
  * 邮箱由服务端页面用 contactEmail()（src/lib/config/contact.ts）取好、以 props 传进来——
  * 客户端组件不读环境变量、不 import 服务端模块（铁律 #5）。没拿到邮箱就只给试点入口，不猜地址。
@@ -21,11 +20,11 @@ export function QuotaNextSteps({
   contactEmail,
   className,
 }: {
-  locale: QuotaCopyLocale;
+  locale: Locale;
   contactEmail?: string | null;
   className?: string;
 }) {
-  const copy = quotaNextStepsCopy(locale);
+  const copy = QUOTA_NEXT_STEPS[locale];
   const email = contactEmail?.trim() || null;
   return (
     <div
@@ -33,15 +32,17 @@ export function QuotaNextSteps({
       data-testid="quota-next-steps"
     >
       <span className="text-muted-foreground">{copy.lead}</span>
-      <Button render={<Link href={PILOT_APPLY_HREF} />} variant="outline" size="xs">
+      <Button render={<Link href={PILOT_APPLY_HREF} />} variant="outline" size="xs" className={WRAPS}>
         {copy.pilot}
         <ArrowRight aria-hidden />
       </Button>
       {email ? (
-        <Button render={<a href={quotaContactHref(email, locale)} />} variant="ghost" size="xs">
+        <Button render={<a href={quotaContactHref(email, locale)} />} variant="ghost" size="xs" className={WRAPS}>
           <Mail aria-hidden />
-          {copy.contact}
-          <span className="font-mono text-data text-muted-foreground">{email}</span>
+          <span className="min-w-0">
+            {copy.contact}{" "}
+            <span className="font-mono text-data wrap-anywhere text-muted-foreground">{email}</span>
+          </span>
         </Button>
       ) : null}
     </div>

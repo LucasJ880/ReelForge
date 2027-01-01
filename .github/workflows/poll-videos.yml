@@ -14,6 +14,9 @@ name: poll-videos
 on:
   workflow_dispatch: {}
 
+# 只调我们自己的接口，用不着仓库的任何权限
+permissions: {}
+
 jobs:
   poll:
     runs-on: ubuntu-latest

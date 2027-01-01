@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
+import { isInternalRole } from "@/lib/auth-role-policy";
 import { db } from "@/lib/db";
 import {
   BrandPackageDraftProvider,
@@ -36,11 +37,14 @@ export default async function PlatformBrandsPage() {
   const [packages, wallEntries, latestOrder, locale] = await Promise.all([
     listWorkspaceBrandPackagesForUser(session.user.id),
     listGlobalBrandWallEntries(),
-    db.deliveryOrder.findFirst({
-      where: { createdById: session.user.id },
-      orderBy: { createdAt: "desc" },
-      select: { id: true },
-    }),
+    /// AI 生成 Logo 只对自己人开放（接口是 requireOperator），客户的页面上不摆这颗按钮
+    isInternalRole(session.user.role)
+      ? db.deliveryOrder.findFirst({
+          where: { createdById: session.user.id },
+          orderBy: { createdAt: "desc" },
+          select: { id: true },
+        })
+      : null,
     getServerLocale(),
   ]);
   const copy = getPlatformCopy(locale).brands;
@@ -61,7 +65,7 @@ export default async function PlatformBrandsPage() {
           logoProjectId={latestOrder?.id ?? null}
         />
         {/* 展示墙对所有人可见，但只读；能否套用全局包由 visibleBrandPackageScope 决定。 */}
-        <CustomerBrandWall title={copy.wallTitle} hint={copy.wallHint} entries={wallEntries} />
+        <CustomerBrandWall title={copy.wallTitle} hint={copy.wallHint} affiliate={copy.wallAffiliate} entries={wallEntries} />
       </WorkspacePage>
     </BrandPackageDraftProvider>
   );

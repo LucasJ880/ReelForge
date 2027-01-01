@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field, FormAlert } from "@/components/leads/form-fields";
-import { useTranslation } from "@/i18n/useTranslation";
+import { getAuthCopy } from "@/i18n/auth-copy";
 import { getPasswordResetCopy, type PasswordResetRequestErrorCode } from "@/i18n/password-reset-copy";
+import { useTranslation } from "@/i18n/useTranslation";
 
 const ERROR_CODES = new Set<string>([
   "INVALID_EMAIL",
@@ -88,14 +89,14 @@ export function ForgotPasswordForm({
                 required
                 maxLength={254}
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder={getAuthCopy(locale).emailPlaceholder}
                 aria-invalid={Boolean(error) && error === copy.errors.INVALID_EMAIL}
               />
             </Field>
 
             {error ? <FormAlert tone="error">{error}</FormAlert> : null}
 
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button type="submit" busy={loading} className="w-full">
               {loading ? (
                 <Loader2 className="animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden />
               ) : null}

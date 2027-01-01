@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { useLogoTile } from "@/components/brand/use-logo-plate";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,11 +25,13 @@ export function BrandLogo({
 }) {
   const [failed, setFailed] = useState(false);
   const initials = brandInitials(brandName);
+  const tile = useLogoTile(failed ? "" : src);
 
   return (
     <div
       className={cn(
-        "relative flex items-center justify-center overflow-hidden bg-secondary",
+        "relative flex items-center justify-center overflow-hidden",
+        tile,
         className,
       )}
     >

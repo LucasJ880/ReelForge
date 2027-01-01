@@ -1,10 +1,10 @@
 import { Loader2 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
-import { getPlatformCopy } from "@/i18n/platform-copy";
+import { getAuthCopy } from "@/i18n/auth-copy";
 import { getServerLocale } from "@/i18n/server";
 
 export async function AuthRouteLoading() {
-  const copy = getPlatformCopy(await getServerLocale()).auth;
+  const copy = getAuthCopy(await getServerLocale());
 
   return (
     <div
@@ -18,15 +18,15 @@ export async function AuthRouteLoading() {
         <Logo size={56} />
         <div className="space-y-2">
           <p className="text-title font-medium">Aivora</p>
-          <p className="text-body text-muted-foreground">{copy.studio}</p>
+          <p className="text-body text-muted-foreground">{copy.tagline}</p>
         </div>
-        <div className="flex items-center gap-2 text-meta font-medium text-primary">
+        <div className="flex items-center gap-2 text-meta font-medium text-accent">
           <Loader2
             className="animate-spin motion-reduce:animate-none"
             strokeWidth={1.5}
             aria-hidden
           />
-          <span>{copy.preparingStudio}</span>
+          <span>{copy.opening}</span>
         </div>
       </div>
     </div>

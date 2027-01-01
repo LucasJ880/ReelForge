@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { customerApiError } from "@/lib/contracts/customer-api";
 import { acknowledgeFailures } from "@/lib/services/exchange-readings";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,9 @@ export async function POST() {
     return NextResponse.json({ ok: true, acknowledgedAt: acknowledgedAt.toISOString() });
   } catch (error) {
     console.error("[POST /api/exchange/failures-ack]", error);
-    return NextResponse.json({ ok: false, error: "没能清除提醒，请重试" }, { status: 500 });
+    return NextResponse.json(
+      customerApiError({ code: "INTERNAL_ERROR", message: "没能清除提醒，请重试", retryable: true, action: "retry" }),
+      { status: 500 },
+    );
   }
 }

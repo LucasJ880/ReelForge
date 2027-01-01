@@ -3,59 +3,46 @@
  *
  * 之前额度用完写「可在『用量与账单』查看额度，或下月再试」：那个页面早就没了（重定向到创作页），
  * 结账接口也没有界面——试用账号只剩「下月再试」，是死路。现在只给两条真能走的路：
- *  1. 申请陪跑试点：公开首页的试点申请表（/#pilot-apply）；
+ *  1. 申请试点：公开首页的试点申请表，叫法和那张表一样。带 pilot 参数，登录着的人才看得到首页（平时会被送回工作台）；
  *  2. 联系我们：对外联系邮箱——只在服务端用 contactEmail()（src/lib/config/contact.ts）取值，
- *     再以 props 传给客户端组件；客户端拿不到邮箱时只写「联系我们」，不猜地址。
+ *     再以 props 传给客户端组件；客户端拿不到邮箱时不出这个入口，不猜地址。
  *
  * 纯常量与纯函数：不读 process.env、不 import 任何服务端模块，客户端组件可以直接用。
  */
-export const PILOT_APPLY_HREF = "/#pilot-apply";
+import type { Locale } from "@/i18n/config";
 
-export type QuotaCopyLocale = "zh-CN" | "en-US";
+export const PILOT_APPLY_HREF = "/?pilot=1#pilot-apply";
 
-export type QuotaNextStepsCopy = {
-  /** 额度用完的事实（一句）。 */
-  exhausted: string;
-  /** 两个入口前的引导语。 */
+type QuotaNextStepsCopy = {
+  /** 两个入口前的引导语。额度用完这个事实，由用到它的页面写在上面一行。 */
   lead: string;
   pilot: string;
   contact: string;
+  /** 「联系我们」那封信的主题：带上额度用完，收信的人一眼认出。 */
+  mailSubject: string;
 };
 
-export function quotaNextStepsCopy(locale: QuotaCopyLocale): QuotaNextStepsCopy {
-  return locale === "en-US"
-    ? {
-        exhausted: "This month's video allowance is used up.",
-        lead: "To keep producing:",
-        pilot: "Apply for the guided pilot",
-        contact: "Contact us",
-      }
-    : {
-        exhausted: "本月视频额度已用完。",
-        lead: "想继续出片：",
-        pilot: "申请陪跑试点",
-        contact: "联系我们",
-      };
-}
+export const QUOTA_NEXT_STEPS: Record<Locale, QuotaNextStepsCopy> = {
+  "en-US": {
+    lead: "Need more videos?",
+    pilot: "Apply for the 30-day pilot",
+    contact: "Contact us",
+    mailSubject: "Aivora · I've used all my videos for this month",
+  },
+  "fr-CA": {
+    lead: "Besoin de plus de vidéos?",
+    pilot: "Participer au projet pilote de 30\u00a0jours",
+    contact: "Nous écrire",
+    mailSubject: "Aivora · J'ai utilisé toutes mes vidéos du mois",
+  },
+  "zh-CN": {
+    lead: "想继续出片：",
+    pilot: "申请 30 天试点",
+    contact: "联系我们",
+    mailSubject: "Aivora · 本月额度已用完",
+  },
+};
 
-/**
- * 只能放一行字的地方（服务端错误信息、批量向导的恢复提示）用的纯文本下一步。
- * 有邮箱就写出来；没有就只写「联系我们」。
- */
-export function quotaNextStepsSentence(locale: QuotaCopyLocale, email?: string | null): string {
-  const contact = email?.trim();
-  if (locale === "en-US") {
-    return contact
-      ? `To keep producing, apply for the guided pilot on our homepage (${PILOT_APPLY_HREF}) or email us at ${contact}.`
-      : `To keep producing, apply for the guided pilot on our homepage (${PILOT_APPLY_HREF}) or contact us.`;
-  }
-  return contact
-    ? `想继续出片：在首页申请陪跑试点（${PILOT_APPLY_HREF}），或写信联系我们：${contact}。`
-    : `想继续出片：在首页申请陪跑试点（${PILOT_APPLY_HREF}），或联系我们。`;
-}
-
-/** 「联系我们」的 mailto：主题行带上额度用完的上下文，方便创始人一眼认出。 */
-export function quotaContactHref(email: string, locale: QuotaCopyLocale): string {
-  const subject = locale === "en-US" ? "Aivora · monthly allowance used up" : "Aivora · 本月额度已用完";
-  return `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}`;
+export function quotaContactHref(email: string, locale: Locale): string {
+  return `mailto:${email.trim()}?subject=${encodeURIComponent(QUOTA_NEXT_STEPS[locale].mailSubject)}`;
 }

@@ -86,7 +86,7 @@ export type DouyinKitRenderRequest = z.infer<typeof douyinKitRenderSchema>;
 export type DouyinKitRequest = z.infer<typeof douyinKitRequestSchema>;
 
 export interface DouyinKitAssets {
-  /** 发布版成片（已烧入「AI生成」角标）；includeVideo=false 时为 null */
+  /** 发布版成片（带着「AI生成」角标）；includeVideo=false 时为 null */
   videoUrl: string | null;
   coverUrl: string;
   /** 这次的发布版成片带不带 Aivora 尾卡 */

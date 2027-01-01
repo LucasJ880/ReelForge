@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { customerApiError } from "@/lib/contracts/customer-api";
 import { loadPulse } from "@/lib/services/exchange-readings";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,9 @@ export async function GET() {
     return NextResponse.json(pulse, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     console.error("[GET /api/exchange/pulse]", error);
-    return NextResponse.json({ ok: false, error: "暂时读不到实时读数" }, { status: 500 });
+    return NextResponse.json(
+      customerApiError({ code: "INTERNAL_ERROR", message: "暂时读不到实时读数", retryable: true, action: "retry" }),
+      { status: 500 },
+    );
   }
 }

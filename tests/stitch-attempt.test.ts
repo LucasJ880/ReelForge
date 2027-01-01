@@ -2,10 +2,10 @@
  * C3：进程内 / 本地合成的一次尝试 —— 结果只经唯一成功写入点 finishStitchTask 写回。
  *
  *   - 合成成功 → finishStitchTask（READY + 成片 / 缩略图 / 字幕 → brief QA_PENDING + finalThumbnailUrl）
- *   - 合成失败 → finishStitchTask({ error })（FAILED，attempts++）
- *   - 预算不够 → requeueStitchAttempt（放回 PENDING，attempts+1；到上限转 FAILED）
+ *   - 片段或设置本身的问题 → finishStitchTask({ error })（FAILED，attempts++）
+ *   - 断线、存储出错、预算不够 → requeueStitchAttempt（放回 PENDING，attempts+1；到上限转 FAILED）
  *   - 被取消 / 收回 → 什么都不写（铁律 #7：可取消、素材保留）
- *   - 成功写入抛错（审核拒绝 / 审核不可用）→ 记失败，不让行卡在 STITCHING 等清扫
+ *   - 成功写入抛错 → 就地再写几次，还写不进去也放回 PENDING：成片的钱已经付了，不判失败
  *
  * 合成器以依赖注入替身代替；Prisma 方法 monkey-patch，不连数据库。
  */
@@ -25,8 +25,10 @@ import {
   StitchAttemptLostError,
   stitchFailureMessage,
   stitchOwnershipCheckpoint,
+  stitchRetryDue,
   type StitchResult,
 } from "../src/lib/services/stitch-service";
+import { setRetryWriteDelaysForTests } from "../src/lib/services/retry-write";
 
 function patchModel(
   t: TestContext,
@@ -137,23 +139,99 @@ test("任务被取消 / 清扫收回：立刻停手，什么都不写", async ()
   assert.equal(calls.length, 0);
 });
 
-test("成功写入抛错（审核拒绝 / 审核不可用）→ 记失败，不让行卡在 STITCHING", async () => {
-  const calls: Array<Parameters<typeof finishStitchTask>[0]> = [];
-  const finish = (async (args: Parameters<typeof finishStitchTask>[0]) => {
-    calls.push(args);
-    if (!args.error) throw new Error("内容审核未通过（generated_video）：violence");
-    return { finalVideoId: args.finalVideoId, ok: false, status: FinalVideoStatus.FAILED };
-  }) as typeof finishStitchTask;
+/// 2027-01 起：一时的问题不再直接判失败（改之前断一秒线，付过钱的片就显示「没做成」，额度也不退）
+test("断线、存储出错、文件没收全：放回 PENDING 过一会儿再来，不判失败", async () => {
+  const { calls, finish } = recordingFinish();
+  for (const error of [
+    new TypeError("fetch failed"),
+    new Error("upload timed out after 120s"),
+    new StitchCompositionError("CLIP_UNREADABLE", "clip #0 could not be decoded"),
+    new StitchCompositionError("ASSEMBLY_RESOLVE_FAILED", "end card render failed"),
+  ]) {
+    const requeues: string[] = [];
+    const outcome = await runClaimedStitchAttempt({
+      finalVideoId: "fv_blip",
+      attemptToken: "tok_blip",
+      checkpoint: okCheckpoint,
+      compose: async () => {
+        throw error;
+      },
+      finish,
+      requeue: async ({ reason }) => {
+        requeues.push(reason);
+        return { outcome: "requeued" };
+      },
+    });
+    assert.equal(outcome.kind, "requeued", error.message);
+    assert.equal(outcome.result.status, FinalVideoStatus.PENDING);
+    assert.deepEqual(requeues, [error.message]);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("成功写入抛错：就地再写；一直写不进去就放回 PENDING，不判失败", async (t) => {
+  t.after(setRetryWriteDelaysForTests([0, 0]));
+  let failures = 1;
+  const writes: Array<Parameters<typeof finishStitchTask>[0]> = [];
+  const requeues: string[] = [];
+  const run = () =>
+    runClaimedStitchAttempt({
+      finalVideoId: "fv_write",
+      attemptToken: "tok_write",
+      checkpoint: okCheckpoint,
+      compose: async () => urls,
+      finish: (async (args) => {
+        writes.push(args);
+        if (writes.length <= failures) throw new Error("connection reset");
+        return { finalVideoId: args.finalVideoId, ok: true, status: FinalVideoStatus.READY };
+      }) as typeof finishStitchTask,
+      requeue: async ({ reason }) => {
+        requeues.push(reason);
+        return { outcome: "requeued" };
+      },
+    });
+
+  assert.equal((await run()).kind, "succeeded");
+  assert.equal(writes.length, 2);
+  assert.deepEqual(requeues, []);
+
+  writes.length = 0;
+  failures = Number.POSITIVE_INFINITY;
+  assert.equal((await run()).kind, "requeued");
+  assert.equal(writes.length, 3);
+  assert.ok(writes.every((write) => !write.error), "没有一次是记失败");
+  assert.deepEqual(requeues, ["completion_failed: connection reset"]);
+});
+
+test("放回 PENDING 的那一笔也会多写几次：数据库刚抖过，不能让行停在 STITCHING 等清扫", async (t) => {
+  t.after(setRetryWriteDelaysForTests([0]));
+  let tries = 0;
   const outcome = await runClaimedStitchAttempt({
-    finalVideoId: "fv_review",
-    attemptToken: "tok_review",
+    finalVideoId: "fv_requeue",
+    attemptToken: "tok_requeue",
     checkpoint: okCheckpoint,
-    compose: async () => urls,
-    finish,
+    compose: async () => {
+      throw new TypeError("fetch failed");
+    },
+    requeue: async () => {
+      tries += 1;
+      if (tries === 1) throw new Error("connection reset");
+      return { outcome: "requeued" };
+    },
   });
-  assert.equal(outcome.kind, "failed");
-  assert.equal(calls.length, 2);
-  assert.match(calls[1]?.error ?? "", /^completion_failed: /);
+  assert.equal(outcome.kind, "requeued");
+  assert.equal(tries, 2);
+});
+
+test("隔多久再来：没试过的马上做；第一次没成等 30 秒，第二次等 4 分钟", () => {
+  const startedAt = new Date("2027-01-01T12:00:00Z");
+  const after = (seconds: number) => new Date(startedAt.getTime() + seconds * 1000);
+  assert.equal(stitchRetryDue({ stitchAttempts: 0, startedAt }, after(0)), true);
+  assert.equal(stitchRetryDue({ stitchAttempts: 1, startedAt }, after(29)), false);
+  assert.equal(stitchRetryDue({ stitchAttempts: 1, startedAt }, after(30)), true);
+  assert.equal(stitchRetryDue({ stitchAttempts: 2, startedAt }, after(239)), false);
+  assert.equal(stitchRetryDue({ stitchAttempts: 2, startedAt }, after(240)), true);
+  assert.equal(stitchRetryDue({ stitchAttempts: 1, startedAt: null }, after(0)), true, "没有排队时刻的旧行不拦");
 });
 
 test("stitchFailureMessage：剥掉 URL（签名参数不进库字段）", () => {

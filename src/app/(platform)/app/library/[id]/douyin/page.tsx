@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { QuoteHeader } from "@/components/exchange/quote-header";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { DouyinPublishKit } from "@/components/library/douyin-publish-kit";
-import { getDouyinKitCopy } from "@/i18n/douyin-kit-copy";
+import { DOUYIN_KIT_COPY as copy } from "@/i18n/douyin-kit-copy";
 import { getServerLocale } from "@/i18n/server";
 import { brandEndCardEntryEnabledFor } from "@/lib/brand/brand-end-card-policy";
 import { isDouyinMatrixAccount } from "@/lib/brand/douyin-matrix-access";
@@ -28,15 +28,16 @@ export const dynamic = "force-dynamic";
  * 抖音发布包（成品库 → 成片 → 抖音发布包）：一条已成片的单条视频发抖音要用的全部东西。
  * 左边是原成片，右边三段：标题正文话题 → 导出素材（发布版成片 + 封面）→ 发布登记。
  * 只对本人的成片开放（样片、还没成片的都 404）。矩阵账号判定在这里做完，面板只拿布尔值。
+ * 只有中文界面有这一页；别的语言送回成片页，那里有「发布这条片」。
  */
 export default async function DouyinPublishKitPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   const { id } = await params;
   if (!session?.user?.id) redirect(`/login?from=/app/library/${id}/douyin`);
+  const locale = await getServerLocale();
+  if (locale !== "zh-CN") redirect(`/app/library/${id}`);
   const context = await loadDouyinKitContext(session.user.id, id);
   if (!context) notFound();
-  const locale = await getServerLocale();
-  const copy = getDouyinKitCopy(locale);
   const matrixAccount = await isDouyinMatrixAccount(session.user.id);
   const endCard = brandEndCardEntryEnabledFor({ matrixAccount });
 
@@ -75,23 +76,21 @@ export default async function DouyinPublishKitPage({ params }: { params: Promise
             caption: registration ? undefined : copy.readingAccountEmpty,
             tone: registration ? "filled" : "neutral",
           },
-          {
-            label: copy.readingEndCard,
-            value: endCard ? copy.endCardOn : copy.endCardOff,
-            caption: endCard ? copy.endCardOnHint : copy.endCardOffHint,
-          },
+          /// 只有我们自己的矩阵账号才接 Aivora 尾卡，别的商家看不到这一格
+          ...(endCard ? [{ label: copy.readingEndCard, value: copy.endCardOn, caption: copy.endCardOnHint }] : []),
         ]}
         scope={copy.scope.replace("{id}", context.orderId)}
       />
 
       <section className="grid min-w-0 gap-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        <div className="x-panel flex min-w-0 justify-center p-4 lg:sticky lg:top-4">
+        <div className="x-panel flex min-w-0 justify-center p-4 lg:sticky lg:top-[calc(var(--shell-bar)+1rem)]">
           <video
             controls
+            playsInline
             preload="metadata"
             poster={context.thumbnailUrl ?? undefined}
             src={context.cleanVideoUrl}
-            className="max-h-[60vh] w-auto max-w-full rounded-(--radius-md)"
+            className="max-h-[46svh] w-auto max-w-full rounded-(--radius-md) sm:max-h-[60vh]"
           />
         </div>
         <DouyinPublishKit

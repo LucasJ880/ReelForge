@@ -8,12 +8,15 @@ export function Field({
   id,
   label,
   hint,
+  problem,
   children,
   className,
 }: {
   id: string;
   label: React.ReactNode;
   hint?: React.ReactNode;
+  /** 这一栏哪里不对；控件上配 `aria-describedby={`${id}-problem`}` */
+  problem?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -24,6 +27,7 @@ export function Field({
       </label>
       {children}
       {hint ? <p className="text-meta text-muted-foreground">{hint}</p> : null}
+      {problem ? <p id={`${id}-problem`} role="alert" className="text-pretty text-meta text-danger">{problem}</p> : null}
     </div>
   );
 }
@@ -32,7 +36,7 @@ export function NativeSelect({ className, ...props }: React.ComponentProps<"sele
   return (
     <select
       className={cn(
-        "x-well h-(--control-height) w-full min-w-0 rounded-(--radius-md) border border-input px-3 text-body text-foreground outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger",
+        "x-well h-(--control-height) w-full min-w-0 rounded-(--radius-md) border border-input px-3 text-body text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger",
         className,
       )}
       {...props}

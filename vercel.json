@@ -14,6 +14,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/video-notifications",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/capability-probe",
       "schedule": "0 * * * *"
     }

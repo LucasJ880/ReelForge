@@ -8,6 +8,7 @@ import {
   runningLongMinutes,
   __test__,
 } from "../src/lib/video-generation/business-status";
+import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 
 const { LABELS } = __test__;
@@ -140,13 +141,13 @@ test("等得比平时久：过了 45 分钟才报已等待分钟数；没在飞�
   assert.equal(runningLongMinutes(308.2 * 60_000), 308);
 });
 
-test("等得比平时久的提示：中英文都带分钟占位、说明可以取消，且不带内部术语", () => {
-  for (const locale of ["zh-CN", "en-US"] as const) {
+test("等得比平时久的提示：每种语言都带分钟占位、说明可以取消，且不带内部术语", () => {
+  for (const locale of LOCALES) {
     const copy = getPlatformCopy(locale).library;
     assert.ok(copy.waitingLong.includes("{n}"), locale);
     assert.equal(containsBannedCustomerTerm(copy.waitingLong), false, locale);
   }
   const zh = getPlatformCopy("zh-CN").library;
-  assert.ok(zh.waitingLong.includes(`「${zh.cancelVideo}」`), "提示里的按钮名要和真按钮一字不差");
-  assert.doesNotMatch(getPlatformCopy("en-US").library.waitingLong, /[㐀-鿿]/);
+  assert.ok(zh.waitingLong.includes(`「${zh.cancelFilm.action}」`), "提示里的按钮名要和真按钮一字不差");
+  for (const locale of LOCALES.filter((entry) => entry !== "zh-CN")) assert.doesNotMatch(getPlatformCopy(locale).library.waitingLong, /[㐀-鿿]/, locale);
 });

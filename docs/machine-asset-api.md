@@ -115,7 +115,7 @@ curl -X POST https://<站点域名>/api/machine/assets \
 | 409 | `IDEMPOTENCY_CONFLICT` | 同一个标识已用于另一张图 | 换一个标识 |
 | 409 | `REQUEST_IN_PROGRESS` | 同一个标识的上一次请求还在做 | 稍后用同一个标识再提交 |
 | 413 | `VALIDATION_FAILED` | 图片超过 100MB | 压缩后再传 |
-| 415 | `VALIDATION_FAILED` | 不是 png / jpg / webp 图片；或 `Content-Type` 既不是 JSON 也不是 multipart | 换成图片 |
+| 415 | `VALIDATION_FAILED` | 不是 png / jpg / webp 图片，或者图片已经损坏、打不开；或 `Content-Type` 既不是 JSON 也不是 multipart | 换一张完好的图片 |
 | 422 | `VALIDATION_FAILED` | 链接下载不到图片（对方返回 404 等）、跳转超过 3 次、下载到的是空内容 | 换成能公开访问的图片本身的链接 |
 | 429 | `QUOTA_EXCEEDED` | 本月上传额度用完（带 `resource` / `used` / `limit`） | 联系运营 |
 | 429 | `RATE_LIMITED` | 本小时新上传超过上限 | 一小时后再试 |

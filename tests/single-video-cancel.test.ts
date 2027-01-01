@@ -100,12 +100,16 @@ test("返还失败不影响取消本身（清扫器会补）", async (t) => {
   assert.deepEqual(result, { ok: true, cancelledJobs: 1, refundedBriefs: 0 });
 });
 
-test("接线：路由鉴权、详情页只在生成中 / 暂停时给取消、轮询不拼接客户取消过的半成品", async () => {
+test("接线：路由鉴权、详情页只在取消接口会接受时给取消、轮询不拼接客户取消过的半成品", async () => {
   const route = await readFile("src/app/api/library/[id]/cancel/route.ts", "utf8");
   assert.match(route, /requireAuth\(\)/);
   assert.match(route, /cancelUnifiedOrderForUser\(guard\.session\.user\.id, id\)/);
   const page = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(page, /canCancel = !item\.isShowcase && \(item\.status === "generating" \|\| item\.status === "paused"\)/);
+  /// 2026-12-31：以前只有「生成中 / 已暂停」给取消，排队的那几分钟取消不了（接口其实接受）。改成由服务层按分段状态判断，与取消接口同一个判据
+  assert.match(page, /const cancelCopy = item\.canCancel\s+\? copy\.cancelFilm/);
+  const library = await readFile("src/lib/services/unified-library-service.ts", "utf8");
+  assert.match(library, /canCancel: !isShowcase && canCancelFilm\(/);
+  assert.match(await readFile("src/lib/services/single-video-cancel-service.ts", "utf8"), /briefs\.filter\(\(brief\) => canCancelFilm\(/);
   const service = await readFile("src/lib/services/video-service.ts", "utf8");
   assert.match(service, /j\.submissionErrorClass === CUSTOMER_CANCELLED_CLASS/);
   const button = await readFile("src/components/library/cancel-video-button.tsx", "utf8");

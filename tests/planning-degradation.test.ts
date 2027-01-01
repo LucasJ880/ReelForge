@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { StoryboardWorkflowPanel } from "../src/components/video-generation/storyboard-workflow-panel";
+import { LOCALES, type Locale } from "../src/i18n/config";
 import { containsBannedCustomerTerm } from "../src/lib/video-generation/business-status";
 import {
   PLANNING_DEGRADED_LOG_PREFIX,
@@ -23,6 +21,7 @@ import {
 import { buildQualityReview } from "../src/lib/video-generation/quality-reviewer";
 import { storyboardRunView } from "../src/lib/video-generation/storyboard-service";
 import { videoGenerationPlanSchema } from "../src/lib/schemas/unified-input";
+import { renderStoryboardPanel } from "./helpers/create-page";
 
 /**
  * 2026-10-29 · 出方案阶段 AI 调用失败后退回启发式 / 模板，要在方案上看得到：
@@ -43,7 +42,7 @@ test("原因：直接用错误信息，压成一行、截断、抹掉疑似密�
   assert.equal(planningDegradationReason("镜头卡设计超时（40 秒没返回）"), "镜头卡设计超时（40 秒没返回）");
   assert.equal(planningDegradationReason(new Error(`x${"y".repeat(500)}`)).length, 300);
   assert.equal(
-    planningDegradationReason(new Error("401 Incorrect API key provided: sk-abcdefghijklmnop1234")),
+    planningDegradationReason(new Error("401 Incorrect API key provided: sk-abcdefghijklmnop1234")), // secret-scan:ignore 编的
     "401 Incorrect API key provided: sk-[REDACTED]",
   );
   assert.equal(planningDegradationReason(new Error("")), "unknown error");
@@ -129,14 +128,19 @@ test("运维日志：有降级打一行「前缀 + JSON」（带原因原文）�
   });
 });
 
-test("商家提示：每一步都有中英两句人话，不带内部术语；质量评审 code 能来回认", () => {
+/// 2027-01-01：按界面语言取，加了法语
+const NOTICE_START: Record<Locale, RegExp> = {
+  "en-US": /^AI couldn't /,
+  "fr-CA": /^Cette fois, l'IA n'a pas pu /,
+  "zh-CN": /^这次 AI /,
+};
+
+test("商家提示：每一步每种界面语言都有一句人话，不带内部术语；质量评审 code 能来回认", () => {
   for (const stage of PLANNING_STAGES) {
-    const zh = planningDegradationNotice(stage, "zh");
-    const en = planningDegradationNotice(stage, "en");
-    assert.match(zh, /^这次 AI /);
-    assert.match(en, /^AI couldn't /);
-    assert.doesNotMatch(en, /[\u3400-\u9fff]/u, `${stage} en has no CJK`);
-    for (const copy of [zh, en]) {
+    for (const locale of LOCALES) {
+      const copy = planningDegradationNotice(stage, locale);
+      assert.match(copy, NOTICE_START[locale], `${stage} ${locale}`);
+      if (locale !== "zh-CN") assert.doesNotMatch(copy, /[\u3400-\u9fff]/u, `${stage} ${locale} 里有中文`);
       assert.equal(containsBannedCustomerTerm(copy), false, copy);
       assert.doesNotMatch(copy, /segment|prompt|provider|seedance|director|bible|llm|openai|gpt|fallback|heuristic|token/i, copy);
     }
@@ -200,12 +204,12 @@ test("质量评审：每个降级的步骤一条 warning（同一步只一条）
     {
       severity: "warning",
       code: "planning_degraded_visual_reference",
-      message: planningDegradationNotice("visual_reference", "en"),
+      message: planningDegradationNotice("visual_reference", "en-US"),
     },
     {
       severity: "warning",
       code: "planning_degraded_consistency_bible",
-      message: planningDegradationNotice("consistency_bible", "en"),
+      message: planningDegradationNotice("consistency_bible", "en-US"),
     },
   ]);
   assert.equal(degraded.score, clean.score - 10);
@@ -253,27 +257,16 @@ test("故事板视图只下发降级的步骤（去重），不下发原因原�
 });
 
 test("故事板面板：镜头卡退回模板节奏时提醒一句（与「请注意」同色），锁定后、没降级时都不提醒", () => {
-  const render = (english: boolean, view: ReturnType<typeof viewOf>) =>
-    renderToStaticMarkup(
-      React.createElement(StoryboardWorkflowPanel, {
-        run: view,
-        english,
-        busyFrameId: null,
-        approving: false,
-        onRegenerate: () => undefined,
-        onApprove: () => undefined,
-        onEditPlan: () => undefined,
-      }),
-    );
   const degraded = viewOf([{ stage: "shot_cards", reason: "x", fallback: "template_beats" }]);
-  const zh = render(false, degraded);
-  assert.match(zh, /data-testid="storyboard-degraded-notice"/);
-  assert.match(zh, /text-warning/);
-  assert.ok(zh.includes(planningDegradationNotice("shot_cards", "zh")));
-  assert.ok(render(true, degraded).includes(planningDegradationNotice("shot_cards", "en").replaceAll("'", "&#x27;")));
-  assert.doesNotMatch(render(false, viewOf(null)), /storyboard-degraded-notice/);
+  for (const locale of LOCALES) {
+    const panel = renderStoryboardPanel(degraded, { locale });
+    assert.match(panel, /data-testid="storyboard-degraded-notice"/);
+    assert.match(panel, /text-warning/);
+    assert.ok(panel.includes(planningDegradationNotice("shot_cards", locale)), locale);
+  }
+  assert.doesNotMatch(renderStoryboardPanel(viewOf(null)), /storyboard-degraded-notice/);
   const approved = viewOf([{ stage: "shot_cards", reason: "x", fallback: "template_beats" }], "APPROVED");
-  assert.doesNotMatch(render(false, approved), /storyboard-degraded-notice/);
+  assert.doesNotMatch(renderStoryboardPanel(approved), /storyboard-degraded-notice/);
 });
 
 // ---------------------------------------------------------------------------
@@ -293,9 +286,9 @@ test("出帧阶段的降级并进 run：同一步只留第一条，按流水线�
   );
 });
 
-test("新增三步都有给商家看的中英文提醒，且不带内部术语", () => {
+test("新增三步每种界面语言都有给商家看的提醒，且不带内部术语", () => {
   for (const stage of ["story_english", "presenter_reference", "frame_prompt"] as const) {
-    for (const locale of ["zh", "en"] as const) {
+    for (const locale of LOCALES) {
       const notice = planningDegradationNotice(stage, locale);
       assert.ok(notice.length > 10, `${stage}/${locale}`);
       assert.equal(containsBannedCustomerTerm(notice), false, `${stage}/${locale} 不能出现内部术语`);

@@ -4,16 +4,28 @@ import { uploadBlobWithProgress } from "@/lib/upload/blob-xhr";
 import type { AssetRole, UploadedAsset } from "@/types/video-generation";
 
 /**
- * 共享上传管线（Agent 页 / 创作页共用）：
+ * 共享上传管线（创作页、品牌页、欢迎页共用）：
  * 直传对象存储并登记（uploadBlobWithProgress）→ 读媒体元数据 → 资产分类，产出 UploadedAsset。
+ * 第一张失败就抛出：要「坏一张不影响其它」的页面一张一张地调（创作页就是这样）。
  */
 export async function uploadFilesToAssets(
   files: File[],
-  opts?: { forceRole?: AssetRole; skipAiClassification?: boolean },
+  opts?: {
+    forceRole?: AssetRole;
+    skipAiClassification?: boolean;
+    signal?: AbortSignal;
+    /// 当前这个文件传了百分之几（0–100）
+    onProgress?: (percent: number) => void;
+  },
 ): Promise<UploadedAsset[]> {
   const out: UploadedAsset[] = [];
   for (const file of files) {
-    const stored = await uploadBlobWithProgress({ file, prefix: "unified-input" });
+    const stored = await uploadBlobWithProgress({
+      file,
+      prefix: "unified-input",
+      signal: opts?.signal,
+      onProgress: opts?.onProgress,
+    });
     const asset = {
       id: stored.assetId,
       url: stored.url,
@@ -84,41 +96,6 @@ export async function uploadFilesToAssets(
     });
   }
   return out;
-}
-
-/** 跨页传递创作预填（Agent 页 / 提示词库 → 创作页）。 */
-export interface CreatePrefill {
-  prompt?: string;
-  duration?: 15 | 30 | 60;
-  attachments?: UploadedAsset[];
-  mode?: "fast" | "director";
-  /// 风格模版 ID（style-templates.ts；后端 skill 模式）
-  styleTemplateId?: string;
-  /// 一致性锁 ID 列表
-  consistencyLockIds?: string[];
-  /// 口播语言（如 "zh-CN"）
-  language?: string;
-}
-
-const PREFILL_KEY = "aivora.createPrefill";
-
-export function saveCreatePrefill(prefill: CreatePrefill) {
-  try {
-    sessionStorage.setItem(PREFILL_KEY, JSON.stringify(prefill));
-  } catch {
-    /* storage 不可用时静默忽略 */
-  }
-}
-
-export function consumeCreatePrefill(): CreatePrefill | null {
-  try {
-    const raw = sessionStorage.getItem(PREFILL_KEY);
-    if (!raw) return null;
-    sessionStorage.removeItem(PREFILL_KEY);
-    return JSON.parse(raw) as CreatePrefill;
-  } catch {
-    return null;
-  }
 }
 
 async function readMediaMetadata(

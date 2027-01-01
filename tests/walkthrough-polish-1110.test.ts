@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LOCALES } from "../src/i18n/config";
+import { renderCreatePage } from "./helpers/create-page";
 
 /**
  * 2026-11-10 晚：把当天改过的地方在手机宽度和英文界面下实际走了一遍，修掉看到的几处小问题。
  */
 
 test("老用户打开创作页，首屏就不渲染「第一次使用」提示条（原来先闪一下再消失）", () => {
+  const guide = 'data-testid="streamlined-first-use-guide"';
+  for (const locale of LOCALES) {
+    assert.ok(renderCreatePage(locale, { returningUser: false }).includes(guide), locale);
+    assert.ok(!renderCreatePage(locale, { returningUser: true }).includes(guide), locale);
+  }
+  /// 挂载后仍按本地记号再核一遍（新用户自己关掉过的不再出现）：只会收起来，不会给老用户重新打开
   const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /const \[showGuide, setShowGuide\] = useState\(!returningUser\);/);
-  assert.doesNotMatch(studio, /const \[showGuide, setShowGuide\] = useState\(true\);/);
-  /// 挂载后仍按本地记号再核一遍（新用户自己关掉过的不再出现）
-  assert.match(studio, /setShowGuide\(!returningUser && localStorage\.getItem\(GUIDE_STORAGE_KEY\) !== "dismissed"\);/);
+  assert.match(studio, /if \(storage\.getItem\(GUIDE_STORAGE_KEY\) === "dismissed"\) setShowGuide\(false\);/);
+  assert.doesNotMatch(studio, /setShowGuide\(true\)/);
 });
 
 test("弹窗与抽屉的关闭按钮：读屏文字跟界面语言走，不写死英文", () => {

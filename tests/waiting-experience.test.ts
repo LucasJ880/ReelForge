@@ -10,6 +10,7 @@ import {
   runningElapsedMinutes,
 } from "@/lib/video-generation/business-status";
 import { nextReadyAnnouncement } from "@/lib/exchange/ready-announcement";
+import { renderCreatePage } from "./helpers/create-page";
 
 /**
  * 等待体验（2026-11-10）：出片中位约 10 分钟、十条里一条要四十多分钟。这一组守住：
@@ -88,13 +89,17 @@ test("成片做好的提示：只提示比上次见到的新的；正看着这�
 });
 
 test("等待页与列表：合成阶段也自动刷新，列表有在途条目时自己更新", async () => {
+  /// 2026-12-31：等待这一块搬进 film-waiting.tsx，排队、生成、合成三个阶段都用它（画出来的样子见 film-page-states.test.ts）
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(detail, /item\.status === "generating" \|\| item\.status === "assembling" \? \(/);
-  assert.match(detail, /copy\.waitingAssembling : copy\.waitingGenerating/);
-  assert.match(detail, /data-testid="library-waiting-elapsed"/);
+  assert.match(detail, /item\.status === "planning" \|\| item\.status === "generating" \|\| item\.status === "assembling" \? item\.status : null/);
+  assert.match(detail, /\) : making \? \(\s*<FilmWaiting/);
+  const waiting = await readFile("src/components/library/film-waiting.tsx", "utf8");
+  assert.match(waiting, /<ProcessingRefresher \/>/);
+  assert.match(waiting, /copy\.waitingAssembling : copy\.waitingGenerating/);
+  assert.match(waiting, /data-testid="library-waiting-elapsed"/);
   const list = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(list, /makingRows\.length > 0 \|\| waitingRows\.length > 0 \|\| pendingStoryboard\?\.status === "GENERATING" \? \(\s*<ProcessingRefresher intervalMs=\{20_000\} \/>/);
-  assert.match(list, /data-testid="library-pending-storyboard"/);
+  /// 2026-12-31：没开拍的几轮全摆出来了（library-unfinished-rounds.test.ts），哪一轮在画都要自己更新
+  assert.match(list, /makingRows\.length > 0 \|\| waitingRows\.length > 0 \|\| rounds\.some\(\(round\) => round\.status === "GENERATING"\) \? \(\s*<ProcessingRefresher intervalMs=\{20_000\} \/>/);
 });
 
 test("壳层：脉搏带回最近做好的成片，有视频在途时标签页在后台也继续读", async () => {
@@ -108,20 +113,36 @@ test("壳层：脉搏带回最近做好的成片，有视频在途时标签页�
   assert.match(shell, /useReadyAnnouncement\(\{ pulse, pathname, copy: copy\.readyAnnouncement/);
 });
 
-test("提交故事板那一分钟也能取消：点了记下来，提交一返回就让服务端真取消", async () => {
+/// 2027-01-01：写脚本那一到三分钟里点「取消」，表单当场放开（原来要等提交返回才放开）；它后来写出来了，照样去服务端停掉
+test("提交故事板那一分钟也能取消：表单当场放开，提交一返回就让服务端真取消", async () => {
+  const bar = await readFile("src/components/video-generation/create-action-bar.tsx", "utf8");
+  assert.match(bar, /\{step\.kind === "wait" && step\.what === "storyboard" \? \([\s\S]*?data-testid="cancel-storyboard-create"/);
   const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /data-testid="cancel-storyboard-create"/);
-  assert.match(studio, /busy === "storyboard" && !cancellingStoryboardCreate \?/);
+  const cancel = studio.slice(studio.indexOf("function cancelWriting() {"), studio.indexOf("/** 存好正在改的台词"));
+  assert.match(cancel, /if \(scriptWait\.current\) scriptWait\.current\.cancelled = true;/);
+  assert.match(cancel, /setBusy\(null\);/);
+  /// 当场就告诉服务端（拿那把提交键），马上关掉页面也算取消；键要先读出来再清
+  const order = ["loadStoredAttempt(", "cancelSubmission(attempt.key)", "keepAttempt(SCRIPT_ATTEMPT, null)"].map((part) => cancel.indexOf(part));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), cancel);
   assert.match(
     studio,
-    /if \(cancelStoryboardCreateRef\.current\) \{[\s\S]{0,200}if \(await cancelStoryboardOnServer\(payload\.run\)\) \{\s*markStoryboardRunDismissed\(payload\.run\.id\);\s*invalidatePlan\(\);/,
+    /if \(wait\.cancelled\) \{\s+if \(written\) \{\s+markStoryboardRunDismissed\(deviceStorage\(\), written\.id\);\s+await cancelRound\(written\.id\);\s+\}\s+return;/,
   );
+  /// 断线之后取消的：不再提交第二次（create-round-recovery.test.ts 用真的调用守着）
+  assert.match(studio, /cancelled: \(\) => wait\.cancelled,/);
 });
 
-test("出过成片的账号不再自动弹新手引导；指南里的重开入口照旧", async () => {
+/// 2027-01-01：那个全屏的欢迎弹窗不再自己跳出来（在 iPhone SE 上比屏幕还高，按钮点不到，新人第一眼就卡住）。
+/// 新人看到的是表单下面的五步提示；想看弹窗的从指南里重开
+test("新手弹窗谁都不自动弹；出过成片的账号连五步提示也不摆；指南里的重开入口照旧", async () => {
+  const welcome = (over: Parameters<typeof renderCreatePage>[1]) => renderCreatePage("zh-CN", over);
+  assert.match(welcome({ returningUser: false }), /data-testid="streamlined-first-use-guide"/);
+  assert.doesNotMatch(welcome({ returningUser: true }), /data-testid="streamlined-first-use-guide"/);
   const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /forceOnboarding\s*\|\| \(!returningUser && localStorage\.getItem\(ONBOARDING_STORAGE_KEY\) !== "dismissed"\)/);
+  assert.match(studio, /useState\(forceOnboarding\)/);
+  assert.equal(studio.split("setOnboardingOpen(true)").length, 1, "没有别的地方会把它打开");
   const page = await readFile("src/app/(platform)/app/create/page.tsx", "utf8");
+  assert.match(page, /forceOnboarding=\{guide === "open"\}/);
   assert.match(page, /returningUser=\{finishedCount > 0\}/);
 });
 

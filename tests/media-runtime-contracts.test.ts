@@ -10,10 +10,11 @@
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { NextRequest } from "next/server";
-import nextConfig, { mediaRuntimeTracingIncludes } from "../next.config";
+import nextConfig, { imageRuntimeTracingIncludes, mediaRuntimeTracingIncludes } from "../next.config";
 import { BUNDLED_CJK_FONT_CANDIDATES } from "../src/lib/media/media-fonts";
 import { BGM_TRACKS } from "../src/lib/video-generation/audio-post-production";
 import { renderBrandEndCard } from "../src/lib/video-generation/brand-end-card-renderer";
@@ -162,10 +163,13 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
     "/api/cron/stitch-dispatch",
     "/api/health/media",
   ]);
-  assert.equal(nextConfig.outputFileTracingIncludes, mediaRuntimeTracingIncludes);
+  assert.deepEqual(nextConfig.outputFileTracingIncludes, { ...imageRuntimeTracingIncludes, ...mediaRuntimeTracingIncludes });
   assert.ok(nextConfig.serverExternalPackages?.includes("ffmpeg-static"));
 
   const binary = "./node_modules/ffmpeg-static/ffmpeg";
+  /// 字幕、落款、角标都是粗体：函数里只有 Regular 的话，线上会拿它描粗，字发虚（2026-12-31）
+  const boldFont = BUNDLED_CJK_FONT_CANDIDATES[2].replaceAll("400Regular", "700Bold");
+  assert.ok(existsSync(path.join(ROOT, boldFont)), boldFont);
   /// cron 两个函数只带二进制，不背字体与配乐（帧质检删除后先原样保留，见 next.config.ts 的说明）
   assert.deepEqual(mediaRuntimeTracingIncludes["/api/cron/poll-videos"], [binary]);
   /// 2026-11-10 曲库扩到 8 首：最早那一首按文件名列，其余在 public/audio/bgm 下用一条通配（只这一个目录，不是整包通配）
@@ -179,6 +183,7 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
     const includes = mediaRuntimeTracingIncludes[route];
     assert.ok(includes.includes(binary), route);
     assert.ok(includes.includes(`./${BUNDLED_CJK_FONT_CANDIDATES[2]}`), `${route} 字体`);
+    assert.ok(includes.includes(`./${boldFont}`), `${route} 粗体`);
     for (const bgmPath of bgmPaths) assert.ok(bgmCovered(includes, bgmPath), `${route} BGM ${bgmPath}`);
     /// 不允许整包通配（ffmpeg-static 整包或整个字体包都会把函数撑大）
     assert.ok(!includes.some((p) => /node_modules\/[^/]+\/\*\*/.test(p)), route);
@@ -211,6 +216,10 @@ test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上
       seen.push("ack-reconcile");
       return {} as never;
     },
+    submitScheduledRefundRetries: async () => {
+      seen.push("auto-retry");
+      return {} as never;
+    },
     sweepStuckTasks: async () => {
       seen.push("sweep");
       return {} as never;
@@ -222,7 +231,7 @@ test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上
     }),
   );
   assert.equal(response.status, 200);
-  assert.deepEqual(seen, ["poll", "storyboards", "ack-reconcile", "sweep"]);
+  assert.deepEqual(seen, ["poll", "storyboards", "ack-reconcile", "auto-retry", "sweep"]);
   const body = (await response.json()) as Record<string, unknown>;
   for (const gone of ["frameQa", "finalFrameQa", "finalFrameQaError", "frameQaRecheck", "frameQaRecheckError"]) {
     assert.equal(gone in body, false, gone);
@@ -285,7 +294,52 @@ test("函数包排除仓库杂物（C3 上线时品牌封装 299.6MB 超过 Verc
   for (const dir of ["./public/**", "./docs/**", "./ai-context/**", "./tmp/**", "./test-results/**"]) {
     assert.ok(all.includes(dir), dir);
   }
-  for (const needed of ["assets", "scripts", "node_modules"]) {
-    assert.ok(!all.some((glob) => glob.startsWith(`./${needed}`)), `${needed} 是运行时素材（字体 / 尾卡 / BGM / ffmpeg），不能排除`);
+  for (const needed of ["assets", "scripts"]) {
+    assert.ok(!all.some((glob) => glob.startsWith(`./${needed}`)), `${needed} 是运行时素材（字体 / 尾卡 / BGM），不能排除`);
+  }
+});
+
+test("图片库的原生文件写明进每个函数：Next 的追踪认不出带版本号的接口文件名，漏了线上凡是碰图片的都打不开", (t) => {
+  const addon = "node_modules/@img/sharp-linux-x64/lib";
+  if (!existsSync(path.join(ROOT, addon))) return t.skip("这台机器装的不是线上那一份（linux-x64 glibc）");
+  const [binding] = readdirSync(path.join(ROOT, addon)).filter((name) => name.endsWith(".node"));
+  /// 原生模块里写着它要加载哪个文件
+  const wanted = readFileSync(path.join(ROOT, addon, binding)).toString("latin1").match(/libvips-cpp\.so[.\d]*/)?.[0];
+  assert.ok(wanted, binding);
+  const [glob] = imageRuntimeTracingIncludes["*"];
+  const folder = path.dirname(glob);
+  assert.ok(existsSync(path.join(ROOT, folder, wanted)), `${folder}/${wanted}`);
+  assert.match(wanted, new RegExp(`^${path.basename(glob).replaceAll(".", "\\.").replaceAll("*", ".*")}$`));
+});
+
+test("依赖里只排除别的环境才用的文件：线上要用的原生库、查询引擎、ffmpeg 和字体一个都没碰到", async () => {
+  const { runtimeTracingExcludes } = await import("../next.config");
+  const picomatch = createRequire(import.meta.url)("next/dist/compiled/picomatch") as (
+    globs: string[],
+    options: { contains: boolean; dot: boolean },
+  ) => (file: string) => boolean;
+  /// 和 Next 自己的匹配方式一样：仓库根目录 + 规则，contains + dot
+  const excluded = picomatch((runtimeTracingExcludes["*"] ?? []).map((glob) => path.join(process.cwd(), glob)), { contains: true, dot: true });
+  const at = (file: string) => excluded(path.join(process.cwd(), "node_modules", file));
+  for (const needed of [
+    "@img/sharp-linux-x64/lib/sharp-linux-x64-0.35.6.node",
+    "@img/sharp-libvips-linux-x64/lib/libvips-cpp.so",
+    "next/node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so",
+    ".prisma/client/libquery_engine-rhel-openssl-3.0.x.so.node",
+    ".prisma/client/schema.prisma",
+    "@prisma/client/runtime/library.js",
+    "@prisma/client/runtime/index-browser.js",
+    "ffmpeg-static/ffmpeg",
+    "@expo-google-fonts/noto-sans-sc/700Bold/NotoSansSC_700Bold.ttf",
+  ]) {
+    assert.equal(at(needed), false, `${needed} 线上要用`);
+  }
+  for (const unused of [
+    "@img/sharp-libvips-linuxmusl-x64/lib/libvips-cpp.so",
+    "next/node_modules/@img/sharp-wasm32/lib/sharp-wasm32.node.wasm",
+    "@prisma/client/runtime/query_engine_bg.sqlserver.wasm-base64.mjs",
+    "@prisma/client/runtime/query_compiler_bg.mysql.wasm-base64.js",
+  ]) {
+    assert.equal(at(unused), true, `${unused} 白白占掉函数包的额度`);
   }
 });

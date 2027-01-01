@@ -4,6 +4,7 @@ import {
   probeShuyuCapabilities,
   runCapabilityProbeCycle,
 } from "@/lib/services/capability-probe-service";
+import { runDailyCleanup } from "@/lib/services/daily-cleanup-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ export async function GET(req: NextRequest) {
     console.error("[capability-probe] 能力状态探测失败：", (error as Error).message);
     return null;
   });
+  /// 每天的清理搭这趟每小时的车：每个 UTC 日只有第一次真的干活，出错只记日志，不影响返回码
+  await runDailyCleanup();
   return NextResponse.json({ ...result, capabilities }, {
     /// 漂移时返回 503：让外部拨测（uptime 监控）也能直接告警。
     status: result.ok ? 200 : 503,

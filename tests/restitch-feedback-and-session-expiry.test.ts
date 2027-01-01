@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { sessionExpiredLoginUrl } from "@/lib/exchange/pulse";
+import { RESTITCH_CANCEL_MESSAGE } from "@/lib/services/single-video-cancel-service";
 import { toUnifiedLibraryRow } from "@/lib/services/unified-library-service";
 
 /**
@@ -95,18 +96,33 @@ test("不是重新合成：合成完回到 READY、第一次合成（没有上�
   assert.equal(showcase?.restitchInFlight, false);
 });
 
+test("重新合成没成、已退回旧成片：页面要说一声；自己取消的、早就过去的不提", async () => {
+  const changeFailed = (finalVideo: Record<string, unknown>, isShowcase = false) =>
+    toUnifiedLibraryRow(orderWith({ finishedAt: new Date(), ...finalVideo }), isShowcase)?.changeFailed;
+  assert.equal(changeFailed({ ffmpegError: "restitch failed: ffmpeg exited with 1" }), true);
+  assert.equal(changeFailed({ ffmpegError: "sweep: timed out" }), true);
+  assert.equal(changeFailed({ ffmpegError: null }), false);
+  assert.equal(changeFailed({ ffmpegError: RESTITCH_CANCEL_MESSAGE }), false, "自己取消的，不用再告诉他没成");
+  assert.equal(changeFailed({ ffmpegError: "restitch failed: x", finishedAt: new Date(Date.now() - 2 * 24 * 60 * 60_000) }), false);
+  assert.equal(changeFailed({ ffmpegError: "restitch failed: x" }, true), false, "样片不是他的");
+  const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  assert.match(detail, /\) : item\.changeFailed \? \(\s*<p role="status"/);
+});
+
 test("详情页：重新合成期间提示并自动刷新；成片地址一换播放器就重新加载", async () => {
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   assert.match(detail, /\{item\.restitchInFlight \? \(\s*<div className="w-full max-w-sm" data-testid="reassembling-notice">\s*<ProcessingRefresher intervalMs=\{6_000\} \/>/);
   assert.match(detail, /<video\s+key=\{item\.videoUrl\}/);
-  /// 提示必须在播放器那一层的外面：那一层是 AI 角标（absolute left-3 top-3）的定位基准，
+  /// 提示必须在播放器那一层的外面：那一层是 AI 角标（absolute，压在左上角）的定位基准，
   /// 提示放进去会把角标顶到提示的字上（2026-11-10 线上反馈：两行字叠在一起）。
   const player = detail.indexOf('data-testid="library-player"');
   const playerEnd = detail.indexOf("</div>", detail.indexOf("<AiGeneratedLabel", player));
   const notice = detail.indexOf('data-testid="reassembling-notice"');
   assert.ok(player > 0 && notice > 0 && notice < player, "提示在播放器之前、之外");
   const playerLayer = detail.slice(player, playerEnd);
-  assert.match(playerLayer, /<video[\s\S]*<AiGeneratedLabel className="pointer-events-none absolute left-3 top-3" \/>/);
+  /// 2026-12-31：手机上播放器窄，角标收紧一点，还放不下就折成两行，不伸出画面
+  assert.match(playerLayer, /<video[\s\S]*<AiGeneratedLabel className="pointer-events-none absolute left-1 top-1 max-w-\[calc\(100%-0\.5rem\)\] [^"]*sm:left-3 sm:top-3" \/>/);
+  assert.match(playerLayer, /\splaysInline\s/, "iPhone 上就在页面里放，不跳全屏");
   assert.doesNotMatch(playerLayer, /restitchInFlight|role="status"/, "播放器那一层只装视频和角标");
   assert.doesNotMatch(detail, /process\.env\.NODE_ENV/, "不留本地调试用的条件");
 });

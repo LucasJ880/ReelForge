@@ -10,6 +10,7 @@ import {
 import type { MachineVideoTaskView } from "@/lib/contracts/machine-video-api";
 import { isDemoAccountEmail } from "@/lib/demo-account";
 import { db } from "@/lib/db";
+import { isMissingTableError } from "@/lib/prisma-errors";
 import {
   MACHINE_AUTOMATION_ACTIVE_STATES,
   machineAutoDispatchIdempotencyKey,
@@ -31,7 +32,6 @@ import {
 import {
   MachineVideoTaskError,
   attachMachineVideoTaskStoryboard,
-  isMissingTableError,
   readMachineVideoTask,
 } from "@/lib/services/machine-video-task-service";
 import { MACHINE_AUTO_STORYBOARD_FAILED } from "@/lib/services/machine-video-task-status";
@@ -48,14 +48,16 @@ import {
   StoryboardRequestError,
   cancelStoryboardRun,
   createStoryboardRun,
+  regenerateStoryboardFrame,
 } from "@/lib/video-generation/storyboard-service";
 
 /**
  * 机器开拍的驱动器（2026-11-30）。每分钟由 `/api/cron/machine-video-auto` 调一次。
  *
  *   QUEUED      → 复核绑定账号 → 建故事板（AUTO 批准，只出一张开场画面）→ STORYBOARD
- *   STORYBOARD  → 等开场画面：APPROVED 就派发；FAILED / CANCELLED 就停
- *   DISPATCHING → 用与创作台同一个 executeVideoDispatch 派发；幂等键只由任务 id 决定 → DISPATCHED
+ *   STORYBOARD  → 等开场画面：APPROVED 就派发；没等到结果的重画一次；画不了 / CANCELLED 就停
+ *   DISPATCHING → 用与创作台同一个 executeVideoDispatch 派发；幂等键只由任务 id 决定 → DISPATCHED。
+ *                 供应商暂时接不了单的，隔一阵用同一个键再交；两次之间可以取消
  *   DISPATCHED / FAILED / CANCELLED → 只剩完成回调（配了才发）
  *
  * 每一步都是带源状态的条件更新：两轮重叠的定时任务不会同时处理一行，被取消的任务不会被驱动器救活。
@@ -81,6 +83,7 @@ const CALLBACK_MIN_REMAINING_MS = 15_000;
 const STORYBOARD_LEASE_MS = 6 * 60_000;
 const DISPATCH_LEASE_MS = 5 * 60_000;
 const CALLBACK_LEASE_MS = 60_000;
+const CANCEL_LEASE_MS = 60_000;
 
 export const MACHINE_AUTO_STORYBOARD_PURPOSE = "machine-auto-storyboard";
 
@@ -133,6 +136,13 @@ export type MachineAutomationUpdate = Partial<{
 
 export type MachineUserCheck = { ok: true; actor: Session } | { ok: false };
 
+export interface MachineStoryboardStatus {
+  status: string;
+  videoBriefId: string | null;
+  /// 当前那张开场画面（机器开拍只出一张）
+  openingFrame?: { id: string; attempt: number; errorCode: string | null; externalTaskId: string | null } | null;
+}
+
 export interface MachineAutomationDeps {
   now(): Date;
   listDue(input: { now: Date; limit: number; includeCallbacks: boolean }): Promise<MachineAutomationRecord[]>;
@@ -154,7 +164,9 @@ export interface MachineAutomationDeps {
     styleTemplateId: string | null;
   }): Promise<{ id: string }>;
   attachStoryboard(input: { userId: string; taskId: string; storyboardRunId: string }): Promise<void>;
-  readStoryboardStatus(runId: string, userId: string): Promise<{ status: string; videoBriefId: string | null } | null>;
+  readStoryboardStatus(runId: string, userId: string): Promise<MachineStoryboardStatus | null>;
+  /// 原样重画开场画面；这一轮的状态刚变了、不能画，返回 false
+  redrawOpeningFrame(input: { runId: string; userId: string; frameId: string }): Promise<boolean>;
   cancelStoryboard(runId: string, userId: string): Promise<void>;
   dispatch(input: { actor: Session; idempotencyKey: string; body: unknown }): Promise<{ status: number; body: unknown }>;
   releaseWeeklySlot(bucketKey: string, windowKey: string): Promise<void>;
@@ -219,6 +231,14 @@ const TASK_MISSING: StoredFailure = {
 const STORYBOARD_WRITER_EXHAUSTED: StoredFailure = {
   code: "SERVICE_UNAVAILABLE",
   message: "AI 导演连续几次没能写出镜头脚本，视频没有开拍，也没有扣视频额度。请稍后用新的提交标识重新创建任务。",
+  retryable: true,
+  action: "retry",
+};
+
+/// 不是商品图或描述的问题，别让对方去改它们
+const OPENING_FRAME_TIMED_OUT: StoredFailure = {
+  code: "PROVIDER_TIMEOUT",
+  message: "开场画面画了两次都没等到结果，视频没有开拍，也没有扣视频额度。请过一会儿用新的提交标识重新创建任务。",
   retryable: true,
   action: "retry",
 };
@@ -493,7 +513,7 @@ async function advanceStoryboard(
 ): Promise<void> {
   const task = await deps.readTask(row.taskId);
   const run = task?.storyboardRunId ? await deps.readStoryboardStatus(task.storyboardRunId, row.userId) : null;
-  if (!task || !run) {
+  if (!task?.storyboardRunId || !run) {
     await failAutomation(row, "STORYBOARD", TASK_MISSING, deps, result, { releaseSlot: false });
     return;
   }
@@ -504,21 +524,61 @@ async function advanceStoryboard(
     return;
   }
   if (run.status === "FAILED") {
-    await failAutomation(row, "STORYBOARD", MACHINE_AUTO_STORYBOARD_FAILED, deps, result, { releaseSlot: false });
+    await advanceFailedStoryboard(row, task.storyboardRunId, run, deps, result);
     return;
   }
   if (run.status !== "APPROVED") {
-    await deps.update(row.id, "STORYBOARD", {
-      nextAttemptAt: new Date(deps.now().getTime() + STORYBOARD_WAIT_MS),
-      leaseUntil: null,
-    });
-    result.waiting += 1;
+    await waitForStoryboard(row, deps, result);
     return;
   }
   /// 进入派发：租约保留（同一轮接着派发）
   if (!(await deps.update(row.id, "STORYBOARD", { state: "DISPATCHING", attempts: 0, nextAttemptAt: null }))) return;
   console.log(`${LOG} task ${row.taskId}: STORYBOARD -> DISPATCHING`);
   await advanceDispatching({ ...row, state: "DISPATCHING", attempts: 0 }, deps, result, task);
+}
+
+/** 过半分钟再看。返回 false = 任务这会儿被取消了。 */
+async function waitForStoryboard(
+  row: MachineAutomationRecord,
+  deps: MachineAutomationDeps,
+  result: MachineAutomationTickResult,
+): Promise<boolean> {
+  const waiting = await deps.update(row.id, "STORYBOARD", {
+    nextAttemptAt: new Date(deps.now().getTime() + STORYBOARD_WAIT_MS),
+    leaseUntil: null,
+  });
+  result.waiting += 1;
+  return waiting;
+}
+
+/// 开场画面「没等到结果」的两种：画到期限还没好、交出去没收到确认（都是故事板那边记在画面上的 errorCode）
+const OPENING_FRAME_UNANSWERED_CODES = ["FRAME_TIMED_OUT", "SUBMISSION_ACK_UNKNOWN"];
+
+/** 开场画面没成。画不了的就此停下；没等到结果的原样重画一次（最多多花一张图的点数），还是没等到才算失败。 */
+async function advanceFailedStoryboard(
+  row: MachineAutomationRecord,
+  runId: string,
+  run: MachineStoryboardStatus,
+  deps: MachineAutomationDeps,
+  result: MachineAutomationTickResult,
+): Promise<void> {
+  const frame = run.openingFrame;
+  if (!frame || !OPENING_FRAME_UNANSWERED_CODES.includes(frame.errorCode ?? "")) {
+    await failAutomation(row, "STORYBOARD", MACHINE_AUTO_STORYBOARD_FAILED, deps, result, { releaseSlot: false });
+    return;
+  }
+  /// 没收到确认、但留下了任务号：poll-videos 正按它查真实状态，这一轮会自己接回来
+  const stillChecking = frame.errorCode === "SUBMISSION_ACK_UNKNOWN" && frame.externalTaskId !== null;
+  if (!stillChecking) {
+    const redrawn = frame.attempt === 1 && (await deps.redrawOpeningFrame({ runId, userId: row.userId, frameId: frame.id }));
+    /// 没能重画多半是状态刚变（被取消、有人在创作台先重画了）：还停在没画成，才算到头
+    if (!redrawn && (await deps.readStoryboardStatus(runId, row.userId))?.status === "FAILED") {
+      await failAutomation(row, "STORYBOARD", OPENING_FRAME_TIMED_OUT, deps, result, { releaseSlot: false });
+      return;
+    }
+    if (redrawn) console.warn(`${LOG} task ${row.taskId}: opening frame got no answer, drawing it once more`);
+  }
+  if (!(await waitForStoryboard(row, deps, result))) await deps.cancelStoryboard(runId, row.userId).catch(() => undefined);
 }
 
 async function advanceDispatching(
@@ -565,16 +625,18 @@ async function advanceDispatching(
     return;
   }
 
-  if (response.status >= 200 && response.status < 300) {
-    if (await deps.update(row.id, "DISPATCHING", {
+  const filmStarted = async () => {
+    if (!(await deps.update(row.id, "DISPATCHING", {
       state: "DISPATCHED",
       leaseUntil: null,
       nextAttemptAt: null,
       attempts: 0,
-    })) {
-      result.dispatched += 1;
-      console.log(`${LOG} task ${row.taskId}: DISPATCHING -> DISPATCHED`);
-    }
+    }))) return;
+    result.dispatched += 1;
+    console.log(`${LOG} task ${row.taskId}: DISPATCHING -> DISPATCHED`);
+  };
+  if (response.status >= 200 && response.status < 300) {
+    await filmStarted();
     return;
   }
 
@@ -585,6 +647,12 @@ async function advanceDispatching(
     action: "contact_support" as const,
   };
   console.warn(`${LOG} task ${row.taskId}: dispatch answered ${response.status} ${failure.code}`);
+  const run = await deps.readStoryboardStatus(task.storyboardRunId, row.userId).catch(() => null);
+  /// 片子已经建出来了（上一次提交中途断开，或者有人在创作台先开拍了）：开拍这一步到此为止，成败都看那条片
+  if (run?.videoBriefId) {
+    await filmStarted();
+    return;
+  }
   if (failure.code === "SUBMISSION_ACK_UNKNOWN") {
     /// 供应商可能已经接单：永不自动重试
     await failAutomation(row, "DISPATCHING", failure, deps, result, { releaseSlot: false });
@@ -599,7 +667,6 @@ async function advanceDispatching(
     return;
   }
   /// 故事板在派发前被取消了（取消接口先停了故事板）：记成取消而不是失败
-  const run = await deps.readStoryboardStatus(task.storyboardRunId, row.userId).catch(() => null);
   if (run?.status === "CANCELLED") {
     if (await deps.update(row.id, "DISPATCHING", { state: "CANCELLED", leaseUntil: null, nextAttemptAt: null })) {
       console.log(`${LOG} task ${row.taskId}: storyboard cancelled before dispatch -> CANCELLED`);
@@ -686,6 +753,7 @@ export type MachineCancelOutcome =
 export interface MachineCancelDeps {
   readTask(userId: string, taskId: string): Promise<MachineAutomationTask | null>;
   readAutomation(taskId: string): Promise<Pick<MachineAutomationRecord, "id" | "taskId" | "userId" | "state" | "weeklyWindowKey" | "weeklySlotReleased"> | null>;
+  claim: MachineAutomationDeps["claim"];
   update(id: string, expectedState: string, data: MachineAutomationUpdate): Promise<boolean>;
   releaseWeeklySlot(bucketKey: string, windowKey: string): Promise<void>;
   readStoryboard(runId: string, userId: string): Promise<{ status: string; videoBriefId: string | null; deliveryOrderId: string | null } | null>;
@@ -725,7 +793,11 @@ export async function cancelMachineVideoTaskWithDeps(
 
   if (automation?.state === "CANCELLED") return finish();
   if (automation?.state === "DISPATCHING") {
-    return invalidState("这个任务正在提交给视频生成，请过一分钟查询状态后再取消。");
+    /// 供应商接不了单时会隔一阵再交，这中间可以取消：先拿到租约，驱动器就不会同时再交一次。拿不到 = 正在提交
+    const now = new Date();
+    if (!(await deps.claim(automation.id, "DISPATCHING", now, new Date(now.getTime() + CANCEL_LEASE_MS)))) {
+      return invalidState("这个任务正在提交给视频生成，请过一分钟查询状态后再取消。");
+    }
   }
 
   const run = task.storyboardRunId ? await deps.readStoryboard(task.storyboardRunId, userId) : null;
@@ -744,8 +816,10 @@ export async function cancelMachineVideoTaskWithDeps(
     return finish();
   }
 
-  if (automation?.state === "QUEUED") {
-    const moved = await deps.update(automation.id, "QUEUED", {
+  /// 开场画面没等到结果时驱动器会重画一次：这一轮停在没画成，不等于任务停了
+  const redrawPending = automation?.state === "STORYBOARD" && run?.status === "FAILED";
+  if (automation && (automation.state === "QUEUED" || automation.state === "DISPATCHING" || redrawPending)) {
+    const moved = await deps.update(automation.id, automation.state, {
       state: "CANCELLED",
       leaseUntil: null,
       nextAttemptAt: null,
@@ -756,8 +830,9 @@ export async function cancelMachineVideoTaskWithDeps(
       if (latest?.state === "CANCELLED") return finish();
       return invalidState("任务状态刚刚变化，请再取消一次。");
     }
-    await releaseSlotOnce(automation, "CANCELLED", deps);
-    /// 驱动器可能刚建好故事板、还没来得及换状态：一起停掉
+    /// 已经出过开场画面的不退名额
+    if (automation.state === "QUEUED") await releaseSlotOnce(automation, "CANCELLED", deps);
+    /// 故事板一起停掉（排队中的任务：驱动器可能刚建好、还没来得及换状态）
     if (task.storyboardRunId && run && run.status !== "CANCELLED") {
       await deps.cancelStoryboard(task.storyboardRunId, userId).catch(() => undefined);
     }
@@ -916,10 +991,24 @@ const prismaDeps: MachineAutomationDeps = {
   },
   attachStoryboard: attachMachineVideoTaskStoryboard,
   async readStoryboardStatus(runId, userId) {
-    return db.storyboardRun.findFirst({
+    const run = await db.storyboardRun.findFirst({
       where: { id: runId, userId },
-      select: { status: true, videoBriefId: true },
+      select: {
+        status: true,
+        videoBriefId: true,
+        frames: { where: { isCurrent: true }, select: { id: true, attempt: true, errorCode: true, externalTaskId: true } },
+      },
     });
+    return run && { status: run.status, videoBriefId: run.videoBriefId, openingFrame: run.frames[0] ?? null };
+  },
+  async redrawOpeningFrame(input) {
+    try {
+      await regenerateStoryboardFrame(input);
+      return true;
+    } catch (error) {
+      if (error instanceof StoryboardRequestError) return false;
+      throw error;
+    }
   },
   async cancelStoryboard(runId, userId) {
     await cancelStoryboardRun(runId, userId);
@@ -950,6 +1039,7 @@ const prismaCancelDeps: MachineCancelDeps = {
       throw error;
     }
   },
+  claim: prismaDeps.claim,
   update: prismaDeps.update,
   releaseWeeklySlot: releaseRateLimit,
   async readStoryboard(runId, userId) {

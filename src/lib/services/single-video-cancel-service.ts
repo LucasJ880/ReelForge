@@ -2,12 +2,14 @@ import {
   FinalVideoStatus,
   VideoBriefStatus,
   VideoJobStatus,
+  type Prisma,
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   refundFailedBrief,
   refundFailedSegmentRedo,
 } from "@/lib/services/quota-refund-service";
+import { CANCELLABLE_JOB_STATUSES, COMPOSING_STATUSES, canCancelFilm, isComposingFirstCut } from "@/lib/video-generation/film-cancel";
 import { isCurrentSegmentJob, isSegmentRedoCandidate } from "@/lib/video-generation/segment-redo";
 
 /**
@@ -20,6 +22,8 @@ import { isCurrentSegmentJob, isSegmentRedoCandidate } from "@/lib/video-generat
  *    轮询的终态写入都带 status 条件，供应商晚到的结果不会把它救活；
  *    syncBriefStatus 见到这个标记不再拼接半成品；
  *  - 未完成的 FinalVideo 置 FAILED，brief 置 RENDER_FAILED（人话写明「已取消、素材保留」）；
+ *  - 段都拍好了、第一版成片还在合成：停掉成片那一行（合成写成片时也认它的状态，谁先写进去算谁的），
+ *    拍好的段一并标成客户取消，后面的事和上面一样；
  *  - 立即按条返还本月额度（D1），不等下一轮清扫——客户点完取消就能看到额度回来；
  *  - 素材（上传图、故事板、描述）一律保留，不删除任何东西。
  *
@@ -36,11 +40,7 @@ export const CUSTOMER_CANCEL_MESSAGE = "已取消：素材与描述已保留，�
 export const SEGMENT_REDO_CANCELLED_CLASS = "segment_redo_cancelled";
 export const SEGMENT_REDO_CANCEL_MESSAGE = "已取消这次重做，成片保持原样，这 1 段额度已退回。";
 
-const CANCELLABLE_JOB_STATUSES: VideoJobStatus[] = [
-  VideoJobStatus.QUEUED,
-  VideoJobStatus.PAUSED,
-  VideoJobStatus.RUNNING,
-];
+const UNFINISHED_JOBS: VideoJobStatus[] = [...CANCELLABLE_JOB_STATUSES];
 
 export type CancelUnifiedOrderResult =
   | {
@@ -52,10 +52,7 @@ export type CancelUnifiedOrderResult =
     }
   | { ok: false; reason: "not_found" | "already_finished" };
 
-const RESTITCH_IN_FLIGHT_STATUSES: FinalVideoStatus[] = [
-  FinalVideoStatus.PENDING,
-  FinalVideoStatus.STITCHING,
-];
+const COMPOSING: FinalVideoStatus[] = [...COMPOSING_STATUSES];
 export const RESTITCH_CANCEL_MESSAGE = "已取消本次换字幕 / 配乐，成片保持原样。";
 
 export async function cancelUnifiedOrderForUser(
@@ -104,17 +101,23 @@ export async function cancelUnifiedOrderForUser(
     .map((angle) => angle.videoBrief)
     .filter((brief): brief is NonNullable<typeof brief> => Boolean(brief));
   /// 订单级取消只看「当前段」：重做候选行在跑不代表这一单还没交付（旧成片是 READY）
-  const cancellable = briefs.filter((brief) =>
-    brief.videoJobs.some(
-      (job) => isCurrentSegmentJob(job) && CANCELLABLE_JOB_STATUSES.includes(job.status),
-    ),
-  );
+  const cancellable = briefs.filter((brief) => canCancelFilm({ jobs: brief.videoJobs, finalVideo: brief.finalVideo }));
   if (cancellable.length === 0) {
     /// 重做某一段中取消 = 只取消候选行并退回这 1 段；同一单里若还有只重拼在途，一并回滚。
+    const cancelledRedo = {
+      status: VideoJobStatus.CANCELLED,
+      submissionErrorClass: SEGMENT_REDO_CANCELLED_CLASS,
+      userSafeError: SEGMENT_REDO_CANCEL_MESSAGE,
+      finishedAt: now,
+      /// 清幂等键：候选行的 `…:redo:n` 不再占位（n 按历史候选数算，不会撞回来）
+      logicalJobKey: null,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+    };
     const cancelledRedoIds: string[] = [];
     for (const brief of briefs) {
       const redoIds = brief.videoJobs
-        .filter((job) => isSegmentRedoCandidate(job) && CANCELLABLE_JOB_STATUSES.includes(job.status))
+        .filter((job) => isSegmentRedoCandidate(job) && UNFINISHED_JOBS.includes(job.status))
         .map((job) => job.id);
       if (redoIds.length === 0) continue;
       const cancelled = await db.videoJob.updateMany({
@@ -122,18 +125,9 @@ export async function cancelUnifiedOrderForUser(
           id: { in: redoIds },
           replacesJobId: { not: null },
           finalVideoId: null,
-          status: { in: CANCELLABLE_JOB_STATUSES },
+          status: { in: UNFINISHED_JOBS },
         },
-        data: {
-          status: VideoJobStatus.CANCELLED,
-          submissionErrorClass: SEGMENT_REDO_CANCELLED_CLASS,
-          userSafeError: SEGMENT_REDO_CANCEL_MESSAGE,
-          finishedAt: now,
-          /// 清幂等键：候选行的 `…:redo:n` 不再占位（n 按历史候选数算，不会撞回来）
-          logicalJobKey: null,
-          leaseOwner: null,
-          leaseExpiresAt: null,
-        },
+        data: cancelledRedo,
       });
       if (cancelled.count > 0) cancelledRedoIds.push(...redoIds);
     }
@@ -146,12 +140,12 @@ export async function cancelUnifiedOrderForUser(
       }
     }
 
-    /// 只重拼中取消 = 回滚到旧片，不取消订单、不返还、不改 brief。
+    /// 只重拼中取消 = 回滚到旧片，不取消订单、不改 brief；正在换上的是重拍的一段，就连它一起取消、退回这 1 段。
     const restitching = briefs.filter(
       (brief) =>
         brief.finalVideoId &&
         brief.finalVideo &&
-        RESTITCH_IN_FLIGHT_STATUSES.includes(brief.finalVideo.status) &&
+        COMPOSING.includes(brief.finalVideo.status) &&
         Boolean(brief.finalVideo.previousStitchedVideoUrl),
     );
     let restitchRolledBack = 0;
@@ -160,8 +154,9 @@ export async function cancelUnifiedOrderForUser(
       const { rollbackRestitch } = await import("@/lib/services/stitch-service");
       for (const brief of restitching) {
         const rolled = await rollbackRestitch(brief.finalVideoId as string, RESTITCH_CANCEL_MESSAGE, {
-          status: RESTITCH_IN_FLIGHT_STATUSES,
+          status: COMPOSING,
           now,
+          returnedTake: cancelledRedo,
         });
         if (rolled.rolledBack) restitchRolledBack += 1;
       }
@@ -182,8 +177,11 @@ export async function cancelUnifiedOrderForUser(
   const cancelledBriefIds: string[] = [];
   for (const brief of cancellable) {
     const cancelled = await db.$transaction(async (tx) => {
+      if (brief.finalVideoId && isComposingFirstCut({ jobs: brief.videoJobs, finalVideo: brief.finalVideo })) {
+        return cancelWhileComposing(tx, brief.id, brief.finalVideoId, brief.videoJobs.filter(isCurrentSegmentJob), now);
+      }
       const jobs = await tx.videoJob.updateMany({
-        where: { videoBriefId: brief.id, status: { in: CANCELLABLE_JOB_STATUSES } },
+        where: { videoBriefId: brief.id, status: { in: UNFINISHED_JOBS } },
         data: {
           status: VideoJobStatus.CANCELLED,
           submissionErrorClass: CUSTOMER_CANCELLED_CLASS,
@@ -198,7 +196,7 @@ export async function cancelUnifiedOrderForUser(
         await tx.finalVideo.updateMany({
           where: {
             id: brief.finalVideoId,
-            status: { in: [FinalVideoStatus.PENDING, FinalVideoStatus.STITCHING] },
+            status: { in: COMPOSING },
           },
           data: { status: FinalVideoStatus.FAILED, ffmpegError: CUSTOMER_CANCEL_MESSAGE, finishedAt: now },
         });
@@ -231,4 +229,38 @@ export async function cancelUnifiedOrderForUser(
     }
   }
   return { ok: true, cancelledJobs, refundedBriefs };
+}
+
+/** 合成那几分钟取消。返回停掉了几段；成片刚好合成好了就是 0，片子照常交付。 */
+async function cancelWhileComposing(
+  tx: Prisma.TransactionClient,
+  briefId: string,
+  finalVideoId: string,
+  jobs: ReadonlyArray<{ id: string }>,
+  now: Date,
+): Promise<number> {
+  const stopped = await tx.finalVideo.updateMany({
+    where: { id: finalVideoId, status: { in: COMPOSING }, previousStitchedVideoUrl: null },
+    data: {
+      status: FinalVideoStatus.FAILED,
+      ffmpegError: CUSTOMER_CANCEL_MESSAGE,
+      /// 正在合成的那个进程拿着这个令牌：清掉它，晚到的成片就写不进来
+      stitchAttemptToken: null,
+      finishedAt: now,
+    },
+  });
+  if (stopped.count === 0) return 0;
+  const cancelled = await tx.videoJob.updateMany({
+    where: { id: { in: jobs.map((job) => job.id) }, status: VideoJobStatus.SUCCEEDED },
+    data: {
+      status: VideoJobStatus.CANCELLED,
+      submissionErrorClass: CUSTOMER_CANCELLED_CLASS,
+      userSafeError: CUSTOMER_CANCEL_MESSAGE,
+    },
+  });
+  await tx.videoBrief.update({
+    where: { id: briefId },
+    data: { status: VideoBriefStatus.RENDER_FAILED, errorMessage: CUSTOMER_CANCEL_MESSAGE },
+  });
+  return cancelled.count;
 }

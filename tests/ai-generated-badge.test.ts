@@ -3,7 +3,7 @@
  * 集成部分用 lavfi 合成素材，不连任何外部服务；本机没有带 libass 的 ffmpeg 时跳过。
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -12,6 +12,7 @@ import {
   AI_BADGE_FONT_FAMILY,
   AI_BADGE_TEXT,
   aiBadgeGeometry,
+  aiBadgeText,
   renderAiBadgeAss,
   shouldBurnAiBadge,
 } from "../src/lib/compliance/ai-generated-badge";
@@ -41,17 +42,29 @@ test("[ai-badge] 开关：显式开关优先；抖音默认烧；部署开关可
   );
 });
 
-test("[ai-badge] 角标文字、字体与落点：字号按短边 9%，抖音竖版让开顶部页签", () => {
+test("[ai-badge] 角标写什么看片子说哪种语言；抖音固定中文", () => {
+  assert.equal(aiBadgeText({ language: "en-CA" }), "AI-generated");
+  assert.equal(aiBadgeText({ language: "en-US" }), "AI-generated");
+  assert.equal(aiBadgeText({ language: "fr-CA" }), "Généré par IA");
+  assert.equal(aiBadgeText({ language: "zh-CN" }), "AI生成");
+  assert.equal(aiBadgeText({ language: null }), "AI生成", "旧记录没有语言，照旧中文");
+  assert.equal(aiBadgeText({ language: "en-CA", platform: "douyin" }), "AI生成");
+});
+
+test("[ai-badge] 角标文字、字体与落点：中文字号按短边 9%、外文小一号，竖版让开顶部页签和左边缘", () => {
   assert.equal(AI_BADGE_TEXT, "AI生成");
   assert.equal(AI_BADGE_FONT_FAMILY, CJK_FONT_FAMILY);
   const generic = aiBadgeGeometry({ width: 1080, height: 1920 });
   const douyin = aiBadgeGeometry({ width: 1080, height: 1920, platform: "douyin" });
   assert.equal(generic.fontSize, 97);
   assert.equal(douyin.fontSize, 97);
-  assert.equal(generic.x, douyin.x);
   /// 抖音：顶部 10% 是「关注 / 推荐」页签
-  assert.ok(douyin.y > 1920 * 0.1, `douyin y ${douyin.y}`);
-  assert.ok(generic.y < 1920 * 0.06, `generic y ${generic.y}`);
+  assert.ok(douyin.y > 1920 * 0.1 && douyin.y < 1920 * 0.13, `douyin y ${douyin.y}`);
+  /// 2026-12-31 有意改：别的竖版平台顶上 15%、左边 6% 也有界面，以前贴着左上角会被盖住
+  assert.ok(generic.y > 1920 * 0.15 && generic.y < 1920 * 0.18, `generic y ${generic.y}`);
+  assert.ok(generic.x - generic.padding >= 1080 * 0.06 && generic.x > douyin.x, `generic x ${generic.x}`);
+  /// 英文、法文的字多一倍，小一号
+  assert.equal(aiBadgeGeometry({ width: 1080, height: 1920, text: "AI-generated" }).fontSize, 54);
   /// 横版没有顶部遮挡
   assert.ok(aiBadgeGeometry({ width: 1920, height: 1080, platform: "douyin" }).y < 1080 * 0.08);
 
@@ -165,6 +178,24 @@ test("integration：开关开 → 整条成片（含末帧）左上角都有角�
     assert.ok(box.maxY < 1920 * 0.2, `${name} maxY ${box.maxY}`);
     assert.ok(box.maxX < 1080 * 0.5, `${name} maxX ${box.maxX}`);
   }
+
+  /// 商家自己勾的（快照里的 aiLabel）：任何平台都烧，写片子说的那种语言，落在安全区里
+  const labelled = await composeTimeline({
+    clips: [{ path: clip, intendedDurationSec: null, trimToFit: false }],
+    aspectRatio: "9:16",
+    postProduction: {
+      audio: { voiceover: { enabled: false, voiceId: "default", language: "en-CA", script: "" }, bgm: { trackId: "none", volume: 0 } },
+      captions: { enabled: false, style: "plain", language: "en-CA", position: "bottom", exportSrt: false },
+      aiLabel: true,
+    },
+    workDir: path.join(dir, "labelled"),
+  });
+  assert.equal(labelled.applied.aiBadge, true);
+  assert.match(readFileSync(path.join(dir, "labelled", "ai-badge.ass"), "utf8"), /\}AI-generated\n$/);
+  const label = await brightBox(labelled.videoPath, 1, dir, "labelled");
+  assert.ok(label, "aiLabel 开着却没有角标");
+  assert.ok(label.minX >= 1080 * 0.06 && label.maxX < 1080 * 0.5, `label x ${label.minX}..${label.maxX}`);
+  assert.ok(label.minY >= 1920 * 0.15 && label.maxY < 1920 * 0.2, `label y ${label.minY}..${label.maxY}`);
 
   /// 显式开关：非抖音平台也能烧；抖音平台也能显式关
   const explicitOn = await compose("explicit-on", { platform: "tiktok", aiBadge: true });

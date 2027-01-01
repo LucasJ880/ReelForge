@@ -165,3 +165,19 @@ test("integration: runFfmpeg 非 0 退出默认 reject，allowNonZeroExit 时返
   assert.notEqual(result.exitCode, 0);
   assert.match(result.stderr, /No such file|does not exist|Error/i);
 });
+
+test("integration: 到点就停，不等 ffmpeg 自己收尾（-nostdin 时它不理普通的停止信号）", async (t) => {
+  if (!(await ffmpegAvailable())) {
+    t.skip("ffmpeg not installed");
+    return;
+  }
+  const started = Date.now();
+  await assert.rejects(() =>
+    runFfmpeg(
+      ["-hide_banner", "-nostdin", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30", "-c:v", "libx264", "-f", "null", "-"],
+      { timeoutMs: 800 },
+    ),
+  );
+  const took = Date.now() - started;
+  assert.ok(took < 10_000, `stopped after ${took}ms`);
+});

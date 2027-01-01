@@ -19,10 +19,10 @@ export function pickLocale<T>(table: Localized<T>, locale: Locale): T {
 }
 
 /**
- * 访客能被分到、能自己选的语言。法文表没齐之前不要把 "fr-CA" 加进来：
- * 没加时法语浏览器看到英文，语言菜单里也没有法文。
+ * 访客能被分到、能自己选的语言。
+ * 想先把某一种收起来就从这里去掉：那种语言的浏览器改看英文，语言菜单和它的固定地址也一起消失。
  */
-export const PUBLISHED_LOCALES: readonly Locale[] = ["en-US", "zh-CN"];
+export const PUBLISHED_LOCALES: readonly Locale[] = ["en-US", "fr-CA", "zh-CN"];
 
 /** 给浏览器和搜索引擎看的语言标记。代码里的键仍叫 "en-US"：cookie 和存量数据都在用它，对外写加拿大英语。 */
 export const LOCALE_TAG: Record<Locale, { html: string; og: string }> = {

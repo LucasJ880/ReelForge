@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerLocale } from "@/i18n/server";
 import { requireUserOfTypeForGeneration } from "@/lib/api-auth";
 import {
   toCustomerVideoDispatchError,
   type CustomerVideoDispatchErrorInput,
 } from "@/lib/api/customer-video-dispatch";
 import { executeVideoDispatch } from "@/lib/services/video-dispatch-runner";
+import { rememberAccountLocale } from "@/lib/services/video-notification-service";
 
 /// 派发要在请求里等供应商确认受理（上限 90 秒，见 SHUYU_VIDEO_SUBMIT_TIMEOUT_MS）。项目没开 Fluid Compute 时
 /// 平台缺省时限只有 10–15 秒、提交会被半路掐断（落成「确认未知」）；显式给满 300 秒，与 cron 路由一致
@@ -56,6 +58,8 @@ export async function POST(req: NextRequest) {
         });
   }
 
+  /// 片子做好时商家多半已经关了页面：邮件用他提交时看的那种语言写
+  await rememberAccountLocale(guard.session.user.id, await getServerLocale());
   const body = await req.json().catch(() => null);
   return executeVideoDispatch({
     actor: guard.session,

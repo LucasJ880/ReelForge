@@ -8,6 +8,9 @@ import {
 } from "@/lib/services/video-service";
 import { customerApiError } from "@/lib/api/customer-generation-error";
 
+/// 每条在跑的段去问一次供应商，一次最长 8 秒
+export const maxDuration = 60;
+
 function canSeeRenderDebug(userType: string | null | undefined): boolean {
   return userType === "OPERATOR" || userType === "SUPER_ADMIN";
 }
@@ -23,7 +26,7 @@ function presentSummary<T>(summary: T, userType: string | null | undefined) {
 function accessError(reason: "not-found" | "forbidden") {
   return NextResponse.json(
     customerApiError({
-      code: "INTERNAL_ERROR",
+      code: reason === "not-found" ? "RESOURCE_NOT_FOUND" : "FORBIDDEN",
       message: reason === "not-found" ? "生成记录不存在。" : "无权访问该生成记录。",
       retryable: false,
       action: "contact_support",

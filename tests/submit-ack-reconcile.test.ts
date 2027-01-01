@@ -657,6 +657,7 @@ function callbackHarness(view: MachineVideoTaskView, mayChange: boolean | undefi
     createStoryboard: unused,
     attachStoryboard: unused,
     readStoryboardStatus: unused,
+    redrawOpeningFrame: unused,
     cancelStoryboard: unused,
     dispatch: unused,
     releaseWeeklySlot: async () => undefined,

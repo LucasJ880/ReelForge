@@ -7,6 +7,7 @@ import {
   assertVideoRouteNotRetiredForRegeneration,
   commitSegmentRedo,
   prepareSegmentRedo,
+  ProviderStatusUnavailableError,
   retryFailedVideoJob,
   reconcileBriefRenderStatus,
   segmentRedoInFlightWhere,
@@ -32,6 +33,11 @@ import {
   SegmentRedoRejectedError,
   selectAllRetryTargets,
 } from "@/lib/video-generation/segment-redo";
+import { isClipUnusable } from "@/lib/video-generation/stitch-failure";
+
+/// 重试 = 先查上一次（8 秒）再重新提交（等确认最长 90 秒），和派发路由同样的上限：
+/// 半路被平台杀掉，供应商可能已经受理，这条片就锁死了
+export const maxDuration = 300;
 
 function canSeeRenderDebug(userType: string | null | undefined): boolean {
   return userType === "OPERATOR" || userType === "SUPER_ADMIN";
@@ -96,6 +102,7 @@ export async function POST(
 
   const body = await req.json().catch(() => ({}));
   /// 已返还额度的 brief 再重试要先补扣（D1）：只在真有东西要重跑时补扣一次，扣不到就拒绝。
+  /// 重试片段时交给 retryFailedVideoJob 在「确认能重来」之后才调：查不到上一次的结果就一分不扣。
   let rechargeChecked = false;
   const rechargeIfRefunded = async () => {
     if (rechargeChecked) return;
@@ -103,10 +110,10 @@ export async function POST(
     await rechargeRefundedBriefForSession(guard.session, briefId);
   };
   /// 重做候选行按候选行补扣（它扣的是自己那 1 段，与 brief 的额度无关）
-  const retryRedoCandidate = async (jobId: string) => {
-    await rechargeRefundedSegmentRedoForSession(guard.session, jobId);
-    await retryFailedVideoJob(jobId);
-  };
+  const retryRedoCandidate = (jobId: string) =>
+    retryFailedVideoJob(jobId, {
+      beforeCommit: () => rechargeRefundedSegmentRedoForSession(guard.session, jobId),
+    });
   let redo: { jobId: string; status: VideoJobStatus } | null = null;
 
   try {
@@ -132,11 +139,21 @@ export async function POST(
         userId: guard.session.user.id,
       });
       const result = await commitRestitch(prepared);
-      /// local 模式会在本请求内合成：没成就已经回滚到旧成片，如实告知而不是 200
+      /// local 模式会在本请求内合成：没成就已经回滚到旧成片，如实告知而不是 200。
+      /// 合成器的原始报错可能带文件路径和命令行，只进日志
       if (result.rolledBack) {
-        throw new RestitchRejectedError(
-          "INVALID_STATE",
-          `重拼没有成功，已恢复旧成片：${result.error ?? "合成失败"}`,
+        console.error("[render-retry] restitch rolled back", { briefId, error: result.error });
+        return NextResponse.json(
+          {
+            ...customerApiError({
+              code: "INVALID_STATE",
+              message: "这次没改成，成片保持原样，没有扣额度。请过几分钟再试。",
+              retryable: false,
+              action: "refresh_status",
+            }),
+            reason: "RESTITCH_FAILED",
+          },
+          { status: 409 },
         );
       }
     } else if (body.redoSegment !== undefined) {
@@ -161,11 +178,10 @@ export async function POST(
         orderBy: { createdAt: "asc" },
       });
       const { current: failed, candidates } = selectAllRetryTargets(rows);
-      /// 先看线路再补扣：这些段当初走的线路已下线就整单拒绝，一分不扣
+      /// 先看线路再动手：这些段当初走的线路已下线就整单拒绝，一分不扣
       for (const job of [...failed, ...candidates]) assertVideoRouteNotRetiredForRegeneration(job);
-      if (failed.length > 0) await rechargeIfRefunded();
       for (const job of failed) {
-        await retryFailedVideoJob(job.id);
+        await retryFailedVideoJob(job.id, { beforeCommit: rechargeIfRefunded });
       }
       for (const job of candidates) {
         await retryRedoCandidate(job.id);
@@ -183,6 +199,7 @@ export async function POST(
             finalVideo: {
               select: {
                 status: true,
+                ffmpegError: true,
                 segmentCount: true,
                 segments: { select: { status: true } },
               },
@@ -200,7 +217,8 @@ export async function POST(
           allSegmentsSucceeded
         ) {
           const { retryStitch } = await import("@/lib/services/stitch-service");
-          await rechargeIfRefunded();
+          /// 片段本身不能用的会被 retryStitch 拒绝，别先扣了钱
+          if (!isClipUnusable(fv.ffmpegError)) await rechargeIfRefunded();
           await retryStitch(brief.finalVideoId);
         }
       }
@@ -222,15 +240,8 @@ export async function POST(
       if (isSupersededSegmentJob(job)) {
         throw new SegmentRedoRejectedError("INVALID_STATE", "这一段已经换成了重做后的新版本，旧版本不能重试。");
       }
-      /// 先看线路再补扣（同上）
-      assertVideoRouteNotRetiredForRegeneration(job);
-      if (isSegmentRedoCandidate(job)) {
-        if (job.status === VideoJobStatus.FAILED) await retryRedoCandidate(body.jobId);
-        else await retryFailedVideoJob(body.jobId);
-      } else {
-        if (job.status === "FAILED") await rechargeIfRefunded();
-        await retryFailedVideoJob(body.jobId);
-      }
+      if (isSegmentRedoCandidate(job)) await retryRedoCandidate(job.id);
+      else await retryFailedVideoJob(job.id, { beforeCommit: rechargeIfRefunded });
     } else {
       return NextResponse.json(
         customerApiError({
@@ -279,6 +290,21 @@ export async function POST(
           status:
             err.code === "VALIDATION_FAILED" ? 400 : err.code === "INVALID_STATE" ? 409 : 404,
         },
+      );
+    }
+    if (err instanceof ProviderStatusUnavailableError) {
+      console.error("[render-retry] earlier attempt could not be checked", { briefId, error: String(err.cause) });
+      return NextResponse.json(
+        {
+          ...customerApiError({
+            code: "SERVICE_UNAVAILABLE",
+            message: "现在查不到上一次的结果，所以没有开始第二次，也没有扣额度。请过几分钟再试。",
+            retryable: true,
+            action: "wait",
+          }),
+          reason: "EARLIER_ATTEMPT_UNCHECKED",
+        },
+        { status: 503 },
       );
     }
     if (err instanceof SubmissionReconciliationRequiredError) {

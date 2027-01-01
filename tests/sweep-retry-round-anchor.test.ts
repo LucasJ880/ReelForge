@@ -342,7 +342,7 @@ test("money LENS-4：单条任务首轮 12 小时后原地重试，供应商还�
     status: VideoJobStatus.FAILED,
     submissionState: ProviderSubmissionState.REJECTED,
     submitAttempts: 1,
-  });
+  } as Parameters<typeof videoSvcTest.claimFailedJobForRetry>[0], null);
   assert.ok(row.availableAt instanceof Date, "重试必须把这一轮起点写进 availableAt");
   assert.equal((row.availableAt as Date).getTime(), claim.submittedAt.getTime());
   assert.equal((row.createdAt as Date).getTime(), dayOneAt.getTime(), "createdAt 仍是首轮");

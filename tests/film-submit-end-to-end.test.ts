@@ -1,0 +1,270 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { db } from "../src/lib/db";
+import { settleLostDispatchRequests } from "../src/lib/services/dispatch-request-sweep";
+import { rechargeRefundedBriefForSession, reconcileUndeliveredQuotaRefunds } from "../src/lib/services/quota-refund-service";
+import { cancelUnifiedOrderForUser } from "../src/lib/services/single-video-cancel-service";
+import { pollRunningJobs, __test__ as videoTest } from "../src/lib/services/video-service";
+import { ProviderSubmissionError } from "../src/lib/video-generation/providers/submission-error";
+import { chargedAmount, type FilmDb, type Row } from "./helpers/film-db";
+import { approvedStoryboard, installDispatch, OWNER, type DispatchHarness } from "./helpers/film-dispatch";
+
+/**
+ * 从按下「开始生成」到拿到答复，每一处断开会怎样（2026-12-31，审计 reliability-ops 3、9、10、13，creation-ux 19）。
+ * 一条 15 秒片扣 1 条 + 1 段 = 2。供应商和数据库都是替身，零计费。
+ */
+
+const ONE_FILM = 2;
+const MIN = 60_000;
+const later = (minutes: number) => new Date(Date.now() + minutes * MIN);
+
+const request = (film: FilmDb): Row => film.store.videoDispatchRequest[0];
+const films = (film: FilmDb) => film.store.videoBrief.length;
+
+/** 让请求停在几分钟之前：当成过了这么久。 */
+function age(film: FilmDb, minutes: number): void {
+  for (const row of film.store.videoDispatchRequest) row.createdAt = new Date(row.createdAt.getTime() - minutes * MIN);
+}
+
+/** 扣费那一笔写进去了，回音没等到。 */
+function loseChargeAnswer(film: DispatchHarness): void {
+  const client = db as unknown as Row;
+  const transaction = client.$transaction;
+  let lost = false;
+  client.$transaction = async (operation: unknown) => {
+    const logs = film.store.usageLog.length;
+    const value = await transaction(operation);
+    if (!lost && film.store.usageLog.length > logs) {
+      lost = true;
+      throw new Error("connection terminated unexpectedly");
+    }
+    return value;
+  };
+}
+
+const rejectedByProvider = () => {
+  throw new ProviderSubmissionError("no capacity", { providerId: "shuyu", stage: "provider_response", providerConfirmedNoJob: true });
+};
+
+test("one press: one film, one charge, and the answer opens that film's own page", async (t) => {
+  const film = installDispatch(t);
+  const first = await film.press("press-1");
+
+  assert.equal(first.status, 200);
+  assert.equal(first.body.nextUrl, `/app/library/${film.store.deliveryOrder[0].id}`);
+  assert.equal(film.store.deliveryOrder[0].createdById, "owner-1");
+  assert.equal(film.store.deliveryOrder[0].productCategory, "unified_input", "片子的页面只认这一类单");
+  assert.equal(film.submits.length, 1);
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+  assert.equal(film.store.contentAngle[0].localeNotes.dispatchRequestId, request(film).id, "这条片是哪次提交扣的额度，记在片子上");
+
+  const again = await film.press("press-1");
+  assert.deepEqual(again, first, "同一个提交标识再来一次，答复一字不差");
+  assert.equal(film.submits.length, 1);
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+});
+
+test("the supplier is down for a moment: the same press goes through once it is back, and is charged once", async (t) => {
+  const film = installDispatch(t);
+  film.supplierUp = false;
+  const down = await film.press("press-1");
+  assert.equal(down.status, 503);
+  assert.equal(down.body.retryable, true);
+  assert.equal(chargedAmount(film.store), 0);
+  assert.equal(film.store.storyboardRun[0].dispatchReservationKey, null, "没做成就不占着脚本");
+
+  film.supplierUp = true;
+  const [one, two] = await Promise.all([film.press("press-1"), film.press("press-1")]);
+  assert.deepEqual([one.status, two.status].sort(), [200, 409], "两次点击撞在一起，只有一次接得走");
+  assert.equal(film.submits.length, 1);
+  assert.equal(films(film), 1);
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+  assert.equal(film.store.videoDispatchRequest.length, 1);
+
+  assert.equal((await film.press("press-1")).status, 200);
+  assert.equal(film.submits.length, 1, "做成之后再来，只重放答复");
+});
+
+test("the same script sent from two tabs at once: one film, one charge", async (t) => {
+  const film = installDispatch(t);
+  const answers = await Promise.all([film.press("tab-1"), film.press("tab-2")]);
+  const lost = answers.find((answer) => answer.status !== 200)!;
+  assert.equal(answers.filter((answer) => answer.status === 200).length, 1);
+  assert.equal(film.submits.length, 1);
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+  assert.ok(["REQUEST_IN_PROGRESS", "STORYBOARD_ALREADY_USED"].includes(lost.body.reason), JSON.stringify(lost.body));
+
+  const afterwards = await film.press("tab-3");
+  assert.equal(afterwards.status, 409);
+  assert.equal(afterwards.body.reason, "STORYBOARD_ALREADY_USED");
+  assert.equal(films(film), 1);
+});
+
+test("the charge went through but its answer was lost: the film is made and paid for once", async (t) => {
+  const film = installDispatch(t);
+  loseChargeAnswer(film);
+  const answer = await film.press("press-1");
+  assert.equal(answer.status, 200);
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+  assert.ok(request(film).quotaConsumedAt, "扣过费记在请求行上，没成才退得回来");
+});
+
+test("the charge was refused by the database before anything was written: pressing again charges once", async (t) => {
+  const film = installDispatch(t);
+  let drops = 1;
+  film.before = ({ table, method }) => {
+    if (table === "userUsagePeriod" && method === "upsert" && drops-- > 0) throw new Error("connection reset");
+  };
+  const first = await film.press("press-1");
+  assert.equal(first.body.code, "QUOTA_CHECK_UNAVAILABLE");
+  assert.equal(chargedAmount(film.store), 0);
+  assert.equal((await film.press("press-1")).status, 200);
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+});
+
+for (const [name, breakIt] of [
+  [
+    "nobody can tell whether the charge went through",
+    (film: DispatchHarness) => {
+      loseChargeAnswer(film);
+      film.before = ({ table, method }) => {
+        if (table === "usageLog" && method === "findMany") throw new Error("connection reset");
+      };
+    },
+  ],
+  [
+    "the mark that says the credit was taken cannot be written",
+    (film: DispatchHarness) => {
+      film.before = ({ table, method, args }) => {
+        if (table === "videoDispatchRequest" && method === "updateMany" && args.data.quotaConsumedAt) throw new Error("connection reset");
+      };
+    },
+  ],
+] as const) {
+  test(`${name}: nothing is sent, the credit comes back once, and the same press works afterwards`, async (t) => {
+    const film = installDispatch(t);
+    breakIt(film);
+    const broken = await film.press("press-1");
+    assert.equal(broken.status, 503);
+    assert.equal(broken.body.reason, "DISPATCH_INTERRUPTED");
+    assert.equal(film.submits.length, 0);
+    assert.equal(request(film).state, "PROCESSING", "说不准的事不写成最终答复");
+
+    film.before = () => {};
+    assert.deepEqual((await film.press("press-1")).body.reason, undefined, "刚断开时只说正在处理");
+    assert.equal((await film.press("tab-2")).body.reason, "REQUEST_IN_PROGRESS", "换个标签页也不会再扣一次");
+    assert.deepEqual(await settleLostDispatchRequests(later(14)), [], "一刻钟之内当它还在跑");
+    assert.equal(chargedAmount(film.store), ONE_FILM);
+
+    age(film, 6);
+    assert.equal((await film.press("press-1")).body.reason, "DISPATCH_INTERRUPTED", "超过接口能跑的时长就明说中途断了");
+
+    age(film, 10);
+    const runs = await Promise.all([settleLostDispatchRequests(), settleLostDispatchRequests()]);
+    assert.deepEqual(runs.flat(), [request(film).id], "两台机器同时清扫，只有一台收口");
+    assert.equal(chargedAmount(film.store), 0);
+    assert.equal(film.store.storyboardRun[0].dispatchReservationKey, null);
+
+    const retried = await film.press("press-1");
+    assert.equal(retried.status, 200);
+    assert.equal(film.submits.length, 1);
+    assert.equal(chargedAmount(film.store), ONE_FILM);
+
+    videoTest.__setStatusFetcherForTests(async (jobId) => ({ jobId, status: "failed", rawProviderStatus: "refunded" }));
+    t.after(() => videoTest.__setStatusFetcherForTests(null));
+    await pollRunningJobs(30);
+    await reconcileUndeliveredQuotaRefunds(later(20));
+    assert.equal(chargedAmount(film.store), 0);
+    await rechargeRefundedBriefForSession(OWNER, film.store.videoBrief[0].id);
+    assert.equal(chargedAmount(film.store), ONE_FILM, "同一个请求扣过两次，重试也只补扣一条的");
+  });
+}
+
+test("the film was made but its answer could not be stored: the merchant is told the truth, and money stays where it is", async (t) => {
+  const film = installDispatch(t);
+  film.before = ({ table, method, args }) => {
+    if (table === "videoDispatchRequest" && method === "updateMany" && args.data.responseStatus) throw new Error("connection reset");
+  };
+  const answer = await film.press("press-1");
+  assert.equal(answer.status, 200);
+  assert.equal(request(film).state, "PROCESSING");
+
+  film.before = () => {};
+  assert.equal((await film.press("press-1")).body.reason, "STORYBOARD_ALREADY_USED", "片子在成品库里，不是出错");
+  age(film, 16);
+  assert.deepEqual(await settleLostDispatchRequests(), [request(film).id]);
+  assert.equal(chargedAmount(film.store), ONE_FILM, "片子在做，钱不退");
+  assert.equal(film.store.videoJob[0].status, "RUNNING");
+
+  const again = await film.press("press-1");
+  assert.equal(again.status, 409);
+  assert.equal(again.body.reason, "STORYBOARD_ALREADY_USED");
+  assert.equal(film.submits.length, 1, "收口之后同一个提交标识也不会做出第二条");
+});
+
+test("the film could not be written down: the credit is back at once and the same press works", async (t) => {
+  const film = installDispatch(t);
+  let drops = 1;
+  film.before = ({ table, method }) => {
+    if (table === "videoBrief" && method === "create" && drops-- > 0) throw new Error("connection reset");
+  };
+  const first = await film.press("press-1");
+  assert.equal(first.status, 500);
+  assert.equal(first.body.retryable, true);
+  assert.equal(chargedAmount(film.store), 0);
+  assert.equal(films(film), 0);
+
+  assert.equal((await film.press("press-1")).status, 200);
+  assert.equal(film.submits.length, 1);
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+});
+
+test("cancelled while it is being submitted: not reported as an error, stays cancelled, and the credit comes back once", async (t) => {
+  const film = installDispatch(t);
+  film.onSubmit = async () => {
+    const cancelled = await cancelUnifiedOrderForUser("owner-1", film.store.deliveryOrder[0].id);
+    assert.equal(cancelled.ok, true);
+    return "task-late";
+  };
+  const answer = await film.press("press-1");
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.nextUrl, `/app/library/${film.store.deliveryOrder[0].id}`);
+  assert.equal(answer.body.userStatus.status, "failed");
+  assert.equal(film.store.videoJob[0].status, "CANCELLED");
+
+  await pollRunningJobs(30);
+  await reconcileUndeliveredQuotaRefunds();
+  await reconcileUndeliveredQuotaRefunds();
+  assert.equal(film.store.videoJob[0].status, "CANCELLED");
+  assert.equal(film.store.videoBrief[0].status, "RENDER_FAILED");
+  assert.equal(chargedAmount(film.store), 0);
+});
+
+test("the supplier says no: the credit comes back once and the answer points to the film, not to a new one", async (t) => {
+  const film = installDispatch(t);
+  film.onSubmit = rejectedByProvider;
+  const answer = await film.press("press-1");
+  assert.equal(answer.status, 503);
+  assert.equal(answer.body.reason, "FILM_NOT_ACCEPTED");
+  assert.equal(chargedAmount(film.store), 0);
+  assert.equal(film.store.videoJob[0].status, "FAILED");
+
+  await reconcileUndeliveredQuotaRefunds(later(20));
+  assert.equal(chargedAmount(film.store), 0, "清扫看得到这笔已经退过");
+  assert.deepEqual(await film.press("press-1"), answer);
+  assert.equal(films(film), 1);
+});
+
+test("two films sent at the same moment both end badly: each credit comes back once", async (t) => {
+  const film = installDispatch(t, [approvedStoryboard(), approvedStoryboard({ id: "storyboard-2" })]);
+  film.onSubmit = () => { throw new Error("socket hang up"); };
+  const answers = await Promise.all([film.press("press-1", "storyboard-1"), film.press("press-2", "storyboard-2")]);
+  assert.deepEqual(answers.map((answer) => answer.body.code), ["SUBMISSION_ACK_UNKNOWN", "SUBMISSION_ACK_UNKNOWN"]);
+  assert.equal(chargedAmount(film.store), 2 * ONE_FILM);
+
+  const settle = later(20);
+  assert.equal((await reconcileUndeliveredQuotaRefunds(settle)).refundedBriefs.length, 2);
+  assert.equal(chargedAmount(film.store), 0);
+  await reconcileUndeliveredQuotaRefunds(settle);
+  assert.equal(chargedAmount(film.store), 0);
+});

@@ -213,7 +213,8 @@ test("2.5 范围：只看本轮上线之后创建、且至少 2 分钟前创建�
   let briefQuery: Record<string, unknown> | null = null;
   patch(t, db.videoBrief as unknown as Record<string, unknown>, {
     findMany: async (args: Record<string, unknown>) => {
-      briefQuery = args;
+      /// 清扫后来又多了一段查 brief 的（任务都结束却没汇总的片子），排在「无任务 brief」之后：这里只看第一条
+      briefQuery ??= args;
       return [];
     },
   });

@@ -345,17 +345,18 @@ export class ShuyuVideoProvider implements VideoProvider {
         200,
       );
     }
+    const outcome =
+      task.status === "refunded"
+        ? "Shuyu generation failed and provider points were refunded"
+        : task.status === "refund_error"
+          ? "Shuyu generation failed and provider refund needs reconciliation"
+          : undefined;
     return {
       providerJobId,
       normalizedStatus: this.normalizeProviderStatus(task.status),
       rawProviderStatus: task.status,
       videoUrl,
-      errorMessage:
-        task.status === "refunded"
-          ? "Shuyu generation failed and provider points were refunded"
-          : task.status === "refund_error"
-            ? "Shuyu generation failed and provider refund needs reconciliation"
-            : undefined,
+      errorMessage: [outcome, task.failureDetail].filter(Boolean).join(" | ") || undefined,
       rawProviderResponse: task,
     };
   }

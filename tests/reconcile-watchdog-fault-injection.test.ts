@@ -7,6 +7,8 @@ import {
   __test__ as videoSvcTest,
 } from "../src/lib/services/video-service";
 import {
+  STATUS_GIVE_UP_AFTER_DEADLINE_MIN,
+  STATUS_GIVE_UP_ERRORS,
   WATCHDOG_STALLED_PREFIX,
   WATCHDOG_TIMEOUT_PREFIX,
   providerStallMin,
@@ -19,9 +21,12 @@ type ProviderStatus = Awaited<
 /**
  * AC-1 / AC-3 / AC-6 —— reconcileVideoJob 故障注入测试。
  *
- * 四种故障场景 + provider 僵死，全部断言任务在 deadline 内到达终态，
- * 不存在永久 RUNNING（INV-1）。Prisma 全部 monkey-patch 内存实现，
- * Provider 状态查询通过 __setStatusFetcherForTests 注入，零真实调用、零计费。
+ * 供应商问不到、供应商僵死、进程中途被杀，任务都要么继续等、要么到终态，不存在永久 RUNNING（INV-1）。
+ * Prisma 全部 monkey-patch 内存实现，Provider 状态查询通过 __setStatusFetcherForTests 注入，零真实调用、零计费。
+ *
+ * 2026-12-31 有意改掉的行为：以前「连着 3 次查不到」或「过了 deadline 后 1 次查不到」就判 FAILED。
+ * 那时片子往往还在供应商那边好好地跑（一成多的正常片子超过 32 分钟才出完），等于把付过钱的片扔了。
+ * 现在查不到只记次数，失联太久才放弃；AC-1a / AC-1b / AC-1d / AC-3 的断言按新行为改写。
  */
 
 const NOW_MS = Date.now();
@@ -135,44 +140,42 @@ function captureTransitionLogs(t: TestContext): Array<Record<string, unknown>> {
   return logs;
 }
 
-/// ---------- AC-1a：轮询/worker 异常不被吞，达到阈值 → 终态 ----------
+/// ---------- AC-1a / AC-1b：问不到供应商 ≠ 片子没成 ----------
 
-test("AC-1a 故障注入：Provider 查询连续抛异常 → pollErrors 递增，阈值内到达 FAILED 终态", async (t) => {
+test("AC-1a 故障注入：Provider 查询连续抛异常 → 只记次数、继续等；供应商恢复后片子照常交付", async (t) => {
   const job = installInMemoryJob(t, makeJob());
   const logs = captureTransitionLogs(t);
+  let down = true;
   injectFetcher(t, async () => {
-    throw new Error("injected worker exception");
+    if (down) throw new Error("injected worker exception");
+    return { jobId: "ext_test", status: "completed", rawProviderStatus: "succeeded", videoUrl: "https://example.com/out.mp4" };
   });
 
-  /// 默认阈值 3：前两次仍非终态但异常被记录（不吞），第三次 FAILED
+  for (let i = 1; i <= 10; i++) {
+    await reconcileVideoJob(job.id);
+    assert.equal(job.status, VideoJobStatus.RUNNING, `第 ${i} 次问不到也不能判失败`);
+    assert.equal(job.pollErrors, i, "每一次都要记下来（页面提示、告警、放弃都看它）");
+  }
+  assert.ok(job.lastCheckedAt, "问不到也算查过，否则它会一直占着轮询的队首");
+  assert.equal(job.userSafeError, null, "在跑的片不能挂着失败文案");
+  assert.equal(logs.length, 0);
+
+  down = false;
   await reconcileVideoJob(job.id);
-  assert.equal(job.status, VideoJobStatus.RUNNING);
-  assert.ok(
-    job.errorMessage?.includes("injected worker exception"),
-    "异常必须写回任务（禁止吞异常）",
-  );
-  await reconcileVideoJob(job.id);
-  await reconcileVideoJob(job.id);
-  assert.equal(job.status, VideoJobStatus.FAILED, "阈值后必须终态化");
-  assert.ok(job.userSafeError, "必须有用户可见错误");
-  assert.ok(job.finishedAt, "终态必须写 finishedAt");
-  assert.ok(
-    logs.some((l) => l.to === "FAILED" && String(l.reason).includes("poll_errors_exceeded")),
-    "必须记录结构化状态迁移日志",
-  );
+  assert.equal(job.status, VideoJobStatus.SUCCEEDED);
+  assert.equal(job.outputVideoUrl, "https://example.com/out.mp4");
+  assert.equal(job.pollErrors, 0);
 });
 
-/// ---------- AC-1b：外部 API 超时（请求悬挂被显式超时切断） ----------
-
-test("AC-1b 故障注入：外部 API 超时错误 → 同样走有界重试，不无限悬挂", async (t) => {
+test("AC-1b 故障注入：外部 API 超时错误 → 同样只记次数，不判失败", async (t) => {
   const job = installInMemoryJob(t, makeJob());
   injectFetcher(t, async () => {
     throw new Error("Seedance 查询 timeout: 超过 30000ms 未响应");
   });
 
   for (let i = 0; i < 3; i++) await reconcileVideoJob(job.id);
-  assert.equal(job.status, VideoJobStatus.FAILED);
-  assert.ok(job.errorMessage?.includes("timeout"));
+  assert.equal(job.status, VideoJobStatus.RUNNING);
+  assert.equal(job.pollErrors, 3);
 });
 
 /// ---------- AC-1c：无回调通道，仅靠轮询也能到终态 ----------
@@ -191,26 +194,41 @@ test("AC-1c 故障注入：回调永不到达（通道已删）→ 单靠轮询�
   assert.equal(job.outputVideoUrl, "https://example.com/out.mp4");
 });
 
-/// ---------- AC-1d / AC-3：worker 中途被 kill / provider 失联，硬超时兜底 ----------
+/// ---------- AC-1d / AC-3：provider 失联，失联太久才放弃 ----------
 
-test("AC-1d/AC-3 故障注入：任务超过 deadline 且 Provider 完全失联 → 最后查询一次后 FAILED", async (t) => {
-  const job = installInMemoryJob(
-    t,
-    /// timeoutAt 已过期 5 分钟（> 默认 2 分钟宽限）—— 等价于 worker 中途被 kill 后无人认领
-    makeJob({ timeoutAt: new Date(NOW_MS - 5 * MIN) }),
-  );
-  const logs = captureTransitionLogs(t);
+test("AC-1d 故障注入：刚过 deadline 时问不到一次 → 片子多半还在跑，不判失败", async (t) => {
+  const job = installInMemoryJob(t, makeJob({ timeoutAt: new Date(NOW_MS - 5 * MIN) }));
   let fetcherCalled = 0;
   injectFetcher(t, async () => {
     fetcherCalled++;
-    /// 最后的有界查询无法证明任务仍在生成。
     throw new Error("provider unreachable");
   });
 
   await reconcileVideoJob(job.id);
-  assert.equal(job.status, VideoJobStatus.FAILED, "硬超时必须终态化");
-  assert.equal(fetcherCalled, 1, "判死前只允许最后查询一次，不能重复轮询");
+  assert.equal(job.status, VideoJobStatus.RUNNING);
+  assert.equal(job.pollErrors, 1);
+  assert.equal(fetcherCalled, 1, "一次调和只问一次");
+});
+
+/// 离 timeoutAt 又过了很久、而且已经连着差一次就到上限：再问不到就该放弃
+const lostForHours = () => ({
+  timeoutAt: new Date(NOW_MS - (STATUS_GIVE_UP_AFTER_DEADLINE_MIN + 1) * MIN),
+  pollErrors: STATUS_GIVE_UP_ERRORS - 1,
+});
+
+test("AC-1d/AC-3 故障注入：Provider 完全失联几个小时 → 放弃，落 FAILED(timeout)", async (t) => {
+  const job = installInMemoryJob(t, makeJob(lostForHours()));
+  const logs = captureTransitionLogs(t);
+  injectFetcher(t, async () => {
+    throw new Error("provider unreachable");
+  });
+
+  await reconcileVideoJob(job.id);
+  assert.equal(job.status, VideoJobStatus.FAILED, "失联太久必须终态化");
   assert.ok(job.errorMessage?.startsWith(WATCHDOG_TIMEOUT_PREFIX));
+  assert.match(job.errorMessage ?? "", /provider unreachable/, "最后一次的报错要留给运营看");
+  assert.ok(job.userSafeError, "必须有用户可见错误");
+  assert.ok(job.finishedAt, "终态必须写 finishedAt");
   assert.ok(
     logs.some((l) => l.reason === "timeout" && l.to === "FAILED"),
     "必须记录 reason=timeout 的结构化迁移日志",
@@ -246,7 +264,7 @@ test("AC-1d 反例：超过 deadline 但 Provider 仍在处理 → 单次查询�
 test("AC-3 混沌：一次 reconcile 中途崩溃 → 任务不悬空，下一次 reconcile 收敛到终态", async (t) => {
   const job = installInMemoryJob(
     t,
-    makeJob({ timeoutAt: new Date(NOW_MS - 5 * MIN) }),
+    makeJob(lostForHours()),
   );
   const model = db.videoJob as unknown as Record<string, unknown>;
   const goodUpdateMany = model.updateMany;

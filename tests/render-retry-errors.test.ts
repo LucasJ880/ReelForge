@@ -9,11 +9,17 @@ import {
   isCustomerRecoverySemanticallyValid,
 } from "../src/lib/contracts/customer-api";
 import { POST as renderRetry } from "../src/app/api/briefs/[id]/render-retry/route";
+import { GET as renderStatus } from "../src/app/api/briefs/[id]/render-status/route";
+import { refundFailedBrief } from "../src/lib/services/quota-refund-service";
+import { __test__ as videoTest } from "../src/lib/services/video-service";
+import { customerErrorText } from "../src/lib/api/customer-error-text";
+import { LOCALES } from "../src/i18n/config";
+import { chargedAmount, filmInProgress, installFilmDb } from "./helpers/film-db";
 
 /**
  * P05-D（链 T）：render-retry 的 404 / 403 / 400 必须用客户契约里的真实错误码
  * （RESOURCE_NOT_FOUND / FORBIDDEN / VALIDATION_FAILED），不再一律 INTERNAL_ERROR——
- * 客户端按 code 分流，INTERNAL_ERROR 会被当成「稍后重试」。
+ * 客户端按 code 分流，INTERNAL_ERROR 会被当成「稍后重试」。2027-01-01 起 render-status 同样。
  *
  * 全部 patch next-auth 与 Prisma：不连库、不提交任何任务。
  */
@@ -38,10 +44,11 @@ const SESSION = {
   expires: "2099-01-01T00:00:00.000Z",
 };
 
-function signIn(t: TestContext) {
+function signIn(t: TestContext, userId = SESSION.user.id) {
   authTest.resetAccountStatusCache();
   t.after(() => authTest.resetAccountStatusCache());
-  patch(t, nextAuthRuntime, { getServerSession: async () => structuredClone(SESSION) });
+  const session = { ...SESSION, user: { ...SESSION.user, id: userId } };
+  patch(t, nextAuthRuntime, { getServerSession: async () => structuredClone(session) });
   patch(t, db.adminUser, {
     findUnique: async () => ({ role: "CUSTOMER", userType: "PERSONAL", disabledAt: null, email: SESSION.user.email }),
   });
@@ -75,6 +82,12 @@ test("P05-D：brief 不存在 → 404 RESOURCE_NOT_FOUND", async (t) => {
   const body = await contractBody(response);
   assert.equal(body.code, "RESOURCE_NOT_FOUND");
   assert.equal(body.action, "contact_support");
+
+  const status = await renderStatus(new NextRequest("http://localhost/api/briefs/missing-brief/render-status"), {
+    params: Promise.resolve({ id: "missing-brief" }),
+  });
+  assert.equal(status.status, 404);
+  assert.equal((await contractBody(status)).code, "RESOURCE_NOT_FOUND");
 });
 
 test("P05-D：别人的 brief → 403 FORBIDDEN", async (t) => {
@@ -122,4 +135,46 @@ test("P05-D：jobId 不属于该 brief → 404 RESOURCE_NOT_FOUND", async (t) =>
   assert.equal(response.status, 404);
   const body = await contractBody(response);
   assert.equal(body.code, "RESOURCE_NOT_FOUND");
+});
+
+test("上一次的结果查不到 → 503，不重新提交、不补扣；供应商恢复后再点，只提交一次、只补扣一次", async (t) => {
+  signIn(t, "owner-1");
+  patch(t, process.env, { QUOTA_ENFORCE: "true", QUOTA_REFUND_CUTOFF: "2026-10-24T20:21:31.000Z" });
+  const { store } = installFilmDb(t, filmInProgress({
+    job: { status: "FAILED", finishedAt: new Date(), userSafeError: "视频生成失败", errorMessage: "[provider:failed]" },
+    brief: { status: "RENDER_FAILED" },
+  }));
+  t.after(() => {
+    videoTest.__setStatusFetcherForTests(null);
+    videoTest.__setSubmitterForTests(null);
+  });
+  assert.equal(await refundFailedBrief("brief-1"), "refunded");
+  assert.equal(chargedAmount(store), 0);
+
+  let submits = 0;
+  videoTest.__setSubmitterForTests(async () => ({ jobId: `task-again-${++submits}` }));
+  videoTest.__setStatusFetcherForTests(async () => { throw new Error("connect ETIMEDOUT 10.0.0.1:443"); });
+  for (const body of [{ all: true }, { jobId: "job-1" }]) {
+    const response = await request("brief-1", body);
+    assert.equal(response.status, 503);
+    const payload = await response.json() as Record<string, unknown>;
+    assert.equal(payload.code, "SERVICE_UNAVAILABLE");
+    assert.equal(payload.retryable, true);
+    assert.equal(payload.action, "wait");
+    assert.equal(payload.reason, "EARLIER_ATTEMPT_UNCHECKED");
+    assert.doesNotMatch(JSON.stringify(payload), /ETIMEDOUT|10\.0\.0\.1/, "供应商的原始报错不给客户");
+    for (const locale of LOCALES) assert.notEqual(customerErrorText(payload, locale, "fallback"), "fallback");
+  }
+  assert.equal(submits, 0);
+  assert.equal(chargedAmount(store), 0, "没重新开始就一分不扣");
+  assert.ok(store.videoBrief[0].quotaRefundedAt, "额度还是退回的状态");
+
+  videoTest.__setStatusFetcherForTests(async (id) =>
+    id === "task-1"
+      ? { jobId: id, status: "failed", rawProviderStatus: "refunded" }
+      : { jobId: id, status: "processing", rawProviderStatus: "processing" });
+  assert.equal((await request("brief-1", { all: true })).status, 200);
+  assert.equal((await request("brief-1", { all: true })).status, 200, "已经在做了，再点不再提交");
+  assert.equal(submits, 1);
+  assert.equal(chargedAmount(store), 2);
 });

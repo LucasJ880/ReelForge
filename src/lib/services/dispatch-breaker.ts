@@ -23,6 +23,7 @@
 
 import { VideoJobStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { countSupersededSupplierFailures } from "./video-job-attempt-service";
 import { WATCHDOG_FAIL_PREFIXES } from "./video-watchdog";
 
 /// sweep-service 时代的旧超时前缀，同样计入僵死样本
@@ -108,14 +109,21 @@ export async function evaluateDispatchBreaker(
   }
 
   const since = new Date(now.getTime() - win * 60_000);
-  const recent = await db.videoJob.findMany({
-    where: {
-      submittedAt: { gte: since },
-      externalJobId: { not: null },
-    },
-    select: { status: true, errorMessage: true },
-    take: 200,
-  });
+  const [recent, superseded] = await Promise.all([
+    db.videoJob.findMany({
+      where: {
+        submittedAt: { gte: since },
+        externalJobId: { not: null },
+      },
+      select: { status: true, errorMessage: true },
+      /// 超过上限时看最近的：不排序的话高峰里取到的可能全是一小时前的
+      orderBy: { submittedAt: "desc" },
+      take: 200,
+    }),
+    /// 失败之后又重新提交的片，行上只剩新的一次；失败的那次从留底里数，
+    /// 否则供应商成批失败时自动重投会一直往里交，熔断器却什么都看不见
+    countSupersededSupplierFailures(since),
+  ]);
 
   const terminalJobs = recent.filter(
     (j) =>
@@ -123,9 +131,9 @@ export async function evaluateDispatchBreaker(
       j.status === VideoJobStatus.FAILED,
   );
   const stalled = terminalJobs.filter(isStalledFailure).length;
-  const providerFailed = terminalJobs.filter(
-    (job) => job.errorMessage?.startsWith("[provider:failed]") ?? false,
-  ).length;
+  const providerFailed =
+    superseded +
+    terminalJobs.filter((job) => job.errorMessage?.startsWith("[provider:failed]") ?? false).length;
   const succeeded = recent.filter(
     (j) => j.status === VideoJobStatus.SUCCEEDED,
   ).length;
@@ -133,7 +141,7 @@ export async function evaluateDispatchBreaker(
     (j) =>
       j.status === VideoJobStatus.QUEUED || j.status === VideoJobStatus.RUNNING,
   ).length;
-  const terminal = terminalJobs.length;
+  const terminal = superseded + terminalJobs.length;
   const stallRate = terminal > 0 ? stalled / terminal : 0;
   const unhealthyRate =
     terminal > 0 ? (stalled + providerFailed) / terminal : 0;

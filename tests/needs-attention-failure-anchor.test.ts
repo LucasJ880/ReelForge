@@ -126,19 +126,19 @@ function stubBrief(t: TestContext, brief: Row, jobs: Row[]) {
   const jobModel = db.videoJob as unknown as Record<string, unknown>;
   const originals = {
     findUnique: briefModel.findUnique,
-    update: briefModel.update,
+    updateMany: briefModel.updateMany,
     findMany: jobModel.findMany,
   };
   briefModel.findUnique = async () => ({ ...brief });
-  briefModel.update = async (args: { data: Row }) => {
+  briefModel.updateMany = async (args: { data: Row }) => {
     writes.push(args.data);
     Object.assign(brief, args.data);
-    return { ...brief };
+    return { count: 1 };
   };
   jobModel.findMany = async () => jobs.map((job) => ({ ...job }));
   t.after(() => {
     briefModel.findUnique = originals.findUnique;
-    briefModel.update = originals.update;
+    briefModel.updateMany = originals.updateMany;
     jobModel.findMany = originals.findMany;
   });
   return writes;

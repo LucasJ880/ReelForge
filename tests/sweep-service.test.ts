@@ -284,9 +284,10 @@ test("sweep：STITCHING 超时且预算耗尽 → FAILED + brief RENDER_FAILED�
 
   const briefUpdates: Array<{ data: Record<string, unknown> }> = [];
   patchModel(t, db.videoBrief as unknown as Record<string, unknown>, {
-    update: (async (args: { data: Record<string, unknown> }) => {
+    /// 2026-12-31 起是带条件的更新：已经拿到成片的片子不会被改成失败
+    updateMany: (async (args: { data: Record<string, unknown> }) => {
       briefUpdates.push(args);
-      return {};
+      return { count: 1 };
     }) as never,
   });
 
@@ -341,7 +342,7 @@ test("sweep：段全部成功但等待合成超时 → FAILED（不再永远 85%
     }) as never,
   });
   patchModel(t, db.videoBrief as unknown as Record<string, unknown>, {
-    update: (async () => ({})) as never,
+    updateMany: (async () => ({ count: 1 })) as never,
   });
 
   const result = await sweepStuckTasks(NOW);

@@ -35,7 +35,8 @@ test("每种界面语言的句子都齐，非中文界面里没有汉字", () =>
   }
 });
 
-test("提交出片那几个只靠说明不够的码，仍由提交流程自己的文案负责", () => {
+/// 2027-01-01：原来有四个码留给提交流程自己写文案；创作页改用这张表之后都补进来了，一个都不留在外面
+test("接口约定的每一个错误码，这张表里都有话说", () => {
   const elsewhere = customerApiErrorCodes.filter((code) => !(code in CUSTOMER_ERROR_COPY["zh-CN"]));
-  assert.deepEqual(elsewhere, ["QUALITY_BLOCKED", "SUBMISSION_ACK_UNKNOWN", "PROVIDER_TIMEOUT", "PROVIDER_ERROR"]);
+  assert.deepEqual(elsewhere, []);
 });

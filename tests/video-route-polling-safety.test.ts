@@ -157,9 +157,9 @@ test("polling follows the persisted buddy route: one Shuyu status request with t
   };
   patch(t, db.videoJob as unknown as Record<string, unknown>, {
     findUnique: async () => ({ ...row }),
-    update: async (args: { data: Record<string, unknown> }) => {
+    updateMany: async (args: { data: Record<string, unknown> }) => {
       Object.assign(row, args.data);
-      return { ...row };
+      return { count: 1 };
     },
   });
 
@@ -214,9 +214,9 @@ for (const retired of [
     };
     patch(t, db.videoJob as unknown as Record<string, unknown>, {
       findUnique: async () => ({ ...row }),
-      update: async (args: { data: Record<string, unknown> }) => {
+      updateMany: async (args: { data: Record<string, unknown> }) => {
         Object.assign(row, args.data);
-        return { ...row };
+        return { count: 1 };
       },
     });
 
@@ -230,7 +230,8 @@ for (const retired of [
       globalThis.fetch = originalFetch;
     });
 
-    /// 默认阈值 3：前两轮只记一次轮询异常、仍在 RUNNING；第三轮落成失败，给客户一句能看懂的话
+    /// 线路已下线是我们自己拒绝去问，问多少次都一样：前两轮只记次数、仍在 RUNNING，第三轮落成失败，
+    /// 给客户一句能看懂的话（供应商问不到则相反，要失联几个小时才放弃，见 reconcile-watchdog-fault-injection）
     for (const expected of [VideoJobStatus.RUNNING, VideoJobStatus.RUNNING, VideoJobStatus.FAILED]) {
       const result = await reconcileVideoJob(String(row.id));
       assert.equal(result?.status, expected);
@@ -305,7 +306,7 @@ function retryFixtures(t: TestContext, route: Record<string, string>) {
     }),
   });
   patch(t, db.finalVideo as unknown as Record<string, unknown>, {
-    update: async () => ({}),
+    updateMany: async () => ({ count: 1 }),
   });
   return row;
 }

@@ -61,6 +61,7 @@ Content-Type: application/json
 |---|---|
 | `autoStart` | 布尔，默认 `false`。`true` 表示机器开拍 |
 | `styleTemplateId` | 风格卡 id（例如 `tpl_ecommerce_fmcg`、`tpl_pain_solution`），只在机器开拍时用。不带或 `null` = 自动匹配 |
+| `spokenLanguage` | 片子里说哪种语言：`en-CA`（加拿大英语）、`fr-CA`（魁北克法语）、`zh-CN`（普通话）。不带或 `null` = 按描述猜 |
 
 成功时 `201`，同一键重放时 `200`，`replayed: true`，`taskId` 不变。
 
@@ -113,8 +114,8 @@ Content-Type: application/json
 建好之后响应里 `status: "queued"`、`stage: "auto_pending"`。之后定时任务每分钟推进一次：
 
 1. 复核绑定账号仍然可以开拍（存在、没停用、不是演示账号、客户账号有工作区）。
-2. AI 导演写镜头脚本、出一张开场画面，自动确认（写脚本最长约 200 秒）。写脚本失败会自动重试最多 3 次。
-3. 用和创作台相同的派发开拍：额度检查、幂等登记、供应商提交都是同一份代码。派发的提交标识只由任务号决定，重试只会拿回第一次的结果，不会重复提交、重复扣费。
+2. AI 导演写镜头脚本、出一张开场画面，自动确认（写脚本最长约 200 秒）。写脚本失败会自动重试最多 3 次。开场画面没等到结果（画了 45 分钟还没好，或交出去没收到确认）会原样重画一次，这段时间 `stage` 仍是 `storyboard_generating`；第二次还是没等到才停，`failure.code` 是 `PROVIDER_TIMEOUT`。
+3. 用和创作台相同的派发开拍：额度检查、幂等登记、供应商提交都是同一份代码。派发的提交标识只由任务号决定：交成过一次，之后只会拿回那一次的结果，不会重复提交、重复扣费。没交成、什么都没留下的（例如视频生成服务暂时接不了单），系统隔 1、3、10、30 分钟用同一个标识再交，连第一次一共最多 5 次，都不成才落 `failed`。
 4. 成片合成完成（`finalVideo` 为 READY）就算可交付，`deliverableUrl` 是合成好的成片地址。如果有人做过品牌封装，用封装后的地址。
 
 机器开拍的任务不会出现 `awaiting_confirmation`。`confirmationPath` 仍然返回，只用来在创作台查看。
@@ -149,8 +150,8 @@ Content-Type: application/json
 | stage | status | 含义 |
 |---|---|---|
 | `auto_pending` | `queued` | 排队中，还没开始写镜头脚本 |
-| `storyboard_generating` | `queued` | 正在写镜头脚本、出开场画面 |
-| `storyboard_approved` | `queued` | 开场画面好了，正在提交视频生成 |
+| `storyboard_generating` | `queued` | 正在写镜头脚本、出开场画面（包括重画的那一次） |
+| `storyboard_approved` | `queued` | 开场画面好了，正在提交视频生成，或在等下一次提交 |
 | `auto_failed` | `failed` | 没开拍就停下了，原因在 `failure` 里 |
 | `auto_cancelled` | `cancelled` | 开拍前被取消 |
 
@@ -174,12 +175,15 @@ Content-Type: application/json
 | 情况 | 常见 code | Bot 应该做什么 |
 |---|---|---|
 | `action: "fix_request"` | `VALIDATION_FAILED`、`QUALITY_BLOCKED` | 改描述或换商品图，用**新的** `Idempotency-Key` 重新创建 |
-| `retryable: true`、`action: "retry"` / `"wait"` | `SERVICE_UNAVAILABLE`、`RATE_LIMITED` | 过一会儿用**新的** `Idempotency-Key` 重新创建（系统已经自己重试过几次了） |
+| `retryable: true`、`action: "retry"` / `"wait"` | `SERVICE_UNAVAILABLE`、`PROVIDER_TIMEOUT`、`RATE_LIMITED` | 过一会儿用**新的** `Idempotency-Key` 重新创建（系统已经自己重试过几次了） |
 | `action: "view_usage"` | `QUOTA_EXCEEDED` | 本月视频额度用完了，告诉人，不要重试 |
 | `SUBMISSION_ACK_UNKNOWN` | — | **不要重试**，可能已经扣费。继续轮询 30 分钟（服务端对账可能把它变回 `running` 或可重试的失败），还是它再转人工核对 |
+| 画面拍好了、最后的合成没完成（`action: "contact_support"`） | `PROVIDER_ERROR` | 转人工：账号本人到成品库打开这条片就能接着合成。**不要重新创建**，那会从头再拍一遍 |
 | 其余 `contact_support` | `FORBIDDEN`、`INTERNAL_ERROR` | 转人工 |
 
-同一个任务失败后不会被系统再推进；重新来一次就是新任务（会再占一个名额）。
+没开拍就停下的任务（`auto_failed`）不会再被系统推进；重新来一次就是新任务（会再占一个名额）。
+
+已经开拍、之后变成 `failed` 的任务，后来仍可能变成 `deliverable`：系统在之后三天里还会继续核对那条片到底做成没有，账号本人也可以在成品库里点重试。所以重新创建任务之前，先查一次最新状态。
 
 ## 幂等
 
@@ -189,7 +193,7 @@ Content-Type: application/json
 - 同一键但文案、时长、画幅、口播或素材不同：`409 IDEMPOTENCY_CONFLICT`。
 - 并发提交由数据库唯一约束收口，后到的请求回读胜出的那一条。
 
-- `autoStart` 和 `styleTemplateId` 只在 `autoStart: true` 时算进参数比较；不带 `autoStart` 的老请求，老的键照旧回放。
+- `autoStart` 和 `styleTemplateId` 只在 `autoStart: true` 时算进参数比较，`spokenLanguage` 只在带了的时候算；不带它们的老请求，老的键照旧回放。
 - 任务取消之后，原来的 `Idempotency-Key` 会被腾出来，可以用它重新提交一条新任务。
 
 创建本身不扣款。重复创建不会重复出图或出视频。创作台的派发和机器开拍的派发都使用原来的派发幂等，`ACK_UNKNOWN` 的保护也不变。
@@ -202,8 +206,9 @@ Content-Type: application/json
 |---|---|
 | 机器开拍排队中 | 取消，不会再开拍；名额还回去 |
 | 正在出开场画面 / 开场画面好了还没派发 | 停掉故事板（已经出好的图保留），不会再开拍；名额不还 |
-| 正在提交视频生成 | `409 INVALID_STATE`，过一分钟查询状态后再取消 |
-| 视频已经在生成 | 和成品库的「取消」是同一个：停掉生成，素材保留，额度按原规则返还 |
+| 开场画面好了，在等下一次提交（视频生成服务刚才接不了单） | 取消，不会再开拍；名额不还 |
+| 正在提交视频生成的那一两分钟 | `409 INVALID_STATE`，过一分钟查询状态后再取消 |
+| 视频已经在生成，或者拍完了正在合成 | 和成品库的「取消」是同一个：停掉生成或合成，素材保留，额度按原规则返还 |
 | 已出片 / 已失败 | `409 INVALID_STATE`，已经结束，不用取消 |
 | 普通任务还没建故事板 | `409 INVALID_STATE`，什么都没开始，不会产生费用 |
 
@@ -238,7 +243,7 @@ X-Aivora-Delivery: vtf_<24 位十六进制>
 - 同一任务、同一状态的 `X-Aivora-Delivery` 不变，按它去重。
 - 派发后 7 天还没到终态就不再盯着发回调。
 - 服务端开了提交对账时，`failed` + `SUBMISSION_ACK_UNKNOWN` 的回调会**先压着**，等对账窗口（失败后约 30 分钟）过了、结果不会再变才发；期间变回 `running` 就不发 failed，等真正的终态。
-- 每个任务只发第一个终态。没开对账时先发出去的 `failed` + `SUBMISSION_ACK_UNKNOWN` 之后即使变成 `deliverable`，也**不会再补发**——Bot 收到这个 failed 也要按上面的说法继续轮询 30 分钟。
+- 每个任务只发第一个终态。发过 `failed` 之后这条片又做成了（事后核对发现做完了，或账号本人点了重试），**不会再补发** `deliverable`，要靠查询接口拿到。没开对账时先发出去的 `failed` + `SUBMISSION_ACK_UNKNOWN` 也一样——Bot 收到它要按上面的说法继续轮询 30 分钟。
 
 验签：
 

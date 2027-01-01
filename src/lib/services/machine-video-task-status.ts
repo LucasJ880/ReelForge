@@ -241,7 +241,38 @@ export function projectMachineVideoTask(snapshot: MachineVideoStatusSnapshot): M
     });
   }
 
+  if (currentJobs.length > 0 && currentJobs.every((job) => job.status === "CANCELLED")) {
+    return view({
+      autoStart,
+      taskId: snapshot.taskId,
+      briefId,
+      status: "cancelled",
+      stage: "storyboard_cancelled",
+      started: true,
+      deliverableUrl: null,
+      failure: null,
+    });
+  }
+
   const failedJob = currentJobs.find((job) => job.status === "FAILED");
+  /// 画面都拍好了、只差合成：重新建任务等于再付一次拍摄的钱，所以转给人到成品库里接着做
+  if (!failedJob && snapshot.finalVideo?.status === "FAILED") {
+    return view({
+      autoStart,
+      taskId: snapshot.taskId,
+      briefId,
+      status: "failed",
+      stage: "video_failed",
+      started: true,
+      deliverableUrl: null,
+      failure: {
+        code: "PROVIDER_ERROR",
+        message: "画面已经拍好，但最后的合成没完成，额度会退回。请到成品库打开这条片，按页面上的提示继续，不用重新建任务。",
+        retryable: false,
+        action: "contact_support",
+      },
+    });
+  }
   if (failedJob || briefOwned?.status === "RENDER_FAILED") {
     return view({
       autoStart,
@@ -273,42 +304,12 @@ export function projectMachineVideoTask(snapshot: MachineVideoStatusSnapshot): M
 
   const succeeded = currentJobs.some((job) => job.status === "SUCCEEDED");
   if (succeeded || briefOwned?.status === "RENDER_SUCCEEDED" || briefOwned?.finalVideoUrl) {
-    if (snapshot.finalVideo?.status === "FAILED") {
-      return view({
-        autoStart,
-        taskId: snapshot.taskId,
-        briefId,
-        status: "failed",
-        stage: "video_failed",
-        started: true,
-        deliverableUrl: null,
-        failure: {
-          code: "PROVIDER_ERROR",
-          message: "成片拼接未完成，还不能交付。",
-          retryable: false,
-          action: "contact_support",
-        },
-      });
-    }
     return view({
       autoStart,
       taskId: snapshot.taskId,
       briefId,
       status: "processing_output",
       stage: "output_pending",
-      started: true,
-      deliverableUrl: null,
-      failure: null,
-    });
-  }
-
-  if (currentJobs.length > 0 && currentJobs.every((job) => job.status === "CANCELLED")) {
-    return view({
-      autoStart,
-      taskId: snapshot.taskId,
-      briefId,
-      status: "cancelled",
-      stage: "storyboard_cancelled",
       started: true,
       deliverableUrl: null,
       failure: null,
@@ -404,9 +405,6 @@ function projectAutoBeforeDispatch(
   }
   if (automation.state === "CANCELLED" || storyboard?.status === "CANCELLED") {
     return view({ ...base, status: "cancelled", stage: "auto_cancelled", failure: null });
-  }
-  if (storyboard?.status === "FAILED") {
-    return view({ ...base, status: "failed", stage: "auto_failed", failure: MACHINE_AUTO_STORYBOARD_FAILED });
   }
   if (!storyboard) {
     return view({ ...base, status: "queued", stage: "auto_pending", failure: null });

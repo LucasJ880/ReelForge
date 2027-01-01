@@ -9,6 +9,7 @@ import {
   storyboardPersonRefsMode,
 } from "@/lib/video-generation/storyboard-person-refs";
 import {
+  dispatchFailureReason,
   toCustomerVideoDispatchError,
   toCustomerVideoDispatchResponse,
   type CustomerVideoDispatchErrorInput,
@@ -26,6 +27,7 @@ import { db } from "@/lib/db";
 import { buildPlan } from "@/lib/video-generation/generation-supervisor";
 import { mapPlanToDirectorPlan } from "@/lib/video-generation/plan-to-director";
 import { packDirectorScript } from "@/lib/video-generation/director-line";
+import { findDispatchCharge } from "@/lib/services/quota-refund-service";
 import { dispatchVideoForBrief } from "@/lib/services/video-service";
 import { evaluateVoiceoverDrive } from "@/lib/services/voiceover-drive-service";
 import {
@@ -381,6 +383,7 @@ export async function executeVideoDispatch({
     if (error instanceof StoryboardRequestError) {
       return dispatchErrorResponse(error.status, {
         code: "VALIDATION_FAILED",
+        reason: dispatchFailureReason(error.code),
         message: error.message,
         retryable: false,
         action: "fix_request",
@@ -439,12 +442,26 @@ export async function executeVideoDispatch({
       action: "fix_request",
     });
   }
+  /** 这份脚本是不是已经拿去出片了：是的话指到成品库，不说成出错。 */
+  const scriptAlreadyUsed = async () => {
+    const run = await db.storyboardRun.findFirst({
+      where: { id: storyboardRunId.data, userId: session.user.id },
+      select: { videoBriefId: true },
+    });
+    return run?.videoBriefId != null;
+  };
   if (dispatchClaim.outcome === "in_progress") {
+    const reason = (await scriptAlreadyUsed())
+      ? "STORYBOARD_ALREADY_USED"
+      : dispatchClaim.interrupted
+        ? "DISPATCH_INTERRUPTED"
+        : undefined;
     return dispatchErrorResponse(409, {
       code: "REQUEST_IN_PROGRESS",
       message: "该视频请求正在处理中，请勿重复提交。",
       retryable: false,
       action: "refresh_status",
+      reason,
     });
   }
   const dispatchRequestId = dispatchClaim.request.id;
@@ -487,19 +504,27 @@ export async function executeVideoDispatch({
         body: safeBody,
       });
     } catch (error) {
+      /// 答复没登记上，结果还是那个结果，照实说。请求行停在处理中，一刻钟后由清扫收口（dispatch-request-sweep）
       console.error("[dispatch] response persistence failed", {
         requestId: dispatchRequestId,
         error: error instanceof Error ? error.message : String(error),
       });
-      return dispatchErrorResponse(500, {
-        code: "SUBMISSION_ACK_UNKNOWN",
-        message:
-          "生成请求的处理状态尚未完成登记。为避免重复计费，请联系支持核对。",
-        retryable: false,
-        action: "contact_support",
-      });
     }
     return NextResponse.json(safeBody, { status });
+  }
+
+  /**
+   * 额度扣没扣、片子建没建，这一刻说不准：不写最终答复，请求停在处理中、故事板继续占着。
+   * 一刻钟后清扫照流水把额度退回、放开故事板，同一个提交标识就能原样再来一次。
+   */
+  function leaveForSweep() {
+    return dispatchErrorResponse(503, {
+      code: "REQUEST_IN_PROGRESS",
+      message: "这次没有提交成功，片子没有开始做。扣过的额度会自动退回，请 20 分钟后再提交一次。",
+      retryable: false,
+      action: "refresh_status",
+      reason: "DISPATCH_INTERRUPTED",
+    });
   }
 
   const reservedStoryboard = await db.storyboardRun.updateMany({
@@ -516,14 +541,28 @@ export async function executeVideoDispatch({
     data: { dispatchReservationKey: dispatchRequestId },
   });
   if (reservedStoryboard.count !== 1) {
+    if (await scriptAlreadyUsed()) {
+      return finalResponse(
+        toCustomerVideoDispatchError({
+          code: "VALIDATION_FAILED",
+          message: "该故事板已用于另一支视频，请重新生成故事板。",
+          retryable: false,
+          action: "fix_request",
+          reason: "STORYBOARD_ALREADY_USED",
+        }),
+        409,
+      );
+    }
+    /// 另一次提交正占着（别的标签页；或者中途断了、还没收口）：过一会儿就有结果，不能当成这次的最终答复
     return finalResponse(
       toCustomerVideoDispatchError({
-        code: "VALIDATION_FAILED",
-        message: "该故事板已用于另一支视频，请重新生成故事板。",
-        retryable: false,
-        action: "fix_request",
+        code: "SERVICE_UNAVAILABLE",
+        message: "这份脚本正在提交中，请过几分钟再看。",
+        retryable: true,
+        action: "wait",
+        reason: "REQUEST_IN_PROGRESS",
       }),
-      409,
+      503,
     );
   }
   storyboardReservationHeld = true;
@@ -532,10 +571,10 @@ export async function executeVideoDispatch({
     return finalResponse(
       toCustomerVideoDispatchError({
         code: "PROVIDER_ERROR",
-        message:
-          "生成任务未能完成。为核对 provider 接收状态与已扣额度，请联系支持后再重试。",
+        message: "这条片没能开始做，额度会自动退回。请过几分钟到成品库打开它重试。",
         retryable: false,
         action: "contact_support",
+        reason: "FILM_NOT_ACCEPTED",
       }),
       503,
     );
@@ -750,15 +789,26 @@ export async function executeVideoDispatch({
       );
     }
     console.error("[/api/video-generation/dispatch] quota check failed", err);
-    return finalResponse(
-      toCustomerVideoDispatchError({
-        code: "QUOTA_CHECK_UNAVAILABLE",
-        message: "暂时无法确认剩余额度，请稍后重试。",
-        retryable: true,
-        action: "retry",
-      }),
-      503,
-    );
+    /// 扣费时断了线，扣没扣成只有流水说得准：扣成了就接着做，不能请商家再点一次、又扣一次
+    let charge: Awaited<ReturnType<typeof findDispatchCharge>>;
+    try {
+      charge = await findDispatchCharge({ requestId: dispatchRequestId, userId: session.user.id });
+    } catch {
+      return leaveForSweep();
+    }
+    if (!charge) {
+      return finalResponse(
+        toCustomerVideoDispatchError({
+          code: "QUOTA_CHECK_UNAVAILABLE",
+          message: "暂时无法确认剩余额度，请稍后重试。",
+          retryable: true,
+          action: "retry",
+        }),
+        503,
+      );
+    }
+    quotaReceipt = { consumed: true, periodKey: charge.periodKey };
+    quotaMayBeConsumed = true;
   }
   try {
     await markVideoDispatchQuotaConsumed(dispatchRequestId);
@@ -767,16 +817,7 @@ export async function executeVideoDispatch({
       requestId: dispatchRequestId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return finalResponse(
-      toCustomerVideoDispatchError({
-        code: "INTERNAL_ERROR",
-        message:
-          "额度记录状态尚未确认。为避免重复计费，请联系支持核对。",
-        retryable: false,
-        action: "contact_support",
-      }),
-      500,
-    );
+    return leaveForSweep();
   }
 
   /// 单次「事务：创建 DeliveryOrder + Round + ContentAngle + VideoBrief」，
@@ -852,6 +893,8 @@ export async function executeVideoDispatch({
           localeNotes: {
             unifiedInputUserType: request.userType,
             cta: plan.creativeBrief.cta ?? null,
+            /// 这条片是哪次提交扣的额度：没成要退、重试要补扣都认它（quota-refund-service）
+            dispatchRequestId,
           },
         },
       });
@@ -991,25 +1034,30 @@ export async function executeVideoDispatch({
         toCustomerVideoDispatchError({
           code: "PROVIDER_ERROR",
           message: quotaReceipt.consumed
-            ? "生成服务明确未创建任务，额度已自动返还。请联系支持处理服务配置后再试。"
-            : "生成服务明确未创建任务。请联系支持处理服务配置后再试。",
+            ? "这条片没能开始做，额度已自动返还。请过几分钟到成品库打开它重试。"
+            : "这条片没能开始做。请过几分钟到成品库打开它重试。",
           retryable: false,
           action: "contact_support",
+          reason: "FILM_NOT_ACCEPTED",
         }),
         503,
       );
     }
 
     const first = batchResults[0];
-    /// 给前端一个明确「下一步去哪」+ user-facing status，避免 hardcode 路径
+    /// 给前端一个明确「下一步去哪」+ user-facing status，避免 hardcode 路径。
+    /// 直接到这条片自己的页面：进度、预计时间、取消都在那里（2026-12-31，之前先到列表、还要再点一次）
     const nextUrl =
       request.userType === "platform"
-        ? `/app/library?highlight=${first.deliveryOrderId}`
+        ? `/app/library/${first.deliveryOrderId}`
         : request.userType === "business"
           ? `/business/products?highlight=${first.deliveryOrderId}`
           : `/personal/videos?highlight=${first.deliveryOrderId}`;
     const userStatus = deriveBusinessStatus({
-      briefStatus: VideoBriefStatus.RENDER_QUEUED,
+      /// 提交途中在别的页面点了取消：取消算数，片子的页面会写明，这里不当成出错
+      briefStatus: submittedJobs.every((job) => job?.status === "CANCELLED")
+        ? VideoBriefStatus.RENDER_FAILED
+        : VideoBriefStatus.RENDER_QUEUED,
       segmentsTotal: first.videoJobs.length,
       segmentsSucceeded: 0,
     });
@@ -1059,6 +1107,7 @@ export async function executeVideoDispatch({
                   message: `视频任务未能开始生成，${refundNote}请重新生成故事板后再提交；若持续发生，请联系支持。`,
                   retryable: false,
                   action: "contact_support",
+                  reason: "SCRIPT_RESTART_NEEDED",
                 }
               : {
                   code: "INTERNAL_ERROR",
@@ -1079,14 +1128,11 @@ export async function executeVideoDispatch({
             : String(compensationError),
       });
     }
+    if (!providerSubmissionStarted) return leaveForSweep();
     return finalResponse(
       toCustomerVideoDispatchError({
-        code: providerSubmissionStarted
-          ? "SUBMISSION_ACK_UNKNOWN"
-          : "INTERNAL_ERROR",
-        message: providerSubmissionStarted
-          ? "生成服务的接收状态尚未确认。为避免重复计费，请联系支持核对。"
-          : "任务未能完成登记。为避免重复扣减额度，请联系支持核对。",
+        code: "SUBMISSION_ACK_UNKNOWN",
+        message: "生成服务的接收状态尚未确认。为避免重复计费，请联系支持核对。",
         retryable: false,
         action: "contact_support",
       }),

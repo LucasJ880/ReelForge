@@ -1,20 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  STATUS_GIVE_UP_AFTER_DEADLINE_MIN,
+  STATUS_GIVE_UP_ERRORS,
   WATCHDOG_STALLED_PREFIX,
   WATCHDOG_STALLED_USER_ERROR,
   WATCHDOG_TIMEOUT_PREFIX,
   WATCHDOG_TIMEOUT_USER_ERROR,
   detectProviderStall,
-  isPastHardDeadline,
   providerStallMin,
+  shouldGiveUpOnStatus,
   videoJobDeadlineMin,
 } from "../src/lib/services/video-watchdog";
 
 /**
  * Watchdog 双信号纯函数测试（INV-1 判定逻辑本体）。
  *
- * 信号 A（硬超时）：now > timeoutAt + 宽限 → 超时
+ * 信号 A（失联太久）：连续很多次问不到供应商，而且早过了 timeoutAt → 超时
  * 信号 B（provider 僵死）：provider 报 running 且 updated_at 距 created_at
  *   从未推进、任务已存在超过 PROVIDER_STALL_MIN → 僵死
  */
@@ -24,19 +26,23 @@ const MIN = 60_000;
 
 /// ---------- 信号 A ----------
 
-test("watchdog 信号 A：超过 timeoutAt + 宽限 → 判超时", () => {
-  const job = { timeoutAt: new Date(NOW.getTime() - 5 * MIN) };
-  /// 默认宽限 2 分钟，超时 5 分钟 > 2 分钟宽限
-  assert.equal(isPastHardDeadline(job, NOW), true);
+/// 2026-12-31 起信号 A 是「失联太久」而不是「过点就判死」：一成多的正常片子在 timeoutAt 之后才出完，
+/// 以前那时只要一次查不到就判失败、片子白付。现在要连着很多次问不到，而且早过了点。
+const LONG_PAST_DEADLINE = { timeoutAt: new Date(NOW.getTime() - (STATUS_GIVE_UP_AFTER_DEADLINE_MIN + 1) * MIN) };
+
+test("watchdog 信号 A：连着很多次问不到、又早过了 timeoutAt → 放弃", () => {
+  assert.equal(shouldGiveUpOnStatus({ ...LONG_PAST_DEADLINE, pollErrors: STATUS_GIVE_UP_ERRORS }, NOW), true);
 });
 
-test("watchdog 信号 A：刚过 timeoutAt 但仍在宽限内 → 不判超时", () => {
-  const job = { timeoutAt: new Date(NOW.getTime() - 1 * MIN) };
-  assert.equal(isPastHardDeadline(job, NOW), false);
+test("watchdog 信号 A：只差一样都不放弃", () => {
+  assert.equal(shouldGiveUpOnStatus({ ...LONG_PAST_DEADLINE, pollErrors: STATUS_GIVE_UP_ERRORS - 1 }, NOW), false);
+  const recentlyLate = { timeoutAt: new Date(NOW.getTime() - 5 * MIN) };
+  assert.equal(shouldGiveUpOnStatus({ ...recentlyLate, pollErrors: 1 }, NOW), false);
+  assert.equal(shouldGiveUpOnStatus({ ...recentlyLate, pollErrors: 500 }, NOW), false);
 });
 
 test("watchdog 信号 A：timeoutAt 为 null → 不由信号 A 处理（sweep createdAt 兜底）", () => {
-  assert.equal(isPastHardDeadline({ timeoutAt: null }, NOW), false);
+  assert.equal(shouldGiveUpOnStatus({ timeoutAt: null, pollErrors: 500 }, NOW), false);
 });
 
 test("watchdog 信号 A：deadline 可配置（VIDEO_JOB_DEADLINE_MIN）", () => {

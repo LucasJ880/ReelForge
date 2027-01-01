@@ -527,6 +527,36 @@ type BriefDispatchLink =
   | { kind: "ambiguous" }
   | { kind: "in_flight" };
 
+function dispatchMayBeRunning(
+  request: { state: VideoDispatchRequestState; createdAt: Date },
+  now: Date,
+): boolean {
+  return (
+    request.state === VideoDispatchRequestState.PROCESSING &&
+    now.getTime() - request.createdAt.getTime() < DISPATCH_IN_FLIGHT_MS
+  );
+}
+
+/**
+ * 派发时把请求 id 记在了 angle 上（localeNotes.dispatchRequestId，2027-01-01 起）：直接认，不用猜。
+ * 没有这一笔的是更早的片，退回下面按时间窗口认领。
+ */
+async function linkBriefByRecordedRequest(
+  tx: Prisma.TransactionClient,
+  args: { localeNotes?: Prisma.JsonValue | null; ownerId: string; now: Date },
+): Promise<BriefDispatchLink | null> {
+  const requestId = jsonRecord(args.localeNotes).dispatchRequestId;
+  if (typeof requestId !== "string") return null;
+  const request = await tx.videoDispatchRequest.findFirst({
+    where: { id: requestId, userId: args.ownerId },
+    select: { state: true, createdAt: true },
+  });
+  if (!request) return null;
+  return dispatchMayBeRunning(request, args.now)
+    ? { kind: "in_flight" }
+    : { kind: "linked", requestId, briefCount: 1 };
+}
+
 /**
  * brief 与扣费请求之间没有外键：成功响应体会点名 brief；失败响应体不带 brief，
  * 只能按「brief 创建时刻落在请求处理窗口内」认领，且窗口内必须只有它一条
@@ -572,13 +602,7 @@ async function linkBriefDispatchRequest(
   const open = inWindow.filter(
     (request) => successBodyBriefIds(request.responseBody).length === 0,
   );
-  if (
-    open.some(
-      (request) =>
-        request.state === VideoDispatchRequestState.PROCESSING &&
-        args.now.getTime() - request.createdAt.getTime() < DISPATCH_IN_FLIGHT_MS,
-    )
-  ) {
+  if (open.some((request) => dispatchMayBeRunning(request, args.now))) {
     return { kind: "in_flight" };
   }
   if (open.length === 0) return { kind: "unlinked" };
@@ -646,9 +670,39 @@ async function linkBriefByCompensation(
   return { kind: "linked", requestId, briefCount };
 }
 
+/**
+ * 一笔派发请求自己的扣费与返还，一条流水一条账。没做成的请求允许原样再提交，所以同一笔可能扣过、退过、再扣；
+ * 按资源合计会把两次扣费当成一次两倍的，之后重试就补扣两倍。
+ */
+async function loadRequestLedger(
+  tx: Prisma.TransactionClient,
+  args: { requestId: string; userId: string },
+): Promise<QuotaLedgerEntry[]> {
+  const logs: LedgerLog[] = await tx.usageLog.findMany({
+    where: {
+      userId: args.userId,
+      resource: { in: [...METERED_RESOURCES] },
+      metadata: { path: ["requestId"], equals: args.requestId },
+    },
+    select: LEDGER_LOG_SELECT,
+    orderBy: { createdAt: "asc" },
+  });
+  return itemLedgerEntries(
+    logs,
+    QUOTA_LEDGER_PHASE.directDispatchAuthorization,
+    QUOTA_LEDGER_PHASE.directDispatchCompensation,
+  );
+}
+
 async function loadBriefLedger(
   tx: Prisma.TransactionClient,
-  args: { briefId: string; briefCreatedAt: Date; ownerId: string; now: Date },
+  args: {
+    briefId: string;
+    briefCreatedAt: Date;
+    localeNotes?: Prisma.JsonValue | null;
+    ownerId: string;
+    now: Date;
+  },
 ): Promise<
   | { kind: "in_flight" }
   | {
@@ -663,60 +717,22 @@ async function loadBriefLedger(
   /// brief 再重试就清掉标记、一分不补扣，免费重跑。
   const link =
     (await linkBriefByCompensation(tx, args)) ??
+    (await linkBriefByRecordedRequest(tx, args)) ??
     (await linkBriefDispatchRequest(tx, args));
   if (link.kind === "in_flight") return { kind: "in_flight" };
 
   const entries: QuotaLedgerEntry[] = [];
   let linkage: BriefDispatchLink["kind"] = link.kind;
   if (link.kind === "linked") {
-    const requestLogs: LedgerLog[] = await tx.usageLog.findMany({
-      where: {
-        userId: args.ownerId,
-        resource: { in: [...METERED_RESOURCES] },
-        metadata: { path: ["requestId"], equals: link.requestId },
-      },
-      select: LEDGER_LOG_SELECT,
-      orderBy: { createdAt: "asc" },
-    });
-    const requestEntries: QuotaLedgerEntry[] = [];
-    for (const resource of METERED_RESOURCES) {
-      const authorization = requestLogs.filter(
-        (log) =>
-          log.resource === resource &&
-          log.amount > 0 &&
-          logPhase(log) === QUOTA_LEDGER_PHASE.directDispatchAuthorization,
+    const requestEntries = await loadRequestLedger(tx, { requestId: link.requestId, userId: args.ownerId });
+    /// 历史多支请求（batchCount 1–3）按支均摊；除不尽就不认这笔，宁少退不多退。
+    if (requestEntries.some((entry) => entry.amount % link.briefCount !== 0)) {
+      linkage = "ambiguous";
+    } else {
+      entries.push(
+        ...requestEntries.map((entry) => ({ ...entry, amount: entry.amount / link.briefCount })),
       );
-      const compensation = requestLogs.filter(
-        (log) =>
-          log.resource === resource &&
-          log.amount < 0 &&
-          logPhase(log) === QUOTA_LEDGER_PHASE.directDispatchCompensation,
-      );
-      const charged = authorization.reduce((sum, log) => sum + log.amount, 0);
-      const compensated = compensation.reduce((sum, log) => sum - log.amount, 0);
-      if (charged <= 0) continue;
-      /// 历史多支请求（batchCount 1–3）按支均摊；除不尽就不认这笔，宁少退不多退。
-      if (charged % link.briefCount !== 0 || compensated % link.briefCount !== 0) {
-        linkage = "ambiguous";
-        requestEntries.length = 0;
-        break;
-      }
-      requestEntries.push({
-        resource,
-        amount: charged / link.briefCount,
-        createdAt: authorization[0].createdAt,
-        phase: QUOTA_LEDGER_PHASE.directDispatchAuthorization,
-      });
-      if (compensated > 0) {
-        requestEntries.push({
-          resource,
-          amount: -(compensated / link.briefCount),
-          createdAt: compensation[compensation.length - 1].createdAt,
-          phase: QUOTA_LEDGER_PHASE.directDispatchCompensation,
-        });
-      }
     }
-    entries.push(...requestEntries);
   }
 
   const briefLogs: LedgerLog[] = await tx.usageLog.findMany({
@@ -751,6 +767,7 @@ const BRIEF_REFUND_SELECT = {
   createdAt: true,
   contentAngle: {
     select: {
+      localeNotes: true,
       round: { select: { deliveryOrder: { select: { createdById: true } } } },
     },
   },
@@ -854,6 +871,7 @@ export async function refundFailedBrief(
       const ledger = await loadBriefLedger(tx, {
         briefId: brief.id,
         briefCreatedAt: brief.createdAt,
+        localeNotes: brief.contentAngle.localeNotes,
         ownerId,
         now,
       });
@@ -923,6 +941,7 @@ export async function rechargeRefundedBriefForSession(
         createdAt: true,
         contentAngle: {
           select: {
+            localeNotes: true,
             round: {
               select: { deliveryOrder: { select: { createdById: true } } },
             },
@@ -938,6 +957,7 @@ export async function rechargeRefundedBriefForSession(
       const ledger = await loadBriefLedger(tx, {
         briefId,
         briefCreatedAt: brief.createdAt,
+        localeNotes: brief.contentAngle.localeNotes,
         ownerId,
         now,
       });
@@ -973,6 +993,38 @@ export async function rechargeRefundedBriefForSession(
       return { recharged: true, cleared: true };
     }
     return { recharged: false, cleared: true };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 派发请求：扣了费却还没建出片子的那一段
+// ---------------------------------------------------------------------------
+
+/** 扣费的回音没收到时看流水：这笔请求扣成了没有。扣成了就返回入账的月份。 */
+export async function findDispatchCharge(request: {
+  requestId: string;
+  userId: string;
+}): Promise<{ periodKey: string } | null> {
+  const [charged] = planLedgerRefund(await loadRequestLedger(db, request));
+  return charged ? { periodKey: charged.periodKey } : null;
+}
+
+/**
+ * 派发进程没了、片子也没建出来：扣过的额度按流水净额原数退回，没扣过就什么都不写。
+ * 只在调用方的事务里用——它先把请求行条件更新成失败，所以同一笔只会退一次。
+ */
+export async function refundLostDispatchInTransaction(
+  tx: Prisma.TransactionClient,
+  request: { requestId: string; userId: string },
+): Promise<boolean> {
+  return applyLedgerRefund(tx, {
+    userId: request.userId,
+    entries: await loadRequestLedger(tx, request),
+    metadata: {
+      requestId: request.requestId,
+      phase: QUOTA_LEDGER_PHASE.directDispatchCompensation,
+      reason: "dispatch_process_lost",
+    },
   });
 }
 

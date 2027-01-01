@@ -247,6 +247,7 @@ test("调用点 2 · dispatchVideoGeneration（buddy）：按镜头提交同样�
   patch(t, db.videoBrief as unknown as Row, {
     findUnique: async () => ({ ...brief }),
     update: async () => ({ ...brief }),
+    updateMany: async () => ({ count: 1 }),
   });
   patch(t, db.scenePlan as unknown as Row, {
     findMany: async () => [
@@ -289,7 +290,7 @@ for (const [routeLabel, route] of ROUTE_VARIANTS) {
         videoGenerationPlan: null,
       }),
     });
-    patch(t, db.finalVideo as unknown as Row, { update: async () => ({}) });
+    patch(t, db.finalVideo as unknown as Row, { updateMany: async () => ({ count: 1 }) });
     videoTest.__setStatusFetcherForTests(async () => ({
       jobId: "provider-original",
       status: "failed",

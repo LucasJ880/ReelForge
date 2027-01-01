@@ -77,7 +77,8 @@ export default async function RootLayout({
             <ContactProvider email={contactEmail()}>
               <SessionExpiryWatcher />
               {children}
-              <Toaster richColors position="top-right" />
+              {/* 提示停在顶栏（3.5rem）下面：不盖住搜索、语言和头像，「做好了 / 没做成」那两条会停 20 秒 */}
+              <Toaster richColors position="top-right" offset={{ top: "4rem" }} mobileOffset={{ top: "4rem" }} />
             </ContactProvider>
           </I18nProvider>
         </AuthProvider>

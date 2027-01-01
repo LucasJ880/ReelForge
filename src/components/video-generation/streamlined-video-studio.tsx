@@ -22,7 +22,7 @@ import {
   type RecentSource,
   type StudioReadings,
 } from "@/components/video-generation/create-extras";
-import { CreateNotices } from "@/components/video-generation/create-notices";
+import { CreateNotices, UsedUpNotice } from "@/components/video-generation/create-notices";
 import { DESCRIPTION_ID, DescriptionField } from "@/components/video-generation/description-field";
 import { FirstRunOnboardingDialog } from "@/components/video-generation/first-run-onboarding-dialog";
 import { MoreOptions, SIGNOFF_BRAND_ID, SIGNOFF_CTA_ID } from "@/components/video-generation/more-options";
@@ -717,7 +717,9 @@ export function StreamlinedVideoStudio({
 
   const usage = readings.quotaLimit > 0 ? { used: readings.quotaUsed, limit: readings.quotaLimit } : null;
   const usedUp = usage !== null && usage.used >= usage.limit ? "videos" : readings.filmingUsedUp ? "filming" : null;
-  const notices = <CreateNotices notice={notice} usedUp={usedUp} locale={locale} contactEmail={contactEmail} />;
+  const notices = <CreateNotices notice={notice} locale={locale} contactEmail={contactEmail} />;
+  /// 刚被拒过的那条提醒已经带着同样的下一步，不重复
+  const usedUpNotice = usedUp && notice?.help !== "plan" ? <UsedUpNotice usedUp={usedUp} locale={locale} contactEmail={contactEmail} /> : null;
   const actionBar = (
     <CreateActionBar
       step={step}
@@ -810,6 +812,7 @@ export function StreamlinedVideoStudio({
           <>
             <RoundSummary photos={content.photos} prompt={content.prompt} options={options} spokenLanguage={content.spokenLanguage} locale={locale} />
             <WorkflowRail {...railStage(run, busy)} locale={locale} />
+            {usedUpNotice}
           </>
         ) : (
           <>
@@ -889,6 +892,7 @@ export function StreamlinedVideoStudio({
                 <p className="text-pretty text-meta text-gold" data-testid="create-capability-notice">{copy.scriptPaused}</p>
               ) : null}
               {notices}
+              {usedUpNotice}
               {actionBar}
             </div>
             {moreOptions}

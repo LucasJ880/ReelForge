@@ -159,7 +159,7 @@ test("合并中止信号：没有 AbortSignal.any 的浏览器走自己接线的
 
 test("接线：直传那一步挂着看门狗；商家取消优先于卡住；卡住有自己的一句话；最后一定收尾", () => {
   const upload = readFileSync("src/lib/upload/blob-xhr.ts", "utf8");
-  const direct = upload.slice(upload.indexOf('await import("@vercel/blob/client")'), upload.indexOf("`${endpoint}/complete`"));
+  const direct = upload.slice(upload.indexOf('await import("@vercel/blob/client")'), upload.indexOf('"/api/upload/blob/complete"'));
   assert.match(direct, /abortSignal: merged\.signal,/);
   assert.match(direct, /onUploadProgress: \(\{ loaded, percentage \}\) => \{\s+watchdog\.progress\(loaded\);/);
   const cancelled = direct.indexOf("if (signal?.aborted) throw abortError();");

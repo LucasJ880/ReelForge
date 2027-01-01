@@ -126,7 +126,6 @@ type DirectProviderStatus = {
   rawProviderStatus: string;
   videoUrl?: string;
   thumbnailUrl?: string;
-  lastFrameUrl?: string;
   errorMessage?: string;
   progress?: number;
   rawProviderResponse?: unknown;
@@ -177,7 +176,7 @@ async function samplePreSubmitBalanceSafely(videoJobId: string, routeSnapshot: V
   }
 }
 
-/// reconcileVideoJob 记「供应商自己回报失败」的 errorMessage 前缀；dispatch-breaker 与 batch-service 按同一个字面量读
+/// reconcileVideoJob 记「供应商自己回报失败」的 errorMessage 前缀；dispatch-breaker 按同一个字面量读
 const PROVIDER_FAILED_ERROR_PREFIX = "[provider:failed]";
 
 export class HistoricalVideoRouteUnknownError extends Error {
@@ -301,7 +300,6 @@ function toDirectProviderStatus(
     rawProviderStatus: result.rawProviderStatus,
     videoUrl: result.videoUrl,
     thumbnailUrl: result.thumbnailUrl,
-    lastFrameUrl: result.lastFrameUrl,
     errorMessage: result.errorMessage,
     progress: result.progress,
     rawProviderResponse: result.rawProviderResponse,
@@ -640,7 +638,7 @@ async function claimFailedJobForRetry(job: VideoJob, endedRawStatus: string | nu
       /// 单条重试复用同一行，createdAt 永远是首轮：把这一轮的起点写进 availableAt，
       /// 清扫器的绝对寿命上限（COALESCE(availableAt, createdAt)）才会从重试这一刻
       /// 重新计时。否则首轮 12 小时之后点重试，供应商还在渲染就被盲判「超过绝对上限」，
-      /// 跳过「先问供应商」那一步。单条任务不进批次队列查询（都要求 batchJobId 非空）。
+      /// 跳过「先问供应商」那一步。
       availableAt: submittedAt,
       timeoutAt: new Date(submittedAt.getTime() + deadlineMs()),
       finishedAt: null,
@@ -969,11 +967,7 @@ export async function dispatchMultiSegmentGeneration(
  * ⚠️ 这条线路目前只落得下画幅与植入档位：
  * - `hookType` 没有数据源 —— unified-input 的 `plan.hook` 是自由文本，不是
  *   POV/Curiosity/Stat/Reveal/Pain/Demo 枚举，硬套会得到一堆脏值。
- * - 因而 `recipeId` 也为 null：批量线路的配方身份来自模板版本，brief 线路没有模板。
- *
- * 结果是 brief 线路的成片进不了赛马的配方维度统计。补法只能是让配方在**生成时**
- * 就是一个显式选择（O1 选钩子类型 / M3 引入配方模板），不能事后从文本反推。
- * 在那之前这里保持 null —— null 表示未知，比一个编出来的分组键诚实。
+ * - 因而 `recipeId` 也为 null —— null 表示未知，比一个编出来的分组键诚实。
  */
 function briefCreativeRecipe(aspectRatio: string) {
   return creativeRecipeSnapshot({
@@ -1020,7 +1014,7 @@ async function submitSegmentJob(params: {
         timeoutAt: new Date(submittedAt.getTime() + deadlineMs()),
         videoBriefId: briefId,
         /// provider 必须与不可变路线快照一致（poll 侧有一致性硬校验）；
-        /// mock 演练线路的段任务持久化为 MOCK，与 batch-service 同规则。
+        /// mock 演练线路的段任务持久化为 MOCK。
         provider:
           routeSnapshot.videoRouteSnapshot === "mock"
             ? VideoProvider.MOCK
@@ -1406,8 +1400,8 @@ export async function dispatchVideoGeneration(briefId: string) {
  * reconcile 读到的「这一次尝试」：供应商任务号 + 提交幂等键。终态 CAS 钉住它。
  *
  * 只比状态不够：一次 reconcile 进行期间，用户可能已经点了
- * 重试——单条重试先把行翻回 RUNNING 并换 providerRequestKey、再写新任务号；批量重试
- * 清空 externalJobId 再重新提交。旧尝试的结论若只按「仍在 RUNNING/QUEUED」写回，
+ * 重试——先把行翻回 RUNNING 并换 providerRequestKey、再写新任务号。
+ * 旧尝试的结论若只按「仍在 RUNNING/QUEUED」写回，
  * 会把新一轮直接判成 FAILED / SUCCEEDED（还带着旧产物）。两项任一变了就落空。
  */
 function attemptPin(job: {
@@ -1434,7 +1428,7 @@ function runningAttemptWhere(job: {
 }
 
 /**
- * 调和单个 VideoJob 的 Provider 状态；批量与聚合到 brief 由调用方负责。
+ * 调和单个 VideoJob 的 Provider 状态；聚合到 brief 由调用方负责。
  *
  * 页面刷新、定时任务、清扫器都会走到这里，所以这里只读供应商、只改自己的行，绝不提交付费任务
  * （判失败且已退点的只是排上期，见 scheduleRefundRetry）。
@@ -2006,41 +2000,6 @@ async function maybeTriggerStitch(finalVideoId: string): Promise<void> {
   }
 }
 
-/**
- * 段感知重试：只重提同 finalVideo 的 FAILED 段，不动其它段。
- * UI 的「重试失败片段」按钮调这个。
- */
-export async function retryFailedSegmentsForBrief(briefId: string) {
-  /// 被重做替换掉的旧行不重试；重做候选行要按候选行补扣（render-retry 有会话），这里不碰。
-  const failed = (
-    await db.videoJob.findMany({
-      where: {
-        videoBriefId: briefId,
-        status: VideoJobStatus.FAILED,
-        supersededAt: null,
-      },
-      orderBy: { segmentIndex: "asc" },
-    })
-  ).filter(isCurrentSegmentJob);
-  if (failed.length === 0) return [];
-
-  const results = [];
-  for (const job of failed) {
-    try {
-      const updated = await retryFailedVideoJob(job.id);
-      results.push({ jobId: job.id, ok: true, status: updated?.status });
-    } catch (err) {
-      results.push({
-        jobId: job.id,
-        ok: false,
-        error: (err as Error).message,
-      });
-    }
-  }
-  await syncBriefStatus(briefId);
-  return results;
-}
-
 // ---------------------------------------------------------------------------
 // P05-C 成功段重做
 // ---------------------------------------------------------------------------
@@ -2286,21 +2245,6 @@ export async function commitSegmentRedo(
   return submitted;
 }
 
-/** 预检 + 提交（脚本与测试用；路由在两者之间插入限流）。 */
-export async function redoSucceededSegment(
-  briefId: string,
-  segmentIndex: number,
-  options: CommitSegmentRedoOptions & { promptOverride?: string } = {},
-) {
-  if (options.session && isDemoAccountEmail(options.session.user.email)) {
-    throw new SegmentRedoRejectedError("INVALID_STATE", "演示账号不能发起付费生成。");
-  }
-  const prepared = await prepareSegmentRedo(briefId, segmentIndex, {
-    promptOverride: options.promptOverride,
-  });
-  return commitSegmentRedo(prepared, options);
-}
-
 /**
  * 成功但还没换挂的候选行：换挂并触发重拼（stitch-service.commitSegmentRedoRestitch）。
  * 成片当时不空闲（正在重拼 / 合成）就留着，下一轮再试；失败只记日志。
@@ -2343,8 +2287,7 @@ const POLL_CONCURRENCY = 5;
 /**
  * 轮询并更新所有 RUNNING 状态的 VideoJob。由 Vercel Cron 调用。
  *
- * 只管单条（brief）任务：批量任务由批次 tick（process-batches）按租约与槽位推进，
- * 这里再轮询一遍只会抢掉单条的名额。按「最久没查过」排序（从未查过的排最前）：
+ * 只管单条（brief）任务，批量生产留下的旧行不在内。按「最久没查过」排序（从未查过的排最前）：
  * 此前按 startedAt 升序且空值排最后，刚提交的单条任务可能永远轮不到。
  *
  * 几条片并排问，同一条片的各段仍挨个问；一条出错不连累别的，片子一有变化就马上汇总它自己的状态
@@ -2695,7 +2638,6 @@ export type BriefRenderSummary = {
   } | null;
   jobs: Array<{
     id: string;
-    sceneIndex?: number | null;
     segmentIndex: number | null;
     segmentDurationSec: number | null;
     status: VideoJobStatus;
@@ -2806,7 +2748,6 @@ export async function summarizeBriefRender(
 
     return {
       id: j.id,
-      sceneIndex: null as number | null,
       segmentIndex: j.segmentIndex,
       segmentDurationSec: j.segmentDurationSec,
       status: j.status,
@@ -2936,9 +2877,6 @@ function toUserSafeIfMissing(adminError: string | null): string | null {
 const RATE_LIMITED_TEXT = /\brate[ _-]?limit|\b429\b|too many requests/i;
 
 function friendlySubmitError(adminMessage: string): string {
-  if (adminMessage.includes("OPENAI_API_KEY")) {
-    return "视频生成服务暂未配置完成，请联系管理员检查 API 密钥。";
-  }
   if (RATE_LIMITED_TEXT.test(adminMessage)) {
     return "视频生成服务繁忙，请稍后再试。";
   }
@@ -3041,7 +2979,7 @@ export async function claimAckUnknownForSameKeyResubmit(
 
 export type SameKeyResubmitResult =
   | { outcome: "adopted" }
-  | { outcome: "rejected" | "still_unknown"; stage: string };
+  | { outcome: "rejected" | "still_unknown" };
 
 /**
  * 已认领（SUBMITTING、第 2 次）的行：按库里的 brief 重建首派的请求、用**同一个** providerRequestKey 再提交一次。
@@ -3060,11 +2998,6 @@ export async function resubmitClaimedAckUnknownJob(
     error: unknown,
     accepted: AcceptedSubmission | null = null,
   ): Promise<SameKeyResubmitResult> => {
-    const failure = classifyDirectSubmissionError({
-      error,
-      providerAcknowledged: accepted !== null,
-      providerId: job.videoRouteSnapshot ?? undefined,
-    });
     try {
       await failDirectSubmission({
         jobId: job.id,
@@ -3081,7 +3014,7 @@ export async function resubmitClaimedAckUnknownJob(
     if (job.videoBriefId) {
       await syncBriefStatus(job.videoBriefId).catch(() => undefined);
     }
-    return { outcome, stage: failure.stage };
+    return { outcome };
   };
 
   let options: CreateVideoJobOptions;
@@ -3369,8 +3302,6 @@ export const __test__ = {
   classifyUserStatus,
   friendlySubmitError,
   friendlyProviderError,
-  classifyDirectSubmissionError,
-  failDirectSubmission,
   persistAcceptedSubmission,
   claimFailedJobForRetry,
   submitSegmentJob,
@@ -3386,7 +3317,3 @@ export const __test__ = {
     balanceSamplerOverride = fn;
   },
 };
-
-/// 让 TypeScript 知道 Prisma 重导出（避免 unused import 报错）
-type _Reexport = Prisma.VideoJobCreateInput;
-void (null as unknown as _Reexport);

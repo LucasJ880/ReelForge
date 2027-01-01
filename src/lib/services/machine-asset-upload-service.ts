@@ -456,5 +456,3 @@ export async function uploadMachineAsset(input: {
 }): Promise<MachineAssetUploadResult> {
   return uploadMachineAssetWithDeps(defaultDependencies, input);
 }
-
-export const __test__ = { machineAssetRateLimitPerHour, declaredTypeAcceptable };

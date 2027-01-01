@@ -114,5 +114,3 @@ export async function validateFileMagicBytes(file: File): Promise<MediaMagicVali
   const header = new Uint8Array(await file.slice(0, 32).arrayBuffer());
   return validateMediaMagicBytes(header, file.type);
 }
-
-export const SUPPORTED_IMAGE_MIME_TYPES = IMAGE_TYPES;

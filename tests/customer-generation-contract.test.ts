@@ -181,7 +181,6 @@ test("Phase 2 contract: customer brief serializer strips every provider and ffmp
     jobs: [
       {
         id: "job-1",
-        sceneIndex: null,
         segmentIndex: 0,
         segmentDurationSec: 15,
         status: VideoJobStatus.FAILED,

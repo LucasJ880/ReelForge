@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DIRECTOR_PROMPT_VERSION,
+  directorPlanSchema,
   parseDirectorPlan,
-  safeParseDirectorPlan,
 } from "../src/lib/schemas/director-plan";
 import { mockDirectorPlan } from "./helpers/director-plan-fixture";
 import { planSegments } from "../src/lib/duration/segment-planner";
@@ -84,7 +84,7 @@ test("DirectorPlan: timeline 块数量随时长增加", () => {
 });
 
 test("DirectorPlan: schema 拒绝缺少 segmentPlan 的对象", () => {
-  const result = safeParseDirectorPlan({
+  const result = directorPlanSchema.safeParse({
     version: DIRECTOR_PROMPT_VERSION,
     language: "en-US",
     targetDurationSec: 15,
@@ -104,11 +104,11 @@ test("DirectorPlan: schema 拒绝缺少 segmentPlan 的对象", () => {
     ],
     /// 故意省略 segmentPlan
   });
-  assert.equal(result.ok, false);
+  assert.equal(result.success, false);
 });
 
 test("DirectorPlan: schema 接受最小合法对象（zod 默认值兜底）", () => {
-  const result = safeParseDirectorPlan({
+  const result = directorPlanSchema.safeParse({
     version: DIRECTOR_PROMPT_VERSION,
     language: "en-US",
     targetDurationSec: 15,
@@ -132,5 +132,5 @@ test("DirectorPlan: schema 接受最小合法对象（zod 默认值兜底）", (
     ],
     editingPlan: {},
   });
-  assert.equal(result.ok, true);
+  assert.equal(result.success, true);
 });

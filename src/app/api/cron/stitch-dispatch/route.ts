@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { machineAuthFailure } from "@/lib/machine-auth";
 import { startSchedulerHeartbeat } from "@/lib/scheduler-heartbeat";
-import {
-  runStitchDispatchTick,
-  STITCH_DISPATCH_MAX_DURATION_SEC,
-} from "@/lib/services/stitch-dispatch-service";
+import { runStitchDispatchTick } from "@/lib/services/stitch-dispatch-service";
 import {
   stitchDispatchFailure,
   stitchDispatchHeartbeatSchema,
@@ -34,10 +31,7 @@ export async function GET(req: NextRequest) {
   const heartbeat = startSchedulerHeartbeat("stitch-dispatch");
 
   try {
-    const tick = await runStitchDispatchTick({
-      startedAt: requestStartedAt,
-      inprocess: { maxDurationMs: STITCH_DISPATCH_MAX_DURATION_SEC * 1000 },
-    });
+    const tick = await runStitchDispatchTick({ startedAt: requestStartedAt });
 
     if (tick.mode === "inprocess") {
       const result = tick.inprocess;

@@ -22,15 +22,8 @@ function dispatchErrorResponse(
 /**
  * POST /api/video-generation/dispatch
  *
- * 两种 body 形态（择一）：
- *
- *  A) { request: UnifiedVideoGenerationRequest }
- *     —— 服务端重新 buildPlan，再持久化 + 调 Seedance
- *     （推荐路径：避免 UI tamper 后送 Seedance 错误 prompt）
- *
- *  B) { request, plan: VideoGenerationPlan }
- *     —— UI 已经 preview 过；服务端会重新校验 plan 与 request 是否匹配
- *     （Phase 1 直接采用 server 端 buildPlan 二次生成，以保证 quality-reviewer 是最新规则）
+ * Body：{ request: UnifiedVideoGenerationRequest, storyboardRunId }
+ *   —— 提示词只认服务端存下来的那份镜头脚本，方案由服务端拼好再持久化、调 Seedance
  *
  * Response:
  *   { ok: true, deliveryOrderId, briefId, videoJobs: VideoJob[] }

@@ -9,7 +9,7 @@ import { NextRequest } from "next/server";
 import { db } from "../src/lib/db";
 import { __test__ as authTest } from "../src/lib/auth";
 import { POST as renderRetry } from "../src/app/api/briefs/[id]/render-retry/route";
-import { restitchReadyFinalVideo } from "../src/lib/services/stitch-service";
+import { restitchReadyFinalVideo } from "./helpers/restitch";
 import {
   __test__ as videoServiceTest,
   assertVideoRouteNotRetiredForRegeneration,

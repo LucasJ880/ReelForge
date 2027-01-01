@@ -16,7 +16,7 @@ const { classifyUserStatus, friendlySubmitError } = videoSvcTest;
  * 3. 重试不重新生成 DirectorPlan，避免 GPT-5.5 重新跑（保持创意一致）
  * 4. 重试错误文案对客户友好（不暴露内部 ID）
  *
- * 实际 retryFailedVideoJob / retryFailedSegmentsForBrief 涉及 Prisma 写入，
+ * 实际 retryFailedVideoJob 涉及 Prisma 写入，
  * 需要 PostgreSQL，不在 unit 层覆盖；此处覆盖纯逻辑契约。
  */
 
@@ -120,19 +120,4 @@ test("段感知重试：失败段同时只有一条对应的 SegmentPlan（防�
   const segs60 = planSegments(60);
   const idx60 = segs60.map((s) => s.segmentIndex);
   assert.equal(new Set(idx60).size, idx60.length);
-});
-
-test("段感知重试：成功段不应被划入 retryFailedSegmentsForBrief 范围", () => {
-  /// 模拟：仅 FAILED 才被取出
-  const jobs = [
-    { id: "j0", status: VideoJobStatus.SUCCEEDED, segmentIndex: 0 },
-    { id: "j1", status: VideoJobStatus.FAILED, segmentIndex: 1 },
-    { id: "j2", status: VideoJobStatus.SUCCEEDED, segmentIndex: 2 },
-    { id: "j3", status: VideoJobStatus.FAILED, segmentIndex: 3 },
-  ];
-  const failed = jobs.filter((j) => j.status === VideoJobStatus.FAILED);
-  assert.deepEqual(
-    failed.map((j) => j.segmentIndex),
-    [1, 3],
-  );
 });

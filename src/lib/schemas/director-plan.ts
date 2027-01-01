@@ -3,13 +3,12 @@ import { z } from "zod";
 /**
  * AI Video Director 输出的完整制作计划。
  *
- * 这是 director-service 的唯一真理来源；
- * script-service / scene-service / prompt-service 都从这里派生输出。
+ * 派发时由 plan-to-director 拼出来，存在 VideoBrief.directorPlan，出片、合成、成品库都读这一份。
  *
  * 设计原则：
  * - 所有秒数都是 absolute（从视频开头算起），方便和 segmentPlan 对齐
  * - 每个 segment 的 sceneList 必须严格对应 timelineScript 中落在该段时间区间内的块
- * - seedancePrompt 字段是发给 Seedance 的最终 prompt（不再让 prompt-service 重写）
+ * - seedancePrompt 字段是发给 Seedance 的最终 prompt
  */
 
 export const DIRECTOR_PROMPT_VERSION = "director.v1";
@@ -126,12 +125,4 @@ export function readDirectorPlanVoiceoverChunks(input: unknown): string[] | null
 
 export function parseDirectorPlan(input: unknown): DirectorPlan {
   return directorPlanSchema.parse(input);
-}
-
-export function safeParseDirectorPlan(input: unknown):
-  | { ok: true; value: DirectorPlan }
-  | { ok: false; error: z.ZodError } {
-  const result = directorPlanSchema.safeParse(input);
-  if (result.success) return { ok: true, value: result.data };
-  return { ok: false, error: result.error };
 }

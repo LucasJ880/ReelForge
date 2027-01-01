@@ -212,8 +212,6 @@ export interface UnifiedVideoGenerationRequest {
   language?: string | null;
   /// 风格卡 ID（director-line-policy.ts 的 DIRECTOR_STYLES）；null = 自动匹配。出片时不读：风格已经写进镜头脚本里
   styleTemplateId?: string | null;
-  /// 一致性锁 ID 列表：一致性锁已下线，没有代码再读，只是请求格式里还有这一项
-  consistencyLockIds?: string[] | null;
   /// Seedance 原生口播与授权背景音乐；缺省时均关闭。
   audio?: AudioSettings;
   /// 后期确定性字幕；缺省时关闭。
@@ -224,8 +222,6 @@ export interface UnifiedVideoGenerationRequest {
   cornerLogo?: boolean;
   /// 「AI 生成」角标：全程烧在画面左上角；缺省 / false = 不带（发抖音恒带）
   aiLabel?: boolean;
-  /// Phase 1 不开放高级选项；保留字段
-  advancedOptions?: Record<string, unknown> | null;
   /// 关联到已有 DeliveryOrder（continuation 场景）；缺省时 supervisor 会新建
   deliveryOrderId?: string | null;
 }

@@ -17,7 +17,6 @@ import {
 import {
   assertQuotaBatchForSession,
   compensateDirectDispatchQuota,
-  currentUsagePeriodKey,
 } from "@/lib/services/quota-service";
 import {
   BREAKER_USER_MESSAGE,
@@ -38,10 +37,7 @@ import {
   validateIdempotencyKey,
 } from "@/lib/services/video-dispatch-idempotency";
 import { deriveBusinessStatus } from "@/lib/video-generation/business-status";
-import {
-  unifiedVideoGenerationRequestSchema,
-  videoGenerationPlanSchema,
-} from "@/lib/schemas/unified-input";
+import { unifiedVideoGenerationRequestSchema } from "@/lib/schemas/unified-input";
 import { z } from "zod";
 import { videoGenerationRuntimeReadiness } from "@/lib/config/env";
 import {
@@ -72,21 +68,6 @@ import {
  * Session 调这里，走同一套幂等登记、故事板预留、额度与补偿，不另写一份。返回值仍是 NextResponse，
  * 状态码和响应体与搬出前完全一样。
  */
-/**
- * 用户在创作页「确认脚本」时编辑过的分镜 prompt 覆盖。
- * 服务端仍然 buildPlan 防 tamper，但会把用户确认的 prompt 文本
- * 应用到对应 segmentOrder 的 AI 段（这是同行工作流的关键一步：
- * 脚本先给用户看 → 用户可改 → 再出片）。
- */
-const confirmedPromptsSchema = z
-  .array(
-    z.object({
-      segmentOrder: z.number().int().min(0),
-      prompt: z.string().min(1).max(4000),
-    }),
-  )
-  .max(20);
-
 const batchCountSchema = z.number().int().min(1).max(3);
 
 function dispatchErrorResponse(
@@ -302,47 +283,6 @@ export async function executeVideoDispatch({
       retryable: true,
       action: "retry",
     });
-  }
-
-  /// 如果 body.plan 存在，校验它是个合法 plan（仅作 sanity check；最终用 server plan）
-  if (body?.plan) {
-    const optParse = videoGenerationPlanSchema.safeParse(body.plan);
-    if (!optParse.success) {
-      return dispatchErrorResponse(400, {
-        code: "VALIDATION_FAILED",
-        message: "提交的视频方案不合法，请刷新页面后重试。",
-        retryable: false,
-        action: "fix_request",
-      });
-    }
-  }
-
-  /// 用户确认过的脚本覆盖：只替换对应 AI 段的 prompt 文本，其余结构保持 server plan
-  if (body?.confirmedPrompts != null) {
-    const cpParse = confirmedPromptsSchema.safeParse(body.confirmedPrompts);
-    if (!cpParse.success) {
-      return dispatchErrorResponse(400, {
-        code: "VALIDATION_FAILED",
-        message: "确认的脚本内容不合法，请修改后重试。",
-        retryable: false,
-        action: "fix_request",
-      });
-    }
-    const byOrder = new Map(
-      cpParse.data.map((c) => [c.segmentOrder, c.prompt.trim()]),
-    );
-    for (const seg of plan.segments) {
-      const override = byOrder.get(seg.order);
-      if (override && seg.type === "ai_generated_clip") {
-        seg.prompt = override;
-      }
-    }
-    for (const sp of plan.seedancePrompts) {
-      const override = byOrder.get(sp.segmentOrder);
-      if (override) {
-        sp.prompt = override;
-      }
-    }
   }
 
   /// quality blocker 守门：blocker > 0 → 拒绝
@@ -640,13 +580,11 @@ export async function executeVideoDispatch({
       plan,
       language: request.language ?? "en",
     });
-    if (directorScript) {
-      /// 脚本随 brief 走：派发不按故事板改写提示词、参考图按脚本的 image N 排、合成按台词时间烧字幕，都读这一份
-      directorPlanJson = {
-        ...directorPlanJson,
-        directorLine: packDirectorScript(directorScript),
-      };
-    }
+    /// 脚本随 brief 走：派发不按故事板改写提示词、参考图按脚本的 image N 排、合成按台词时间烧字幕，都读这一份
+    directorPlanJson = {
+      ...directorPlanJson,
+      directorLine: packDirectorScript(directorScript),
+    };
   } catch (error) {
     console.error("[dispatch] director plan mapping failed", {
       requestId: dispatchRequestId,
@@ -680,8 +618,8 @@ export async function executeVideoDispatch({
       return (
         !Number.isInteger(segment.durationSec) ||
         segment.durationSec < 5 ||
-        /// 老的分段出片一段最多 15 秒；导演线路整条一次生成，到 30 秒
-        segment.durationSec > (directorScript ? 30 : 15) ||
+        /// 整条一次生成，最长 30 秒
+        segment.durationSec > 30 ||
         !mergedPrompt.trim() ||
         mergedPrompt.length > 5_000
       );
@@ -711,7 +649,7 @@ export async function executeVideoDispatch({
     ReturnType<typeof assertQuotaBatchForSession>
   >;
   try {
-    const receipt = await assertQuotaBatchForSession(session, [
+    quotaReceipt = await assertQuotaBatchForSession(session, [
       {
         resource: "VIDEO_DISPATCH",
         amount: videoDispatchQuotaAmount,
@@ -729,12 +667,6 @@ export async function executeVideoDispatch({
         },
       },
     ]);
-    // A few isolated route tests still stub the pre-receipt void contract.
-    // Treat that legacy stub as unmetered; production always returns a receipt.
-    quotaReceipt = receipt ?? {
-      consumed: false,
-      periodKey: currentUsagePeriodKey(),
-    };
     quotaMayBeConsumed = quotaReceipt.consumed;
   } catch (err) {
     const quotaRes = quotaErrorResponse(err);

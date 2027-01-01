@@ -9,8 +9,6 @@ import { toCustomerVideoDispatchResponse } from "@/lib/api/customer-video-dispat
 import type { VideoRouteSnapshot } from "@/lib/video-generation/video-route-registry";
 import { retryWrite } from "./retry-write";
 
-export const IDEMPOTENCY_KEY_HEADER = "idempotency-key";
-
 function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") {
     return JSON.stringify(value);
@@ -234,5 +232,3 @@ export async function completeVideoDispatchRequest(args: {
   }
   return result;
 }
-
-export const __test__ = { canonicalJson, classifyExisting };

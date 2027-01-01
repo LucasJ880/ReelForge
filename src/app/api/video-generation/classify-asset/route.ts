@@ -10,7 +10,7 @@ import { customerApiError } from "@/lib/contracts/customer-api";
 /**
  * POST /api/video-generation/classify-asset
  *
- * Body: ClassifyAssetRequest（url + mimeType + fileName + 可选 width/height/durationSeconds）
+ * Body: classifyAssetRequestSchema（url + mimeType + fileName + 可选 width/height/durationSeconds）
  * Response: { ok: true, classification: { inferredRole, roleConfidence, suggestedUse, warnings } }
  *
  * 给 unified-creative-input 的 attachment-uploader 在用户上传完文件后实时调用，

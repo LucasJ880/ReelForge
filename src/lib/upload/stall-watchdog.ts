@@ -6,8 +6,8 @@
  * 11-10 发布后冒烟连续两次撞上：取到了上传凭证，之后 120 秒没有任何结果。
  *
  * 判断「卡住」不看有没有进度事件（每次重试都会从头再报一遍进度），看**传到过的最远位置**有没有再往前：
- *  - 一个字节都没传出去，超过 `firstByteMs` → 卡住；
- *  - 最远位置超过 `stallMs` 没有再往前 → 卡住（重试从 0 重新报进度不算往前）。
+ *  - 一个字节都没传出去，超过 `UPLOAD_FIRST_BYTE_TIMEOUT_MS` → 卡住；
+ *  - 最远位置超过 `UPLOAD_STALL_TIMEOUT_MS` 没有再往前 → 卡住（重试从 0 重新报进度不算往前）。
  * 网速慢但一直在往前传的不受影响：只要最远位置在动，就一直等。
  *
  * 为什么「不往前」要等到两分钟：Chrome 上这个进度数的是**交给浏览器的字节**，不是已经发到网上的字节——
@@ -39,13 +39,9 @@ const defaultTimers: StallWatchdogTimers = {
 
 export function createStallWatchdog({
   onStall,
-  firstByteMs = UPLOAD_FIRST_BYTE_TIMEOUT_MS,
-  stallMs = UPLOAD_STALL_TIMEOUT_MS,
   timers = defaultTimers,
 }: {
   onStall: () => void;
-  firstByteMs?: number;
-  stallMs?: number;
   timers?: StallWatchdogTimers;
 }): StallWatchdog {
   let highWater = 0;
@@ -62,13 +58,13 @@ export function createStallWatchdog({
     }, ms);
   };
 
-  arm(firstByteMs);
+  arm(UPLOAD_FIRST_BYTE_TIMEOUT_MS);
 
   return {
     progress(loadedBytes) {
       if (stopped || !Number.isFinite(loadedBytes) || loadedBytes <= highWater) return;
       highWater = loadedBytes;
-      arm(stallMs);
+      arm(UPLOAD_STALL_TIMEOUT_MS);
     },
     stop() {
       stopped = true;

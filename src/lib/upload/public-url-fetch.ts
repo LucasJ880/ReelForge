@@ -158,10 +158,6 @@ export function classifyIpAddress(raw: string): IpAddressClass {
   return "invalid";
 }
 
-export function isPublicIpAddress(raw: string): boolean {
-  return classifyIpAddress(raw) === "public";
-}
-
 // ---------------------------------------------------------------------------
 // 链接的静态校验
 // ---------------------------------------------------------------------------
@@ -254,7 +250,6 @@ export interface PublicFetchDependencies {
 export interface PublicFetchOptions {
   maxBytes: number;
   timeoutMs?: number;
-  maxRedirects?: number;
   deps?: Partial<PublicFetchDependencies>;
 }
 
@@ -371,7 +366,6 @@ export async function fetchPublicUrl(
     resolve: options.deps?.resolve ?? defaultResolve,
     transport: options.deps?.transport ?? nodeHttpsTransport,
   };
-  const maxRedirects = options.maxRedirects ?? PUBLIC_FETCH_MAX_REDIRECTS;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? PUBLIC_FETCH_DEFAULT_TIMEOUT_MS);
   let current: TransportResponse | null = null;
@@ -417,7 +411,7 @@ export async function fetchPublicUrl(
         response.destroy();
         current = null;
         if (!location) throw new PublicFetchError("bad_status", response.status);
-        if (hop >= maxRedirects) throw new PublicFetchError("too_many_redirects");
+        if (hop >= PUBLIC_FETCH_MAX_REDIRECTS) throw new PublicFetchError("too_many_redirects");
         let next: URL;
         try {
           next = new URL(location, target.url);

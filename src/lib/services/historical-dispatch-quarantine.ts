@@ -43,17 +43,6 @@ export function isHistoricalDispatchQuarantined(
   );
 }
 
-export async function callProviderWithHistoricalGuard<T>(args: {
-  record: DispatchQuarantineRecord;
-  call: () => Promise<T>;
-  env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
-}): Promise<{ called: false } | { called: true; value: T }> {
-  if (isHistoricalDispatchQuarantined(args.record, args.env)) {
-    return { called: false };
-  }
-  return { called: true, value: await args.call() };
-}
-
 export interface QuarantineCasResult {
   outcome: "applied" | "cas_conflict" | "not_eligible";
   batchUpdated: number;

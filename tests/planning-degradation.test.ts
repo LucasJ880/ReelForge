@@ -14,7 +14,6 @@ import {
 } from "../src/lib/video-generation/planning-degradation";
 import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { storyboardRunView } from "../src/lib/video-generation/storyboard-service";
-import { videoGenerationPlanSchema } from "../src/lib/schemas/unified-input";
 import { renderStoryboardPanel } from "./helpers/create-page";
 
 /**
@@ -124,16 +123,6 @@ test("商家提示：每一步每种界面语言都有一句人话，不带内�
       assert.doesNotMatch(copy, /segment|prompt|provider|seedance|director|bible|llm|openai|gpt|fallback|heuristic|token/i, copy);
     }
   }
-});
-
-test("方案 zod：带 planningDegradations 的方案能过校验；旧方案没有这个字段也能过", () => {
-  const shape = videoGenerationPlanSchema.shape.planningDegradations;
-  assert.equal(shape.safeParse(undefined).success, true);
-  assert.equal(
-    shape.safeParse([{ stage: "shot_cards", reason: "x", fallback: "template_beats" }]).success,
-    true,
-  );
-  assert.equal(shape.safeParse([{ stage: "nope", reason: "x", fallback: "template_beats" }]).success, false);
 });
 
 /* ── 看得到：故事板视图 / 面板 ─────────────────────────────────────── */

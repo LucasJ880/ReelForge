@@ -18,8 +18,6 @@ import { sendOpsAlert } from "@/lib/services/ops-alert-service";
  * 整轮超过 CRON_OVERRUN_ALERT_MS 发运维告警——清扫与退款都挂在这条 cron 的尾部，
  * 被平台在 300 秒掐掉就是整轮丢失。
  *
- * 2026-11-16：成片画面质检整套删除，这里不再跑交付后补检与成片级复检（两者在开关关着时本来就是空转）。
- * 同日收尾：产品图任务与图文帖配图的轮询也删了（两个页面已删，生产库里没有在途任务），这里只剩出片、故事板、清扫。
  * 2026-11-30：与出片、故事板并排再跑一件「提交确认未知的对账」（ack-reconcile-service.ts，开关 SUBMIT_ACK_RECONCILE）；
  * 它出错只记 degraded，不拖垮整轮。同键重投最长等 90 秒，所以只在本轮前 PAID_SUBMIT_DEADLINE_MS 内开始。
  * 2026-12-31：再并排一件「供应商判失败且已退点的片自动重投一次」（refund-auto-retry-service.ts，开关 AUTO_RETRY_REFUNDED_FAILURE，

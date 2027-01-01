@@ -471,10 +471,12 @@ test("重拍之前说清还能做几条：剩得不多时写在说明下面，�
   assert.match(page, /left=\{redoLeft\}/u);
 });
 
-test("取消、重拍、更新、重试之后把页面重读几遍，不只一遍：只读一遍时页面偶尔停在旧样子", () => {
-  const hook = readFileSync("src/components/exchange/use-page-refresh.ts", "utf8");
-  assert.match(hook, /const AGAIN_AFTER_MS = \[3_000, 8_000, 16_000\];/u);
-  assert.match(hook, /useEffect\(\(\) => stop, \[stop\]\);/u, "离开这一页就不再补读");
+test("取消、重拍、更新、重试之后页面一定跟上：都走同一份重读；React 漏掉的那一次重画由根布局里的小组件补上", () => {
+  assert.match(readFileSync("src/app/layout.tsx", "utf8"), /<StuckPageNudge \/>/u);
+  const nudge = readFileSync("src/components/providers/stuck-page-nudge.tsx", "utf8");
+  assert.match(nudge, /const EVERY_MS = 1_000;/u);
+  assert.match(nudge, /if \(!document\.hidden\) nudge\(\);/u, "页面没在看就不推");
+  assert.match(nudge, /return \(\) => window\.clearInterval\(timer\);/u);
   /// 成品库和询盘页的动作都走这一份；只有定时刷新的那个组件自己调
   const users = ["src/components/library", "src/components/leads"].flatMap((dir) =>
     readdirSync(dir).filter((name) => readFileSync(`${dir}/${name}`, "utf8").includes("router.refresh(")),

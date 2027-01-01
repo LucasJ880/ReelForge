@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ContactProvider } from "@/components/providers/contact-provider";
 import { AuthProvider } from "@/components/providers/session-provider";
 import { SessionExpiryWatcher } from "@/components/providers/session-expiry-watcher";
+import { StuckPageNudge } from "@/components/providers/stuck-page-nudge";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { LOCALE_TAG } from "@/i18n/config";
 import { getPublicAddress, getServerLocale } from "@/i18n/server";
@@ -76,6 +77,7 @@ export default async function RootLayout({
           <I18nProvider initialLocale={locale}>
             <ContactProvider email={contactEmail()}>
               <SessionExpiryWatcher />
+              <StuckPageNudge />
               {children}
               {/* 提示停在顶栏（3.5rem）下面：不盖住搜索、语言和头像，「做好了 / 没做成」那两条会停 20 秒 */}
               <Toaster richColors position="top-right" offset={{ top: "4rem" }} mobileOffset={{ top: "4rem" }} />

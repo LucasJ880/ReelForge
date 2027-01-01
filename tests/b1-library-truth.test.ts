@@ -179,7 +179,7 @@ test("需要处理：列出失败（原因 + 重试 / 联系支持），「看�
   assert.doesNotMatch(page, /retryInBatch|\/app\/batches/);
   const button = readFileSync("src/components/library/failures-ack-button.tsx", "utf8");
   assert.match(button, /fetch\("\/api\/exchange\/failures-ack", \{ method: "POST" \}\)/);
-  /// 2027-01-01：重读这一页改用 usePageRefresh（隔几秒补读，一次没换上去也不会停在旧样子）
+  /// 2027-01-01：重读这一页改用 usePageRefresh（refreshing 一直等到新的样子画出来）
   assert.match(button, /requestPulseRefresh\(\);\s*refreshPage\(\);/);
 
   const readings = readFileSync("src/lib/services/exchange-readings.ts", "utf8");

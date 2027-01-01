@@ -2,6 +2,7 @@
  * 4.5 拼接保留源帧率 + 4.2 中文字体 / fontconfig 的纯逻辑回归。
  */
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -14,8 +15,11 @@ import {
   CJK_FONT_FAMILY,
   __test__ as fontsTest,
   buildFontconfigXml,
+  ensureMediaFonts,
+  mediaProcessEnv,
   resolveCjkFontFile,
 } from "../src/lib/media/media-fonts";
+import { useBundledCjkFont } from "./helpers/synthetic-media";
 
 test("[frame-rate] 各种写法规范成 ffmpeg 可用的帧率", () => {
   assert.equal(normalizeFrameRate(24), "24");
@@ -82,4 +86,38 @@ test("[media-fonts] fonts.conf：字体目录 + /tmp 缓存 + 渲染代码用到
   /// 路径里的 XML 特殊字符必须转义
   const escaped = buildFontconfigXml({ fontDirs: ["/a&b<c>"], cacheDir: "/tmp/x" });
   assert.match(escaped, /<dir>\/a&amp;b&lt;c&gt;<\/dir>/);
+});
+
+test("[media-fonts] ffmpeg 解的是客户传的文件：子进程拿得到字体配置和临时目录，拿不到任何钥匙", (t) => {
+  const secrets = {
+    DATABASE_URL: "postgres://secret", AUTH_SECRET: "s", CRON_SECRET: "s", OPENAI_API_KEY: "s", SHUYU_API_KEY: "s",
+    BLOB_READ_WRITE_TOKEN: "s", RESEND_API_KEY: "s", PATH_TO_KEYS: "s",
+  };
+  const harmless = { TMPDIR: "/tmp", LC_ALL: "C.UTF-8", LD_LIBRARY_PATH: "/opt/lib" };
+  const before = Object.fromEntries(Object.keys({ ...secrets, ...harmless }).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, secrets, harmless);
+  t.after(() => {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  const env = mediaProcessEnv();
+  assert.deepEqual(Object.keys(secrets).filter((name) => name in env), []);
+  for (const [name, value] of Object.entries(harmless)) assert.equal(env[name], value);
+  assert.equal(env.PATH, process.env.PATH);
+  assert.ok(env.FONTCONFIG_FILE, "没有它，中文字幕会缺字");
+});
+
+test("[media-fonts] 生成的 fonts.conf 带上粗体的目录：字幕、落款都是粗体，没有它 libass 会拿 Regular 描粗（2026-12-31）", (t) => {
+  if (!useBundledCjkFont(t)) return t.skip("bundled CJK font package not installed");
+  const previous = process.env.FONTCONFIG_FILE;
+  delete process.env.FONTCONFIG_FILE;
+  t.after(() => {
+    if (previous === undefined) delete process.env.FONTCONFIG_FILE;
+    else process.env.FONTCONFIG_FILE = previous;
+  });
+  const conf = readFileSync(ensureMediaFonts().fontconfigFile!, "utf8");
+  const dirs = [...conf.matchAll(/<dir>([^<]+)<\/dir>/g)].map(([, dir]) => dir);
+  assert.ok(dirs.some((dir) => existsSync(path.join(dir, "NotoSansSC_700Bold.ttf"))), conf);
 });

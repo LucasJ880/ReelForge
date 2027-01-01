@@ -2,18 +2,29 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { CJK_FONT_FAMILY } from "@/lib/media/media-fonts";
+import { DEFAULT_CREATE_OPTIONS, type CreateOptions } from "@/lib/create/create-draft";
+import { filmRequest } from "@/lib/create/creation-request";
+import { nextCreateStep } from "@/lib/create/next-step";
 import { buildTimelineFilterGraph } from "@/lib/media/stitch-pipeline";
 import { postProductionPlanSchema } from "@/lib/schemas/unified-input";
 import {
   SIGNOFF_BRAND_MAX,
+  SIGNOFF_CTA_MAX,
   SIGNOFF_DURATION_SEC,
   SIGNOFF_FONT_FAMILY,
+  SIGNOFF_MIN_DURATION_SEC,
   renderSignoffAss,
   signoffActive,
+  signoffAfterSpeech,
   signoffGeometry,
+  signoffLogoGeometry,
   signoffSettingsSchema,
+  signoffTextLimit,
+  signoffTextProblem,
   signoffWindow,
 } from "@/lib/video-generation/brand-signoff";
+import { clearCaptionsForSignoff, type CaptionCue } from "@/lib/video-generation/audio-post-production";
+import { FONT_LINE_HEIGHT_EM, textWidthEm } from "@/lib/video-generation/burned-text";
 import {
   RestitchRejectedError,
   mergeRestitchPatch,
@@ -24,8 +35,9 @@ import type { PostProductionPlan } from "@/types/video-generation";
 
 /**
  * 片尾落款（2026-11-10）：最后约两秒在真实画面上压品牌名 + 行动指引。守住：
- * 默认不带、不压到字幕和尾卡上、商家写的字不能变成 ASS 指令、没勾时合成结果与之前逐字节一致、
+ * 默认不带、不和字幕同时出现、不压到尾卡上、商家写的字不能变成 ASS 指令、没勾时合成结果与之前逐字节一致、
  * 只取商家自己的品牌名预填（不取全局包）。
+ * 2026-12-31 有意改：落款坐到字幕的位置上（出现时字幕收掉），不再压在画面中间的商品上；字数上限放宽。
  */
 const BASE: PostProductionPlan = {
   audio: {
@@ -50,6 +62,33 @@ test("设置校验：开着就要有品牌名；关着可以空；超长与多�
   assert.equal(signoffActive({ enabled: true, brandName: "NORDA" }), true);
 });
 
+test("字数上限：外文 40 / 48 个字符，中文 24 / 28 个字；哪一行超了说得出来，和提交时同一条规则", () => {
+  assert.equal(signoffTextLimit("brand", "Maple & Main"), SIGNOFF_BRAND_MAX);
+  assert.equal(signoffTextLimit("cta", "Commandez en ligne"), SIGNOFF_CTA_MAX);
+  assert.equal(signoffTextLimit("brand", "盟信家纺"), 24);
+  assert.equal(signoffTextLimit("cta", "点主页下单"), 28);
+  /// 以前 24 / 28 个字符就拒绝：这些都是真实会有的店名，25 到 40 个字符
+  for (const brand of ["Boulangerie Saint-Laurent", "Maple & Main Home Goods Co.", "Établissements Québécois de Courtepointe"]) {
+    assert.equal(signoffTextProblem(brand, "Livraison gratuite dès 49,99 $"), null, brand);
+    assert.equal(signoffSettingsSchema.safeParse({ enabled: true, brandName: brand, cta: "Livraison gratuite dès 49,99 $" }).success, true, brand);
+  }
+  const cases: Array<[string, string | null, ReturnType<typeof signoffTextProblem>]> = [
+    ["  ", null, "brand_missing"],
+    ["x".repeat(SIGNOFF_BRAND_MAX), "y".repeat(SIGNOFF_CTA_MAX), null],
+    ["x".repeat(SIGNOFF_BRAND_MAX + 1), null, "brand_too_long"],
+    ["牌".repeat(25), null, "brand_too_long"],
+    ["NORDA", "y".repeat(SIGNOFF_CTA_MAX + 1), "cta_too_long"],
+    ["NORDA", "点".repeat(29), "cta_too_long"],
+  ];
+  for (const [brandName, cta, problem] of cases) {
+    assert.equal(signoffTextProblem(brandName, cta), problem, `${brandName} / ${cta}`);
+    const parsed = signoffSettingsSchema.safeParse({ enabled: true, brandName, cta });
+    assert.equal(parsed.success, problem === null, `${brandName} / ${cta}`);
+    if (parsed.success) continue;
+    assert.deepEqual(parsed.error.issues[0].path, [problem === "cta_too_long" ? "cta" : "brandName"]);
+  }
+});
+
 test("后期快照：旧快照没有落款照常解析；带落款的也认", () => {
   assert.equal(postProductionPlanSchema.parse(BASE).signoff, undefined);
   const withSignoff = postProductionPlanSchema.parse({ ...BASE, signoff: { enabled: true, brandName: "NORDA", cta: null } });
@@ -63,40 +102,79 @@ test("时间窗：主片段最后两秒多；有尾卡类片段时不压到尾�
   assert.equal(signoffWindow(20, 5), null);
 });
 
-test("落点：字幕在底部时紧挨字幕上方、不往上压到画面中间；抖音让开底部界面；字幕不在底部就贴近下沿", () => {
-  const bottom = signoffGeometry({ width: 1080, height: 1920, captionPosition: "bottom" });
-  assert.equal(bottom.x, 540);
-  /// 字幕块顶边 ≈ 1920 - 150 - 两行；落款底边在它上面，但仍在画面下方四分之一里
-  assert.ok(bottom.y < 1920 - 150 - 150, `落款底边 ${bottom.y} 应在字幕块之上`);
-  assert.ok(bottom.y > 1920 * 0.72, `落款 ${bottom.y} 不该压到画面中间`);
-  const douyin = signoffGeometry({ width: 1080, height: 1920, captionPosition: "bottom", platform: "douyin" });
-  assert.ok(douyin.y < bottom.y, "抖音底部有界面遮挡，落款跟着字幕一起上移");
-  assert.ok(douyin.y < 1920 * 0.72);
-  const captionsTop = signoffGeometry({ width: 1080, height: 1920, captionPosition: "top" });
-  const captionsOff = signoffGeometry({ width: 1080, height: 1920, captionPosition: null });
-  assert.equal(captionsTop.y, captionsOff.y);
-  assert.ok(captionsTop.y > bottom.y, "底部没有字幕时落款贴近下沿");
-  assert.ok(captionsTop.y <= 1920 * 0.9);
-  assert.ok(bottom.ctaFontSize < bottom.brandFontSize);
+const PORTRAIT = { width: 1080, height: 1920 };
+/** 落款底板（连同 Logo）占的方框 */
+function signoffBox(frame: { width: number; height: number }, text: ReturnType<typeof signoffGeometry>) {
+  const line = ({ lines, fontSize }: { lines: string[]; fontSize: number }) =>
+    Math.max(...lines.map(textWidthEm)) * (fontSize / FONT_LINE_HEIGHT_EM);
+  const half = Math.max(line(text.brand), text.cta ? line(text.cta) : 0) / 2 + text.padding;
+  const logo = signoffLogoGeometry({ ...frame, text });
+  return { left: text.x - half, right: text.x + half, top: logo.bottomY - logo.maxHeight - logo.pad * 2, bottom: text.y + text.padding };
+}
+
+test("落点：坐在底部字幕的位置上，整块在安全区里；太长的名字先缩一点、再折成两行，不出界", () => {
+  for (const brandName of ["NORDA", "盟信家纺", "Boulangerie Saint-Laurent", "Maple & Main Home Goods Co.", "The Great Canadian Woolen Blanket Works", "W".repeat(40), "牌".repeat(24)]) {
+    for (const cta of [null, "Shop at mapleandmain.ca", "Livraison gratuite dès 49,99 $", "W".repeat(48), "点".repeat(28)]) {
+      const box = signoffBox(PORTRAIT, signoffGeometry({ ...PORTRAIT, brandName, cta }));
+      const label = `${brandName} / ${cta}: ${JSON.stringify(box)}`;
+      assert.ok(box.left >= 1080 * 0.18 && box.right <= 1080 * 0.82, label);
+      assert.ok(box.bottom <= 1920 * 0.65, label);
+      assert.ok(box.top >= 1920 * 0.35, `没有压到画面上半截：${label}`);
+    }
+  }
+  /// 和底部字幕同一条底线（字幕的下边距 687）；左右居中
+  const text = signoffGeometry({ ...PORTRAIT, brandName: "NORDA", cta: null });
+  assert.equal(text.y + text.padding, 1920 - 687);
+  assert.equal(text.x, 540);
+  const douyin = signoffGeometry({ ...PORTRAIT, platform: "douyin", brandName: "NORDA", cta: null });
+  assert.equal(douyin.y + douyin.padding, 1920 - 399, "抖音用抖音自己的安全区");
+  /// 横版、方版没有界面遮挡：居中、贴近下沿
+  const square = signoffGeometry({ width: 1080, height: 1080, brandName: "NORDA", cta: null });
+  assert.deepEqual([square.x, square.y + square.padding], [540, 1080 - 90]);
+
+  const short = signoffGeometry({ ...PORTRAIT, brandName: "NORDA", cta: "Shop online" });
+  assert.ok(short.cta && short.cta.fontSize < short.brand.fontSize);
+  assert.deepEqual(signoffGeometry({ ...PORTRAIT, brandName: "Maple & Main Home Goods Co." }).brand.lines, ["Maple & Main", "Home Goods Co."]);
+  const oneLine = signoffGeometry({ ...PORTRAIT, brandName: "Boulangerie Saint-Laurent" }).brand;
+  assert.equal(oneLine.lines.length, 1);
+  assert.ok(oneLine.fontSize < short.brand.fontSize, "缩一点就能排成一行");
 });
 
-test("渲染：品牌名一行、行动指引一行；商家写的花括号、反斜杠、换行不会变成 ASS 指令；与字幕同一套字", () => {
-  const ass = renderSignoffAss({
-    width: 1080,
-    height: 1920,
-    captionPosition: "bottom",
-    brandName: "NORDA{\\fs200}\n户外",
-    cta: "主页\\N看更多",
-    startSec: 12.8,
-    endSec: 15,
-  });
+test("渲染：一整块底板；商家写的花括号、反斜杠、换行不会变成 ASS 指令；与字幕同一套字", () => {
+  const render = (brandName: string, cta: string | null) =>
+    renderSignoffAss({ ...PORTRAIT, geometry: signoffGeometry({ ...PORTRAIT, brandName, cta }), startSec: 12.8, endSec: 15 });
+  const ass = render("NORDA{\\fs200}\n户外", "主页\\N看更多");
   const event = ass.split("\n").find((line) => line.startsWith("Dialogue:"))!;
   assert.match(event, /^Dialogue: 8,0:00:12\.80,0:00:16\.00,Signoff,/);
-  assert.match(event, /\{\\an2\\pos\(540,\d+\)\\fad\(250,0\)\}\{\\b1\}NORDAfs200户外\{\\b0\}\\N\{\\fs\d+\}主页N看更多$/);
-  const noCta = renderSignoffAss({ width: 1080, height: 1920, brandName: "NORDA", cta: null, startSec: 10, endSec: 12 });
-  assert.ok(noCta.split("\n").find((line) => line.startsWith("Dialogue:"))!.endsWith("{\\b1}NORDA{\\b0}"));
+  assert.match(event, /\{\\an2\\pos\(540,1215\)\\fad\(250,0\)\}\{\\b1\}NORDAfs200户外\{\\b0\}\\N\{\\fs\d+\}主页N看更多$/);
+  assert.ok(render("NORDA", null).split("\n").find((line) => line.startsWith("Dialogue:"))!.endsWith("{\\b1}NORDA{\\b0}"));
   assert.equal(SIGNOFF_FONT_FAMILY, CJK_FONT_FAMILY);
-  assert.match(ass, new RegExp(`Style: Signoff,${CJK_FONT_FAMILY},`));
+  /// BorderStyle 4 = 整段文字一块底板；3 是每行一块，两行叠着的地方会多一条深色
+  const style = ass.split("\n").find((line) => line.startsWith("Style: Signoff,"))!.split(",");
+  assert.equal(style[1], CJK_FONT_FAMILY);
+  assert.equal(style[15], "4");
+});
+
+test("落款等最后一句台词说完再出来，但至少留 1.2 秒；说得早就照常", () => {
+  const window = signoffWindow(15)!;
+  assert.deepEqual(signoffAfterSpeech(window, 11), window, "早就说完了");
+  assert.deepEqual(signoffAfterSpeech(window, 13.4), { startSec: 13.4, endSec: 15 }, "等它说完");
+  assert.deepEqual(signoffAfterSpeech(window, 14.9), { startSec: 15 - SIGNOFF_MIN_DURATION_SEC, endSec: 15 }, "说到片尾也要留出看清的时间");
+});
+
+test("落款出现时字幕收掉；被截得太短的最后一条早一点出来，不闪一下", () => {
+  const cue = (index: number, startMs: number, endMs: number): CaptionCue => ({ index, text: `第${index}句`, startMs, endMs });
+  const cues = [cue(1, 0, 6_000), cue(2, 6_000, 12_000), cue(3, 12_000, 15_000)];
+  const cleared = clearCaptionsForSignoff(cues, 12_800);
+  assert.deepEqual(cleared.map(({ startMs, endMs }) => [startMs, endMs]), [[0, 6_000], [6_000, 12_000], [12_000, 12_800]]);
+  /// 最后一条只剩 0.3 秒：往前挪够 0.7 秒，前一条让出来
+  const late = clearCaptionsForSignoff([cue(1, 0, 6_000), cue(2, 6_000, 12_500), cue(3, 12_500, 15_000)], 12_800);
+  assert.deepEqual(late.map(({ startMs, endMs }) => [startMs, endMs]), [[0, 6_000], [6_000, 12_100], [12_100, 12_800]]);
+  /// 动过时间的那条按整句显示；没碰到落款的原样
+  const words = [{ text: "第1句", startMs: 0, endMs: 900 }];
+  const timed = clearCaptionsForSignoff([{ ...cue(1, 0, 1_000), words }, { ...cue(2, 12_500, 15_000), words }], 12_800);
+  assert.deepEqual(timed.map((entry) => entry.words), [words, undefined]);
+  assert.deepEqual(clearCaptionsForSignoff(cues, 15_000), cues, "字幕本来就先结束的不动");
 });
 
 test("合成滤镜串：没勾落款时与之前逐字节一致；勾了就在字幕与角标之后再叠一层", () => {
@@ -190,39 +268,51 @@ test("创作时就勾落款：随请求进方案的后期快照；没勾时快�
 });
 
 test("创作页：落款默认不带、预填只取自己工作区的品牌包、没勾时请求里没有这个键、勾了没填品牌名不让提交", async () => {
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /const \[signoffEnabled, setSignoffEnabled\] = useState\(false\);/);
-  assert.match(studio, /brandPackages\.filter\(\(entry\) => entry\.scope === "workspace"\)/);
-  assert.match(
-    studio,
-    /\.\.\.\(signoffEnabled && signoffBrand\.trim\(\)\s*\? \{\s*signoff: \{\s*enabled: true,\s*brandName: signoffBrand\.trim\(\),\s*cta: signoffCta\.trim\(\) \|\| null,/,
-  );
-  assert.match(studio, /\.\.\.\(signoffLogo && signoffLogoUrl \? \{ logo: true \} : \{\}\)/);
-  assert.match(studio, /if \(signoffEnabled && !signoffBrand\.trim\(\)\) return copy\.signoffRequired;/);
-  assert.match(studio, /data-testid="streamlined-signoff"/);
+  /// 2027-01-01：创作页拆开了，请求体在 creation-request.ts 里拼、大按钮在 next-step.ts 里判断，这里直接看它们给出的值
+  assert.equal(DEFAULT_CREATE_OPTIONS.signoffEnabled, false);
+  assert.equal(DEFAULT_CREATE_OPTIONS.signoffLogo, false);
+  const page = await readFile("src/app/(platform)/app/create/page.tsx", "utf8");
+  assert.match(page, /const ownBrands = brandPackages\.filter\(\(entry\) => entry\.scope === "workspace"\);/);
+  assert.match(page, /signoffBrand: ownBrand\?\.brandName \?\? "",/);
+  const signoff = { signoffEnabled: true, signoffBrand: " 梦馨家纺 ", signoffCta: " 源头工厂直供 " };
+  const request = (options: Partial<CreateOptions>, hasLogo = false) =>
+    filmRequest(
+      { prompt: "婴儿纱布口水巾，三条一包。", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, ...options }, spokenLanguage: "zh-CN" },
+      { hasLogo, endCardPackage: null },
+    );
+  assert.equal("signoff" in request({ ...signoff, signoffEnabled: false }), false);
+  assert.deepEqual(request(signoff).signoff, { enabled: true, brandName: "梦馨家纺", cta: "源头工厂直供" });
+  assert.deepEqual(request({ ...signoff, signoffCta: " ", signoffLogo: true }, true).signoff, { enabled: true, brandName: "梦馨家纺", cta: null, logo: true });
+  assert.equal("logo" in request({ ...signoff, signoffLogo: true }).signoff!, false, "没有 Logo 就不带这个开关");
+  const filled = { busy: null, photoCount: 1, uploading: false, description: "婴儿纱布口水巾，三条一包。", lineBlocked: false, round: null };
+  assert.deepEqual(nextCreateStep({ ...filled, signoff: { enabled: true, brandName: " ", cta: "" } }), { kind: "missing", item: "signoff_brand" });
+  assert.match(await readFile("src/components/video-generation/more-options.tsx", "utf8"), /data-testid="streamlined-signoff"/);
   /// 派发时落库的是服务端按请求重建的方案（不是客户端传来的那份）
   const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.match(dispatch, /videoGenerationPlan: plan as unknown as object,/);
 });
 
 test("落款带 Logo：只是一个开关，图片由服务端按成片主人取自己工作区的品牌包；取不到就不带", async () => {
-  const { signoffLogoGeometry, buildSignoffLogoFilter } = await import("@/lib/video-generation/brand-signoff");
+  const { buildSignoffLogoFilter } = await import("@/lib/video-generation/brand-signoff");
   /// 开关进校验；客户端传不了图片地址
   assert.equal(signoffSettingsSchema.parse({ enabled: true, brandName: "NORDA", logo: true }).logo, true);
   assert.equal(signoffSettingsSchema.safeParse({ enabled: true, brandName: "NORDA", logoUrl: "https://evil.example.com/x.png" }).success, false);
 
-  /// 落点：坐在文字块正上方、水平居中；有行动指引时文字块更高，Logo 跟着上移
-  const text = signoffGeometry({ width: 1080, height: 1920, captionPosition: "bottom" });
-  const withCta = signoffLogoGeometry({ width: 1080, height: 1920, captionPosition: "bottom", hasCta: true });
-  const noCta = signoffLogoGeometry({ width: 1080, height: 1920, captionPosition: "bottom", hasCta: false });
-  assert.ok(withCta.bottomY < noCta.bottomY && noCta.bottomY < text.y);
+  /// 落点：坐在文字底板正上方、和文字同一条中线；有行动指引时文字块更高，Logo 跟着上移
+  const logoFor = (cta: string | null) => {
+    const text = signoffGeometry({ ...PORTRAIT, brandName: "NORDA", cta });
+    return { text, logo: signoffLogoGeometry({ ...PORTRAIT, text }) };
+  };
+  const { text, logo: withCta } = logoFor("主页看更多");
+  assert.ok(withCta.bottomY < text.plateTop && withCta.bottomY < logoFor(null).logo.bottomY);
+  assert.equal(withCta.centreX, text.x);
   assert.ok(withCta.maxWidth <= 1080 * 0.45 && withCta.maxHeight <= 1080 * 0.1);
 
   const filter = buildSignoffLogoFilter({ inputIndex: 2, sourceLabel: "[vsign]", outputLabel: "[vsignlogo]", geometry: withCta, startSec: 12.8 });
   assert.match(filter, /^\[2:v:0\]scale=w=\d+:h=\d+:force_original_aspect_ratio=decrease/);
   assert.match(filter, /drawbox=x=0:y=0:w=iw:h=ih:color=white@0\.94:t=fill:replace=1\[signplate\]/, "整块白底板，透明底的 Logo 也垫上");
   assert.match(filter, /fade=t=in:st=12\.800:d=0\.250:alpha=1\[signlogo\]/);
-  assert.match(filter, /\[vsign\]\[signlogo\]overlay=x=\(W-w\)\/2:y=\d+-h:enable='gte\(t,12\.800\)':eof_action=repeat\[vsignlogo\]$/);
+  assert.match(filter, /\[vsign\]\[signlogo\]overlay=x=540-w\/2:y=\d+-h:enable='gte\(t,12\.800\)':eof_action=repeat\[vsignlogo\]$/);
 
   /// 滤镜串：Logo 叠在落款文字之后；没有 Logo 时与只有文字落款的滤镜串一致
   const base = {

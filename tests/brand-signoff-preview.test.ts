@@ -4,13 +4,14 @@ import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { SignoffPreview } from "../src/components/brand/signoff-preview";
-import { SIGNOFF_BRAND_MAX, signoffGeometry } from "../src/lib/video-generation/brand-signoff";
+import { SIGNOFF_BRAND_MAX, signoffGeometry, signoffTextLimit } from "../src/lib/video-generation/brand-signoff";
+import { FONT_LINE_HEIGHT_EM } from "../src/lib/video-generation/burned-text";
 
 /**
  * 2026-11-10：品牌页原来只有两列输入框，填完不知道成片上长什么样。
  * 预览按合成器同一套版式画（同一个 signoffGeometry），并如实标注哪些字段会进视频。
  */
-const copy = { title: "片尾落款预览", hint: "示意", scene: "最后一个镜头", captions: "字幕", empty: "先填品牌名", trimmed: "会被截掉" };
+const copy = { title: "片尾落款预览", hint: "示意", scene: "最后一个镜头", empty: "先填品牌名", trimmed: "会被截掉" };
 const render = (props: { brandName: string; cta: string; logoUrl: string }) =>
   renderToStaticMarkup(createElement(SignoffPreview, { ...props, copy }));
 
@@ -32,21 +33,27 @@ test("预览跟着品牌名、行动指引、Logo 变；没填品牌名就不画
 
 test("位置和字号用合成器同一套版式，不另起一套数字", () => {
   const html = render({ brandName: "NORDA", cta: "", logoUrl: "" });
-  const geometry = signoffGeometry({ width: 1080, height: 1920, captionPosition: "bottom" });
-  assert.ok(html.includes(`bottom:${((1 - geometry.y / 1920) * 100).toFixed(2)}%`), "落款底边按 signoffGeometry 的 y");
-  assert.ok(html.includes(`font-size:${((geometry.brandFontSize / 1080) * 100).toFixed(2)}cqw`), "字号按 signoffGeometry 的 brandFontSize");
+  /// 2026-12-31 有意改：落款占底部字幕的位置、避开按钮列，所以不再居中；断行与字号也由 signoffGeometry 给
+  const geometry = signoffGeometry({ width: 1080, height: 1920, brandName: "NORDA" });
+  assert.ok(html.includes(`bottom:${((1 - (geometry.y + geometry.padding) / 1920) * 100).toFixed(2)}%`), "底板底边按 signoffGeometry 的 y");
+  assert.ok(html.includes(`left:${((geometry.x / 1080) * 100).toFixed(2)}%`), "中线按 signoffGeometry 的 x");
+  assert.ok(html.includes(`font-size:${((geometry.brand.fontSize / FONT_LINE_HEIGHT_EM / 1080) * 100).toFixed(2)}cqw`), "字号按 signoffGeometry 的品牌行");
+  assert.match(render({ brandName: "Maple & Main Home Goods Co.", cta: "", logoUrl: "" }), /Maple &amp; Main\nHome Goods Co\./, "折行和成片一样");
   const source = readFileSync("src/components/brand/signoff-preview.tsx", "utf8");
-  assert.match(source, /signoffGeometry\(\{ \.\.\.FRAME, captionPosition: "bottom" \}\)/);
-  assert.match(source, /signoffLogoGeometry\(/);
+  assert.match(source, /signoffGeometry\(\{ \.\.\.FRAME, brandName: brand, cta: action \}\)/);
+  assert.match(source, /signoffLogoGeometry\(\{ \.\.\.FRAME, text \}\)/);
   assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|rgb\(/, "颜色只用 token");
 });
 
-test("超过落款字数上限：预览和成片一样截掉，并写明", () => {
-  const long = "超".repeat(SIGNOFF_BRAND_MAX + 6);
-  const html = render({ brandName: long, cta: "", logoUrl: "" });
-  assert.ok(html.includes("超".repeat(SIGNOFF_BRAND_MAX)));
-  assert.ok(!html.includes("超".repeat(SIGNOFF_BRAND_MAX + 1)));
-  assert.match(html, /会被截掉/);
+test("超过落款字数上限：只画得下的部分，并写明；中文和外文各按各的上限", () => {
+  const shown = (brandName: string) => {
+    const html = render({ brandName, cta: "", logoUrl: "" });
+    return { characters: Array.from(html).filter((character) => character === brandName[0]).length, trimmed: /会被截掉/.test(html) };
+  };
+  const chinese = signoffTextLimit("brand", "超");
+  assert.deepEqual(shown("超".repeat(chinese + 6)), { characters: chinese, trimmed: true });
+  assert.deepEqual(shown("超".repeat(chinese)), { characters: chinese, trimmed: false });
+  assert.deepEqual(shown("Ö".repeat(SIGNOFF_BRAND_MAX + 6)), { characters: SIGNOFF_BRAND_MAX, trimmed: true });
 });
 
 test("品牌表单：预览吃的是正在填的草稿；如实写明哪些字段会进视频", () => {

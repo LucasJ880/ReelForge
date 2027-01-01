@@ -242,7 +242,7 @@ export async function renderDouyinKitAssets(args: {
         "1",
         framePath,
       ],
-      { timeoutMs: 30_000, killSignal: "SIGKILL" },
+      { timeoutMs: 30_000 },
     );
     const { width, height } = resolveAspectResolution(context.aspectRatio);
     const cover = await composeDouyinCover({

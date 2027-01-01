@@ -89,9 +89,9 @@ const KARAOKE_WORDS: CaptionWord[] = [
 test("buildTimelineFilterGraph：逐段缩放/帧率/按帧截断，无音轨段补静音，concat 后接字幕与混音", () => {
   const graph = buildTimelineFilterGraph({
     clips: [
-      { videoInput: 0, audioInput: 0, frames: 344, samples: 632_100 },
-      { videoInput: 1, audioInput: null, frames: 72, samples: 132_300 },
-      { videoInput: 2, audioInput: 3, frames: 90, samples: 132_300 },
+      { videoInput: 0, audioInput: 0, frames: 344, samples: 688_000 },
+      { videoInput: 1, audioInput: null, frames: 72, samples: 144_000 },
+      { videoInput: 2, audioInput: 3, frames: 90, samples: 144_000 },
     ],
     width: 1080,
     height: 1920,
@@ -102,8 +102,9 @@ test("buildTimelineFilterGraph：逐段缩放/帧率/按帧截断，无音轨段
   });
   const parts = graph.filterComplex.split(";");
   assert.match(parts[0], /^\[0:v:0\]scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,pad=1080:1920:\(ow-iw\)\/2:\(oh-ih\)\/2,setsar=1,fps=24,format=yuv420p,tpad=stop_mode=clone:stop_duration=2,trim=end_frame=344,setpts=PTS-STARTPTS\[v0\]$/);
-  assert.match(parts[1], /^\[0:a:0\]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=632100,asetpts=PTS-STARTPTS\[a0\]$/);
-  assert.match(parts[3], /^anullsrc=channel_layout=stereo:sample_rate=44100,atrim=end_sample=132300,asetpts=PTS-STARTPTS\[a1\]$/, "无音轨段补静音");
+  /// 2026-12-31 有意改：成片的声音统一 48k（视频的惯例）；first_pts=0 让晚开始的音轨前面补静音，不再整条提前
+  assert.match(parts[1], /^\[0:a:0\]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=688000,asetpts=PTS-STARTPTS\[a0\]$/);
+  assert.match(parts[3], /^anullsrc=channel_layout=stereo:sample_rate=48000,atrim=end_sample=144000,asetpts=PTS-STARTPTS\[a1\]$/, "无音轨段补静音");
   assert.match(parts[5], /^\[3:a:0\]/, "b-roll：音轨取自配音输入（替换素材原声）");
   assert.equal(parts[6], "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[vcat][acat]");
   assert.equal(parts[7], "[vcat]ass=filename='/tmp/w/captions.ass':fontsdir='/var/task/fonts'[vout]");
@@ -113,7 +114,7 @@ test("buildTimelineFilterGraph：逐段缩放/帧率/按帧截断，无音轨段
   assert.doesNotMatch(graph.filterComplex, /\[0:a\?\]/, "ffmpeg 6.x 不认滤镜里的可选流标记");
 
   const bare = buildTimelineFilterGraph({
-    clips: [{ videoInput: 0, audioInput: 0, frames: 24, samples: 44_100 }],
+    clips: [{ videoInput: 0, audioInput: 0, frames: 24, samples: 48_000 }],
     width: 1080,
     height: 1920,
     fps: "24",
@@ -126,7 +127,7 @@ test("buildTimelineFilterGraph：逐段缩放/帧率/按帧截断，无音轨段
 });
 
 test("quantizeToFrames：音画按同一整帧时长截断（段内严格等长）", () => {
-  assert.deepEqual(quantizeToFrames(14.35, "24"), { frames: 344, durationSec: 14.333333, samples: 632_100 });
+  assert.deepEqual(quantizeToFrames(14.35, "24"), { frames: 344, durationSec: 14.333333, samples: 688_000 });
   assert.equal(quantizeToFrames(3, "30").frames, 90);
   assert.equal(quantizeToFrames(0.001, "24").frames, 1);
   const ntsc = quantizeToFrames(10, "24000/1001");
@@ -349,6 +350,18 @@ function assMs(stamp: string): number {
   return Math.round((Number(hours) * 3_600 + Number(minutes) * 60 + Number(seconds)) * 1_000);
 }
 
+/** ASS 里烧的每一条字幕；文字去掉行内标签，断行还原成空格 */
+function burnedDialogues(ass: string): Array<{ startMs: number; endMs: number; text: string }> {
+  return ass
+    .split("\n")
+    .filter((line) => line.startsWith("Dialogue:"))
+    .map((line) => {
+      const fields = line.split(",");
+      const text = fields.slice(9).join(",").replace(/\{[^}]*\}/gu, "").replaceAll("\\N", " ");
+      return { startMs: assMs(fields[1]), endMs: assMs(fields[2]), text };
+    });
+}
+
 test("integration：P04-C 持久化台词逐段对齐——两个 AI 段各背派发时分到的那句，窗口按量化后的实测段时长", async (t) => {
   if (!(await ffmpegUsable()) || !(await ffmpegHasLibass())) return t.skip("ffmpeg with libass not installed");
   if (!useBundledCjkFont(t)) return t.skip("bundled CJK font package not installed");
@@ -369,14 +382,7 @@ test("integration：P04-C 持久化台词逐段对齐——两个 AI 段各背�
     workDir,
   });
   assert.equal(result.applied.captions, true);
-  const ass = readFileSync(path.join(workDir, "captions.ass"), "utf8");
-  const dialogues = ass
-    .split("\n")
-    .filter((line) => line.startsWith("Dialogue:"))
-    .map((line) => {
-      const fields = line.split(",");
-      return { startMs: assMs(fields[1]), endMs: assMs(fields[2]), text: fields.slice(9).join(",") };
-    });
+  const dialogues = burnedDialogues(readFileSync(path.join(workDir, "captions.ass"), "utf8"));
   assert.ok(dialogues.length >= 2);
   const inFirst = dialogues.filter((d) => d.endMs <= 4_000);
   const inSecond = dialogues.filter((d) => d.startMs >= 4_000);
@@ -415,14 +421,7 @@ test("integration：legacy 段 + 语音安全裁尾 + 无持久化台词 → 字
   assert.ok(boundaryMs < 6_300 && boundaryMs > 6_100, `measured boundary ${boundaryMs}`);
   /// 这个夹具下按实测时长切会得到不同的边界（"Custom blackout | curtains"）——用例因此有区分度
   assert.notDeepEqual(splitScriptByDurations(script, result.clips.map((clip) => clip.durationSec)), planned);
-  const ass = readFileSync(path.join(workDir, "captions.ass"), "utf8");
-  const dialogues = ass
-    .split("\n")
-    .filter((line) => line.startsWith("Dialogue:"))
-    .map((line) => {
-      const fields = line.split(",");
-      return { startMs: assMs(fields[1]), endMs: assMs(fields[2]), text: fields.slice(9).join(",") };
-    });
+  const dialogues = burnedDialogues(readFileSync(path.join(workDir, "captions.ass"), "utf8"));
   const squash = (value: string) => value.replace(/\s+/gu, " ").trim();
   const textIn = (predicate: (d: { startMs: number; endMs: number }) => boolean) =>
     squash(dialogues.filter(predicate).map((d) => d.text).join(" "));
@@ -444,7 +443,7 @@ test("integration：P04-B karaoke 字幕夹具实烧——Karaoke 样式 + 逐�
   const cues = buildTimedCues(KARAOKE_WORDS, { language: "zh-CN" });
   const ass = renderAssCaptions(cues, { aspectRatio: "9:16", position: "bottom", style: "karaoke", language: "zh-CN" });
   assert.match(ass, /^Style: Captions,Noto Sans SC,/mu, "Captions 样式原样");
-  assert.match(ass, /^Style: Karaoke,Noto Sans SC,58,&H0000D7FF,&H00FFFFFF,/mu);
+  assert.match(ass, /^Style: Karaoke,Noto Sans SC,88,&H0000D7FF,&H00FFFFFF,/mu);
   assert.match(ass, /^; Language: zh-CN$/mu);
   const dialogues = ass.split("\n").filter((line) => line.startsWith("Dialogue:"));
   assert.equal(dialogues.length, 2, "两句 → 两条 karaoke Dialogue");

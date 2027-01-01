@@ -1,4 +1,9 @@
-import { directorScriptSpeechWords, readStoredDirectorScript } from "@/lib/video-generation/director-line";
+import {
+  directorScriptSpeechWords,
+  readStoredDirectorScript,
+  type StoredDirectorScript,
+} from "@/lib/video-generation/director-line";
+import { directorSpokenLines } from "@/lib/video-generation/director-plan";
 import { signoffActive } from "@/lib/video-generation/brand-signoff";
 import type { PostProductionPlan } from "@/types/video-generation";
 import { db } from "@/lib/db";
@@ -152,6 +157,22 @@ async function resolveOwnerBrandLogoUrl(ownerUserId: string, purpose: "sign-off"
   }
 }
 
+/**
+ * 导演线路的片，台词和语言以脚本为准：一句一行，字幕不会把两个镜头的话并成一条；语言决定字幕怎么断行、
+ * 「AI 生成」角标用哪种文字写（快照里的语言，没有台词的片是按界面语言存的）。
+ */
+function withDirectorSpeech(
+  { job, spokenLanguage: language }: StoredDirectorScript,
+  plan: PostProductionPlan,
+): PostProductionPlan {
+  const script = directorSpokenLines(job).map((line) => line.text).join("\n");
+  return {
+    ...plan,
+    audio: { ...plan.audio, voiceover: { ...plan.audio.voiceover, language, script } },
+    captions: { ...plan.captions, language },
+  };
+}
+
 export async function composeFinalVideoForStitch(args: {
   finalVideoId: string;
   budget?: MediaBudget;
@@ -203,7 +224,7 @@ export async function composeFinalVideoForStitch(args: {
   const warnings: string[] = [];
   /// 派发时持久化的各 AI 段台词；旧计划没有 → null，字幕按计划时长重切
   const voiceoverChunks = readDirectorPlanVoiceoverChunks(fv.brief?.directorPlan);
-  /// 目标平台：抖音成片字幕让开界面安全区，并烧入常驻「AI生成」角标
+  /// 目标平台：字幕、落款让开哪一家的界面；抖音还会烧入常驻「AI生成」角标
   const platform = fv.brief?.contentAngle?.round?.deliveryOrder?.targetPlatform ?? null;
   /// 片尾落款带 Logo：快照里只有一个开关，图片在这里按成片主人取——他自己工作区的默认品牌包。
   const ownerUserId = fv.brief?.contentAngle?.round?.deliveryOrder?.createdById ?? null;
@@ -214,6 +235,7 @@ export async function composeFinalVideoForStitch(args: {
   const directorLine = readStoredDirectorScript(
     (fv.brief?.directorPlan as { directorLine?: unknown } | null)?.directorLine,
   );
+  if (directorLine && postProduction) postProduction = withDirectorSpeech(directorLine, postProduction);
   const scriptSpeechWords = directorLine ? directorScriptSpeechWords(directorLine.job) : null;
   const tailTrimSec = directorLine ? 0 : aiTailTrimSec;
 

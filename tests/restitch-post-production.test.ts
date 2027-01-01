@@ -533,7 +533,8 @@ test("回滚边 ②：清扫 STITCHING 超时达上限 → 回滚而不是 FAILE
     updateMany: async (args: UpdateManyCall) => { updates.push(args); return { count: 1 }; },
   });
   const briefUpdates: Array<{ where: { id: string }; data: Record<string, unknown> }> = [];
-  patchModel(t, db.videoBrief, { update: async (args: { where: { id: string }; data: Record<string, unknown> }) => { briefUpdates.push(args); return {}; } });
+  /// 2026-12-31 起片子判失败是带条件的更新（已经拿到成片的不动），所以这里接的是 updateMany
+  patchModel(t, db.videoBrief, { updateMany: async (args: { where: { id: string }; data: Record<string, unknown> }) => { briefUpdates.push(args); return { count: 1 }; } });
   t.mock.method(console, "warn", () => undefined);
 
   const result = emptySweepResult();
@@ -651,7 +652,7 @@ test("onAllSegmentsSucceeded（经 syncBriefStatus）：已交付 brief 与只�
   const briefUpdates: Array<{ data: Record<string, unknown> }> = [];
   patchModel(t, db.videoBrief, {
     findUnique: async () => brief,
-    update: async (args: { data: Record<string, unknown> }) => { briefUpdates.push(args); return {}; },
+    updateMany: async (args: { data: Record<string, unknown> }) => { briefUpdates.push(args); return { count: 1 }; },
   });
   patchModel(t, db.videoJob, {
     findMany: async () => [
@@ -740,7 +741,9 @@ test("接线：路由先限流（action restitch，不补扣额度）再重拼�
   /// #16 item 10：解析补丁 + 只读预检 → 限流 → 写入；没成（本请求内合成失败已回滚）→ 409
   assert.ok(branch.indexOf("prepareRestitch(") < branch.indexOf("assertAuthenticatedActionRateLimit"), "限流在补丁解析与状态预检之后");
   assert.ok(branch.indexOf("assertAuthenticatedActionRateLimit") < branch.indexOf("commitRestitch("), "限流先于写入");
-  assert.match(branch, /if \(result\.rolledBack\) \{\s*throw new RestitchRejectedError\(\s*"INVALID_STATE"/);
+  /// 2027-01-01 起合成器的原始报错只进日志（以前原样拼进给客户的话里，审计 security-privacy 21）
+  assert.match(branch, /if \(result\.rolledBack\) \{[\s\S]*?reason: "RESTITCH_FAILED"[\s\S]*?status: 409/);
+  assert.equal(branch.match(/result\.error/g)?.length, 1, "只在日志里出现一次");
   assert.doesNotMatch(branch, /rechargeIfRefunded/, "只重拼零生成计费，不补扣额度");
   const cancelRoute = await readFile("src/app/api/library/[id]/cancel/route.ts", "utf8");
   assert.match(cancelRoute, /restitchRolledBack: result\.restitchRolledBack \?\? 0/, "取消路由透传回滚条数");

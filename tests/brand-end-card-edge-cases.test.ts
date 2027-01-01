@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { stat } from "node:fs/promises";
 import test from "node:test";
-import { __test__ } from "../src/lib/video-generation/brand-end-card-renderer";
+import { fileURLToPath } from "node:url";
+import { getStorageProvider } from "../src/lib/storage";
+import { __test__, renderBrandEndCard } from "../src/lib/video-generation/brand-end-card-renderer";
 import type { BrandPackagingPlan } from "../src/types/video-generation";
 
 const { buildSvg, wrapText } = __test__;
@@ -93,4 +96,26 @@ test("brand-end-card edge: HTML 注入字段不会破坏 SVG 结构", () => {
 test("brand-end-card edge: wrapText 空字符串返回空数组", () => {
   assert.deepEqual(wrapText("", 18), []);
   assert.deepEqual(wrapText("   ", 18), []);
+});
+
+test("自己马上要用的尾卡只给本地文件，不存上去：存储里的文件名认不出是哪个客户的，删数据时找不到", async (t) => {
+  const storage = getStorageProvider() as unknown as Record<string, unknown>;
+  const original = { isConfigured: storage.isConfigured, uploadBuffer: storage.uploadBuffer };
+  t.after(() => void Object.assign(storage, original));
+  let uploads = 0;
+  Object.assign(storage, {
+    isConfigured: () => true,
+    uploadBuffer: async () => {
+      uploads += 1;
+      return { url: "https://files.example/card.mp4" };
+    },
+  });
+  const input = { briefId: "edge-local-card", plan: baseplan, aspectRatio: "9:16" as const };
+  const local = (await renderBrandEndCard(input, { forceLocal: true }))?.url ?? "";
+  assert.match(local, /^file:\/\//);
+  assert.ok((await stat(fileURLToPath(local))).size > 0);
+  assert.equal(uploads, 0);
+  /// 合成函数自己渲染的那条路还照旧存：地址要写进库，别的实例也读得到
+  assert.equal((await renderBrandEndCard(input))?.url, "https://files.example/card.mp4");
+  assert.equal(uploads, 1);
 });

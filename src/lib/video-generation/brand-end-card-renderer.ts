@@ -611,6 +611,7 @@ export async function renderBrandEndCardPng(
  *
  * options.forceLocal：调用方本身就在函数里内联跑 ffmpeg（品牌封装路由），
  * 不能按 STITCH_RUNTIME=external 延迟给外部 runner —— 否则生产上尾卡永远拿不到 URL。
+ * 尾卡也只有它自己马上要用，给本地文件就行：传上去的文件名是内容的哈希，客户要求删数据时认不出是谁的。
  */
 export async function renderBrandEndCard(
   input: BrandEndCardRenderInput,
@@ -674,7 +675,9 @@ export async function renderBrandEndCard(
     }
   }
 
-  const persisted = await persistEndCardFile(mp4Path, cacheKey);
+  const persisted = options.forceLocal
+    ? { url: pathToFileURL(mp4Path).toString(), uploaded: false }
+    : await persistEndCardFile(mp4Path, cacheKey);
   return {
     url: persisted.url,
     durationSec: dur,

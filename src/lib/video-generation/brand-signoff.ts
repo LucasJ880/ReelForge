@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { platformSafeZone } from "@/lib/video-generation/platform-safe-zone";
+import { FONT_LINE_HEIGHT_EM, isMostlyCjk, layoutBurnedText } from "@/lib/video-generation/burned-text";
+import { captionMarginsFor } from "@/lib/video-generation/platform-safe-zone";
 
 /**
  * 片尾落款（2026-11-10）：成片最后约两秒，在真实画面上压一行品牌名 + 一行行动指引。
@@ -10,21 +11,42 @@ import { platformSafeZone } from "@/lib/video-generation/platform-safe-zone";
  *
  * 纯函数 + zod：客户端表单、接口、合成器与测试共用，不引服务端模块。
  */
-export const SIGNOFF_BRAND_MAX = 24;
-export const SIGNOFF_CTA_MAX = 28;
-/** 落款出现的时长（秒）与淡入（毫秒） */
+/** 最多写多少个字符；中文一个字顶两个字母宽，上限小一些（signoffTextLimit） */
+export const SIGNOFF_BRAND_MAX = 40;
+export const SIGNOFF_CTA_MAX = 48;
+const SIGNOFF_BRAND_MAX_CJK = 24;
+const SIGNOFF_CTA_MAX_CJK = 28;
+/** 落款出现的时长（秒）：平时这么久；最后一句台词说到片尾时让它先说完，但至少留 1.2 秒，不然没看清就结束了 */
 export const SIGNOFF_DURATION_SEC = 2.2;
+export const SIGNOFF_MIN_DURATION_SEC = 1.2;
+/** 淡入（毫秒） */
 export const SIGNOFF_FADE_IN_MS = 250;
 /** 成片短于这个就不落款（两秒多的落款压在三四秒的片子上喧宾夺主） */
 export const SIGNOFF_MIN_VIDEO_SEC = 6;
 /** 必须等于 media-fonts 的 CJK_FONT_FAMILY（与字幕、AI 角标同一套字） */
 export const SIGNOFF_FONT_FAMILY = "Noto Sans SC";
 
+/** 这一行最多写几个字符，看写的是什么字。 */
+export function signoffTextLimit(field: "brand" | "cta", text: string): number {
+  if (isMostlyCjk(text.trim())) return field === "brand" ? SIGNOFF_BRAND_MAX_CJK : SIGNOFF_CTA_MAX_CJK;
+  return field === "brand" ? SIGNOFF_BRAND_MAX : SIGNOFF_CTA_MAX;
+}
+
+const fitsSignoff = (field: "brand" | "cta", text: string) => text.trim().length <= signoffTextLimit(field, text);
+
 export const signoffSettingsSchema = z
   .object({
     enabled: z.boolean(),
-    brandName: z.string().trim().max(SIGNOFF_BRAND_MAX),
-    cta: z.string().trim().max(SIGNOFF_CTA_MAX).nullable().optional(),
+    brandName: z
+      .string()
+      .trim()
+      .refine((text) => fitsSignoff("brand", text), { message: "落款的品牌名太长" }),
+    cta: z
+      .string()
+      .trim()
+      .refine((text) => fitsSignoff("cta", text), { message: "落款的行动指引太长" })
+      .nullable()
+      .optional(),
     /// 落款上方带不带品牌 Logo 图。只是一个开关：用哪张图由服务端在合成时取成片主人自己工作区的默认品牌包，
     /// 客户端传不了图片地址（不给别人的品牌、也不给任意外链留口子）。
     logo: z.boolean().optional(),
@@ -43,8 +65,8 @@ export function signoffTextProblem(
   cta?: string | null,
 ): "brand_missing" | "brand_too_long" | "cta_too_long" | null {
   if (!brandName.trim()) return "brand_missing";
-  if (brandName.trim().length > SIGNOFF_BRAND_MAX) return "brand_too_long";
-  return (cta?.trim().length ?? 0) > SIGNOFF_CTA_MAX ? "cta_too_long" : null;
+  if (!fitsSignoff("brand", brandName)) return "brand_too_long";
+  return fitsSignoff("cta", cta ?? "") ? null : "cta_too_long";
 }
 
 /** 要不要烧：开着、且品牌名不为空。 */
@@ -65,44 +87,74 @@ export function signoffWindow(
   return { startSec: Math.max(0, endSec - SIGNOFF_DURATION_SEC), endSec };
 }
 
+/** 最后一句台词还没说完：落款等它说完再出来，字幕先把话放完。等得再久也要留出 SIGNOFF_MIN_DURATION_SEC。 */
+export function signoffAfterSpeech(
+  window: { startSec: number; endSec: number },
+  speechEndSec: number,
+): { startSec: number; endSec: number } {
+  const latest = window.endSec - SIGNOFF_MIN_DURATION_SEC;
+  return { ...window, startSec: Math.min(latest, Math.max(window.startSec, speechEndSec)) };
+}
+
+export interface SignoffLine {
+  /** 已经断好行、换掉画不好的字符 */
+  lines: string[];
+  /** ASS 的字号（整行高） */
+  fontSize: number;
+}
+
 export interface SignoffGeometry {
-  brandFontSize: number;
-  ctaFontSize: number;
+  brand: SignoffLine;
+  cta: SignoffLine | null;
+  /** 底板比文字块每边多出这么多 */
   padding: number;
   /** 文字块底边中点（\an2） */
   x: number;
   y: number;
+  /** 底板的上沿（Logo 坐在它上面） */
+  plateTop: number;
+}
+
+/** 字可以缩到这个比例，好让一行字还是一行；再长就折成两行 */
+const SIGNOFF_MIN_SCALE = 0.72;
+
+/** 商家写的字原样上屏，只去掉会被 ASS 当成指令的字符与换行。 */
+export function sanitizeSignoffText(text: string): string {
+  return text.replace(/[{}\\\r\n]/gu, "").trim();
 }
 
 /**
- * 落款落点：水平居中，竖直方向贴着画面下沿、躲开字幕——
- * 字幕在底部 → 落款紧挨在字幕块上方（不往上压到画面中间的商品上）；
- * 字幕关着 / 在中部 / 在顶部 → 落款放到底部安全线之上。
- * 字幕的下边距与两行高度按 audio-post-production 的 renderAssCaptions 估（9:16 下边距 150 / 字号 58）。
+ * 落款的版式：坐在底部字幕的位置上（落款出来时字幕已经收掉），和字幕同一条中线、同一条底线，
+ * 不往上压到画面中间的商品，也不落进平台的按钮和文案区。太长的字先缩一点、再折成两行，不出安全区。
+ * 合成器与品牌页预览共用。
  */
 export function signoffGeometry(args: {
   width: number;
   height: number;
   platform?: string | null;
-  captionPosition?: "top" | "center" | "bottom" | null;
+  brandName: string;
+  cta?: string | null;
 }): SignoffGeometry {
   const shortSide = Math.min(args.width, args.height);
-  const portrait = args.height > args.width;
-  const brandFontSize = Math.round(shortSide * 0.062);
-  const ctaFontSize = Math.round(shortSide * 0.042);
-  const padding = Math.max(4, Math.round(brandFontSize * 0.2));
-  const zone = portrait ? platformSafeZone(args.platform) : null;
-  /// 字幕块：下边距（平台安全线，或默认边距）+ 两行字幕的高度
-  const captionBottom = zone ? zone.bottomRatio + 0.008 : portrait ? 150 / 1920 : 90 / 1080;
-  const captionBlock = portrait ? 0.085 : 0.12;
-  const bottomSafe = zone ? zone.bottomRatio + 0.02 : 0.1;
-  const yRatio = args.captionPosition === "bottom" ? 1 - captionBottom - captionBlock - 0.025 : 1 - bottomSafe;
+  const margins = captionMarginsFor({ ...args, position: "bottom" });
+  const padding = Math.round(shortSide * 0.017);
+  const roomPx = args.width - margins.marginL - margins.marginR - padding * 2;
+  const line = (text: string, size: number): SignoffLine => {
+    const fontSize = Math.round(shortSide * size);
+    const { lines, scale } = layoutBurnedText(sanitizeSignoffText(text), (roomPx * FONT_LINE_HEIGHT_EM) / fontSize, SIGNOFF_MIN_SCALE);
+    return { lines, fontSize: Math.floor(fontSize * scale) };
+  };
+  const brand = line(args.brandName, 0.085);
+  const cta = args.cta?.trim() ? line(args.cta, 0.058) : null;
+  const y = args.height - margins.marginV - padding;
+  const textHeight = brand.lines.length * brand.fontSize + (cta ? cta.lines.length * cta.fontSize : 0);
   return {
-    brandFontSize,
-    ctaFontSize,
+    brand,
+    cta,
     padding,
-    x: Math.round(args.width / 2),
-    y: Math.round(args.height * yRatio),
+    x: Math.round((margins.marginL + args.width - margins.marginR) / 2),
+    y,
+    plateTop: y - textHeight - padding,
   };
 }
 
@@ -112,29 +164,21 @@ export interface SignoffLogoGeometry {
   maxHeight: number;
   /// 白色底板的内边距（品牌 Logo 多半是给浅色背景设计的，直接压在画面上常常看不清）
   pad: number;
-  /// 底板底边的 y（在落款文字块上方留一条缝）
+  /// 底板的中线与底边（在落款文字块上方留一条缝）
+  centreX: number;
   bottomY: number;
 }
 
-/** Logo 的落点：水平居中，坐在落款文字块的正上方。 */
-export function signoffLogoGeometry(args: {
-  width: number;
-  height: number;
-  platform?: string | null;
-  captionPosition?: "top" | "center" | "bottom" | null;
-  hasCta: boolean;
-}): SignoffLogoGeometry {
-  const text = signoffGeometry(args);
+/** Logo 的落点：和落款文字同一条中线，坐在文字底板的正上方。 */
+export function signoffLogoGeometry(args: { width: number; height: number; text: SignoffGeometry }): SignoffLogoGeometry {
   const shortSide = Math.min(args.width, args.height);
-  /// 文字块高度：每行底板 ≈ 字号 + 一份内边距（2026-11-10 按本地合成出的画面量的：字号 67 / 45 的两行共约 136 像素）
-  const line = (fontSize: number) => fontSize + text.padding;
-  const textBlock = line(text.brandFontSize) + (args.hasCta ? line(text.ctaFontSize) : 0);
   const maxHeight = Math.round(shortSide * 0.085);
   return {
     maxWidth: Math.round(args.width * 0.42),
     maxHeight,
     pad: Math.max(4, Math.round(maxHeight * 0.14)),
-    bottomY: text.y - textBlock - Math.round(shortSide * 0.012),
+    centreX: args.text.x,
+    bottomY: args.text.plateTop - Math.round(shortSide * 0.012),
   };
 }
 
@@ -158,7 +202,7 @@ export function buildSignoffLogoFilter(args: {
     /// 整块白底板（连 Logo 自己的透明处也垫上）：pad 只给四周加边，透明底的 Logo 中间还是透的
     `[signbase]drawbox=x=0:y=0:w=iw:h=ih:color=white@0.94:t=fill:replace=1[signplate];` +
     `[signplate][signfg]overlay=format=auto,fade=t=in:st=${start}:d=${fade}:alpha=1[signlogo];` +
-    `${args.sourceLabel}[signlogo]overlay=x=(W-w)/2:y=${geometry.bottomY}-h:enable='gte(t,${start})':eof_action=repeat${args.outputLabel}`
+    `${args.sourceLabel}[signlogo]overlay=x=${geometry.centreX}-w/2:y=${geometry.bottomY}-h:enable='gte(t,${start})':eof_action=repeat${args.outputLabel}`
   );
 }
 
@@ -171,30 +215,22 @@ function assTime(seconds: number): string {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
-/** 商家写的字原样上屏，只去掉会被 ASS 当成指令的字符与换行。 */
-export function sanitizeSignoffText(text: string): string {
-  return text.replace(/[{}\\\r\n]/gu, "").trim();
-}
-
 /**
- * 落款 ASS：白字 + 半透明黑底板，品牌名一行（粗）、行动指引一行（小一号），淡入不淡出（片子到这就结束）。
+ * 落款 ASS：白字，品牌名粗体、行动指引小一号，底下垫一整块半透明黑底板；淡入不淡出（片子到这就结束）。
+ * 底板用 BorderStyle 4：整段文字共一块。BorderStyle 3 是每行一块，两行叠在一起的地方会多出一条深色。
  */
 export function renderSignoffAss(args: {
   width: number;
   height: number;
-  platform?: string | null;
-  captionPosition?: "top" | "center" | "bottom" | null;
-  brandName: string;
-  cta?: string | null;
+  geometry: SignoffGeometry;
   startSec: number;
   endSec: number;
 }): string {
-  const geometry = signoffGeometry(args);
-  const brand = sanitizeSignoffText(args.brandName);
-  const cta = args.cta ? sanitizeSignoffText(args.cta) : "";
-  const text = cta
-    ? `{\\b1}${brand}{\\b0}\\N{\\fs${geometry.ctaFontSize}}${cta}`
-    : `{\\b1}${brand}{\\b0}`;
+  const { brand, cta, padding, x, y } = args.geometry;
+  const text = [
+    `{\\b1}${brand.lines.join("\\N")}{\\b0}`,
+    ...(cta ? [`{\\fs${cta.fontSize}}${cta.lines.join("\\N")}`] : []),
+  ].join("\\N");
   return `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${args.width}
@@ -204,10 +240,10 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Signoff,${SIGNOFF_FONT_FAMILY},${geometry.brandFontSize},&H00FFFFFF,&H00FFFFFF,&H70000000,&H70000000,0,0,0,0,100,100,0,0,3,${geometry.padding},0,2,0,0,0,1
+Style: Signoff,${SIGNOFF_FONT_FAMILY},${brand.fontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H70000000,0,0,0,0,100,100,0,0,4,0,${padding},2,0,0,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 8,${assTime(args.startSec)},${assTime(args.endSec + 1)},Signoff,,0,0,0,,{\\an2\\pos(${geometry.x},${geometry.y})\\fad(${SIGNOFF_FADE_IN_MS},0)}${text}
+Dialogue: 8,${assTime(args.startSec)},${assTime(args.endSec + 1)},Signoff,,0,0,0,,{\\an2\\pos(${x},${y})\\fad(${SIGNOFF_FADE_IN_MS},0)}${text}
 `;
 }

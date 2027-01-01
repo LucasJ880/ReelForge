@@ -166,6 +166,9 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
   assert.ok(nextConfig.serverExternalPackages?.includes("ffmpeg-static"));
 
   const binary = "./node_modules/ffmpeg-static/ffmpeg";
+  /// 字幕、落款、角标都是粗体：函数里只有 Regular 的话，线上会拿它描粗，字发虚（2026-12-31）
+  const boldFont = BUNDLED_CJK_FONT_CANDIDATES[2].replaceAll("400Regular", "700Bold");
+  assert.ok(existsSync(path.join(ROOT, boldFont)), boldFont);
   /// cron 两个函数只带二进制，不背字体与配乐（帧质检删除后先原样保留，见 next.config.ts 的说明）
   assert.deepEqual(mediaRuntimeTracingIncludes["/api/cron/poll-videos"], [binary]);
   /// 2026-11-10 曲库扩到 8 首：最早那一首按文件名列，其余在 public/audio/bgm 下用一条通配（只这一个目录，不是整包通配）
@@ -179,6 +182,7 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
     const includes = mediaRuntimeTracingIncludes[route];
     assert.ok(includes.includes(binary), route);
     assert.ok(includes.includes(`./${BUNDLED_CJK_FONT_CANDIDATES[2]}`), `${route} 字体`);
+    assert.ok(includes.includes(`./${boldFont}`), `${route} 粗体`);
     for (const bgmPath of bgmPaths) assert.ok(bgmCovered(includes, bgmPath), `${route} BGM ${bgmPath}`);
     /// 不允许整包通配（ffmpeg-static 整包或整个字体包都会把函数撑大）
     assert.ok(!includes.some((p) => /node_modules\/[^/]+\/\*\*/.test(p)), route);
@@ -211,6 +215,10 @@ test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上
       seen.push("ack-reconcile");
       return {} as never;
     },
+    submitScheduledRefundRetries: async () => {
+      seen.push("auto-retry");
+      return {} as never;
+    },
     sweepStuckTasks: async () => {
       seen.push("sweep");
       return {} as never;
@@ -222,7 +230,7 @@ test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上
     }),
   );
   assert.equal(response.status, 200);
-  assert.deepEqual(seen, ["poll", "storyboards", "ack-reconcile", "sweep"]);
+  assert.deepEqual(seen, ["poll", "storyboards", "ack-reconcile", "auto-retry", "sweep"]);
   const body = (await response.json()) as Record<string, unknown>;
   for (const gone of ["frameQa", "finalFrameQa", "finalFrameQaError", "frameQaRecheck", "frameQaRecheckError"]) {
     assert.equal(gone in body, false, gone);

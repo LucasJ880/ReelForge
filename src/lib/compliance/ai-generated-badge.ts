@@ -1,5 +1,5 @@
 /**
- * 成片里烧入的常驻「AI生成」角标（2026-11-09 · 抖音发布包）。
+ * 成片里烧入的常驻「AI 生成」角标（2026-11-09 · 抖音发布包；2026-12-31 起商家可以自己给任何一条片打开）。
  *
  * 依据：《人工智能生成合成内容标识办法》（2025-09-01 施行）要求对 AI 生成的视频添加显式标识；
  * 配套国标对视频显式标识的要求是位于画面边角、文字高度不低于画面最短边的 5%。
@@ -11,18 +11,33 @@
  * 纯函数：不读环境以外的任何东西、不碰文件系统。
  */
 
+import { hasCjk } from "@/lib/video-generation/burned-text";
 import { isDouyinPlatform, platformSafeZone } from "@/lib/video-generation/platform-safe-zone";
+import { normalizeSpokenLanguage, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 export const AI_BADGE_TEXT = "AI生成";
+const AI_BADGE_TEXTS: Record<SpokenLanguage, string> = {
+  "en-CA": "AI-generated",
+  "fr-CA": "Généré par IA",
+  "zh-CN": AI_BADGE_TEXT,
+};
+
+/** 角标写什么：看片子说哪种语言；抖音固定中文（国标和平台认的就是这几个字）。 */
+export function aiBadgeText(args: { platform?: string | null; language?: string | null }): string {
+  const language = isDouyinPlatform(args.platform) ? null : normalizeSpokenLanguage(args.language);
+  return AI_BADGE_TEXTS[language ?? "zh-CN"];
+}
 
 /** 必须等于 media-fonts 的 CJK_FONT_FAMILY（有测试锁住） */
 export const AI_BADGE_FONT_FAMILY = "Noto Sans SC";
 
 /**
  * ASS 的 Fontsize 是行高（上伸 + 下伸），汉字字面只占其中约六成多。
- * 取短边的 9%：实测字面高度约为短边的 6%，高于 5% 的下限（tests/ai-generated-badge 有像素级断言）。
+ * 中文取短边的 9%：实测字面高度约为短边的 6%，高于国标 5% 的下限（tests/ai-generated-badge 有像素级断言）。
+ * 英文、法文没有这条高度规定，字又多一倍，小一号，不抢画面。
  */
 export const AI_BADGE_FONT_RATIO = 0.09;
+const AI_BADGE_FONT_RATIO_LATIN = 0.05;
 
 const TRUTHY = new Set(["1", "true", "yes", "on"]);
 
@@ -53,21 +68,23 @@ export interface AiBadgeGeometry {
   padding: number;
 }
 
-/** 角标落点：左上角；有平台安全区的竖版让开顶部页签。 */
+/** 角标落点：左上角；竖版让开平台顶部的页签和左侧边缘。 */
 export function aiBadgeGeometry(args: {
   width: number;
   height: number;
   platform?: string | null;
+  text?: string;
 }): AiBadgeGeometry {
   const shortSide = Math.min(args.width, args.height);
-  const fontSize = Math.round(shortSide * AI_BADGE_FONT_RATIO);
+  const ratio = hasCjk(args.text ?? AI_BADGE_TEXT) ? AI_BADGE_FONT_RATIO : AI_BADGE_FONT_RATIO_LATIN;
+  const fontSize = Math.round(shortSide * ratio);
   const padding = Math.max(4, Math.round(fontSize * 0.16));
   const zone = args.height > args.width ? platformSafeZone(args.platform) : null;
   const edge = Math.round(shortSide * 0.04);
   return {
     fontSize,
     padding,
-    x: edge + padding,
+    x: (zone ? Math.round(args.width * zone.leftRatio) : edge) + padding,
     y: (zone ? Math.round(args.height * zone.topRatio) + Math.round(shortSide * 0.01) : edge) + padding,
   };
 }

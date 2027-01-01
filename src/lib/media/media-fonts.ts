@@ -15,6 +15,8 @@
  *   1. MEDIA_CJK_FONT_FILE（运维显式指定）
  *   2. assets/fonts/ 下仓库内置的 Noto Sans SC（若之后改为直接入库）
  *   3. @expo-google-fonts/noto-sans-sc 的 400Regular 静态 TTF（OFL-1.1）
+ * 粗体（700Bold）在 Regular 旁边的目录里，一起交给 fontconfig：字幕、落款、角标都是粗体，
+ * 只有 Regular 时 libass 会拿它描粗，字发虚。
  * 运维已经自己设置 FONTCONFIG_FILE 时尊重它，不覆盖。
  */
 
@@ -43,6 +45,9 @@ export const BUNDLED_CJK_FONT_CANDIDATES = [
   "assets/fonts/NotoSansSC-Regular.ttf",
   "node_modules/@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf",
 ] as const;
+
+/** 粗体所在的目录，相对 Regular 的目录；文件由 next.config.ts 一起打包 */
+const BOLD_FONT_DIR = "../700Bold";
 
 export type MediaFontSource = "env" | "bundled" | "none";
 
@@ -155,9 +160,9 @@ export function ensureMediaFonts(): MediaFontSetup {
     writeFileSync(
       confPath,
       buildFontconfigXml({
-        /// /usr/share/fonts 不存在时 fontconfig 自动忽略；存在时（Docker / GH runner）
+        /// 不存在的目录 fontconfig 自动忽略；/usr/share/fonts 存在时（Docker / GH runner）
         /// 给拉丁字形多一层兜底。
-        fontDirs: [fontDir, "/usr/share/fonts"],
+        fontDirs: [fontDir, path.join(/*turbopackIgnore: true*/ fontDir, BOLD_FONT_DIR), "/usr/share/fonts"],
         cacheDir,
       }),
       "utf8",
@@ -185,10 +190,13 @@ export function ensureMediaFonts(): MediaFontSetup {
   return cachedSetup;
 }
 
-/** ffmpeg 子进程环境：带上 FONTCONFIG_FILE（ensureMediaFonts 写进了 process.env） */
+/// 找程序和库、临时目录、语言与时区、字体配置（FONTCONFIG_FILE 由 ensureMediaFonts 写进 process.env）
+const MEDIA_ENV = /^(?:PATH|HOME|TMPDIR|TMP|TEMP|TZ|LANG|LANGUAGE|LC_\w+|LD_LIBRARY_PATH|XDG_CACHE_HOME|FONTCONFIG_\w+|NODE_ENV)$/;
+
+/** ffmpeg 子进程的环境：只给它用得到的。它解的是客户传的文件，不该带着数据库地址和供应商的钥匙。 */
 export function mediaProcessEnv(): NodeJS.ProcessEnv {
   ensureMediaFonts();
-  return { ...process.env };
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => MEDIA_ENV.test(name))) as NodeJS.ProcessEnv;
 }
 
 export const __test__ = {

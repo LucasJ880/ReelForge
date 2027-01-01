@@ -1,5 +1,16 @@
+import {
+  burnedText,
+  FONT_LINE_HEIGHT_EM,
+  frenchSpacing,
+  hasCjk,
+  isMostlyCjk,
+  layoutBurnedText,
+  splitSpokenLine,
+  wholeSpokenLine,
+} from "@/lib/video-generation/burned-text";
 import { captionMarginsFor } from "@/lib/video-generation/platform-safe-zone";
 import { BGM_CATALOG } from "@/lib/video-generation/bgm-catalog";
+import { normalizeSpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 type AspectRatio = "9:16" | "16:9" | "1:1";
 type CaptionPosition = "top" | "center" | "bottom";
@@ -30,79 +41,50 @@ export const BGM_TRACKS: ReadonlyArray<{ id: string; label: string; path: string
   );
 
 const MIN_READABLE_CUE_MS = 700;
-const CJK_READABLE_GRAPHEMES = 18;
-const LATIN_READABLE_GRAPHEMES = 42;
 
-function isMostlyCjk(value: string): boolean {
-  const graphemes = Array.from(value);
-  if (graphemes.length === 0) return false;
-  const cjk = graphemes.filter((character) =>
-    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
-      character,
-    ),
-  ).length;
-  return cjk / graphemes.length >= 0.3;
+const CAPTION_SHADOW = 1;
+
+/** 字幕怎么摆：字号、描边、边距，以及一行排得下多宽（单位：字母高）。 */
+function captionLayout(options: {
+  aspectRatio: AspectRatio;
+  position: CaptionPosition;
+  style: CaptionStyle;
+  platform?: string | null;
+}) {
+  const resolution = assResolution(options.aspectRatio);
+  /// 竖版 88 = 60 像素高的字母，手机上约 21 号字；以前的 58 只有 40 像素
+  const fontSize = options.aspectRatio === "9:16" ? 88 : 72;
+  const outline = options.style === "plain" ? 4 : 6;
+  const margins = captionMarginsFor({ platform: options.platform, position: options.position, ...resolution });
+  const roomPx = resolution.width - margins.marginL - margins.marginR - outline * 2 - CAPTION_SHADOW;
+  return { resolution, fontSize, outline, margins, maxEm: (roomPx * FONT_LINE_HEIGHT_EM) / fontSize };
 }
 
-/** 强断点（短语边界）：切在这些标点之后，观感是完整语组而不是词组腰斩 */
-const STRONG_BREAK = /[，,、:：；;]/u;
+/** 差一点点就排得下、或者能断在更好的地方：字可以缩到这个比例，看不出大小不一 */
+const CAPTION_MIN_SCALE = 0.94;
 
-function splitLongSentence(sentence: string): string[] {
-  const graphemes = Array.from(sentence);
-  const limit = isMostlyCjk(sentence)
-    ? CJK_READABLE_GRAPHEMES
-    : LATIN_READABLE_GRAPHEMES;
-  if (graphemes.length <= limit) return [sentence];
+/** 最窄的那种画面（竖版、让开按钮列）一行排得下多宽。都按它切，同一份口播稿在哪种画幅里都切得一样 */
+const NARROWEST_EM = captionLayout({ aspectRatio: "9:16", position: "bottom", style: "word_by_word" }).maxEm;
+/** 一条字幕最多两行 */
+const CAPTION_CHUNK_EM = NARROWEST_EM / CAPTION_MIN_SCALE;
+/** 落款前的最后一句为了不切开，字可以小到这个比例（字母还有 46 像素高） */
+const LAST_LINE_MIN_SCALE = 0.76;
 
-  /// 断点优先级：窗口内先找强标点（允许略超上限 15%，语义边界值得多几个字），
-  /// 找不到再退到空格，最后才硬切 —— 0804 验收里 “Custom blackout / curtains
-  /// from …” 这种腰斩就是旧逻辑空格/逗号同权导致的。
-  const strongOvershoot = Math.floor(limit * 0.15);
-  const chunks: string[] = [];
-  let cursor = 0;
-  while (graphemes.length - cursor > limit) {
-    const ideal = cursor + limit;
-    const minimum = cursor + Math.max(1, Math.floor(limit * 0.55));
-    const strongMax = Math.min(graphemes.length, ideal + strongOvershoot);
-    let boundary = 0;
-    for (let index = strongMax; index >= minimum; index--) {
-      if (STRONG_BREAK.test(graphemes[index - 1] ?? "")) {
-        boundary = index;
-        break;
-      }
-    }
-    if (boundary === 0) {
-      for (let index = ideal; index >= minimum; index--) {
-        if (/\s/u.test(graphemes[index - 1] ?? "")) {
-          boundary = index;
-          break;
-        }
-      }
-    }
-    if (boundary === 0) boundary = ideal;
-    chunks.push(graphemes.slice(cursor, boundary).join(""));
-    cursor = boundary;
-  }
-  if (cursor < graphemes.length) {
-    chunks.push(graphemes.slice(cursor).join(""));
-  }
-  return chunks;
-}
-
-function readableChunks(script: string): string[] {
-  const normalized = script.trim().replace(/\s+/gu, " ");
-  if (!normalized) return [];
-  /// 句边界：CJK 句末标点后零宽切；拉丁句末标点(.!?)只有后跟空白才算句界
-  /// —— 既修掉 v1「ASCII 句号不算句界导致英文台词整段黏连」的问题，
-  /// 又不会把 "3.5"/"$19.99" 这类小数点误切。
-  const sentences = normalized
-    .split(/(?<=[。！？；;])|(?<=[.!?])\s+/u)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
-  return sentences
-    .flatMap(splitLongSentence)
-    .map((chunk) => chunk.trim())
-    .filter(Boolean);
+/**
+ * 口播稿 → 一条条字幕。一行是一句台词（导演线路一个镜头一行）：不跨行合并，一条最多排两行。
+ * wholeLastLine：最后一句话尽量不切开，见 planCaptionCues。
+ */
+function readableChunks(script: string, wholeLastLine = false): string[] {
+  return script
+    .split(/[\r\n]+/u)
+    /// 不断行的空格要留着（49,99 $），其余空白并成一个
+    .map((line) => line.replace(/[^\S\u00A0\u202F]+/gu, " ").trim())
+    .filter(Boolean)
+    .flatMap((line, index, lines) => {
+      const captions = splitSpokenLine(line, CAPTION_CHUNK_EM);
+      if (!wholeLastLine || index < lines.length - 1 || captions.length < 2) return captions;
+      return wholeSpokenLine(line, NARROWEST_EM / LAST_LINE_MIN_SCALE) ?? captions;
+    });
 }
 
 /** 合并相邻 cue 时的连接符：拉丁文之间补空格，CJK 直接相接 */
@@ -143,11 +125,7 @@ function mergeToDuration(chunks: string[], durationMs: number): string[] {
 }
 
 function readableWeight(text: string): number {
-  const cjkCount = Array.from(text).filter((character) =>
-    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
-      character,
-    ),
-  ).length;
+  const cjkCount = Array.from(text).filter(hasCjk).length;
   const latinWords = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
   const punctuation = text.match(/[。！？!?；;，,、:：]/gu)?.length ?? 0;
   return Math.max(1, cjkCount + latinWords * 2 + punctuation * 0.35);
@@ -336,38 +314,65 @@ export type CaptionPlanSegment = {
   plannedDurationSec?: number | null;
 };
 
+/** 字幕的时间从哪来：语音识别 / 镜头脚本里计划的时间 / 按字数摊（派发时的分段、按计划时长重切、整片均分） */
+export type CaptionTimingSource = "speech" | "script" | "chunks" | "planned" | "uniform";
+
 /**
  * 纯函数（P04-B / P04-C）：字幕时间轴怎么定。进程内合成器与 runner 共用这一个。
- *   1. 有背字幕的段 → 每段一个窗口（位置按实测时长累计，裁到字幕窗口）。台词优先用派发时持久化的
+ *   1. 有人声时间、且和口播稿对得上 → 字幕跟着人声走：先用语音识别的，识别没给或对不上再用镜头脚本里计划的。
+ *   2. 有背字幕的段 → 每段一个窗口（位置按实测时长累计，裁到字幕窗口）。台词优先用派发时持久化的
  *      voiceoverChunks（与各段数量一致才用——它就是每段被要求念的那句）；旧数据没有 chunk 时按
  *      **计划**时长重切（同一规则），裁尾造成的实测不等长不会把边界吸偏。
- *   2. 没有背字幕的段（b-roll / 全是上传片段）→ 整片按字重均分（1025 之前的行为）。
- *   0.（2026-11-10）调用方给了语音识别的时间（speechWords）且对得上口播稿 → 字幕跟着人声走，上面两条都不用。
+ *   3. 没有背字幕的段（b-roll / 全是上传片段）→ 整片按字重均分（1025 之前的行为）。
  */
 export function planCaptionCues(args: {
   script: string;
+  /** 台词的语言；法语的空格按法语的规矩放 */
+  language?: string | null;
   segments: ReadonlyArray<CaptionPlanSegment>;
   captionSpanSec: number;
+  /** 片尾落款平时从第几秒开始；不传 = 没有落款 */
+  signoffStartSec?: number | null;
   voiceoverChunks?: ReadonlyArray<string> | null;
-  /**
-   * 成片里实际语音的逐字 / 逐词时间（相对成片开头）。给了、且和口播稿对得上，字幕就跟着人声走（source = "speech"）；
-   * 没给或对不上（alignCuesToSpeech 返回 null），照旧走下面按字数摊的三条路。
-   */
+  /** 成片里实际语音的逐字 / 逐词时间（相对成片开头），来自语音识别 */
   speechWords?: ReadonlyArray<SpokenWord> | null;
-}): { cues: CaptionCue[]; source: "speech" | "chunks" | "planned" | "uniform" } {
+  /** 镜头脚本里每句台词计划的时间，形状同上 */
+  scriptWords?: ReadonlyArray<SpokenWord> | null;
+}): {
+  cues: CaptionCue[];
+  source: CaptionTimingSource;
+  /** 最后一句台词说完的时间；只能按字数摊的时候不知道 */
+  speechEndMs: number | null;
+} {
+  const french = normalizeSpokenLanguage(args.language) === "fr-CA";
+  const script = french ? frenchSpacing(args.script) : args.script;
+  const chunks = french ? args.voiceoverChunks?.map(frenchSpacing) : args.voiceoverChunks;
   const captionSpanMs = Math.max(1, Math.round(args.captionSpanSec * 1_000));
-  if (args.speechWords && args.speechWords.length > 0) {
-    const aligned = alignCuesToSpeech(args.script, args.speechWords, { spanMs: captionSpanMs });
-    if (aligned) return { cues: aligned.cues, source: "speech" };
+
+  const signoffStartMs = args.signoffStartSec ? Math.min(captionSpanMs, Math.round(args.signoffStartSec * 1_000)) : null;
+
+  for (const [source, words] of [["speech", args.speechWords], ["script", args.scriptWords]] as const) {
+    if (!words || words.length === 0) continue;
+    const align = (wholeLastLine: boolean) => alignCuesToSpeech(script, words, { spanMs: captionSpanMs, wholeLastLine });
+    let aligned = align(false);
+    /// 最后一句话说到了落款的时间里，能看的只剩一两秒：切成两条就各闪一下（价格往往在后半句），尽量整句一直挂着
+    if (aligned && signoffStartMs !== null && aligned.speechEndMs > signoffStartMs) aligned = align(true);
+    if (aligned) return { cues: aligned.cues, source, speechEndMs: aligned.speechEndMs };
   }
+
+  /// 只能按字数摊的时候，摊到落款出现之前
+  const spreadEndMs = signoffStartMs ?? captionSpanMs;
   const windows = captionWindowsFromSegments(args.segments, captionSpanMs);
   if (windows.length === 0) {
-    return { cues: buildDeterministicCues(args.script, args.captionSpanSec), source: "uniform" };
+    return { cues: buildDeterministicCues(script, spreadEndMs / 1_000), source: "uniform", speechEndMs: null };
+  }
+  const lastWindow = windows[windows.length - 1];
+  if (spreadEndMs - lastWindow.startMs >= MIN_READABLE_CUE_MS) {
+    lastWindow.endMs = Math.min(lastWindow.endMs, spreadEndMs);
   }
   const captioned = args.segments.filter((segment) => segment.captioned);
-  const chunks = args.voiceoverChunks;
   if (chunks && chunks.length === captioned.length) {
-    return { cues: buildWindowedCues(chunks.slice(0, windows.length), windows), source: "chunks" };
+    return { cues: buildWindowedCues(chunks.slice(0, windows.length), windows), source: "chunks", speechEndMs: null };
   }
   const plannedDurations = captioned.slice(0, windows.length).map((segment) =>
     segment.plannedDurationSec && segment.plannedDurationSec > 0
@@ -375,15 +380,26 @@ export function planCaptionCues(args: {
       : segment.durationSec,
   );
   return {
-    cues: buildWindowedCues(splitScriptByDurations(args.script, plannedDurations), windows),
+    cues: buildWindowedCues(splitScriptByDurations(script, plannedDurations), windows),
     source: "planned",
+    speechEndMs: null,
   };
 }
 
-function hasCjk(value: string): boolean {
-  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
-    value,
-  );
+/**
+ * 片尾落款占的就是字幕的位置：烧进画面的字幕在落款出现时收掉。最后一条因此短到读不完，就让它早一点出来，
+ * 前面的跟着让（字幕文件不受影响，照原来的时间）。
+ */
+export function clearCaptionsForSignoff(cues: ReadonlyArray<CaptionCue>, signoffStartMs: number): CaptionCue[] {
+  const cleared = [...cues];
+  let limitMs = signoffStartMs;
+  for (let index = cleared.length - 1; index >= 0 && cleared[index].endMs > limitMs; index--) {
+    const startMs = Math.max(0, Math.min(cleared[index].startMs, limitMs - MIN_READABLE_CUE_MS));
+    /// 起止动过了，逐词时间就对不上了：整句显示
+    cleared[index] = { ...cleared[index], startMs, endMs: limitMs, words: undefined };
+    limitMs = startMs;
+  }
+  return cleared.filter((cue) => cue.endMs > cue.startMs);
 }
 
 /** 两个相邻词之间的连接符：任一侧含 CJK 直接相接，否则空格；都没有字母时听 language 提示 */
@@ -403,10 +419,6 @@ function joinWords(words: ReadonlyArray<CaptionWord>, cjkHint: boolean | null): 
 
 function countNonSpaceGraphemes(value: string): number {
   return Array.from(value).filter((character) => !/\s/u.test(character)).length;
-}
-
-function readableLimit(text: string): number {
-  return isMostlyCjk(text) ? CJK_READABLE_GRAPHEMES : LATIN_READABLE_GRAPHEMES;
 }
 
 /**
@@ -480,7 +492,7 @@ export function buildTimedCues(
     const spanMs = Math.max(...group.map((word) => word.endMs)) - group[0].startMs;
     if (previous && spanMs < MIN_READABLE_CUE_MS) {
       const combined = joinWords([...previous, ...group], cjkHint);
-      if (countNonSpaceGraphemes(combined) <= readableLimit(combined)) {
+      if (layoutBurnedText(combined, CAPTION_CHUNK_EM).scale === 1) {
         previous.push(...group);
         continue;
       }
@@ -571,11 +583,11 @@ function longestCommonSubsequence(left: string[], right: string[]): Array<[numbe
 export function alignCuesToSpeech(
   script: string,
   words: ReadonlyArray<SpokenWord>,
-  options: { spanMs: number; minCoverage?: number },
-): { cues: CaptionCue[]; coverage: number } | null {
+  options: { spanMs: number; minCoverage?: number; wholeLastLine?: boolean },
+): { cues: CaptionCue[]; coverage: number; speechEndMs: number } | null {
   const spanMs = Math.round(options.spanMs);
   if (!Number.isFinite(spanMs) || spanMs <= 0) return null;
-  const chunks = readableChunks(script);
+  const chunks = readableChunks(script, options.wholeLastLine);
   if (chunks.length === 0) return null;
 
   /// 口播稿侧：每个单位记下属于第几句
@@ -679,7 +691,8 @@ export function alignCuesToSpeech(
     cue.endMs = Math.max(cue.startMs + 1, Math.min(limit, readable));
     if (index + 1 < cues.length && limit - cue.endMs < SPEECH_BRIDGE_MS) cue.endMs = Math.max(cue.endMs, limit);
   });
-  return { cues, coverage };
+  const lastSpan = spans[spans.length - 1] as { endMs: number };
+  return { cues, coverage, speechEndMs: Math.min(spanMs, Math.round(lastSpan.endMs)) };
 }
 
 function srtTimestamp(ms: number): string {
@@ -752,12 +765,52 @@ function assTimeCs(ms: number): number {
   return Math.floor(ms / 10);
 }
 
+/** 缩到几成才放得下：写成行内字号 */
+function fontSizeTag(scale: number, fontSize: number): string {
+  return scale < 1 ? `{\\fs${Math.floor(fontSize * scale)}}` : "";
+}
+
+/** 整句一条：断好行、换掉字体画不好的字符。 */
+function captionMarkup(text: string, layout: { maxEm: number; fontSize: number }): string {
+  const { lines, scale } = layoutBurnedText(text, layout.maxEm, CAPTION_MIN_SCALE);
+  return fontSizeTag(scale, layout.fontSize) + lines.map(escapeAssText).join("\\N");
+}
+
+type TimedLine = {
+  words: ReadonlyArray<CaptionWord>;
+  /** 每个词前面的连接符：空格、什么都没有，或者换行 */
+  separators: string[];
+  sizeTag: string;
+};
+
+/** 带逐词时间的一条：换行落在词与词之间，位置和整句时一样。 */
+function timedLine(
+  words: ReadonlyArray<CaptionWord>,
+  cjkHint: boolean | null,
+  layout: { maxEm: number; fontSize: number },
+): TimedLine {
+  const { lines, scale } = layoutBurnedText(joinWords(words, cjkHint), layout.maxEm, CAPTION_MIN_SCALE);
+  const firstLineLength = countNonSpaceGraphemes(lines[0] ?? "");
+  let length = 0;
+  let wrapped = lines.length < 2;
+  const separators = words.map((word, index) => {
+    const wrapHere = !wrapped && index > 0 && length >= firstLineLength;
+    length += countNonSpaceGraphemes(burnedText(word.text));
+    if (wrapHere) {
+      wrapped = true;
+      return "\\N";
+    }
+    return index === 0 ? "" : wordSeparator(words[index - 1].text, word.text, cjkHint);
+  });
+  return { words, separators, sizeTag: fontSizeTag(scale, layout.fontSize) };
+}
+
 /**
  * karaoke：一条 Dialogue，每个词前缀 {\kf<厘秒>}。\kf 的语义是「未念 = SecondaryColour、
  * 念过 = PrimaryColour、念到哪填到哪」，所以 Karaoke 样式 Primary=金、Secondary=白。
  * 各词厘秒合计恰好等于 cue 时长（按与 Dialogue 时间戳相同的向下取整算）。
  */
-function karaokeDialogue(cue: CaptionCue, words: ReadonlyArray<CaptionWord>, cjkHint: boolean | null): string {
+function karaokeDialogue(cue: CaptionCue, { words, separators, sizeTag }: TimedLine): string {
   const startCs = assTimeCs(cue.startMs);
   const totalCs = Math.max(1, assTimeCs(cue.endMs) - startCs);
   const boundaries: number[] = [];
@@ -765,24 +818,23 @@ function karaokeDialogue(cue: CaptionCue, words: ReadonlyArray<CaptionWord>, cjk
     const raw = Math.min(totalCs, Math.max(0, assTimeCs(word.startMs) - startCs));
     boundaries.push(index === 0 ? raw : Math.max(raw, boundaries[index - 1]));
   }
-  let text = boundaries[0] > 0 ? `{\\kf${boundaries[0]}}` : "";
+  let text = sizeTag + (boundaries[0] > 0 ? `{\\kf${boundaries[0]}}` : "");
   words.forEach((word, index) => {
     const next = index + 1 < words.length ? boundaries[index + 1] : totalCs;
     const durationCs = Math.max(0, next - boundaries[index]);
-    const separator = index === 0 ? "" : wordSeparator(words[index - 1].text, word.text, cjkHint);
-    text += `${separator}{\\kf${durationCs}}${escapeAssText(word.text)}`;
+    text += `${separators[index]}{\\kf${durationCs}}${escapeAssText(burnedText(word.text))}`;
   });
   return `Dialogue: 0,${assTimestamp(cue.startMs)},${assTimestamp(cue.endMs)},Karaoke,,0,0,0,,${text}`;
 }
 
-/** word_by_word：每个词一条 Dialogue，整句都在、只有当前词是金色（{\r} 回到样式默认色） */
-function wordByWordDialogues(cue: CaptionCue, words: ReadonlyArray<CaptionWord>, cjkHint: boolean | null): string[] {
+/** word_by_word：每个词一条 Dialogue，整句都在、只有当前词是金色 */
+function wordByWordDialogues(cue: CaptionCue, { words, separators, sizeTag }: TimedLine): string[] {
   const line = (highlight: number | null) =>
+    sizeTag +
     words
       .map((word, index) => {
-        const separator = index === 0 ? "" : wordSeparator(words[index - 1].text, word.text, cjkHint);
-        const escaped = escapeAssText(word.text);
-        return `${separator}${index === highlight ? `{\\1c${ASS_GOLD_INLINE}}${escaped}{\\r}` : escaped}`;
+        const escaped = escapeAssText(burnedText(word.text));
+        return `${separators[index]}${index === highlight ? `{\\1c${ASS_GOLD_INLINE}}${escaped}{\\r}${sizeTag}` : escaped}`;
       })
       .join("");
   const dialogue = (startCs: number, endCs: number, text: string) =>
@@ -812,30 +864,20 @@ export function renderAssCaptions(
     style: CaptionStyle;
     /** 口播 / 字幕语言（如 zh-CN）：写进 Script Info，并在词与词之间都没有字母时决定是否留空格 */
     language?: string;
-    /** 目标平台：有界面安全区的平台（抖音）字幕让开底部文案区与右侧按钮列；不传 = 原边距 */
+    /** 目标平台：决定竖版字幕要让开哪些界面（platform-safe-zone） */
     platform?: string | null;
+    /** 画面顶上已经有别的东西（「AI 生成」角标、角标 Logo）：顶部字幕至少从这个高度（像素）往下排 */
+    topInset?: number;
   },
 ): string {
-  const resolution = assResolution(options.aspectRatio);
-  const fontSize = options.aspectRatio === "9:16" ? 58 : 48;
-  const outline = options.style === "plain" ? 2 : 4;
+  const layout = captionLayout(options);
+  const { resolution, fontSize, outline, margins } = layout;
   const bold = options.style === "plain" ? 0 : -1;
-  /// 平台安全区只改边距；没有专门规则的平台输出与之前逐字节一致
-  const safeMargins = captionMarginsFor({
-    platform: options.platform,
-    aspectRatio: options.aspectRatio,
-    width: resolution.width,
-    height: resolution.height,
-    position: options.position,
-  });
-  const marginL = safeMargins?.marginL ?? 80;
-  const marginR = safeMargins?.marginR ?? 80;
-  const marginV = safeMargins?.marginV ?? (options.aspectRatio === "9:16" ? 150 : 90);
-  const alignment = assAlignment(options.position);
+  const marginV = options.position === "top" ? Math.max(margins.marginV, options.topInset ?? 0) : margins.marginV;
+  const placement = `${assAlignment(options.position)},${margins.marginL},${margins.marginR},${marginV},1`;
   const language = options.language?.trim().replace(/[\r\n]+/gu, " ");
   const cjkHint = language ? /^(zh|ja|ko)/iu.test(language) : null;
-  /// 逐词渲染的门槛：样式不是 plain，且至少一个 cue 真带逐词时间戳。
-  /// 不满足就整句渲染，输出与 1025 之前**逐字节一致**（不多一个 Style、不多一行注释）。
+  /// 逐词渲染的门槛：样式不是 plain，且至少一个 cue 真带逐词时间戳；不满足就整句渲染
   const timedWords = (cue: CaptionCue) =>
     cue.words?.filter((word) => word.text.trim().length > 0) ?? [];
   const karaoke =
@@ -849,9 +891,9 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Captions,${CAPTION_FONT_FAMILY},${fontSize},${ASS_WHITE},${ASS_GOLD},&H90000000,&H50000000,${bold},0,0,0,100,100,0,0,1,${outline},1,${alignment},${marginL},${marginR},${marginV},1${
+Style: Captions,${CAPTION_FONT_FAMILY},${fontSize},${ASS_WHITE},${ASS_GOLD},&H90000000,&H50000000,${bold},0,0,0,100,100,0,0,1,${outline},${CAPTION_SHADOW},${placement}${
     karaoke
-      ? `\nStyle: Karaoke,${CAPTION_FONT_FAMILY},${fontSize},${ASS_GOLD},${ASS_WHITE},&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,4,1,${alignment},${marginL},${marginR},${marginV},1`
+      ? `\nStyle: Karaoke,${CAPTION_FONT_FAMILY},${fontSize},${ASS_GOLD},${ASS_WHITE},&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,${outline},${CAPTION_SHADOW},${placement}`
       : ""
   }
 
@@ -859,21 +901,49 @@ Style: Captions,${CAPTION_FONT_FAMILY},${fontSize},${ASS_WHITE},${ASS_GOLD},&H90
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text`;
   const events = cues.flatMap((cue) => {
     const words = timedWords(cue);
-    /// 没有逐词时间戳（Phase 1 的常态）或 plain：整句一条
+    /// 没有逐词时间戳（常态）或 plain：整句一条
     if (words.length === 0 || options.style === "plain") {
       return [
-        `Dialogue: 0,${assTimestamp(cue.startMs)},${assTimestamp(cue.endMs)},Captions,,0,0,0,,${escapeAssText(cue.text)}`,
+        `Dialogue: 0,${assTimestamp(cue.startMs)},${assTimestamp(cue.endMs)},Captions,,0,0,0,,${captionMarkup(cue.text, layout)}`,
       ];
     }
-    return options.style === "karaoke"
-      ? [karaokeDialogue(cue, words, cjkHint)]
-      : wordByWordDialogues(cue, words, cjkHint);
+    const line = timedLine(words, cjkHint, layout);
+    return options.style === "karaoke" ? [karaokeDialogue(cue, line)] : wordByWordDialogues(cue, line);
   });
   return `${header}\n${events.join("\n")}\n`;
 }
 
 function ffmpegNumber(value: number): string {
   return value.toFixed(3).replace(/\.?0+$/u, "");
+}
+
+/** 成片统一的响度 */
+const LOUDNESS_TARGET_LUFS = -16;
+/** 比这还轻的是空音轨或底噪，不是声音 */
+const SILENT_BELOW_LUFS = -50;
+/** 最多抬这么多：很轻的声音里底噪占得多，抬过头噪声就跟着响了 */
+const AMBIENT_MAX_GAIN_DB = 24;
+
+/** 这条音轨里没有能听见的声音。integratedLufs 是 ffmpeg 量出来的整条响度。 */
+export function isSilentTrack(integratedLufs: number): boolean {
+  return integratedLufs < SILENT_BELOW_LUFS;
+}
+
+/**
+ * 没有口播的片的响度：整条一起抬或压到和有口播的片一样响，再把冒尖的地方按住。不用 loudnorm——
+ * 它一边放一边调，静下来的地方会把环境声越抬越响。null = 不动（本来就没有声音，抬起来只有一片噪声）。
+ */
+export function ambientLoudnessFilter(
+  integratedLufs: number,
+  sourceLabel: string,
+): { filterComplex: string; outputLabel: "[aout]" } | null {
+  if (isSilentTrack(integratedLufs)) return null;
+  const gainDb = Math.min(AMBIENT_MAX_GAIN_DB, LOUDNESS_TARGET_LUFS - integratedLufs);
+  return {
+    /// 0.841 = -1.5 dBFS，和 loudnorm 的 TP 一致；level=0 关掉 alimiter 自带的「再抬到满」
+    filterComplex: `${sourceLabel}volume=${ffmpegNumber(gainDb)}dB,alimiter=limit=0.841:level=0[aout]`,
+    outputLabel: "[aout]",
+  };
 }
 
 export type AudioFilterPlan = {
@@ -903,7 +973,7 @@ export function buildAudioFilterPlan(options: {
     options.durationSec && options.durationSec > 0
       ? `,atrim=end=${ffmpegNumber(options.durationSec)}`
       : "";
-  const normalize = "loudnorm=I=-16:TP=-1.5:LRA=11";
+  const normalize = `loudnorm=I=${LOUDNESS_TARGET_LUFS}:TP=-1.5:LRA=11`;
 
   if (!hasBgm && !options.hasNativeAudio) {
     return { filterComplex: "", outputLabel: null, bgmInputArgs: [] };

@@ -6,6 +6,7 @@
  *
  * 纯函数、零依赖：独立的拼接脚本（scripts/stitch-runner.ts）和客户端的落款预览也在引。
  */
+import { CAPTION_FONT_CHARACTERS } from "./caption-font-characters";
 
 const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}";
 const CJK_CHARACTER = new RegExp(`[${CJK}]`, "u");
@@ -39,26 +40,19 @@ export function frenchSpacing(text: string): string {
 /** 弯引号、弯撇号、省略号换成直的。 */
 const straightened = (text: string) => text.replace(/[’‘ʼ]/gu, "'").replace(/[“”„]/gu, '"').replace(/…/gu, "...");
 
-/// 打包的字体画得出来的字符（十六进制区间）。别的烧出来是打叉的方框；列在这里的字体都有，测试拿字体文件核对
-const DRAWABLE = [
-  "20-7e a0-103 110-113 11a-11b 128-12b 143-144 147-148 14c-14f 152-153 168-16d 1a0-1a1 1af-1b0 1cd-1dc 1ea0-1ef9", // 英语、法语、越南语、拼音
-  "391-3a1 3a3-3a9 3b1-3c9 401 410-44f 451", // 希腊语、俄语
-  "2010-2016 2018-201a 201c-201e 2020-2022 2025-2027 2030 2032-2033 2039-203c 2047-2049", // 标点
-  "20a9 20ab-20ac 2103 2109 2113 2116 2122 2160-216b 2190-2199 2460-2473 25a0-25a1 25b2-25b3 25bc-25bd 25cb 25cf", // 货币、单位、序号、箭头
-  "2605-2606 2640 2642 2660-2667 2669-266d 2713", // 星、心、音符、勾
-  "3000-3020 3041-3096 3099-30ff 3105-3129 31a0-31ba 3400-4db5 4e00-9fef ff01-ff5e ffe0-ffe6", // 中文、日文假名、注音、全角
-]
-  .join(" ")
-  .replace(/[0-9a-f]+/gu, "\\u{$&}")
-  .replaceAll(" ", "");
+/// 字体里没有的字符烧出来是打叉的方框
+const DRAWABLE = CAPTION_FONT_CHARACTERS.replace(/[0-9a-f]+/gu, "\\u{$&}").replaceAll(" ", "");
 const UNDRAWABLE = new RegExp(`[^\\n${DRAWABLE}]`, "gu");
 const isDrawable = (text: string) => text.search(UNDRAWABLE) < 0;
 
-const STAND_INS: Record<string, string> = { Ł: "L", ł: "l", ı: "i", "❤": "♥", "✔": "✓", "✅": "✓", "⭐": "★" };
+const STAND_INS: Record<string, string> = {
+  ...{ Ł: "L", ł: "l", ı: "i", "❤": "♥", "⭐": "★", "➜": "→", "➔": "→", "➕": "+" },
+  ...{ "✔": "✓", "✅": "✓", "☑": "✓", "✖": "×", "✗": "×", "✘": "×", "❌": "×" },
+};
 
-/** 字体没有的字符用什么顶替：长得最像的那个（Š → S、社交平台上粘来的花体 𝓜 → M）；没有就是 null，只能去掉。 */
+/** 字体没有的字符用什么顶替：长得最像的那个（Š → S、⅓ → 1/3、社交平台上粘来的花体 𝓜 → M）；没有就是 null，只能去掉。 */
 function standIn(character: string): string | null {
-  const candidates = [STAND_INS[character], character.normalize("NFKC"), character.normalize("NFD")[0]];
+  const candidates = [STAND_INS[character], character.normalize("NFKC").replace("\u2044", "/"), character.normalize("NFD")[0]];
   return candidates.find((candidate) => candidate && isDrawable(candidate)) ?? null;
 }
 
@@ -85,6 +79,8 @@ export function burnedText(text: string): string {
   const drawable = text
     .normalize("NFC")
     .replace(/[\u202F\u2009\u200A\u2007]/gu, "\u00A0")
+    /// 1⅓ 换成 1 1/3，不是 11/3
+    .replace(/(?<=\d)(?=[⅐-⅞])/gu, "\u00A0")
     .replace(UNDRAWABLE, (character) => standIn(character) ?? (INVISIBLE.test(character) ? "" : DROPPED))
     .replace(DROPPED_RUN, closeGap);
   return isMostlyCjk(drawable) ? drawable.replace(/(?<=\p{Script=Latin})[’‘](?=\p{Script=Latin})/gu, "'") : straightened(drawable);
@@ -119,7 +115,7 @@ const OTHER_WIDTHS = new Map(
       ["!-()[]/\\", 387],
       ["?«»", 529],
       ["–_\"*", 574],
-      ["0123456789$€£¢¥+=<>~#°", 590],
+      ["0123456789$€£¢¥+−=<>~#°", 590],
       ["&", 740],
       ["—œŒæÆ%", 981],
     ] as const
@@ -200,7 +196,7 @@ function breakCost(word: string, next: string): number {
   /// 单独写的标点跟着前面走；价格、数量、地址、称呼拆开就读不懂
   if (/^[–—-]$/u.test(next) || /^[%$€£¢°:;!?»)]/u.test(next) || /^[«($€£#]$/u.test(word)) return NEVER;
   if (/\d$/u.test(word) && (/^\d/u.test(next) || UNIT.test(next))) return NEVER;
-  if (/^(?:[x×h]|n°)$/iu.test(word) && /^\d/u.test(next)) return NEVER;
+  if (/^(?:[x×h≤≥≈±−+<>~]|n°)$/iu.test(word) && /^[\d$]/u.test(next)) return NEVER;
   if (LEADS_TO_NUMBER.test(word) && /^#?\d/u.test(next)) return NEVER;
   if (LEADS_TO_DATE.test(word) && STARTS_DATE.test(next)) return NEVER;
   if (DAY.test(word) && IS_MONTH.test(next)) return NEVER;

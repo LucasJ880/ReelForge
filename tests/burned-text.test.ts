@@ -16,6 +16,7 @@ import {
   textWidthEm,
   undrawableText,
 } from "@/lib/video-generation/burned-text";
+import { CAPTION_FONT_CHARACTERS } from "@/lib/video-generation/caption-font-characters";
 
 /**
  * 烧进画面的字（2026-12-31）。下面的句子都是以前真的烧错过的：价格断在小数点、「St. / John's」、
@@ -158,10 +159,57 @@ test("字体里没有的表情、韩文、印地文、阿拉伯文不烧成方�
   for (const text of ["", "Maple & Clay™", "Phở Đặc Biệt", "枫叶小铺 · 抹茶ラーメン", "𝓜𝓪𝓹𝓵𝓮"]) assert.deepEqual(undrawableText(text), [], text);
 });
 
-test("换过之后还留在画面上的每一个字符，打包的两份字体都有", () => {
-  const fonts = ["400Regular/NotoSansSC_400Regular.ttf", "700Bold/NotoSansSC_700Bold.ttf"].map((file) =>
+test("数学符号、单位、序号照样上画面：−30 °C 不会变成 30 °C，≠ 不会变成 =", () => {
+  for (const text of [
+    "Warm down to −30 °C",
+    "Holds ≤ 15 kg, lasts ≥ 10 h",
+    "Cheap ≠ good value",
+    "≈ 20 min, ± 5 %, √, ∞",
+    "⚠ Hot surface ▶ ☎ ◆",
+    "约 3 ㎡，≤ 5 公斤",
+    "❶ 裁 ❷ 缝 ❸ 熨",
+  ]) {
+    assert.equal(burnedText(text), text);
+    assert.deepEqual(undrawableText(text), [], text);
+  }
+  assert.equal(burnedText("❌ No chemicals ✔ Organic ➜ maplemain.ca"), "× No chemicals ✓ Organic → maplemain.ca");
+  assert.equal(burnedText("Add ⅔ cup, or 1⅓ cups for two"), "Add 2/3 cup, or 1\u00A01/3 cups for two");
+  assert.equal(textWidthEm("−30"), textWidthEm("+30"), "负号和加号一样宽，不按一个汉字算");
+  for (let width = 5; width <= 12; width += 0.5) {
+    const lines = splitSpokenLine("It keeps you warm at − 30 °C and weighs ≤ 2 kg.", width).flatMap((caption) => layoutBurnedText(caption, width).lines);
+    assert.ok(lines.some((line) => line.replaceAll("\u00A0", " ").includes("− 30 °C")) && lines.some((line) => line.includes("≤ 2 kg")), `${width}：${JSON.stringify(lines)}`);
+  }
+});
+
+const captionFonts = () =>
+  ["400Regular/NotoSansSC_400Regular.ttf", "700Bold/NotoSansSC_700Bold.ttf"].map((file) =>
     fontCharacters(readFileSync(require.resolve(`@expo-google-fonts/noto-sans-sc/${file}`))),
   );
+
+test("字符表和字体文件一致：字体有的都列着，没有的一个不列", () => {
+  const [regular, bold] = captionFonts();
+  const plainForm = (code: number) =>
+    [[0xfb00, 0xfb06], [0xfe10, 0xfe6b], [0xff5f, 0xffdc], [0xffe8, 0xffee]].some(([from, to]) => code >= from && code <= to);
+  const codes = [...regular]
+    .filter((code) => {
+      const character = String.fromCodePoint(code);
+      if (!bold.has(code) || /[\p{C}\p{M}\p{Script=Hangul}]/u.test(character)) return false;
+      if (/\p{Z}/u.test(character)) return " \u00A0\u3000".includes(character);
+      return character.normalize(plainForm(code) ? "NFKC" : "NFC") === character;
+    })
+    .sort((a, b) => a - b);
+  const ranges: Array<[number, number]> = [];
+  for (const code of codes) {
+    const last = ranges.at(-1);
+    if (last && last[1] === code - 1) last[1] = code;
+    else ranges.push([code, code]);
+  }
+  const wanted = ranges.map(([from, to]) => (from === to ? from.toString(16) : `${from.toString(16)}-${to.toString(16)}`)).join(" ");
+  assert.equal(CAPTION_FONT_CHARACTERS, wanted);
+});
+
+test("换过之后还留在画面上的每一个字符，打包的两份字体都有", () => {
+  const fonts = captionFonts();
   const missing = new Set<string>();
   for (let code = 0x20; code < 0x33480; code++) {
     if (code >= 0xd800 && code <= 0xdfff) continue;

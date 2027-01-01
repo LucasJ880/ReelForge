@@ -222,8 +222,6 @@ export interface UnifiedVideoGenerationRequest {
   cornerLogo?: boolean;
   /// 「AI 生成」角标：全程烧在画面左上角；缺省 / false = 不带（发抖音恒带）
   aiLabel?: boolean;
-  /// 关联到已有 DeliveryOrder（continuation 场景）；缺省时 supervisor 会新建
-  deliveryOrderId?: string | null;
 }
 
 export type OwnedUnifiedVideoGenerationRequest = Omit<

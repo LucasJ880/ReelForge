@@ -151,7 +151,6 @@ export const unifiedVideoGenerationRequestSchema = z.object({
   cornerLogo: z.boolean().optional(),
   /// 「AI 生成」角标：只是一个开关，字由服务端按片子的语言写
   aiLabel: z.boolean().optional(),
-  deliveryOrderId: z.string().nullable().optional(),
 });
 
 export type UnifiedVideoGenerationRequestInput = z.infer<

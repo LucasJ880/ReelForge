@@ -310,7 +310,7 @@ test("routes API 路由层只做鉴权:员工判定与 requireOperator 同口径
   assert.equal(publicVideoPlanOptionSchema.parse(withoutTier).tier, undefined);
 });
 
-test("direct dispatch replays before provider checks and checks the whole batch before quota", async () => {
+test("direct dispatch replays before provider checks and checks the needed points before quota", async () => {
   const source = await readFile(
     "src/lib/services/video-dispatch-runner.ts",
     "utf8",
@@ -328,14 +328,10 @@ test("direct dispatch replays before provider checks and checks the whole batch 
     availabilityBlock,
     /code:\s*"SERVICE_UNAVAILABLE"[\s\S]*?action:\s*"retry"/,
   );
-  /// 0803 起单支计价由 /prices 实时解析;预检仍必须按 batchCount 放大,
-  /// 且单支价必须来自审计套餐解析,不允许退回固定常量。
-  assert.match(source, /batchCount\s*\*\s*buddyPerVideoPoints/);
+  /// 0803 起单支计价由 /prices 实时解析:预检要的点数必须来自审计套餐解析,不允许退回固定常量。
+  assert.match(source, /shuyuRequiredPoints: buddyPerVideoPoints,/);
   assert.match(source, /resolveShuyuVideoPlan\(/);
-  assert.doesNotMatch(
-    source,
-    /batchCount\s*\*\s*SHUYU_VIDEO_POINTS_PER_GENERATION/,
-  );
+  assert.doesNotMatch(source, /SHUYU_VIDEO_POINTS_PER_GENERATION/);
   assert.doesNotMatch(source, /切换火山线路|切换线路/);
   assert.match(availabilityBlock, /稍后重试；若持续发生，请联系支持/);
 });

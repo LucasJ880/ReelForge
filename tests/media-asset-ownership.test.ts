@@ -158,8 +158,6 @@ test("creation routes resolve ownership before quota, persistence, or provider w
   assert.ok(dispatchResolve >= 0);
   assert.ok(dispatchResolve < dispatchRoute.indexOf("videoRouteSnapshot = selectVideoRouteSnapshot"));
   assert.ok(dispatchResolve < dispatchRoute.indexOf("await buildPlan"));
-  const orderResolve = dispatchRoute.indexOf("await db.deliveryOrder.findFirst");
-  assert.ok(orderResolve >= 0);
   assert.match(dispatchRoute, /createdById: session\.user\.id/);
   assert.match(
     dispatchRoute,
@@ -169,8 +167,6 @@ test("creation routes resolve ownership before quota, persistence, or provider w
     dispatchRoute,
     /const isInternalStaff =\s*sessionPersona ===/,
   );
-  assert.ok(orderResolve < dispatchRoute.indexOf("videoRouteSnapshot = selectVideoRouteSnapshot"));
-  assert.ok(orderResolve < dispatchRoute.indexOf("await buildPlan"));
-  assert.ok(orderResolve < dispatchRoute.indexOf("await assertQuotaBatchForSession"));
+  assert.ok(dispatchResolve < dispatchRoute.indexOf("await assertQuotaBatchForSession"));
   /// 数字人 jobs 路由 2026-10-28 随封存链删除。
 });

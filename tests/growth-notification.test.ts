@@ -8,6 +8,7 @@ import {
   notifyPilotApplication,
   runAfterResponse,
   safeSubject,
+  sendEmail,
 } from "../src/lib/services/notification-service";
 
 /**
@@ -79,7 +80,8 @@ test("没配 RESEND_API_KEY / EMAIL_FROM：不发信、不查库、不抛", asyn
   assert.equal(calls.length, 0);
 });
 
-test("新询盘：发给商家、创始人密送；纯文本正文；主题去换行；成功后条件写 notifiedAt", async (t) => {
+/// 2026-12-31：取消给创始人的密送。访客同意的是「这家店可以联系我」，他的姓名、电话、留言不抄给任何别的人
+test("🔴 新询盘：只发给商家，不密送、不抄送；纯文本正文；主题去换行；成功后条件写 notifiedAt", async (t) => {
   const stamps: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = [];
   patch(t, db.lead, {
     findUnique: async () => leadRow(),
@@ -96,7 +98,8 @@ test("新询盘：发给商家、创始人密送；纯文本正文；主题去�
   assert.equal((calls[0].init.headers as Record<string, string>).Authorization, "Bearer re_test_key");
   const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
   assert.deepEqual(body.to, ["owner@sunnyshutter.test"]);
-  assert.deepEqual(body.bcc, ["founder@aivora.test"]);
+  assert.equal("bcc" in body || "cc" in body, false, "nobody else receives the shopper's details");
+  assert.doesNotMatch(String(calls[0].init.body), /founder@aivora\.test/);
   assert.equal(body.from, "Aivora <leads@aivora.test>");
   assert.doesNotMatch(String(body.subject), /[\r\n]/);
   assert.equal("html" in body, false, "plain text only");
@@ -168,35 +171,89 @@ test("试点申请：只发给创始人；没配 AIVORA_FOUNDER_EMAIL 时回落�
   assert.deepEqual(stamps, [{ id: "pilot-1", notifiedAt: null }, { id: "pilot-1", notifiedAt: null }]);
 });
 
-/** 1025 安全复核 LENS-4：被平台停用的账号不再收到访客的姓名、电话与留言。 */
-test("🔴 owner 账号已停用：新询盘邮件不发给 owner，只回落给创始人（没单独配时是对外联系人）", async (t) => {
+/**
+ * 1025 安全复核 LENS-4：被平台停用的账号不再收到访客的姓名、电话与留言。
+ * 2026-12-31：改给创始人的那封也不带访客信息，只说哪个工作区有一条询盘在等人处理。
+ */
+test("🔴 owner 账号已停用：不发给 owner；创始人只收到一条不含个人信息的提醒（没单独配时是对外联系人）", async (t) => {
   const selects: Array<Record<string, unknown>> = [];
+  const stamps: Array<Record<string, unknown>> = [];
   patch(t, db.lead, {
     findUnique: async (args: { select: Record<string, unknown> }) => {
       selects.push(args.select);
       return leadRow({
+        email: "shopper@example.test",
         workspace: {
           name: "Sunny Shutter",
           owner: { email: "owner@sunnyshutter.test", disabledAt: new Date("2026-10-25T00:00:00.000Z") },
         },
       });
     },
-    updateMany: async () => ({ count: 1 }),
+    updateMany: async (args: { where: Record<string, unknown> }) => {
+      stamps.push(args.where);
+      return { count: 1 };
+    },
   });
   const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
   assert.deepEqual(await notifyNewLead("lead-1", { env: CONFIGURED, fetchImpl, now: NOW }), { sent: true });
   const workspaceSelect = selects[0].workspace as { select: { owner: { select: Record<string, boolean> } } };
   assert.equal(workspaceSelect.select.owner.select.disabledAt, true);
-  const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
+  const raw = String(calls[0].init.body);
+  const body = JSON.parse(raw) as Record<string, unknown>;
   assert.deepEqual(body.to, ["founder@aivora.test"]);
-  assert.equal("bcc" in body, false);
-  assert.doesNotMatch(String(calls[0].init.body), /owner@sunnyshutter\.test/);
+  assert.match(String(body.subject), /Inquiry waiting: Sunny Shutter/);
+  assert.match(String(body.text), /lead-1/, "the team can find it by id");
+  for (const personal of ["王女士", "555", "shopper@example.test", "3 扇窗", "电动卷帘", "owner@sunnyshutter.test"]) {
+    assert.equal(raw.includes(personal), false, `the notice must not contain ${personal}`);
+  }
+  assert.deepEqual(stamps, [{ id: "lead-1", notifiedAt: null }]);
 
   const noFounder = { ...CONFIGURED, AIVORA_FOUNDER_EMAIL: "" } as unknown as NodeJS.ProcessEnv;
   assert.deepEqual(await notifyNewLead("lead-1", { env: noFounder, fetchImpl, now: NOW }), { sent: true });
   const fallback = JSON.parse(String(calls[1].init.body)) as Record<string, unknown>;
   assert.deepEqual(fallback.to, [DEFAULT_CONTACT_EMAIL]);
-  assert.doesNotMatch(String(calls[1].init.body), /owner@sunnyshutter\.test/, "the disabled owner never receives it");
+});
+
+test("发信函数：HTML / 回信地址 / 邮件头 / 去重键按 Resend 的写法带上，不给就不带", async () => {
+  const config = { apiKey: "re_test_key", from: "Aivora <notify@aivora.test>" };
+  const plain = recordingFetch({ ok: true, status: 200 });
+  assert.equal(await sendEmail({ to: ["a@b.test"], subject: "s", text: "t" }, config, plain.fetchImpl), true);
+  assert.deepEqual(JSON.parse(String(plain.calls[0].init.body)), { from: config.from, to: ["a@b.test"], subject: "s", text: "t" });
+  assert.equal("Idempotency-Key" in (plain.calls[0].init.headers as Record<string, string>), false);
+
+  const full = recordingFetch({ ok: true, status: 200 });
+  await sendEmail(
+    {
+      to: ["a@b.test"],
+      subject: "s",
+      text: "t",
+      html: "<p>t</p>",
+      replyTo: "help@aivora.test",
+      headers: { "List-Unsubscribe": "<https://aivora.test/x>\r\nBcc: attacker@example.com" },
+      idempotencyKey: "aivora-brief-1-READY-0",
+    },
+    config,
+    full.fetchImpl,
+  );
+  const sent = JSON.parse(String(full.calls[0].init.body)) as Record<string, unknown>;
+  assert.equal(sent.html, "<p>t</p>");
+  assert.equal(sent.reply_to, "help@aivora.test");
+  assert.deepEqual(sent.headers, { "List-Unsubscribe": "<https://aivora.test/x> Bcc: attacker@example.com" });
+  assert.equal((full.calls[0].init.headers as Record<string, string>)["Idempotency-Key"], "aivora-brief-1-READY-0");
+});
+
+test("发信函数：同一个去重键换了内容回 409 = 上一封已经收下；正在处理中的 409 不算发出", async () => {
+  const config = { apiKey: "re_test_key", from: "Aivora <notify@aivora.test>" };
+  const answer = (name: string) =>
+    (async () => new Response(JSON.stringify({ statusCode: 409, name }), { status: 409 })) as unknown as typeof fetch;
+  const message = { to: ["a@b.test"], subject: "s", text: "t", idempotencyKey: "k" };
+  assert.equal(await sendEmail(message, config, answer("invalid_idempotent_request")), true);
+  assert.equal(await sendEmail(message, config, answer("concurrent_idempotent_requests")), false);
+  assert.equal(
+    await sendEmail({ ...message, idempotencyKey: undefined }, config, answer("invalid_idempotent_request")),
+    false,
+    "without a key a 409 is an ordinary refusal",
+  );
 });
 
 test("主题行清掉换行与制表符（防邮件头注入）", () => {

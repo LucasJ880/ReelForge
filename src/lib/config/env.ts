@@ -259,6 +259,23 @@ export function validateDeploymentEnv(
     );
   }
 
+  if (isProductionRuntime(env)) {
+    if (!env.CRON_SECRET?.trim()) {
+      missing.push("CRON_SECRET（缺了每个定时任务都回 503：不查进度、不合成、不退额度）");
+    }
+    const canEmail = Boolean(env.RESEND_API_KEY?.trim() && env.EMAIL_FROM?.trim());
+    if (!canEmail) {
+      warnings.push("没配 RESEND_API_KEY / EMAIL_FROM：片子做好了、找回密码、新询盘的邮件都发不出去");
+    }
+    if (!env.OPS_ALERT_WEBHOOK_URL?.trim()) {
+      warnings.push(
+        canEmail
+          ? "没配 OPS_ALERT_WEBHOOK_URL：团队告警改发邮件，同一类半小时最多一封"
+          : "没配 OPS_ALERT_WEBHOOK_URL：出了事没有人会被通知，只进运行日志",
+      );
+    }
+  }
+
   return { ok: missing.length === 0, missing, warnings };
 }
 

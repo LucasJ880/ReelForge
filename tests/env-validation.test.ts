@@ -44,6 +44,8 @@ test("parseAppEnv: 线上残留的旧值 VIDEO_PROVIDER=byteplus 按 shuyu 处�
     AUTH_SECRET: "secret",
     APP_BASE_URL: "https://aivora.example",
     VERCEL_ENV: "production",
+    /// 2026-12-31 起生产少了它就算不健康（定时任务全停），见文末
+    CRON_SECRET: "cron-secret",
     VIDEO_PROVIDER: "byteplus",
     VIDEO_ENGINE_MOCK: "false",
     SHUYU_API_KEY: "shuyu-key",
@@ -289,4 +291,41 @@ test("validateDeploymentEnv: Shuyu 没配 → fail closed（真的没有线路�
     BYTEPLUS_ARK_API_KEY: "byteplus-key",
   });
   assert.equal(blank.ok, false, "空白值不算配置；已下线线路的密钥不算有线路");
+});
+
+// ---------------------------------------------------------------------------
+// 2026-12-31：定时任务与通知的配置。少了 CRON_SECRET，每个定时任务都回 503，以前健康检查却照样说好
+// ---------------------------------------------------------------------------
+
+const PRODUCTION: EnvMap = {
+  DATABASE_URL: "postgresql://x:y@host/db",
+  AUTH_SECRET: "secret",
+  APP_BASE_URL: "https://aivora.example",
+  VERCEL_ENV: "production",
+  VIDEO_ENGINE_MOCK: "false",
+  SHUYU_API_KEY: "shuyu-key",
+};
+
+test("validateDeploymentEnv: 生产缺 CRON_SECRET → 不健康；本地和预览不要求", () => {
+  const r = validateDeploymentEnv({ ...PRODUCTION, CRON_SECRET: "  " });
+  assert.equal(r.ok, false);
+  assert.ok(r.missing.some((m) => m.startsWith("CRON_SECRET")));
+  assert.equal(validateDeploymentEnv({ ...PRODUCTION, VERCEL_ENV: "preview" }).ok, true);
+});
+
+test("validateDeploymentEnv: 生产没配发信 / 告警地址只提醒、不拦；提醒说清后果，也不回显值", () => {
+  const base = { ...PRODUCTION, CRON_SECRET: "cron-secret" };
+  const bare = validateDeploymentEnv(base);
+  assert.equal(bare.ok, true);
+  assert.equal(bare.warnings.length, 2);
+  assert.match(bare.warnings[0]!, /RESEND_API_KEY/);
+  assert.match(bare.warnings[1]!, /OPS_ALERT_WEBHOOK_URL.*没有人会被通知/);
+  const withEmail = validateDeploymentEnv({ ...base, RESEND_API_KEY: "re_secret", EMAIL_FROM: "a@b.ca" });
+  assert.equal(withEmail.warnings.length, 1);
+  assert.match(withEmail.warnings[0]!, /改发邮件/);
+  const all = validateDeploymentEnv({
+    ...base, RESEND_API_KEY: "re_secret", EMAIL_FROM: "a@b.ca", OPS_ALERT_WEBHOOK_URL: "https://hooks.example/x",
+  });
+  assert.deepEqual(all.warnings, []);
+  assert.doesNotMatch(JSON.stringify([bare, withEmail]), /re_secret|cron-secret/);
 });

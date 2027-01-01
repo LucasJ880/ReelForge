@@ -297,6 +297,53 @@ test("inprocess tick：全局同时合成数达上限 → 本次不认领（stop
   );
 });
 
+test("inprocess tick：缺省同时最多两条（内存放不下第三条），STITCH_INPROCESS_MAX_CONCURRENT 可改", async () => {
+  const stoppedBecause = async (env: Record<string, string>, inflight: number) =>
+    (await runInprocessStitchTick({
+      env,
+      findPendingCount: async () => 5,
+      countInflight: async () => inflight,
+      claim: async () => null,
+    })).stoppedBecause;
+  assert.equal(await stoppedBecause({}, 1), "drained");
+  assert.equal(await stoppedBecause({}, 2), "concurrency");
+  assert.equal(await stoppedBecause({ STITCH_INPROCESS_MAX_CONCURRENT: "3" }, 2), "drained");
+});
+
+test("inprocess tick：刚没成的那条等够时间才再认领，同一次调用里不会连着撞", async (t) => {
+  const row = readyRow("fv_again");
+  row.stitchAttempts = 1;
+  row.startedAt = new Date();
+  installFakeTable(t, [row]);
+  const runAttempt = async ({ finalVideoId }: { finalVideoId: string }) => {
+    row.status = FinalVideoStatus.READY;
+    return succeeded(finalVideoId);
+  };
+  assert.equal((await runInprocessStitchTick({ runAttempt })).outcome, "no_pending");
+  row.startedAt = new Date(Date.now() - 31_000);
+  assert.equal((await runInprocessStitchTick({ runAttempt })).succeeded, 1);
+});
+
+test("runStitchDispatchTick：先补前面没写全的收尾，补不上也不耽误合成", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const order: string[] = [];
+  const tick = await runStitchDispatchTick({
+    env: { STITCH_RUNTIME: "inprocess" },
+    settle: async () => {
+      order.push("settle");
+      throw new Error("connection reset");
+    },
+    inprocess: {
+      findPendingCount: async () => {
+        order.push("compose");
+        return 0;
+      },
+    },
+  });
+  assert.equal(tick.mode, "inprocess");
+  assert.deepEqual(order, ["settle", "compose"]);
+});
+
 test("runStitchDispatchTick：inprocess 进程内合成；external 仍派发 GitHub；local 什么都不做", async () => {
   const inprocess = await runStitchDispatchTick({
     env: { STITCH_RUNTIME: "inprocess" },

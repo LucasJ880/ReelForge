@@ -9,8 +9,11 @@ import {
   claimNextReadyFinalVideo,
   isStitchCandidateReady,
   MAX_STITCH_ATTEMPTS,
+  requeueLostStitches,
   runClaimedStitchAttempt,
+  settleUnfinishedStitches,
   STITCH_CANDIDATE_PAGE_SIZE,
+  stitchRetryDue,
   type StitchAttemptOutcome,
 } from "./stitch-service";
 
@@ -114,12 +117,14 @@ async function findPendingReadyCount(): Promise<number> {
       select: {
         id: true,
         segmentCount: true,
+        stitchAttempts: true,
+        startedAt: true,
         segments: {
           select: { status: true, outputVideoUrl: true },
         },
       },
     });
-    ready += candidates.filter(isStitchCandidateReady).length;
+    ready += candidates.filter((row) => isStitchCandidateReady(row) && stitchRetryDue(row, new Date())).length;
 
     if (candidates.length < STITCH_CANDIDATE_PAGE_SIZE) break;
     const nextCursor = candidates.at(-1)?.id;
@@ -234,6 +239,8 @@ export async function dispatchExternalStitchRunner(
 
 /** stitch-dispatch 路由的 maxDuration（秒）；路由与这里共用，改一处即可 */
 export const STITCH_DISPATCH_MAX_DURATION_SEC = 300;
+/// 认领之后又过了一个函数寿命 + 这段余量，那次合成一定已经没了
+const LOST_ATTEMPT_MARGIN_MS = 60_000;
 /// 剩余不足这么多就不再开始新任务（防止开始一条注定被平台杀掉的合成）
 const DEFAULT_MIN_START_BUDGET_MS = 150_000;
 /// 合成截止 = 平台硬上限 - 这段余量：留给预算中止后的「放回 PENDING」与日志
@@ -243,7 +250,8 @@ const DEFAULT_UPLOAD_RESERVE_MS = 20_000;
 const DEFAULT_MAX_TASKS_PER_TICK = 4;
 /// 全局同时在合成的上限：每分钟的 cron 调用彼此重叠（单次最长 300s），不设上限时最多 5 路
 /// 同时 ffmpeg；Fluid compute 可能把它们放进同一实例抢 CPU，越抢越容易超预算被放回。
-const DEFAULT_MAX_CONCURRENT = 3;
+/// 内存更紧：实测一路 ffmpeg 约 550MB，加上 Node 近 200MB，函数默认 2GB——三路挤在一个实例里就可能一起被杀。
+const DEFAULT_MAX_CONCURRENT = 2;
 
 /**
  * 粗估一条成片在函数里合成要多久（毫秒）。单遍合成本地实测（M4 限 2 线程）约
@@ -278,7 +286,7 @@ export interface InprocessStitchTickOptions {
   deadlineSafetyMs?: number;
   uploadReserveMs?: number;
   maxTasks?: number;
-  /** 全局同时合成上限（STITCH_INPROCESS_MAX_CONCURRENT，默认 3） */
+  /** 全局同时合成上限（STITCH_INPROCESS_MAX_CONCURRENT，默认 2） */
   maxConcurrent?: number;
   /** 其它调用正在合成的条数（STITCHING 且在一个函数寿命之内认领的） */
   countInflight?: (since: Date) => Promise<number>;
@@ -306,9 +314,9 @@ function envNumber(env: Env, key: string, fallback: number): number {
  *   - 剩余 < minStartBudget（默认 150s）不开始新任务；
  *   - 第一条总会尝试（否则超长片永远没人认领）；之后只挑估算放得下的；
  *   - 合成 deadline = 硬上限 - 余量：超了就中止 ffmpeg、放回 PENDING（attempts+1）；
- *   - 函数被平台杀掉 → 行停在 STITCHING → sweep-service 30 分钟后放回 PENDING；
+ *   - 函数被平台杀掉 → 行停在 STITCHING → 一个函数寿命之后由 requeueLostStitches 放回 PENDING；
  *   - 不持有任何全局锁（长事务不能跨 300s 合成）：每分钟的调用彼此重叠时靠 CAS 互斥，
- *     同时合成条数由 maxConcurrent（默认 3）兜住。
+ *     同时合成条数由 maxConcurrent（默认 2）兜住。
  */
 export async function runInprocessStitchTick(
   options: InprocessStitchTickOptions = {},
@@ -384,8 +392,8 @@ export async function runInprocessStitchTick(
       result.stoppedBecause = "budget";
       break;
     }
-    /// 只数「一个函数寿命之内」认领的：被平台杀掉、停在 STITCHING 的旧行不占名额（清扫器会收回）
-    const inflight = await countInflight(new Date(now() - maxDurationMs - 60_000));
+    /// 只数「一个函数寿命之内」认领的：被平台杀掉、停在 STITCHING 的旧行不占名额
+    const inflight = await countInflight(new Date(now() - maxDurationMs - LOST_ATTEMPT_MARGIN_MS));
     if (inflight >= maxConcurrent) {
       result.stoppedBecause = "concurrency";
       break;
@@ -410,7 +418,7 @@ export async function runInprocessStitchTick(
       outcome = await runAttempt({ ...task, budget });
     } catch (err) {
       /// runClaimedStitchAttempt 自己不抛；走到这里说明落库本身出了问题（数据库抖动）。
-      /// 行停在 STITCHING，清扫器会收回；本轮不再继续认领。
+      /// 行停在 STITCHING，几分钟后由 requeueLostStitches 收回；本轮不再继续认领。
       console.error("[stitch-dispatch:inprocess] attempt crashed", {
         finalVideoId: task.finalVideoId,
         error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300),
@@ -449,9 +457,24 @@ export async function runStitchDispatchTick(options: {
   startedAt?: number;
   inprocess?: InprocessStitchTickOptions;
   external?: StitchDispatchOptions;
+  settle?: () => Promise<void>;
 } = {}): Promise<StitchDispatchTickResult> {
   const env = options.env ?? process.env;
   const mode = stitchRuntimeMode(env);
+  /// 先补上前面没写全的收尾（半路没了的合成、该退的额度、该交的成片）；补不上只记日志，不耽误这一分钟的合成
+  const settle =
+    options.settle ??
+    (async () => {
+      if (mode === "inprocess") {
+        await requeueLostStitches(
+          new Date(Date.now() - STITCH_DISPATCH_MAX_DURATION_SEC * 1000 - LOST_ATTEMPT_MARGIN_MS),
+        );
+      }
+      await settleUnfinishedStitches();
+    });
+  await settle().catch((error: unknown) => {
+    console.warn("[stitch-dispatch] unfinished films not settled:", error instanceof Error ? error.name : "error");
+  });
   if (mode === "inprocess") {
     return {
       mode,

@@ -7,6 +7,10 @@ const MIGRATION_NAME_PATTERN = /^\d{8,14}_[a-z0-9_]+$/;
 export const schemaSyncStatuses = ["in_sync", "behind", "not_checked"] as const;
 export type SchemaSyncStatus = (typeof schemaSyncStatuses)[number];
 
+/** 轮询与合成两个定时任务还在不在跑：ok 五分钟内都正常跑完过；stale 有一个停了；unknown 还没有记录。 */
+const schedulerStates = ["ok", "stale", "unknown"] as const;
+const databaseStates = ["connected", "failed", "not_checked"] as const;
+
 const providerConfigurationSchema = z.enum([
   "configured",
   "not_configured",
@@ -19,7 +23,7 @@ export const healthResponseSchema = z
     storageProvider: z.enum(["vercel_blob", "unknown"]),
     /// 出片运行时：shuyu（客户线路，唯一的真实供应商）/ mock（本地联调）/ unknown（配置解析失败）
     videoProvider: z.enum(["shuyu", "mock", "unknown"]),
-    database: z.enum(["connected", "failed", "not_checked"]),
+    database: z.enum(databaseStates),
     databaseError: z.literal("database_unreachable").optional(),
     aiProviderStatus: providerConfigurationSchema,
     storageProviderStatus: providerConfigurationSchema,
@@ -45,11 +49,42 @@ export const healthResponseSchema = z
     /// 「代码比库新」发布闸：这次部署带的迁移是否都已在库里执行。只报状态与条数，不报迁移名
     schema: z.enum(schemaSyncStatuses).optional(),
     pendingMigrations: z.number().int().min(0).max(999).optional(),
+    scheduler: z.enum(schedulerStates).optional(),
+    /// 距上一次正常跑完的轮询多少秒；没有记录为 null
+    lastPollAgeSeconds: z.number().int().min(0).nullable().optional(),
+    /// 还在跑的片子里最久的一条跑了多少分钟；没有在跑的为 null
+    oldestRunningMinutes: z.number().int().min(0).nullable().optional(),
     timestamp: z.string().datetime(),
   })
   .strict();
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+
+/**
+ * 不带机器密钥的人只看得到这几项（2026-12-31）：站点好不好、是哪次部署、库跟没跟上、定时任务还在不在跑。
+ * 缺哪个配置、用哪家供应商、差几条迁移、积压多久，都要带密钥才说。
+ */
+export const publicHealthResponseSchema = z
+  .object({
+    ok: z.boolean(),
+    database: z.enum(databaseStates),
+    release: z.string().regex(RELEASE_PATTERN).nullable(),
+    schema: z.enum(schemaSyncStatuses),
+    scheduler: z.enum(schedulerStates),
+    timestamp: z.string().datetime(),
+  })
+  .strict();
+
+export function publicHealthResponse(body: HealthResponse): z.infer<typeof publicHealthResponseSchema> {
+  return publicHealthResponseSchema.parse({
+    ok: body.ok,
+    database: body.database,
+    release: body.release ?? null,
+    schema: body.schema ?? "not_checked",
+    scheduler: body.scheduler ?? "unknown",
+    timestamp: body.timestamp,
+  });
+}
 
 /**
  * Vercel 注入的部署 commit（VERCEL_GIT_COMMIT_SHA）；本地 / 自建没有就是 null。

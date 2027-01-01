@@ -8,11 +8,15 @@ import {
 import { getAiProvider } from "@/lib/ai";
 import { getStorageProvider } from "@/lib/storage";
 import { shuyuApiKey } from "@/lib/providers/shuyu";
+import { machineAuthFailure } from "@/lib/machine-auth";
+import { readSchedulerAges, schedulerState } from "@/lib/scheduler-heartbeat";
+import { readOldestRunning } from "@/lib/services/ops-monitor-service";
 import {
   deploymentRelease,
   expectedMigrations,
   healthHttpStatus,
   healthResponseSchema,
+  publicHealthResponse,
   resolveSchemaSync,
   unavailableHealthResponse,
   type HealthResponse,
@@ -30,8 +34,9 @@ import {
  *   不读写对象；失败时只返回固定错误码
  * - 数据库检查只做一次最便宜的 `SELECT 1`（不读业务数据）
  *
- * 默认无需鉴权（便于 Nginx / 监控系统直接拉）。
- * 如果未来需要敏感诊断字段，请新增 `/api/admin/system-health` 走鉴权路径。
+ * 谁都能打开，但不带 `Bearer $CRON_SECRET` 只回六项（publicHealthResponse）；配置缺什么、供应商配没配、
+ * 积压多久这些完整诊断要带密钥。
+ * `?check=scheduler`：给站外的拨测服务用——轮询与合成 5 分钟内都正常跑完过才回 200，只看状态码就知道停没停。
  */
 
 export const dynamic = "force-dynamic";
@@ -76,7 +81,16 @@ async function pingStorage(
     : { status: "failed", error: "storage_not_configured" };
 }
 
-async function resolveHealth(req: NextRequest): Promise<HealthResponse> {
+async function checkScheduler(): Promise<{ scheduler: "ok" | "stale" | "unknown"; lastPollAgeSeconds: number | null }> {
+  try {
+    const ages = await readSchedulerAges();
+    return { scheduler: schedulerState(ages), lastPollAgeSeconds: ages.get("poll-videos") ?? null };
+  } catch {
+    return { scheduler: "unknown", lastPollAgeSeconds: null };
+  }
+}
+
+async function resolveHealth(req: NextRequest, trusted: boolean): Promise<HealthResponse> {
   const env = getAppEnv();
   const validation = validateDeploymentEnv(process.env);
 
@@ -90,9 +104,11 @@ async function resolveHealth(req: NextRequest): Promise<HealthResponse> {
     req.nextUrl.searchParams.get("storage") === "ping" ||
     process.env.HEALTH_STORAGE_PING === "true";
 
-  const [dbResult, schemaSync, storagePing] = await Promise.all([
+  const [dbResult, schemaSync, scheduler, oldestRunning, storagePing] = await Promise.all([
     checkDatabase(),
     checkSchemaSync(),
+    checkScheduler(),
+    trusted ? readOldestRunning().catch(() => null) : null,
     shouldPingStorage
       ? pingStorage(storage).catch((): {
           status: "failed";
@@ -142,14 +158,17 @@ async function resolveHealth(req: NextRequest): Promise<HealthResponse> {
     appVersion: process.env.npm_package_version?.slice(0, 80) || null,
     release: deploymentRelease(),
     ...schemaSync,
+    ...scheduler,
+    oldestRunningMinutes: oldestRunning?.minutes ?? null,
     timestamp: new Date().toISOString(),
   });
 }
 
 export async function GET(req: NextRequest) {
+  const trusted = machineAuthFailure(req) === null;
   let body: HealthResponse;
   try {
-    body = await resolveHealth(req);
+    body = await resolveHealth(req, trusted);
   } catch (error) {
     console.error("[health] probe failed", {
       name: error instanceof Error ? error.name : "UnknownError",
@@ -158,8 +177,9 @@ export async function GET(req: NextRequest) {
   }
 
   /// HTTP 状态：DB 通 + env 校验通过 → 200；否则 503（方便 Nginx upstream health 判定）
-  const status = healthHttpStatus(body);
-  return NextResponse.json(body, { status });
+  const schedulerDown = req.nextUrl.searchParams.get("check") === "scheduler" && body.scheduler !== "ok";
+  const status = schedulerDown ? 503 : healthHttpStatus(body);
+  return NextResponse.json(trusted ? body : publicHealthResponse(body), { status });
 }
 
 export const HEAD = GET;

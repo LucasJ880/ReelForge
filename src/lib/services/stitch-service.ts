@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, readFile, rm, writeFile } from "fs/promises";
+import { mkdir, readFile, rm } from "fs/promises";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -17,7 +17,11 @@ import type { PostProductionPlan } from "@/types/video-generation";
 import {
   canRestitchBriefStatus,
   isPreDeliveryBriefStatus,
+  PRE_DELIVERY_RENDER_STATUSES,
 } from "@/lib/video-generation/brief-delivery-state";
+import { filmFileName } from "@/lib/video-generation/film-file-name";
+import { BRIEF_STITCH_FAILED_MESSAGE, isClipUnusable } from "@/lib/video-generation/stitch-failure";
+import { downloadToFile } from "@/lib/media/clip-download";
 import { isEphemeralSignedUrl } from "@/lib/media/ephemeral-url";
 
 /// 原本定义在这里；抽成轻模块后原样再导出，调用方（scripts / tests）不用改。
@@ -42,7 +46,7 @@ import {
   probeClip,
   resolveAspectResolution,
   runStitchStep,
-  stepTimeout,
+  stitchKeyframeArgs,
   STITCH_VIDEO_CRF,
   STITCH_X264_PRESET,
   StitchBudgetExceededError,
@@ -56,6 +60,9 @@ import {
   resolveStitchRuntimeMode,
   type StitchRuntimeMode,
 } from "@/lib/media/stitch-runtime";
+import { archiveSourceClip } from "./clip-archive-service";
+import { refundFailedBrief } from "./quota-refund-service";
+import { retryWrite } from "./retry-write";
 
 /**
  * Stitch Service —— 多段成片的状态机 + 唯一的成功写入点。
@@ -77,16 +84,18 @@ import {
  *     3) finishStitchTask(...)        —— 唯一成功写入点：审核 → READY + 成片 / 缩略图 / 字幕
  *                                        → brief QA_PENDING（markBriefReady）。runner 回调与
  *                                        进程内合成都走这里，失败同样在这里落 FAILED。
- *     4) runClaimedStitchAttempt(...) —— 进程内 / 本地：合成 → finishStitchTask；预算不够
- *                                        → 放回 PENDING；任务被取消 / 收回 → 不写任何东西。
+ *     4) runClaimedStitchAttempt(...) —— 进程内 / 本地：合成 → finishStitchTask；断线、时间不够
+ *                                        这类一时的问题 → 放回 PENDING；任务被取消 / 收回 → 不写任何东西。
  *     5) restitchReadyFinalVideo(...)  —— P05-B 只重拼：READY 成片换字幕样式 / 配乐，
  *                                        CAS READY → PENDING 并把旧成片 URL 存进
  *                                        previousStitchedVideoUrl，再走同一套合成器。
  *        rollbackRestitch(...)         —— 只重拼的统一回滚出口：失败 / 清扫超时 / 取消都回到
  *                                        READY + 旧成片，不改 brief；四处调用见函数注释。
  *
- *   失败处理：拼接失败累计 stitchAttempts；>=3 不再自动重试，UI 暴露重试按钮。
- *   函数被平台杀掉 → 行停在 STITCHING → sweep-service 超时后转回 PENDING 续跑。
+ *   失败处理：一时的问题（断线、存储、数据库抖动）自动再来，隔 30 秒、4 分钟各一次（stitchAttempts 计数，
+ *   满 3 次才算失败）；片段或设置本身的问题当场失败。第一次交付失败：这一单记成失败、额度退回一次
+ *   （settleFailedStitch），商家可以在成品库再试。写到一半断了的收尾由 settleUnfinishedStitches 每分钟补齐。
+ *   函数被平台杀掉 → 行停在 STITCHING → requeueLostStitches 几分钟后放回（外部 runner 由 sweep-service 超时收回）。
  *   只重拼（previousStitchedVideoUrl 非空）的失败一律回滚到旧片，永远不落 FAILED。
  */
 
@@ -455,11 +464,24 @@ export async function claimFinalVideoForStitch(
   return claim.count > 0 ? attemptToken : null;
 }
 
+/// 上一次没成之后隔多久再来：第一次多半只是断了一下；第二次多等一会儿，给存储或数据库恢复的时间
+const STITCH_RETRY_DELAYS_MS = [30_000, 4 * 60_000];
+
+/** 排队中的成片现在能不能认领：没试过的马上做，试过的等够时间（PENDING 上的 startedAt = 重新排队时刻）。 */
+export function stitchRetryDue(
+  row: { stitchAttempts?: number; startedAt?: Date | null },
+  now: Date,
+): boolean {
+  const delayMs = STITCH_RETRY_DELAYS_MS[(row.stitchAttempts ?? 0) - 1];
+  return !delayMs || !row.startedAt || now.getTime() - row.startedAt.getTime() >= delayMs;
+}
+
 type StitchCandidateRow = {
   id: string;
   segmentCount: number;
   targetDurationSec: number;
   stitchAttempts: number;
+  startedAt: Date | null;
   postProduction: unknown;
   brief: { aspectRatio: string | null; directorPlan?: unknown } | null;
   segments: Array<{
@@ -472,7 +494,8 @@ type StitchCandidateRow = {
 
 /**
  * 认领核心（外部 runner 与进程内合成器共用同一个 CAS）：
- *   - 找 PENDING + 所有段 SUCCEEDED + stitchAttempts < MAX 的 FinalVideo（稳定分页，防饿死）
+ *   - 找 PENDING + 所有段 SUCCEEDED + stitchAttempts < MAX 的 FinalVideo（稳定分页，防饿死）；
+ *     刚失败过的还没等够时间就先跳过（stitchRetryDue）
  *   - accept 返回 false 的候选跳过（进程内合成器按剩余预算挑「放得下」的任务）
  *   - prepare 在 CAS 之前计算载荷：载荷算不出来就不认领，不会留下认领了却没法合成的行
  *   - CAS PENDING → STITCHING + attemptToken + startedAt（防多个 worker 抢同一条）
@@ -509,7 +532,7 @@ export async function claimNextReadyFinalVideo<T>(options: {
     })) as unknown as StitchCandidateRow[];
 
     for (const fv of candidates) {
-      if (!isStitchCandidateReady(fv)) continue;
+      if (!isStitchCandidateReady(fv) || !stitchRetryDue(fv, new Date())) continue;
       if (options.accept && !options.accept(fv)) continue;
       /// 注意：不再跳过单段任务（历史 bug：带 unified assemblyPlan 的单段 brief 在
       /// 生产环境被 stitchFinalVideo 打上「awaiting external stitcher」占位 —— 该判定
@@ -559,10 +582,9 @@ export async function claimStitchTask(): Promise<ClaimedStitchTask | null> {
 }
 
 /**
- * 成片合成失败 → 叫醒运维（按成片一天一条）。合成失败不会自动重试，商家只能自己点重试，
- * 而此前唯一的痕迹是 Vercel 日志。任何失败只记日志，不影响状态写入。
+ * 成片最终没合成 → 叫醒运维（按成片一天一条）。自动重试的途中不发。任何失败只记日志，不影响状态写入。
  */
-async function alertStitchFailed(finalVideoId: string, failure: string): Promise<void> {
+export async function alertStitchFailed(finalVideoId: string, failure: string): Promise<void> {
   try {
     const { sendOpsAlert } = await import("./ops-alert-service");
     await sendOpsAlert({
@@ -570,7 +592,13 @@ async function alertStitchFailed(finalVideoId: string, failure: string): Promise
       dedupeKey: `stitch-failed:${finalVideoId}`,
       window: "day",
       title: "成片合成失败",
-      lines: [`成片 ${finalVideoId}`, `原因：${failure}`, "各段素材都在，商家可在成品库点重试（不重新生成、不重复扣额度）"],
+      lines: [
+        `成片 ${finalVideoId}`,
+        `原因：${failure}`,
+        isClipUnusable(failure)
+          ? "拍好的片段本身不能用，再合成也不会成；额度自动退回，商家可以用同样的素材再做一条"
+          : "各段素材都在，额度自动退回；商家可以在成品库点重试（不重新生成）",
+      ],
     });
   } catch (err) {
     console.warn(`[stitch] 合成失败告警未发出（已忽略）:`, (err as Error).message);
@@ -581,7 +609,7 @@ async function alertStitchFailed(finalVideoId: string, failure: string): Promise
  * 唯一的成功写入点（外部 runner 回调与进程内 / 本地合成共用）：
  *   - 成功：写 stitchedVideoUrl + thumbnailUrl + subtitleFileUrl + status=READY
  *           → brief QA_PENDING + finalVideoUrl / finalThumbnailUrl（markBriefReady）
- *   - 失败：写 ffmpegError + status=FAILED（stitchAttempts++）
+ *   - 失败：写 ffmpegError + status=FAILED（stitchAttempts++），再把这一单收尾（settleFailedStitch）
  *   - 两者都对 STITCHING + attemptToken 做 CAS：取消 / 清扫收回 / 重新认领之后的旧回调一律 409。
  */
 export async function finishStitchTask(args: {
@@ -661,6 +689,7 @@ export async function finishStitchTask(args: {
     if (finished.count === 0) {
       return staleStitchAttempt(finalVideoId, fv.status);
     }
+    if (fv.brief) await settleFailedStitch(fv.brief.id);
     await alertStitchFailed(finalVideoId, failure);
     return {
       finalVideoId,
@@ -701,6 +730,103 @@ export async function finishStitchTask(args: {
     stitchedVideoUrl,
     subtitleFileUrl: subtitleFileUrl ?? null,
   };
+}
+
+/**
+ * 第一次交付的成片最后没合成：把这一单记成失败，并马上退回额度（只退一次，由 quotaRefundedAt 把关）。
+ * 以前只有成片行记了失败，这一单停在「出片中」，额度永远不退。只重拼不走这里：旧片一直都在。
+ * 写不进去只记日志，下一分钟由 settleUnfinishedStitches 补上。
+ */
+async function settleFailedStitch(briefId: string): Promise<void> {
+  try {
+    await db.videoBrief.updateMany({
+      where: {
+        id: briefId,
+        finalVideoUrl: null,
+        status: { in: [...PRE_DELIVERY_RENDER_STATUSES], not: VideoBriefStatus.RENDER_FAILED },
+        /// 商家刚好这时点了重试，又在合成了：不能再记成失败、把钱退掉
+        finalVideo: { is: { status: FinalVideoStatus.FAILED } },
+      },
+      data: { status: VideoBriefStatus.RENDER_FAILED, errorMessage: BRIEF_STITCH_FAILED_MESSAGE },
+    });
+    await refundFailedBrief(briefId);
+  } catch (error) {
+    console.warn("[stitch] failed film not settled yet; the next minute tries again", {
+      briefId,
+      error: error instanceof Error ? error.name : "error",
+    });
+  }
+}
+
+/// 只看最近一天：更早的早就收完了，或者是老数据，不该被一次上线突然改动
+const SETTLE_LOOKBACK_MS = 24 * 60 * 60_000;
+const SETTLE_MAX_PER_RUN = 20;
+
+/**
+ * 补齐没写全的收尾，每分钟一遍，重复执行结果一样：
+ *   - 成片已经判失败，额度却没退：写到一半数据库断了；或者商家刚点过重试，要等几分钟才能再退；
+ *   - 成片已经做好，这一单却没拿到成片地址。
+ */
+export async function settleUnfinishedStitches(now = new Date()): Promise<void> {
+  const finishedAt = { gte: new Date(now.getTime() - SETTLE_LOOKBACK_MS) };
+  const status = { in: [...PRE_DELIVERY_RENDER_STATUSES] };
+  const [failed, ready] = await Promise.all([
+    db.videoBrief.findMany({
+      where: {
+        status,
+        finalVideoUrl: null,
+        brandedVideoUrl: null,
+        quotaRefundedAt: null,
+        finalVideo: {
+          is: {
+            status: FinalVideoStatus.FAILED,
+            finishedAt,
+            previousStitchedVideoUrl: null,
+            segments: { some: {}, every: { status: VideoJobStatus.SUCCEEDED } },
+          },
+        },
+      },
+      select: { id: true },
+      take: SETTLE_MAX_PER_RUN,
+    }),
+    db.videoBrief.findMany({
+      where: {
+        status,
+        finalVideoUrl: null,
+        finalVideo: { is: { status: FinalVideoStatus.READY, finishedAt, stitchedVideoUrl: { not: null } } },
+      },
+      select: { id: true },
+      take: SETTLE_MAX_PER_RUN,
+    }),
+  ]);
+  for (const brief of failed) await settleFailedStitch(brief.id);
+  for (const brief of ready) await markBriefReady(brief.id);
+}
+
+/**
+ * 合成到一半函数没了（内存不够、被平台杀掉）：行停在「合成中」，再没有人会来写它。放回队列再来，
+ * 第三次就和别的失败一样收尾：退额度、叫醒运维。等清扫要 30 分钟一次，它放弃时也没人知道。
+ * startedBefore 要早过一个函数的寿命；外部 runner 可能真的还在跑，不能用。
+ */
+export async function requeueLostStitches(startedBefore: Date): Promise<void> {
+  const lost = await db.finalVideo.findMany({
+    where: {
+      status: FinalVideoStatus.STITCHING,
+      startedAt: { lt: startedBefore },
+      stitchAttemptToken: { not: null },
+    },
+    select: { id: true, stitchAttemptToken: true },
+    take: SETTLE_MAX_PER_RUN,
+  });
+  for (const { id, stitchAttemptToken } of lost) {
+    if (!stitchAttemptToken) continue;
+    const { outcome } = await requeueStitchAttempt({
+      finalVideoId: id,
+      attemptToken: stitchAttemptToken,
+      reason: "composing function died halfway (memory limit or restart)",
+    });
+    console.warn("[stitch] composing function died halfway", { finalVideoId: id, outcome });
+  }
 }
 
 function staleStitchAttempt(
@@ -746,8 +872,9 @@ export function stitchOwnershipCheckpoint(
 }
 
 /**
- * 预算耗尽时把本次认领放回 PENDING（stitchAttempts+1，与清扫器同语义）；
- * 达上限转 FAILED（经 finishStitchTask，与其它失败同一写入点）。
+ * 一时没成（断线、存储、时间不够）：把本次认领放回 PENDING（stitchAttempts+1，与清扫器同语义），
+ * 隔一会儿再来（stitchRetryDue）；达上限转 FAILED（经 finishStitchTask，与其它失败同一写入点）。
+ * 换字幕、重做一段时片段本身拿不到了就不再等：旧片还在，马上换回去，商家也马上知道。
  */
 export async function requeueStitchAttempt(args: {
   finalVideoId: string;
@@ -758,7 +885,12 @@ export async function requeueStitchAttempt(args: {
   const now = args.now ?? new Date();
   const fv = await db.finalVideo.findUnique({
     where: { id: args.finalVideoId },
-    select: { status: true, stitchAttemptToken: true, stitchAttempts: true },
+    select: {
+      status: true,
+      stitchAttemptToken: true,
+      stitchAttempts: true,
+      previousStitchedVideoUrl: true,
+    },
   });
   if (
     !fv ||
@@ -768,7 +900,8 @@ export async function requeueStitchAttempt(args: {
     return { outcome: "stale" };
   }
   const attempts = fv.stitchAttempts + 1;
-  if (attempts < MAX_STITCH_ATTEMPTS) {
+  const pointless = Boolean(fv.previousStitchedVideoUrl) && isClipUnusable(args.reason);
+  if (attempts < MAX_STITCH_ATTEMPTS && !pointless) {
     const updated = await db.finalVideo.updateMany({
       where: {
         id: args.finalVideoId,
@@ -789,7 +922,7 @@ export async function requeueStitchAttempt(args: {
   const result = await finishStitchTask({
     finalVideoId: args.finalVideoId,
     attemptToken: args.attemptToken,
-    error: `${args.reason}; gave up after ${MAX_STITCH_ATTEMPTS} attempts`,
+    error: `${args.reason}; gave up after ${attempts} attempts`,
   });
   return { outcome: result.conflict ? "stale" : "failed" };
 }
@@ -798,6 +931,9 @@ export type StitchAttemptOutcome = {
   kind: "succeeded" | "failed" | "requeued" | "lost";
   result: StitchResult;
 };
+
+/// 合成器点了名的错，除了这两种（文件没收全、尾卡没画出来）都是片段或设置本身的问题，再来也一样
+const RETRYABLE_COMPOSITION_CODES: ReadonlySet<string> = new Set(["CLIP_UNREADABLE", "ASSEMBLY_RESOLVE_FAILED"]);
 
 /** 失败落库的说明：稳定机器码优先，不带任何 URL / 签名参数。 */
 export function stitchFailureMessage(err: unknown): string {
@@ -810,9 +946,10 @@ export function stitchFailureMessage(err: unknown): string {
 
 /**
  * 进程内 / 本地：对已认领的任务跑应用内合成器，结果只经 finishStitchTask 写回。
- *   - 合成成功 → finishStitchTask（审核 → READY → brief QA_PENDING）
- *   - 合成失败 → finishStitchTask({ error })（FAILED, attempts++，UI 暴露重试）
- *   - 预算不够 → requeueStitchAttempt（放回 PENDING，下一轮函数从头拿完整预算）
+ *   - 合成成功 → finishStitchTask（READY → brief QA_PENDING）
+ *   - 片段或设置本身的问题 → finishStitchTask({ error })（FAILED，再来也一样）
+ *   - 其它（断线、存储、数据库抖动、时间不够）→ requeueStitchAttempt（放回 PENDING，过一会儿从头再来）：
+ *     片子的生成费已经付了，断一秒线不该让商家看到「失败」
  *   - 任务被取消 / 收回 → 不写任何东西（素材已在 Blob，不删）
  */
 export async function runClaimedStitchAttempt(args: {
@@ -847,6 +984,18 @@ export async function runClaimedStitchAttempt(args: {
       return composeFinalVideoForStitch(input);
     });
 
+  /// 下面每一笔写库都多试几次：写不进去，行就停在 STITCHING，要等 30 分钟清扫才有人管
+  const tryAgainLater = async (reason: string, error = reason): Promise<StitchAttemptOutcome> => {
+    const { outcome } = await retryWrite("stitch requeue", () =>
+      requeue({ finalVideoId, attemptToken, reason }),
+    );
+    if (outcome === "stale") {
+      return { kind: "lost", result: { ...staleStitchAttempt(finalVideoId, FinalVideoStatus.STITCHING), error } };
+    }
+    const status = outcome === "requeued" ? FinalVideoStatus.PENDING : FinalVideoStatus.FAILED;
+    return { kind: outcome, result: { finalVideoId, ok: false, status, error } };
+  };
+
   let output: Awaited<ReturnType<typeof compose>>;
   try {
     output = await compose({ finalVideoId, budget: args.budget, checkpoint });
@@ -855,70 +1004,55 @@ export async function runClaimedStitchAttempt(args: {
       return { kind: "lost", result: staleStitchAttempt(finalVideoId, FinalVideoStatus.STITCHING) };
     }
     if (err instanceof StitchBudgetExceededError) {
-      const requeued = await requeue({
-        finalVideoId,
-        attemptToken,
-        reason: `${err.code} at ${err.step}`,
-      });
-      const status =
-        requeued.outcome === "requeued"
-          ? FinalVideoStatus.PENDING
-          : requeued.outcome === "failed"
-            ? FinalVideoStatus.FAILED
-            : FinalVideoStatus.STITCHING;
-      return {
-        kind: requeued.outcome === "stale" ? "lost" : requeued.outcome,
-        result: {
-          finalVideoId,
-          ok: false,
-          status,
-          error: err.code,
-          conflict: requeued.outcome === "stale" || undefined,
-        },
-      };
+      return tryAgainLater(`${err.code} at ${err.step}`, err.code);
     }
     const message = stitchFailureMessage(err);
     console.error("[stitch] composition failed", { finalVideoId, error: message });
-    const result = await finish({ finalVideoId, attemptToken, error: message });
+    if (!(err instanceof StitchCompositionError) || RETRYABLE_COMPOSITION_CODES.has(err.code)) {
+      return tryAgainLater(message);
+    }
+    const result = await retryWrite("stitch failure", () =>
+      finish({ finalVideoId, attemptToken, error: message }),
+    );
     return { kind: result.conflict ? "lost" : "failed", result };
   }
 
   try {
-    const result = await finish({
-      finalVideoId,
-      attemptToken,
-      stitchedVideoUrl: output.stitchedVideoUrl,
-      thumbnailUrl: output.thumbnailUrl,
-      subtitleFileUrl: output.subtitleFileUrl,
-    });
+    /// 成片已经在存储里，只差记一笔。多写几次没关系：上一次其实写进去了，这里会读到「不归这次管」，
+    /// 剩下的由 settleUnfinishedStitches 补
+    const result = await retryWrite("stitch completion", () =>
+      finish({
+        finalVideoId,
+        attemptToken,
+        stitchedVideoUrl: output.stitchedVideoUrl,
+        thumbnailUrl: output.thumbnailUrl,
+        subtitleFileUrl: output.subtitleFileUrl,
+      }),
+    );
     if (result.conflict) return { kind: "lost", result };
     return { kind: result.ok ? "succeeded" : "failed", result };
   } catch (err) {
-    /// 成功写入抛错（数据库抖动等）：成片已在 Blob，
-    /// 记一次失败让 UI 暴露重试，而不是让行卡在 STITCHING 等 30 分钟清扫。
     const message = `completion_failed: ${stitchFailureMessage(err)}`.slice(0, 500);
     console.error("[stitch] completion failed", { finalVideoId, error: message });
-    const result = await finish({ finalVideoId, attemptToken, error: message }).catch(
-      (): StitchResult => ({
-        finalVideoId,
-        ok: false,
-        status: FinalVideoStatus.STITCHING,
-        error: message,
-      }),
-    );
-    return { kind: result.conflict ? "lost" : "failed", result };
+    return tryAgainLater(message);
   }
 }
 
 /**
  * 重置 FinalVideo 拼接状态以便再次尝试（不重新提交 Seedance）。
- * 用户在「合成失败」UI 上点重试时调用。
+ * 用户在「合成失败」UI 上点重试时调用。片段本身不能用的拒绝：再合成多少次都一样。
  */
 export async function retryStitch(finalVideoId: string) {
   const fv = await db.finalVideo.findUnique({ where: { id: finalVideoId } });
   if (!fv) throw new Error("FinalVideo 不存在");
   if (fv.status !== FinalVideoStatus.FAILED) {
     throw new Error("只有失败的成片合成任务可以重试");
+  }
+  if (isClipUnusable(fv.ffmpegError)) {
+    throw new RestitchRejectedError(
+      "INVALID_STATE",
+      "这条视频拍好的片段不能用，再合成也不会成。请用同样的素材再做一条。",
+    );
   }
   const reset = await db.finalVideo.updateMany({
     where: {
@@ -1496,7 +1630,7 @@ async function overlayCornerLogo(args: {
   }
   try {
     const logoPath = path.join(args.tmpDir, `corner-logo${ext}`);
-    await downloadToFile(args.logoUrl, logoPath, { index: 0, budget: args.budget });
+    await downloadToFile(args.logoUrl, logoPath, { index: 0, budget: args.budget, once: true });
     const [video, logo] = await Promise.all([probeClip(args.videoPath, args.budget), probeClip(logoPath, args.budget)]);
     /// 透明底还是白底：把透明度通道缩成一个像素看平均值，明显小于 255 就是透明底
     let mask: "luma" | "alpha" = "luma";
@@ -1524,6 +1658,8 @@ async function overlayCornerLogo(args: {
         "-filter_complex", cornerLogoFilter({ geometry, tone: "light", mask }),
         "-map", "[v]", "-map", "0:a?",
         "-c:v", "libx264", "-preset", STITCH_X264_PRESET, "-crf", STITCH_VIDEO_CRF, "-pix_fmt", "yuv420p",
+        /// 和合成那一遍一样每 2 秒一个关键帧：拖进度条、平台再压一次都靠它
+        ...stitchKeyframeArgs(String(video.fps ?? 24)),
         "-c:a", "copy", "-movflags", "+faststart", output,
       ],
       { step: "encode", label: "corner logo overlay", mediaSec: args.durationSec, budget: args.budget },
@@ -1536,6 +1672,33 @@ async function overlayCornerLogo(args: {
       error: error instanceof Error ? error.message : String(error),
     });
     return args.videoPath;
+  }
+}
+
+/// 没有时间预算的调用方（品牌封装、尾卡）上传一个文件最多等这么久
+const UPLOAD_TIMEOUT_MS = 120_000;
+/// 有预算的到了截止时间也给这么一下：文件多半已经传完，只差回音
+const MIN_UPLOAD_MS = 5_000;
+/// 成片都传完了原片还没存好，最多再等这么久
+const ARCHIVE_WAIT_MS = 15_000;
+
+/** 离截止时间还有多久；没有预算的不限。 */
+function timeLeftMs(budget: MediaBudget | undefined): number {
+  return budget?.deadlineAt ? Math.max(0, budget.deadlineAt - budget.now()) : Number.POSITIVE_INFINITY;
+}
+
+/** 等一件事，到点就不等了（抛错）；那件事自己在后面做完也没关系。 */
+async function waitAtMost<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${what} timed out after ${Math.round(ms / 1000)}s`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -1576,6 +1739,9 @@ export async function composeAndPersistTimeline(params: {
     `aivora-stitch-${params.finalVideoId.replace(/[^A-Za-z0-9_-]/g, "_")}-${Date.now()}`,
   );
   await mkdir(tmpDir, { recursive: true });
+  const sourceClips: Parameters<typeof archiveSourceClip>[0][] = [];
+  const archiving: Promise<void>[] = [];
+  const archive = () => void archiving.push(...sourceClips.splice(0).map((clip) => archiveSourceClip(clip)));
   try {
     const localClips: TimelineClip[] = [];
     for (const [i, clip] of params.clips.entries()) {
@@ -1583,6 +1749,9 @@ export async function composeAndPersistTimeline(params: {
       const ext = path.extname(safePathFromUrl(clip.url) ?? ".mp4") || ".mp4";
       const localInput = path.join(tmpDir, `in-${i}${ext}`);
       await downloadToFile(clip.url, localInput, { index: i, budget: params.budget });
+      if (clip.role === "ai_generated") {
+        sourceClips.push({ finalVideoId: params.finalVideoId, url: clip.url, filePath: localInput });
+      }
       let localAudio: string | undefined;
       if (clip.audioUrl) {
         const audioExt = path.extname(safePathFromUrl(clip.audioUrl) ?? ".mp3") || ".mp3";
@@ -1611,7 +1780,11 @@ export async function composeAndPersistTimeline(params: {
       if ([".png", ".jpg", ".jpeg", ".webp"].includes(logoExt)) {
         const localLogo = path.join(tmpDir, `signoff-logo${logoExt}`);
         try {
-          await downloadToFile(params.signoffLogoUrl, localLogo, { index: params.clips.length, budget: params.budget });
+          await downloadToFile(params.signoffLogoUrl, localLogo, {
+            index: params.clips.length,
+            budget: params.budget,
+            once: true,
+          });
           signoffLogoPath = localLogo;
         } catch (error) {
           console.warn("[stitch] sign-off logo download failed; composing without it", {
@@ -1627,8 +1800,6 @@ export async function composeAndPersistTimeline(params: {
       }
     }
 
-    const scriptWords =
-      params.scriptSpeechWords && params.scriptSpeechWords.length > 0 ? [...params.scriptSpeechWords] : null;
     const composed = await composeTimeline({
       clips: localClips,
       aspectRatio: params.aspectRatio,
@@ -1636,17 +1807,12 @@ export async function composeAndPersistTimeline(params: {
       signoffLogoPath,
       captionWindowSec: params.captionWindowSec ?? null,
       voiceoverChunks: params.voiceoverChunks ?? null,
-      /// 字幕跟着人声走（缺省关，CAPTION_SPEECH_ALIGN=on 才识别）；识别不到就照旧按字数摊。
-      /// 导演线路带着脚本的台词时间：识别不到（或没开识别）就按脚本排——和 `npm run director -- post` 一个做法
-      transcribeSpeech:
-        captionSpeechAlignEnabled() || scriptWords
-          ? async ({ audioPath, language }) => {
-              const heard = captionSpeechAlignEnabled()
-                ? await transcribeSpeechWithOpenAi({ audioPath, language }).catch(() => null)
-                : null;
-              return heard ?? scriptWords;
-            }
-          : null,
+      /// 字幕按谁的时间排，由管线定：识别到的人声（缺省关，CAPTION_SPEECH_ALIGN=on 才识别）→ 脚本里每句台词的时间
+      /// → 按字数摊。没识别到、或识别出来的和台词对不上，都退到下一样
+      scriptSpeechWords: params.scriptSpeechWords ?? null,
+      transcribeSpeech: captionSpeechAlignEnabled()
+        ? ({ audioPath, language }) => transcribeSpeechWithOpenAi({ audioPath, language }).catch(() => null)
+        : null,
       platform: params.platform ?? null,
       aiBadge: params.aiBadge,
       workDir: path.join(tmpDir, "work"),
@@ -1655,6 +1821,8 @@ export async function composeAndPersistTimeline(params: {
       checkpoint: params.checkpoint,
       extractThumbnail: params.extractThumbnail ?? false,
     });
+    /// 合成得出来，片段就是完整的：这时才存原片，和上传成片同时进行
+    archive();
 
     await params.checkpoint?.();
     /// 右上角 Logo：合成之后再叠一道（合成器里的 Logo 位只管片尾落款）。任何一步失败都只是不带角标
@@ -1670,15 +1838,19 @@ export async function composeAndPersistTimeline(params: {
       });
       await params.checkpoint?.();
     }
-    const stamp = Date.now();
-    const keyBase = `final-videos/${params.finalVideoId}/${stamp}`;
-    const stitchedVideoUrl = await persistStitchedFile(finalVideoPath, `${keyBase}.mp4`);
+    const fileName = filmFileName({
+      title: await filmTitle(params.finalVideoId),
+      brandName: params.postProduction?.signoff?.brandName,
+      durationSec: composed.durationSec,
+    });
+    const keyBase = `final-videos/${params.finalVideoId}/${Date.now()}/${fileName}`;
+    const stitchedVideoUrl = await persistStitchedFile(finalVideoPath, `${keyBase}.mp4`, params.budget);
     const [subtitleFileUrl, thumbnailUrl] = await Promise.all([
       composed.srtPath
-        ? persistStitchedSubtitleFile(composed.srtPath, `${keyBase}.srt`)
+        ? persistStitchedSubtitleFile(composed.srtPath, `${keyBase}.srt`, params.budget)
         : Promise.resolve(null),
       composed.thumbnailPath
-        ? persistStitchedThumbnail(composed.thumbnailPath, `${keyBase}.jpg`)
+        ? persistStitchedThumbnail(composed.thumbnailPath, `${keyBase}.jpg`, params.budget)
         : Promise.resolve(null),
     ]);
     return {
@@ -1690,9 +1862,29 @@ export async function composeAndPersistTimeline(params: {
       clips: composed.clips,
       timings: composed.timings,
     };
+  } catch (error) {
+    /// 没成，但不怪片段：原片也先存下来。片段本身有问题就不存——换成自己那份坏的，下一次就没法从供应商那里重新取了
+    if (!isClipUnusable(stitchFailureMessage(error))) archive();
+    throw error;
   } finally {
+    await waitAtMost(
+      Promise.all(archiving),
+      Math.min(ARCHIVE_WAIT_MS, timeLeftMs(params.budget)),
+      "source clip copy",
+    ).catch((error: Error) => console.warn(`[stitch] ${error.message}`));
     await rm(tmpDir, { recursive: true, force: true });
   }
+}
+
+/** 成片的标题，只用来给文件起名：查不到就用统一的名字，不影响成片。 */
+async function filmTitle(finalVideoId: string): Promise<string | null> {
+  const brief = await db.videoBrief
+    .findUnique({
+      where: { finalVideoId },
+      select: { contentAngle: { select: { round: { select: { deliveryOrder: { select: { title: true } } } } } } },
+    })
+    .catch(() => null);
+  return brief?.contentAngle?.round?.deliveryOrder?.title ?? null;
 }
 
 /**
@@ -1738,42 +1930,6 @@ function safePathFromUrl(url: string): string | null {
 }
 
 /**
- * 支持 http(s) 和 file:// 两种 URL：
- *  - http(s) → fetch 下载到 dest（带超时，封顶在预算内）
- *  - file:// → copyFile 复制到 dest（尾卡缓存 / b-roll 合成段 / 品牌封装裁尾产物）
- * 错误信息只带片段序号与 HTTP 状态，不带 URL（签名参数不进日志 / 库字段）。
- */
-async function downloadToFile(
-  url: string,
-  dest: string,
-  opts: { index: number; budget?: MediaBudget },
-) {
-  if (url.startsWith("file://")) {
-    await copyFile(fileURLToPath(url), dest);
-    return;
-  }
-  const { timeoutMs, capped } = stepTimeout(opts.budget, "download", 1);
-  let res: Response;
-  try {
-    res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-  } catch (err) {
-    const name = (err as Error)?.name;
-    if (name === "TimeoutError" || name === "AbortError") {
-      if (capped) throw new StitchBudgetExceededError("download");
-      throw new Error(`下载段失败：clip #${opts.index} timed out after ${Math.round(timeoutMs / 1000)}s`);
-    }
-    throw new Error(`下载段失败：clip #${opts.index} ${(err as Error)?.message ?? "fetch failed"}`);
-  }
-  if (!res.ok) {
-    throw new Error(
-      `下载段失败：clip #${opts.index} (${res.status} ${res.statusText})`,
-    );
-  }
-  const buf = Buffer.from(await res.arrayBuffer());
-  await writeFile(dest, buf);
-}
-
-/**
  * 检查 brief 是否带有 unified VideoGenerationPlan.assemblyPlan，是 → 走 assembly 分支。
  * 旧 Sunny Shutter / 没经过 unified-input dispatch 的 brief 返回 false → 走 legacy 分支。
  */
@@ -1808,6 +1964,7 @@ async function uploadRender(
   blobPath: string,
   contentType: string,
   what: string,
+  budget?: MediaBudget,
 ): Promise<string> {
   const { getStorageProvider } = await import("@/lib/storage");
   const storage = getStorageProvider();
@@ -1817,12 +1974,19 @@ async function uploadRender(
     );
   }
   const buffer = await readFile(filePath);
-  const obj = await storage.uploadBuffer("renders", buffer, {
+  const uploading = storage.uploadBuffer("renders", buffer, {
     key: blobPath,
     access: "public",
     contentType,
     overwrite: true,
   });
+  /// 断线和 5xx 存储客户端自己会重试，但越等越久，能等过这个函数的寿命——那样整条片要等 30 分钟清扫。
+  /// 到点就算没成，放回队列过一会儿再来
+  const obj = await waitAtMost(
+    uploading,
+    budget?.deadlineAt ? Math.max(MIN_UPLOAD_MS, timeLeftMs(budget)) : UPLOAD_TIMEOUT_MS,
+    "upload",
+  );
   return obj.url;
 }
 
@@ -1836,32 +2000,37 @@ async function uploadRender(
 async function persistStitchedFile(
   filePath: string,
   blobPath: string,
+  budget?: MediaBudget,
 ): Promise<string> {
   return uploadRender(
     filePath,
     blobPath,
     "video/mp4",
     "silently persist stitched mp4 to file://",
+    budget,
   );
 }
 
 async function persistStitchedSubtitleFile(
   filePath: string,
   blobPath: string,
+  budget?: MediaBudget,
 ): Promise<string> {
   return uploadRender(
     filePath,
     blobPath,
     "text/plain; charset=utf-8",
     "persist subtitle output",
+    budget,
   );
 }
 
 async function persistStitchedThumbnail(
   filePath: string,
   blobPath: string,
+  budget?: MediaBudget,
 ): Promise<string> {
-  return uploadRender(filePath, blobPath, "image/jpeg", "persist thumbnail output");
+  return uploadRender(filePath, blobPath, "image/jpeg", "persist thumbnail output", budget);
 }
 
 /// 仅供测试导入

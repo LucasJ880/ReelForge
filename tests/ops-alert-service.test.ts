@@ -8,6 +8,7 @@ import {
   OPS_ALERT_BUCKET_PREFIX,
   capabilityTransitionAlert,
   isOpsAlertEnabled,
+  opsAlertEmailWindowKey,
   opsAlertRequestBody,
   opsAlertText,
   opsAlertWebhookUrl,
@@ -127,6 +128,62 @@ test("没配 webhook：照样去重，告警写进错误日志（Vercel 日志�
   assert.equal(posts.length, 0);
   assert.equal(logs.length, 1);
   assert.match(logs[0] ?? "", /^\[ops-alert\] \(未配置 OPS_ALERT_WEBHOOK_URL\) stitch_failed /);
+});
+
+test("没配 webhook 但配了发信：改发邮件；同一类半小时最多一封，其余只进日志", async () => {
+  const mails: Array<{ subject: string; text: string }> = [];
+  let now = NOW;
+  const { deps, posts, logs, claims } = harness({
+    webhookUrl: () => null,
+    email: async (message) => {
+      mails.push(message);
+      return true;
+    },
+    now: () => now,
+  });
+  assert.deepEqual(await sendOpsAlert(ALERT, deps), { outcome: "emailed" });
+  assert.equal(mails[0]?.subject, "【Aivora 运维】成片合成失败");
+  assert.match(mails[0]?.text ?? "", /成片 fv_1\n原因：ffmpeg exit 1/);
+  assert.match(mails[0]?.text ?? "", /\[ops-alert\] stitch_failed/, "tells the team where the rest is");
+  assert.deepEqual(claims.at(-1), [`${OPS_ALERT_BUCKET_PREFIX}email:stitch_failed`, "2026-11-09T21:30"]);
+
+  /// 另一条任务、同一类告警：半小时内不再发第二封，但日志里有
+  assert.deepEqual(await sendOpsAlert({ ...ALERT, dedupeKey: "stitch-failed:fv_2" }, deps), { outcome: "logged" });
+  assert.equal(mails.length, 1);
+  assert.equal(logs.length, 2);
+  /// 另一类告警不受影响
+  assert.deepEqual(await sendOpsAlert({ ...ALERT, kind: "film_backlog", dedupeKey: "film-backlog" }, deps), { outcome: "emailed" });
+  /// 过了这半小时又可以发
+  now = new Date(NOW.getTime() + 30 * 60_000);
+  assert.deepEqual(await sendOpsAlert({ ...ALERT, dedupeKey: "stitch-failed:fv_3" }, deps), { outcome: "emailed" });
+  assert.equal(mails.length, 3);
+  assert.equal(posts.length, 0);
+  assert.equal(opsAlertEmailWindowKey(new Date("2026-11-09T21:05:00.000Z")), "2026-11-09T21:00");
+});
+
+test("webhook 配了却发不出去：同样改发邮件；发信自己坏了不拿邮件报", async () => {
+  const mails: string[] = [];
+  const email = async (message: { subject: string }) => {
+    mails.push(message.subject);
+    return true;
+  };
+  const gone = harness({ post: async () => ({ ok: false, status: 404 }), email });
+  assert.deepEqual(await sendOpsAlert(ALERT, gone.deps), { outcome: "emailed" });
+  assert.equal(mails.length, 1);
+
+  const noWebhook = harness({ webhookUrl: () => null, email });
+  const emailDown: OpsAlert = { kind: "capability_down", dedupeKey: "capability:email:unavailable", title: "邮件已暂停" };
+  assert.deepEqual(await sendOpsAlert(emailDown, noWebhook.deps), { outcome: "logged" });
+  assert.equal(mails.length, 1);
+
+  const broken = harness({
+    webhookUrl: () => null,
+    email: async () => {
+      throw new Error("offline");
+    },
+  });
+  assert.deepEqual(await sendOpsAlert(ALERT, broken.deps), { outcome: "logged" });
+  assert.match(broken.logs[0] ?? "", /^\[ops-alert\] \(未配置 OPS_ALERT_WEBHOOK_URL\)/);
 });
 
 test("非线上环境：不占闩锁、不外发，只打日志", async () => {

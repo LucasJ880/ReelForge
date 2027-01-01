@@ -1,11 +1,15 @@
 /**
  * /api/health 不能泄漏任何敏感信息。
  *
- * 这套测试不真实启动 Next.js server；只验证 health endpoint 的纯函数行为
- * （HealthResponse 字段集合）。如果未来 endpoint 变化，请更新此清单。
+ * 这套测试不真实启动 Next.js server：前半验证字段集合（endpoint 变化时更新此清单），
+ * 后半直接调路由，核对「不带密钥看到什么、带密钥看到什么」。
  */
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { NextRequest } from "next/server";
+
+import { GET } from "../src/app/api/health/route";
+import { db } from "../src/lib/db";
 
 const SENSITIVE_KEYS = [
   "DATABASE_URL",
@@ -39,6 +43,10 @@ const ALLOWED_FIELDS = new Set([
   /// 「代码比库新」发布闸：只报状态与条数，不报迁移名
   "schema",
   "pendingMigrations",
+  /// 2026-12-31 定时任务还活着没有、片子积压多久
+  "scheduler",
+  "lastPollAgeSeconds",
+  "oldestRunningMinutes",
   "timestamp",
 ]);
 
@@ -96,4 +104,77 @@ test("health endpoint：sanitizeDbError 不暴露 password=...", async () => {
   assert.ok(!out.includes("SuperSecret123"));
   assert.ok(!out.includes("alsoSecret"));
   assert.ok(out.includes("***"));
+});
+
+// ---------------------------------------------------------------------------
+// 2026-12-31：以前谁都能看到缺哪个配置、用哪家供应商、差几条迁移；现在不带密钥只说好不好。
+// 定时任务停没停以前只有日志里有，现在站外的拨测服务看状态码就知道。
+// ---------------------------------------------------------------------------
+
+const SECRET = "health-test-secret";
+
+function callHealth(t: TestContext, query: string, options: { auth?: string; ages?: Record<string, number>; runningMin?: number } = {}) {
+  const now = Date.now();
+  const swap = (target: unknown, key: string, value: unknown) => {
+    const model = target as Record<string, unknown>;
+    const original = model[key];
+    model[key] = value;
+    t.after(() => {
+      model[key] = original;
+    });
+  };
+  const env = (key: string, value: string) => {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  };
+  env("CRON_SECRET", SECRET);
+  env("DATABASE_URL", "postgresql://x:y@host/db");
+  env("AUTH_SECRET", "secret");
+  env("APP_BASE_URL", "https://aivora.example");
+  swap(db, "$queryRaw", async () => []);
+  swap(db.capabilityStatus, "findMany", async () =>
+    Object.entries(options.ages ?? {}).map(([name, seconds]) => ({ key: `cron:${name}`, checkedAt: new Date(now - seconds * 1000) })),
+  );
+  swap(db.videoJob, "findFirst", async () =>
+    options.runningMin === undefined ? null : { id: "job-1", submittedAt: new Date(now - options.runningMin * 60_000) },
+  );
+  return GET(
+    new NextRequest(`http://localhost/api/health${query}`, {
+      headers: options.auth ? { authorization: options.auth } : undefined,
+    }),
+  );
+}
+
+test("health：不带密钥只说好不好，不说缺哪个配置、用哪家供应商、积压多久；密钥不对也一样", async (t) => {
+  for (const auth of [undefined, "Bearer wrong"]) {
+    const response = await callHealth(t, "", { auth, ages: { "poll-videos": 30, "stitch-dispatch": 40 }, runningMin: 75 });
+    const body = (await response.json()) as Record<string, unknown>;
+    assert.equal(response.status, 200);
+    assert.deepEqual(Object.keys(body).sort(), ["database", "ok", "release", "scheduler", "schema", "timestamp"]);
+    assert.deepEqual([body.ok, body.database, body.scheduler], [true, "connected", "ok"]);
+  }
+});
+
+test("health：带密钥给完整诊断，含上一次轮询多久以前、最久的片子跑了多久", async (t) => {
+  const response = await callHealth(t, "", {
+    auth: `Bearer ${SECRET}`, ages: { "poll-videos": 30, "stitch-dispatch": 40 }, runningMin: 75,
+  });
+  const body = (await response.json()) as Record<string, unknown>;
+  for (const key of Object.keys(body)) assert.ok(ALLOWED_FIELDS.has(key), key);
+  assert.ok("envValidation" in body && "videoProviderStatus" in body);
+  assert.equal(body.oldestRunningMinutes, 75);
+  assert.ok(Number(body.lastPollAgeSeconds) >= 30 && Number(body.lastPollAgeSeconds) < 40);
+});
+
+test("health ?check=scheduler：两个任务 5 分钟内都跑完过才 200；停了一个、或还没有记录都是 503", async (t) => {
+  const status = async (ages: Record<string, number>, query = "?check=scheduler") => (await callHealth(t, query, { ages })).status;
+  assert.equal(await status({ "poll-videos": 290, "stitch-dispatch": 10 }), 200);
+  assert.equal(await status({ "poll-videos": 320, "stitch-dispatch": 10 }), 503);
+  assert.equal(await status({ "poll-videos": 10, "stitch-dispatch": 900 }), 503);
+  assert.equal(await status({ "poll-videos": 10 }), 503);
+  assert.equal(await status({ "poll-videos": 900 }, ""), 200, "the plain check is about the site, not the jobs");
 });

@@ -77,7 +77,7 @@ test("接口：先鉴权、再校验、只有成片主人能评；表没建回 5
   assert.match(route, /!access\.allowed \|\| access\.reason !== "owner"/);
   assert.match(route, /error instanceof VideoFeedbackUnavailableError[\s\S]{0,200}status: 503/);
   const service = await readFile("src/lib/services/video-feedback-service.ts", "utf8");
-  assert.match(service, /error\.code === "P2021"/);
+  assert.match(service, /if \(isMissingTableError\(error\)\) throw new VideoFeedbackUnavailableError\(\);/);
 });
 
 test("迁移只新建一张独立的表：不改不删既有表，没有外键", async () => {

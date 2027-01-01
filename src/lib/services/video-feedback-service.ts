@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isMissingTableError } from "@/lib/prisma-errors";
 import {
   summarizeVideoFeedback,
   toVideoFeedbackView,
@@ -16,10 +16,6 @@ export class VideoFeedbackUnavailableError extends Error {
   }
 }
 
-function isMissingTable(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2021" || error.code === "P2022");
-}
-
 /** 读这条成片的评价；没评过、或评价表还没建 → null（详情页照常渲染）。 */
 export async function getVideoFeedback(videoBriefId: string): Promise<VideoFeedbackView | null> {
   try {
@@ -29,7 +25,7 @@ export async function getVideoFeedback(videoBriefId: string): Promise<VideoFeedb
     });
     return toVideoFeedbackView(row);
   } catch (error) {
-    if (isMissingTable(error)) return null;
+    if (isMissingTableError(error)) return null;
     throw error;
   }
 }
@@ -49,7 +45,7 @@ export async function saveVideoFeedback(
     });
     return toVideoFeedbackView(row)!;
   } catch (error) {
-    if (isMissingTable(error)) throw new VideoFeedbackUnavailableError();
+    if (isMissingTableError(error)) throw new VideoFeedbackUnavailableError();
     throw error;
   }
 }

@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isMissingTableError, isUniqueViolation } from "@/lib/prisma-errors";
 import { getShuyuBalance } from "@/lib/providers/shuyu";
 import { BALANCE_SAMPLE_REASON } from "@/lib/video-generation/ack-reconcile-policy";
 
@@ -25,14 +25,6 @@ export interface BalanceSampleRow {
   verdict?: string | null;
   deltaPoints?: number | null;
   expectedPoints?: number | null;
-}
-
-export function isMissingTableError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021";
-}
-
-export function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
 /** 现在的余额（点）；拿不到返回 null，不抛 */

@@ -8,6 +8,7 @@ import {
 import { readSpokenLanguageNote, withSpokenLanguageNote } from "@/lib/create/spoken-language-note";
 import { isDemoAccountEmail } from "@/lib/demo-account";
 import { db } from "@/lib/db";
+import { isMissingTableError } from "@/lib/prisma-errors";
 import {
   isoWeekWindowKey,
   machineAutoStartBucketKey,
@@ -313,11 +314,6 @@ const prismaStore: MachineVideoTaskStore = {
     await releaseRateLimit(bucketKey, windowKey);
   },
 };
-
-/** 表还没建（迁移没跑）时 Prisma 报 P2021：只让机器开拍不可用，普通任务照常。 */
-export function isMissingTableError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021";
-}
 
 export interface MachineVideoAutomationView {
   state: string;

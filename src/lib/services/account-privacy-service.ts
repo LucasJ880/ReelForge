@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { isDemoAccountEmail } from "@/lib/demo-account";
-import { isMissingTableError } from "@/lib/prisma-errors";
+import { isAbsentTableError } from "@/lib/prisma-errors";
 import { ownBlobPublicHost } from "@/lib/providers/openai-vision-inline";
 import { deleteStoredFiles, listStoredFiles } from "@/lib/storage/stored-files";
 import { sameEmail } from "./account-lookup-service";
@@ -109,7 +109,7 @@ async function loadTables<Who>(records: PersonalRecord<Who>[], who: Who): Promis
       tables.push({ record, where, rows: await tableClient(db, record.model).findMany({ where }) });
     } catch (error) {
       /// 新表在生产上可能还没建：没有表就没有他的数据
-      if (!isMissingTableError(error)) throw error;
+      if (!isAbsentTableError(error)) throw error;
     }
   }
   return tables;
@@ -337,7 +337,7 @@ export async function erasePersonalData(
       },
     });
     await writeSessionCutoff(db, account.id, now).catch((error: unknown) => {
-      if (!isMissingTableError(error)) throw error;
+      if (!isAbsentTableError(error)) throw error;
     });
   }
   await store.remove(files);

@@ -177,7 +177,7 @@ test("服务层：全部按属主读写；归档不删除；存图前核对是�
   assert.match(service, /patch\.archived \? \{ archivedAt: new Date\(\) \}/);
   assert.match(service, /where: \{ id: \{ in: ids \}, userId \}/, "图片只认本人的素材");
   assert.match(service, /if \(assetIds\.some\(\(assetId\) => !images\.has\(assetId\)\)\) throw new ProductProfileImagesError\(\);/);
-  assert.match(service, /error\.code === "P2021" \|\| error\.code === "P2022"/);
+  assert.equal(service.match(/if \(isMissingTableError\(error\)\) (?:throw new ProductProfileUnavailableError\(\)|return null);/g)?.length, 2);
   /// 从拍过的一单存：走按属主校验的那条已有的路
   assert.match(service, /await loadCreateRetryPrefill\(input\.orderId, userId\)/);
   /// 页面数据：表没建 → available=false，不吞成「你还没有商品」

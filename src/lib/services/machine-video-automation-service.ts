@@ -10,6 +10,7 @@ import {
 import type { MachineVideoTaskView } from "@/lib/contracts/machine-video-api";
 import { isDemoAccountEmail } from "@/lib/demo-account";
 import { db } from "@/lib/db";
+import { isMissingTableError } from "@/lib/prisma-errors";
 import {
   MACHINE_AUTOMATION_ACTIVE_STATES,
   machineAutoDispatchIdempotencyKey,
@@ -31,7 +32,6 @@ import {
 import {
   MachineVideoTaskError,
   attachMachineVideoTaskStoryboard,
-  isMissingTableError,
   readMachineVideoTask,
 } from "@/lib/services/machine-video-task-service";
 import { MACHINE_AUTO_STORYBOARD_FAILED } from "@/lib/services/machine-video-task-status";

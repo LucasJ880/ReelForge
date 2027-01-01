@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { SUPPLIER_FAILED_STATUSES } from "@/lib/video-generation/refund-auto-retry-policy";
-import { isMissingTableError, isUniqueViolation } from "./provider-balance-sample-service";
+import { isMissingTableError, isUniqueViolation } from "@/lib/prisma-errors";
 
 /**
  * 出片任务的历次提交（表 VideoJobAttempt，迁移 20261231200000_film_notification_and_auto_retry）。

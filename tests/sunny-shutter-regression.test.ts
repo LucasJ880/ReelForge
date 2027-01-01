@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { VideoJobStatus } from "@prisma/client";
 import { __test__ as videoSvcTest } from "../src/lib/services/video-service";
-import { planSegments, requiresStitching, normalizeDuration } from "../src/lib/duration/segment-planner";
+import { planSegments } from "../src/lib/duration/segment-planner";
 
 const { classifyUserStatus } = videoSvcTest;
 
@@ -12,30 +12,17 @@ const { classifyUserStatus } = videoSvcTest;
  * 1. 旧 brief（segmentIndex IS NULL）不会进入新拼接流
  * 2. 已恢复的旧 brief（finalVideoUrl 已写）状态不会被改写
  * 3. 状态 RUNNING/SUCCEEDED 的旧 job 不被新流程视作"段"
- * 4. 任意时长输入会被规范化（旧 5s/20s 数据不破）
  *
  * 这些是 PART 4/7 改造时的「不能破」红线。
  */
 
 test("旧 brief 兼容：segmentIndex IS NULL 视为单段（不进入拼接）", () => {
-  /// requiresStitching 只看 targetDurationSec：
-  /// 旧 5s/15s/20s 数据 normalize 后是 15s，不进入拼接
-  assert.equal(requiresStitching(5), false);
-  assert.equal(requiresStitching(15), false);
+  /// 旧 5s/15s 数据只有一段，不进入拼接
+  assert.equal(planSegments(5).length, 1);
+  assert.equal(planSegments(15).length, 1);
   /// 20s 旧数据：planSegments 会切成 2 段（兜底路径），但这种历史数据不应有 directorPlan，
-  /// dispatchVideoForBrief 会因此走 dispatchVideoGeneration（旧路径）
-  /// requiresStitching(20) 为 true 是预期行为；保护是在 video-service 通过 directorPlan 检查
-  assert.equal(requiresStitching(20), true);
-});
-
-test("旧数据归一化：normalizeDuration 把旧 5s/20s 拉到最近档位", () => {
-  /// 5s 应归一到 15s（最近档位）
-  assert.equal(normalizeDuration(5), 15);
-  /// 20s 也归一到 15s（5 vs 10 → 5 更近）
-  assert.equal(normalizeDuration(20), 15);
-  /// null/undefined 走默认 30s
-  assert.equal(normalizeDuration(null), 30);
-  assert.equal(normalizeDuration(undefined), 30);
+  /// dispatchVideoForBrief 会因此走 dispatchVideoGeneration（旧路径）；保护是在 video-service 通过 directorPlan 检查
+  assert.equal(planSegments(20).length, 2);
 });
 
 test("旧 brief 的视频任务状态分类不受多段流影响", () => {

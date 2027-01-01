@@ -156,7 +156,3 @@ export async function getVideoRouteSnapshotRuntimeAvailability(args: {
     reason: available ? null : "not_configured",
   };
 }
-
-export type VideoRouteRuntimeAvailability = Awaited<
-  ReturnType<typeof getVideoRouteSnapshotRuntimeAvailability>
->;

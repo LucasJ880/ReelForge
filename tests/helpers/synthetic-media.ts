@@ -82,28 +82,6 @@ export async function makeClip(
   return file;
 }
 
-/** 只有音轨的文件（b-roll TTS 替身） */
-export async function makeTone(file: string, hz: number, durationSec: number): Promise<string> {
-  await runFfmpeg(
-    [
-      "-y",
-      "-loglevel",
-      "error",
-      "-f",
-      "lavfi",
-      "-i",
-      `sine=frequency=${hz}:sample_rate=44100:duration=${durationSec}`,
-      "-c:a",
-      "aac",
-      "-ac",
-      "2",
-      file,
-    ],
-    { timeoutMs: 30_000 },
-  );
-  return file;
-}
-
 export const fileUrl = (file: string) => pathToFileURL(file).href;
 
 /** 内存版对象存储：上传内容落到本地目录，返回 file:// URL */

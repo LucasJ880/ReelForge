@@ -17,12 +17,6 @@ export const DIRECTOR_WRITER_MODEL_ENV = "OPENAI_DIRECTOR_WRITER_MODEL";
 /** 一份草稿的正文：15 秒约 1,300 token、30 秒约 2,200；留足余量，按实际生成计费。推理模型的思考余量由 provider 另加。 */
 export const DIRECTOR_WRITER_ANSWER_TOKENS = 6_000;
 
-export interface OpenAiDirectorCompleterOptions {
-  /// 商品的结构、材质、有没有字都要看清，缺省 high
-  detail?: "low" | "high" | "auto";
-  answerTokens?: number;
-}
-
 function writerModelOverride(): string | undefined {
   return process.env[DIRECTOR_WRITER_MODEL_ENV]?.trim() || undefined;
 }
@@ -33,14 +27,15 @@ export function directorWriterModelChain(): string[] {
 }
 
 /** 给 `writeDirectorJob` 用的真实模型调用。每次成功后把实际用的模型写在返回函数的 `model` 上。 */
-export function createOpenAiDirectorCompleter(options: OpenAiDirectorCompleterOptions = {}): DirectorWriterCompleter {
+export function createOpenAiDirectorCompleter(): DirectorWriterCompleter {
   const complete: DirectorWriterCompleter = async ({ system, user, images, signal }) => {
     const result = await getAiProvider().analyzeImages({
       imageUrls: images,
       system,
       user,
-      detail: options.detail ?? "high",
-      maxTokens: options.answerTokens ?? DIRECTOR_WRITER_ANSWER_TOKENS,
+      /// 商品的结构、材质、有没有字都要看清
+      detail: "high",
+      maxTokens: DIRECTOR_WRITER_ANSWER_TOKENS,
       tier: "director",
       model: writerModelOverride(),
       signal,

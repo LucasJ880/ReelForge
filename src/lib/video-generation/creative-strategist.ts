@@ -69,5 +69,3 @@ function extractFirstSentence(text: string): string {
   // No sentence boundary — first 120 chars
   return trimmed.slice(0, 120);
 }
-
-export const __test__ = { heuristicBrief, extractFirstSentence };

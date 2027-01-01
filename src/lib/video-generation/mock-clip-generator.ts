@@ -8,7 +8,7 @@ import { pathToFileURL } from "url";
 import editorialDesignTokens from "../../../editorial-design-tokens.generated.json";
 
 /**
- * Mock Clip Generator —— 仅在 VIDEO_ENGINE_MOCK=true 下被 seedance provider 调用。
+ * Mock Clip Generator —— 只被 mock provider（providers/mock-video-provider.ts）调用。
  *
  * 设计原则：
  * - 单一职责：根据 hints 输出一个真实可拼接的 MP4 URL（http(s):// 或 file://）。

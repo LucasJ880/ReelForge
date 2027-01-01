@@ -1,7 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { planSegments, type SupportedDurationSec } from "../../src/lib/duration/segment-planner";
 import { DIRECTOR_PROMPT_VERSION, type DirectorPlan } from "../../src/lib/schemas/director-plan";
-import { safeAreaNotesFor } from "../../src/lib/video-generation/platform-safe-zone";
 
 /**
  * 测试夹具：按段位造一份合法的 DirectorPlan（多段出片 / 重试 / 计费这些测试拿它当 brief.directorPlan）。
@@ -113,7 +112,7 @@ export function mockDirectorPlan(ctx: DirectorPlanFixtureContext): DirectorPlan 
       ctaEndCard: "End card: product name + 'Tap to learn more'",
       backgroundMusic: "Soft modern indie loop at -14 LUFS.",
       voiceoverAlignment: "Voiceover aligned with on-screen actions, no overlap with captions.",
-      safeAreaNotes: safeAreaNotesFor(ctx.targetPlatform),
+      safeAreaNotes: "Keep captions and key product details out of the app's caption and button areas.",
     },
     qualityChecklist: [
       "First 2 seconds is a visual moment (no tagline-only opening)",

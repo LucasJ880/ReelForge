@@ -283,11 +283,8 @@ export async function probeMedia(
 }
 
 /** 时长探测：拿不到合法时长时 reject（与旧 ffprobe 包装的语义一致） */
-export async function probeMediaDurationSeconds(
-  filePath: string,
-  opts: { timeoutMs?: number } = {},
-): Promise<number> {
-  const probe = await probeMedia(filePath, opts);
+export async function probeMediaDurationSeconds(filePath: string): Promise<number> {
+  const probe = await probeMedia(filePath);
   if (probe.durationSec === null || probe.durationSec <= 0) {
     throw new Error(`ffmpeg probe returned no duration for ${filePath}`);
   }

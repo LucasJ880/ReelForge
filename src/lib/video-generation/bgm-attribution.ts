@@ -1,7 +1,7 @@
 /**
  * 授权配乐署名（CC BY 4.0）。
  *
- * 曲库目前只有 Kevin MacLeod 的「Wholesome」（audio-post-production 的 BGM_TRACKS），
+ * 曲库里要署名的只有 Kevin MacLeod 的「Wholesome」（另外几首是自己做的，见 bgm-catalog），
  * CC BY 4.0 要求发布方随作品署名：成片里混了这首曲子，商家发广告时就得带上这一行。
  * 所以交付面（成品库详情 / 下载处、对外 API 的成片描述）要把它原样交给客户，
  * 选曲处也要提前说清楚。

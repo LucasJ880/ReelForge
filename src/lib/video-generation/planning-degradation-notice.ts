@@ -52,10 +52,3 @@ export function planningDegradationNotice(stage: PlanningStage, locale: Locale):
 export function planningDegradationIssueCode(stage: PlanningStage): string {
   return `${ISSUE_CODE_PREFIX}${stage}`;
 }
-
-/** 质量评审 code → 是哪一步降级；不是这类提醒 → null。 */
-export function planningStageFromIssueCode(code: string): PlanningStage | null {
-  if (!code.startsWith(ISSUE_CODE_PREFIX)) return null;
-  const stage = code.slice(ISSUE_CODE_PREFIX.length);
-  return Object.hasOwn(NOTICES["en-US"], stage) ? (stage as PlanningStage) : null;
-}

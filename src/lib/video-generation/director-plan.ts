@@ -84,7 +84,6 @@ const frameSchema = z
 
 /** 一个镜头的六项：主体与表演、空间 / 调度、构图、摄影机、光色、声音 / 剪辑。 */
 export const DIRECTOR_SHOT_ITEMS = ["action", "space", "framing", "camera", "light", "sound"] as const;
-export type DirectorShotItem = (typeof DIRECTOR_SHOT_ITEMS)[number];
 
 /**
  * 商品类型决定哪些镜头安全、哪些会翻车（2026-11-16：真机只验证过软品——毛毯和口水巾；其余各类的规矩是按出片模型的

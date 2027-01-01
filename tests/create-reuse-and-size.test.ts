@@ -4,9 +4,10 @@ import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
 import { listRecentCreateSources, loadRecentCreateSourcesOrNone } from "../src/lib/services/create-retry-prefill-service";
 import { applyProductSize, detectProductSize, PRODUCT_SIZE_MAX, stripProductSize } from "../src/lib/create/product-size";
-import { applyHookAngle, detectHookAngle, stripHookAngle } from "../src/lib/create/hook-angles";
+import { detectHookAngle, stripHookAngle } from "../src/lib/create/hook-angles";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
 import { count, PHOTO, renderActionBar, renderCreatePage, textOf } from "./helpers/create-page";
+import { withOldOpeningSentence } from "./helpers/old-opening-sentence";
 
 /**
  * 2026-11-10 创作页三件事：
@@ -146,13 +147,13 @@ test("商品尺寸：补一行、换一行、清空就去掉；描述为空不�
 
 test("尺寸行和「换个开头」互不打架：各换各的，另一行留着", () => {
   const base = "这只保温杯通勤用。";
-  const both = applyHookAngle(applyProductSize(base, "直径约 8 厘米", "zh"), "pain", "zh");
+  const both = withOldOpeningSentence(applyProductSize(base, "直径约 8 厘米", "zh"), "pain", "zh");
   assert.equal(detectProductSize(both), "直径约 8 厘米");
   assert.equal(detectHookAngle(both), "pain");
   const resized = applyProductSize(both, "高 20 厘米", "zh");
   assert.equal(detectHookAngle(resized), "pain", "换尺寸不丢开头方向");
   assert.equal(detectProductSize(resized), "高 20 厘米");
-  const rehooked = applyHookAngle(resized, "result", "zh");
+  const rehooked = withOldOpeningSentence(resized, "result", "zh");
   assert.equal(detectProductSize(rehooked), "高 20 厘米", "换开头不丢尺寸");
   assert.equal(stripProductSize(stripHookAngle(rehooked)), base);
 });

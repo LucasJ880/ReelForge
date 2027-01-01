@@ -12,7 +12,6 @@ import {
   DOUYIN_SAFE_ZONE,
   isDouyinPlatform,
   platformSafeZone,
-  safeAreaNotesFor,
   VERTICAL_SAFE_ZONE,
 } from "../src/lib/video-generation/platform-safe-zone";
 
@@ -117,18 +116,7 @@ test("顶部字幕：左上角标、右上 Logo 占了位置时往下排，底�
   assert.equal(captionStyle(renderAssCaptions(cues, { ...options, position: "bottom" })).marginV, 687);
 });
 
-test("[douyin] 导演方案的安全区说明按平台走，合成器把订单的目标平台交给管线", () => {
-  const generic = safeAreaNotesFor("tiktok");
-  assert.match(generic, /bottom 35%/);
-  assert.match(generic, /top 15%/);
-  assert.match(generic, /right-hand 18%/);
-  assert.match(generic, /left-hand 6%/);
-  assert.equal(safeAreaNotesFor(null), generic);
-  const douyin = safeAreaNotesFor("douyin");
-  assert.match(douyin, /bottom 20%/);
-  assert.match(douyin, /right-hand 14%/);
-  assert.match(douyin, /Douyin/);
-
+test("[douyin] 合成器把订单的目标平台交给管线", () => {
   const composer = readFileSync("src/lib/services/stitch-composer.ts", "utf8");
   /// 2026-11-10：多取一个 createdById（片尾落款的 Logo 按成片主人取）
   assert.match(composer, /deliveryOrder: \{ select: \{ productInput: true, targetPlatform: true, createdById: true \} \}/);

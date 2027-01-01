@@ -2,7 +2,7 @@ process.env.LLM_FORCE_MOCK = "true";
 
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { HOOK_ANGLES, applyHookAngle } from "../src/lib/create/hook-angles";
+import { HOOK_ANGLES } from "../src/lib/create/hook-angles";
 import { openai } from "../src/lib/providers/openai";
 import { planCaptionCues } from "../src/lib/video-generation/audio-post-production";
 import { directorCaptionScript, directorScriptSpeechWords, writeDirectorScriptForStoryboard, type DirectorLineWriteInput } from "../src/lib/video-generation/director-line";
@@ -12,6 +12,7 @@ import { createOpenAiDirectorCompleter } from "../src/lib/video-generation/direc
 import type { DirectorWriterCompleter } from "../src/lib/video-generation/director-writer";
 import { buildPlan } from "../src/lib/video-generation/generation-supervisor";
 import { WRAPS_EN_INPUT, WRAPS_FR_INPUT, wrapsEnglishDraft, wrapsFrenchDraft } from "./fixtures/director-drafts-canada";
+import { withOldOpeningSentence } from "./helpers/old-opening-sentence";
 
 /**
  * 线上写一份脚本（2026-12-31）：商家选的语言、开场、品牌名一路交到写手手上，写不动时怎么收场，
@@ -64,12 +65,12 @@ test("场景卡和镜头说明跟界面语言走，和台词语言分开", async
 test("开场是单独一栏：新请求直接给；描述末尾带着「换个开头」那一句的旧请求也认得出，并从描述里拿掉", async () => {
   const chosen = await messageFor({ openingAngle: "detail" });
   assert.ok(chosen.includes(DIRECTOR_OPENING_BRIEFS.detail));
-  const old = await messageFor({ description: applyHookAngle(INPUT.description, "pain", "zh") });
+  const old = await messageFor({ description: withOldOpeningSentence(INPUT.description, "pain", "zh") });
   assert.ok(old.includes(DIRECTOR_OPENING_BRIEFS.pain));
   assert.ok(!old.includes(HOOK_ANGLES[0]["zh-CN"].direction));
   assert.match(old, /Spoken lines: Canadian English \(en-CA\)/u, "中文界面加的那一句不算商家的话");
   /// 两边都有：听单独那一栏的
-  const both = await messageFor({ openingAngle: "result", description: applyHookAngle(INPUT.description, "pain", "en") });
+  const both = await messageFor({ openingAngle: "result", description: withOldOpeningSentence(INPUT.description, "pain", "en") });
   assert.ok(both.includes(DIRECTOR_OPENING_BRIEFS.result) && !both.includes(DIRECTOR_OPENING_BRIEFS.pain));
 });
 

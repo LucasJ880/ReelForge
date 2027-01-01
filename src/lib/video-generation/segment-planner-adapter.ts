@@ -14,7 +14,7 @@ import {
   type SegmentRole as DurationSegmentRole,
   type SupportedDurationSec,
 } from "@/lib/duration/segment-planner";
-import type { AspectRatio, ClipPlacementPlan, BrandPackagingPlan, BrandEndingMode } from "@/types/video-generation";
+import type { AspectRatio, ClipPlacementPlan, BrandPackagingPlan } from "@/types/video-generation";
 
 export interface UnifiedSegmentSlot extends SegmentSlot {
   source: "ai" | "uploaded" | "brand_end_card";
@@ -109,7 +109,7 @@ function clipRoleForPosition(
   }
 }
 
-/** 把 aspect ratio 映射到 Seedance 真实分辨率（与 director-service 保持一致） */
+/** 把 aspect ratio 映射到 Seedance 真实分辨率 */
 export function resolutionForAspectRatio(aspectRatio: AspectRatio): string {
   switch (aspectRatio) {
     case "9:16":
@@ -123,4 +123,4 @@ export function resolutionForAspectRatio(aspectRatio: AspectRatio): string {
 
 /** Re-exports for convenience */
 export { planRawSegments };
-export type { SupportedDurationSec, SegmentSlot, BrandEndingMode };
+export type { SupportedDurationSec };

@@ -16,7 +16,6 @@ import {
 import {
   planningDegradationIssueCode,
   planningDegradationNotice,
-  planningStageFromIssueCode,
 } from "../src/lib/video-generation/planning-degradation-notice";
 import { buildQualityReview } from "../src/lib/video-generation/quality-reviewer";
 import { storyboardRunView } from "../src/lib/video-generation/storyboard-service";
@@ -135,7 +134,7 @@ const NOTICE_START: Record<Locale, RegExp> = {
   "zh-CN": /^这次 AI /,
 };
 
-test("商家提示：每一步每种界面语言都有一句人话，不带内部术语；质量评审 code 能来回认", () => {
+test("商家提示：每一步每种界面语言都有一句人话，不带内部术语；质量评审 code 一步一个", () => {
   for (const stage of PLANNING_STAGES) {
     for (const locale of LOCALES) {
       const copy = planningDegradationNotice(stage, locale);
@@ -144,10 +143,8 @@ test("商家提示：每一步每种界面语言都有一句人话，不带内�
       assert.equal(containsBannedCustomerTerm(copy), false, copy);
       assert.doesNotMatch(copy, /segment|prompt|provider|seedance|director|bible|llm|openai|gpt|fallback|heuristic|token/i, copy);
     }
-    assert.equal(planningStageFromIssueCode(planningDegradationIssueCode(stage)), stage);
+    assert.equal(planningDegradationIssueCode(stage), `planning_degraded_${stage}`);
   }
-  assert.equal(planningStageFromIssueCode("prompt_too_short"), null);
-  assert.equal(planningStageFromIssueCode("planning_degraded_toString"), null);
 });
 
 test("质量评审：每个降级的步骤一条 warning（同一步只一条），英文原句、每条扣 5 分，不拦派发", () => {
@@ -293,10 +290,5 @@ test("新增三步每种界面语言都有给商家看的提醒，且不带内�
       assert.ok(notice.length > 10, `${stage}/${locale}`);
       assert.equal(containsBannedCustomerTerm(notice), false, `${stage}/${locale} 不能出现内部术语`);
     }
-    assert.equal(planningStageFromIssueCode(planningDegradationIssueCode(stage)), stage);
   }
 });
-
-/// 11-17 起有商品图的 15 / 30 秒单条片缺省走导演线路（tests/director-line.test.ts）；这两条守的是老线路，
-/// 所以把总开关关掉（DIRECTOR_LINE=off 就是线上退回老线路的办法）
-

@@ -13,10 +13,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { FinalVideoStatus, VideoJobStatus } from "@prisma/client";
 import { db } from "../src/lib/db";
-import {
-  describeStitchRuntime,
-  resolveStitchRuntimeMode,
-} from "../src/lib/media/stitch-runtime";
+import { resolveStitchRuntimeMode } from "../src/lib/media/stitch-runtime";
 import {
   decideStitchPath,
   retryStitch,
@@ -71,12 +68,8 @@ test("resolveStitchRuntimeMode：生产默认 inprocess，开发默认 local，�
   assert.equal(resolveStitchRuntimeMode({ STITCH_RUNTIME: "in_process" }), "inprocess");
 });
 
-test("resolveStitchRuntimeMode：写错的值不会意外切到 external，按 NODE_ENV 回落并在说明里标出", () => {
+test("resolveStitchRuntimeMode：写错的值不会意外切到 external，按 NODE_ENV 回落", () => {
   assert.equal(resolveStitchRuntimeMode({ NODE_ENV: "production", STITCH_RUNTIME: "extrenal" }), "inprocess");
-  const described = describeStitchRuntime({ NODE_ENV: "production", STITCH_RUNTIME: "extrenal" });
-  assert.equal(described.mode, "inprocess");
-  assert.match(described.reason, /unrecognised STITCH_RUNTIME=extrenal/);
-  assert.match(describeStitchRuntime({ STITCH_RUNTIME: "external" }).reason, /explicit/);
 });
 
 test("stitch-service 与 stitch-dispatch-service 共用同一判定（不再各自复制）", (t) => {

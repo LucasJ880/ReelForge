@@ -21,14 +21,13 @@ export interface BuildAssemblyPlanArgs {
   segments: VideoSegment[];
   brandPackaging: BrandPackagingPlan;
   aspectRatio: AspectRatio;
-  fps?: number;
 }
 
 export function buildAssemblyPlan(
   args: BuildAssemblyPlanArgs,
 ): AssemblyPlan {
   const { segments, brandPackaging, aspectRatio } = args;
-  const fps = args.fps ?? 30;
+  const fps = 30;
 
   const clips: AssemblyClip[] = [];
   let cursor = 0;

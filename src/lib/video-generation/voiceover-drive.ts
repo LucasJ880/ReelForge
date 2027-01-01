@@ -2,7 +2,7 @@ import type { VideoRouteId } from "@/lib/video-generation/video-route-registry";
 import type { VoiceoverDrive, VoiceoverSettings } from "@/types/video-generation";
 
 /**
- * P04-D · 口播驱动方式的能力闸（纯函数）。派发入口（单条 dispatch、createBatchJob）在任何提交之前调用；
+ * P04-D · 口播驱动方式的能力闸（纯函数）。派发入口在任何提交之前调用；
  * 归一化只透传 drive，不在那里判断。
  */
 

@@ -34,7 +34,6 @@ import {
   DIRECTOR_FEATURED_STYLE_IDS,
   DIRECTOR_STYLES,
   DIRECTOR_STYLE_GROUPS,
-  directorLineApplies,
   directorLineBlocker,
   directorStyle,
   directorStyleText,
@@ -153,9 +152,8 @@ function stored(durationSec: 15 | 30 = 15) {
 test("导演线路做得了的：有实拍图的 15 / 30 秒片，风格是自动匹配或风格卡里的一种", () => {
   const base = { durationSec: 15, productImageCount: 2, styleTemplateId: null };
   assert.equal(directorLineBlocker(base), null);
-  assert.equal(directorLineApplies(base), true);
-  assert.equal(directorLineApplies({ ...base, durationSec: 30 }), true);
-  assert.equal(directorLineApplies({ ...base, styleTemplateId: "" }), true);
+  assert.equal(directorLineBlocker({ ...base, durationSec: 30 }), null);
+  assert.equal(directorLineBlocker({ ...base, styleTemplateId: "" }), null);
   for (const style of DIRECTOR_STYLES) {
     assert.equal(directorLineBlocker({ ...base, styleTemplateId: style.id }), null, style.id);
   }

@@ -315,5 +315,3 @@ function ensureClassified(assets: UploadedAsset[]): UploadedAsset[] {
     };
   });
 }
-
-export const __test__ = { ensureClassified };

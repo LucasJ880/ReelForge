@@ -6,7 +6,7 @@ type Role = "SUPER_ADMIN" | "OPERATOR" | "REVIEWER" | "CUSTOMER";
 /**
  * Phase 5 — userType discriminator for persona-aware routing
  * 取值："BUSINESS" | "PERSONAL" | "OPERATOR" | "SUPER_ADMIN" | null
- * 注：null 表示存量账号还没选过 persona，应被 / page.tsx 强制跳 /persona。
+ * 注：null 表示存量账号没选过身份，直接进 /app（/persona 选择页 2026-10-28 已删除）。
  */
 type UserType = "BUSINESS" | "PERSONAL" | "OPERATOR" | "SUPER_ADMIN";
 

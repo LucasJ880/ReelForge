@@ -12,9 +12,9 @@ import {
   productProfilePrompt,
 } from "../src/lib/contracts/product-profile";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
-import { applyHookAngle } from "../src/lib/create/hook-angles";
 import { PLATFORM_PRIMARY_NAV } from "../src/lib/platform-routes";
 import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
+import { withOldOpeningSentence } from "./helpers/old-opening-sentence";
 
 /**
  * 2026-11-10 商品档案：常拍的商品存一次（名字、卖点、尺寸、商品图），以后点一下就带进创作页。
@@ -130,7 +130,7 @@ test("接口错误码在界面上每种语言都有说法；接口里每个错�
 });
 
 test("从拍过的描述拆草稿：去掉开头方向和尺寸行，第一句当名字，尺寸单独取出", () => {
-  const prompt = applyHookAngle(
+  const prompt = withOldOpeningSentence(
     "三支装丝绒唇釉：玫瑰、珊瑚、浆果三个颜色。想拍一个女生出门前试色。\n商品实际大小：每支长约 8 厘米",
     "pain",
     "zh",

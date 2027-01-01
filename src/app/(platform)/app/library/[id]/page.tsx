@@ -35,13 +35,16 @@ import { otherLanguageHref, otherOfficialLanguages } from "@/lib/library/other-l
 import { buildFilmPost } from "@/lib/library/post-text";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
 import { DOUYIN_KIT_COPY } from "@/i18n/douyin-kit-copy";
+import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import { getFilmPageCopy } from "@/i18n/film-page-copy";
+import { plural } from "@/i18n/format";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { getServerLocale } from "@/i18n/server";
 import { libraryRowState } from "@/lib/exchange/state-vocab";
 import { HOOK_ANGLES } from "@/lib/create/hook-angles";
 import { concurrentWaitCount } from "@/lib/library/concurrent-wait";
-import { loadProductionCounts } from "@/lib/services/exchange-readings";
+import { loadProductionCounts, loadTightFilmingAllowance } from "@/lib/services/exchange-readings";
+import { isQuotaExemptSession } from "@/lib/services/quota-service";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -99,6 +102,15 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
   /// 「做好了会发邮件」只对真收得到的账号说
   const emailed = making !== null && (await filmEmailsEnabledFor({ id: session.user.id, email: session.user.email ?? null }));
   const canRedoSegment = Boolean(canAct && item.briefId && item.segments.some((segment) => segment.canRedo));
+  /// 重拍和新片用的是同一份总量：剩得不多时，按下去之前先说还能做几条。内部账号不限量；查不到就不说，不挡这一页
+  const filmingLeft = canRedoSegment && !isQuotaExemptSession(session)
+    ? await loadTightFilmingAllowance(session.user.id).catch(() => null)
+    : null;
+  const redoLeft = filmingLeft === null
+    ? null
+    : filmingLeft > 0
+      ? plural(locale, filmingLeft, copy.redoLeft)
+      : CUSTOMER_ERROR_COPY[locale].FILMING_LIMIT_REACHED;
   /// 评价读不到（表还没建、库抖动）不挡详情页
   const feedback = canRate && item.briefId ? await getVideoFeedback(item.briefId).catch(() => null) : null;
   /// 片尾落款第一次勾选时预填的、发布文案里用的品牌名 / 行动指引：只取商家自己工作区的品牌包（默认的那个优先），
@@ -403,6 +415,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                 briefId={item.briefId}
                 segments={item.segments}
                 redoInFlight={item.redoInFlight}
+                left={redoLeft}
                 noteMax={SEGMENT_REDO_NOTE_MAX}
                 contactEmail={supportEmail}
                 copy={{

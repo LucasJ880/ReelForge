@@ -4,6 +4,7 @@ import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
 import {
   loadPulse,
+  loadTightFilmingAllowance,
   loadVideoQuota,
   needsAttentionSince,
   NEEDS_ATTENTION_WINDOW_DAYS,
@@ -122,6 +123,24 @@ test("额度格读真实用量，试用账号的上限是 3 条（不是 PlanEnt
 test("试用两条片重拍了四次：条数还剩一条，能拍的总量先用完了", async (t) => {
   installPulseStubs(t, { trial: true, used: 2, filmed: 6 });
   assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", filmingUsedUp: true });
+});
+
+test("重拍之前说还能做几条：只在剩下的不比没用的条数多时才说；还宽裕就不说", async (t) => {
+  /// 试用：3 条、总量 6。什么都没做，重拍一两次也不占掉答应过的条数
+  const calls = installPulseStubs(t, { trial: true, used: 1, filmed: 2 });
+  assert.equal(await loadTightFilmingAllowance("user-1"), null);
+  /// 一条片重拍了三次：还剩 2 条没用，总量也只剩 2——再重拍一次，就少一条新片
+  db.userUsagePeriod.findMany = (async () => [
+    { resource: "VIDEO_DISPATCH", amount: 1 },
+    { resource: "SEEDANCE_SEGMENT", amount: 4 },
+  ]) as unknown as typeof db.userUsagePeriod.findMany;
+  assert.equal(await loadTightFilmingAllowance("user-1"), 2);
+  db.userUsagePeriod.findMany = (async () => [
+    { resource: "VIDEO_DISPATCH", amount: 2 },
+    { resource: "SEEDANCE_SEGMENT", amount: 6 },
+  ]) as unknown as typeof db.userUsagePeriod.findMany;
+  assert.equal(await loadTightFilmingAllowance("user-1"), 0);
+  assert.equal(calls["userUsagePeriod.findMany"]?.length, 1);
 });
 
 test("额度格：入门版按 quota-tiers 的 30 条；用满时上金色", async (t) => {

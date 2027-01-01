@@ -11,7 +11,7 @@ import {
 } from "@/lib/library/film-failure";
 import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
 import { countNewLeads } from "@/lib/services/lead-service";
-import { getUsageSummary } from "@/lib/services/quota-service";
+import { getUsageSummary, type UsageMeterSnapshot } from "@/lib/services/quota-service";
 import { CUSTOMER_CANCELLED_CLASS } from "@/lib/services/single-video-cancel-service";
 import {
   loadRecentVideoRows,
@@ -197,6 +197,17 @@ export async function loadVideoQuota(userId: string): Promise<ExchangePulse["quo
     plan: pulsePlan(plan),
     filmingUsedUp: filming !== undefined && filming.remaining < 1,
   };
+}
+
+/**
+ * 重拍不算新的一条，却和新片占同一份总量。剩下的已经不比还没用的条数多，再重拍一条就少一条新片：
+ * 这时给出还能做几条（新做、重做合在一起）；还宽裕就是 null，不用说。
+ */
+export async function loadTightFilmingAllowance(userId: string): Promise<number | null> {
+  const { meters } = await getUsageSummary(userId);
+  const left = (resource: UsageMeterSnapshot["resource"]) => meters.find((item) => item.resource === resource)?.remaining ?? 0;
+  const filming = left("SEEDANCE_SEGMENT");
+  return filming <= left("VIDEO_DISPATCH") ? filming : null;
 }
 
 /** 「需要处理」条数（与导轨徽标、成品库「需要处理」区同一个 where）。 */

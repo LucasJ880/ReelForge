@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { LOCALES, type Locale } from "@/i18n/config";
+import { plural } from "@/i18n/format";
 import { filmContactHref, filmCreditText, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
@@ -17,6 +18,7 @@ import { FilmWaiting } from "@/components/library/film-waiting";
 import { MakingProcessTimeline } from "@/components/library/making-process-timeline";
 import { PostVideoPanel } from "@/components/library/post-video-panel";
 import { RestitchForm } from "@/components/library/restitch-form";
+import { SegmentRedoPanel } from "@/components/library/segment-redo-panel";
 import { ShareVideoButton } from "@/components/library/share-video-button";
 import { FILM_FAILURE_CAUSES, FILM_RETRY_BLOCKS } from "@/lib/library/film-failure";
 import { buildFilmPost } from "@/lib/library/post-text";
@@ -434,6 +436,39 @@ test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，�
     const idle = form(locale, { changeFailed: true });
     assert.ok(idle.includes(restitchSubmit) && !idle.includes(restitchStarted) && !idle.includes(changeFailed), locale);
   }
+});
+
+test("重拍之前说清还能做几条：剩得不多时写在说明下面，宽裕时不摆数字；内部账号不说", () => {
+  const panel = (locale: Locale, left: string | null) =>
+    render(
+      locale,
+      React.createElement(SegmentRedoPanel, {
+        videoId: ID,
+        briefId: "brief-1",
+        segments: [{ segmentIndex: 0, durationSec: 30, redo: "none", redoJobId: null, redoCause: null, canRedo: true }],
+        redoInFlight: false,
+        left,
+        noteMax: 200,
+        contactEmail: EMAIL,
+        /// 这里只看那一句，别的文案都当空的
+        copy: new Proxy({} as React.ComponentProps<typeof SegmentRedoPanel>["copy"], { get: () => "" }),
+      }),
+    );
+  const said: Record<Locale, readonly [string, string]> = {
+    "zh-CN": ["这个月还能做 1 条，新做和重做都算。", "这个月还能做 2 条，新做和重做都算。"],
+    "en-US": ["You can make 1 more video this month, new ones and remakes together.", "You can make 2 more videos this month, new ones and remakes together."],
+    "fr-CA": ["Il vous reste 1\u00a0vidéo à créer ce mois-ci, nouvelles et refaites confondues.", "Il vous reste 2\u00a0vidéos à créer ce mois-ci, nouvelles et refaites confondues."],
+  };
+  for (const locale of LOCALES) {
+    const { redoLeft } = getPlatformCopy(locale).library;
+    assert.deepEqual([1, 2].map((count) => plural(locale, count, redoLeft)), said[locale]);
+    assert.ok(panel(locale, said[locale][1]).includes(`data-testid="redo-left">${said[locale][1]}</p>`), locale);
+    assert.ok(!panel(locale, null).includes("redo-left"), locale);
+  }
+  const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  assert.match(page, /canRedoSegment && !isQuotaExemptSession\(session\)\s*\? await loadTightFilmingAllowance\(session\.user\.id\)\.catch\(\(\) => null\)/u);
+  assert.match(page, /CUSTOMER_ERROR_COPY\[locale\]\.FILMING_LIMIT_REACHED/u, "一条都做不了时说用完了，不说「还能做 0 条」");
+  assert.match(page, /left=\{redoLeft\}/u);
 });
 
 test("取消、重拍、更新、重试之后把页面重读几遍，不只一遍：只读一遍时页面偶尔停在旧样子", () => {

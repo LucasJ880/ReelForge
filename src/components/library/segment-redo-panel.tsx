@@ -23,6 +23,7 @@ export function SegmentRedoPanel({
   briefId,
   segments,
   redoInFlight,
+  left,
   noteMax,
   contactEmail,
   copy,
@@ -31,6 +32,8 @@ export function SegmentRedoPanel({
   briefId: string;
   segments: UnifiedLibrarySegment[];
   redoInFlight: boolean;
+  /** 这个月还能做几条那句话；还宽裕就是 null */
+  left: string | null;
   noteMax: number;
   contactEmail: string;
   copy: {
@@ -126,6 +129,7 @@ export function SegmentRedoPanel({
           {copy.title}
         </p>
         <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.hint}</p>
+        {left ? <p className="mt-1 text-pretty text-meta text-foreground" data-testid="redo-left">{left}</p> : null}
         {redoInFlight ? <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.inFlightHint}</p> : null}
       </div>
 

@@ -34,7 +34,6 @@ import {
   SegmentRedoRejectedError,
   selectAllRetryTargets,
 } from "@/lib/video-generation/segment-redo";
-import { isClipUnusable } from "@/lib/video-generation/stitch-failure";
 import type { CustomerErrorTextCode } from "@/i18n/error-copy";
 
 /// 重试 = 先查上一次（8 秒）再重新提交（等确认最长 90 秒），和派发路由同样的上限：
@@ -113,24 +112,17 @@ export async function POST(
   }
 
   const body = await req.json().catch(() => ({}));
-  /// 已返还额度的 brief 再重试要先补扣（D1）：只在真有东西要重跑时补扣一次，扣不到就拒绝。
-  /// 重试片段时交给 retryFailedVideoJob 在「确认能重来」之后才调：查不到上一次的结果就一分不扣。
-  let rechargeChecked = false;
-  const rechargeIfRefunded = async () => {
-    if (rechargeChecked) return;
-    rechargeChecked = true;
-    await rechargeRefundedBriefForSession(guard.session, briefId);
-  };
+  /// 已返还额度的 brief 再重试要先补扣（D1），扣不到就拒绝；没退过的不扣，所以多问几次没关系。
+  /// 什么时候扣由 retryFailedVideoJob / retryStitch 定：确认能重来之后，和认领到手之后各一次
+  const charge = () => rechargeRefundedBriefForSession(guard.session, briefId);
   /// 重做候选行按候选行补扣（它扣的是自己那 1 段，与 brief 的额度无关）
   const retryRedoCandidate = (jobId: string) =>
-    retryFailedVideoJob(jobId, {
-      beforeCommit: () => rechargeRefundedSegmentRedoForSession(guard.session, jobId),
-    });
+    retryFailedVideoJob(jobId, { charge: () => rechargeRefundedSegmentRedoForSession(guard.session, jobId) });
   let redo: { jobId: string; status: VideoJobStatus } | null = null;
 
   try {
     if (body.restitch !== undefined) {
-      /// 只重拼不是「重试失败环节」：不走 rechargeIfRefunded（没有生成费可补扣）。
+      /// 只重拼不是「重试失败环节」：不补扣（没有生成费）。
       /// 顺序：解析补丁 + 只读状态预检（prepareRestitch）→ 账号限频 → CAS 写入并重拼——
       /// 不合法的补丁与明显不能重拼的状态不消耗限频名额。
       const brief = await db.videoBrief.findUnique({
@@ -193,7 +185,7 @@ export async function POST(
       /// 先看线路再动手：这些段当初走的线路已下线就整单拒绝，一分不扣
       for (const job of [...failed, ...candidates]) assertVideoRouteNotRetiredForRegeneration(job);
       for (const job of failed) {
-        await retryFailedVideoJob(job.id, { beforeCommit: rechargeIfRefunded });
+        await retryFailedVideoJob(job.id, { charge });
       }
       for (const job of candidates) {
         await retryRedoCandidate(job.id);
@@ -211,7 +203,6 @@ export async function POST(
             finalVideo: {
               select: {
                 status: true,
-                ffmpegError: true,
                 segmentCount: true,
                 segments: { select: { status: true } },
               },
@@ -229,9 +220,7 @@ export async function POST(
           allSegmentsSucceeded
         ) {
           const { retryStitch } = await import("@/lib/services/stitch-service");
-          /// 片段本身不能用的会被 retryStitch 拒绝，别先扣了钱
-          if (!isClipUnusable(fv.ffmpegError)) await rechargeIfRefunded();
-          await retryStitch(brief.finalVideoId);
+          await retryStitch(brief.finalVideoId, { charge });
         }
       }
     } else if (typeof body.jobId === "string") {
@@ -252,8 +241,10 @@ export async function POST(
       if (isSupersededSegmentJob(job)) {
         throw new SegmentRedoRejectedError("INVALID_STATE", "这一段已经换成了重做后的新版本，旧版本不能重试。");
       }
-      if (isSegmentRedoCandidate(job)) await retryRedoCandidate(job.id);
-      else await retryFailedVideoJob(job.id, { beforeCommit: rechargeIfRefunded });
+      if (isSegmentRedoCandidate(job)) {
+        const retried = await retryRedoCandidate(job.id);
+        redo = { jobId: retried.id, status: retried.status };
+      } else await retryFailedVideoJob(job.id, { charge });
     } else {
       return NextResponse.json(
         customerApiError({

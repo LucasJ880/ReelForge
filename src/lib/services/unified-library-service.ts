@@ -26,7 +26,7 @@ import { isCurrentSegmentJob, isSegmentRedoCandidate } from "@/lib/video-generat
 import { readBatchPostProductionFromSnapshot } from "@/lib/library/batch-post-production";
 import { firstSpokenLine, spokenScript } from "@/lib/library/group-rows";
 import { splitSentences } from "@/lib/library/display-title";
-import { FILM_FAILURE_JOB_SELECT, describeFilmFailure, filmFailedAt, segmentFailureCause } from "@/lib/library/film-failure";
+import { FILM_FAILURE_JOB_SELECT, describeFilmFailure, describeTakeFailure, filmFailedAt, type FilmFailureJob } from "@/lib/library/film-failure";
 import { isMissingTableError } from "@/lib/prisma-errors";
 import { isStoredDirectorScript, readStoredDirectorScript } from "@/lib/video-generation/director-line";
 import { directorSpokenLines } from "@/lib/video-generation/director-plan";
@@ -516,14 +516,13 @@ const CHANGE_FAILED_NOTICE_MS = 24 * 60 * 60_000;
 
 const REDO_IN_FLIGHT_STATUSES: ReadonlySet<string> = new Set([...CANCELLABLE_JOB_STATUSES, "SUCCEEDED"]);
 
-type LibrarySegmentJob = {
+type LibrarySegmentJob = FilmFailureJob & {
   id?: string;
   status: VideoJobStatus;
   segmentIndex?: number | null;
   segmentDurationSec?: number | null;
   outputVideoUrl?: string | null;
   replacesJobId?: string | null;
-  errorMessage?: string | null;
   createdAt?: Date | null;
 };
 
@@ -552,12 +551,14 @@ function librarySegments(
       /// 比在用这段还早的候选行是上一轮的残留（之后已有一次重做换上了成片）
       const redo =
         latest && (latest.createdAt?.getTime() ?? 0) >= (job.createdAt?.getTime() ?? 0) ? latest : undefined;
+      const failure = redo?.status === "FAILED" ? describeTakeFailure(redo) : null;
       return {
         segmentIndex: job.segmentIndex,
         durationSec: job.segmentDurationSec && job.segmentDurationSec > 0 ? job.segmentDurationSec : null,
         redo: redoStateOf(redo?.status),
-        redoJobId: redo?.id ?? null,
-        redoCause: redo?.status === "FAILED" ? segmentFailureCause(redo) : null,
+        /// 有它，页面才摆「再试一次」
+        redoJobId: failure?.canRetry ? (redo?.id ?? null) : null,
+        redoCause: failure?.cause ?? null,
         canRedo,
       };
     });

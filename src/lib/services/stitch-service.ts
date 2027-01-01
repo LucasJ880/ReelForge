@@ -3,6 +3,7 @@ import { mkdir, readFile, rm } from "fs/promises";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { isDeepStrictEqual } from "util";
 import {
   FinalVideoStatus,
   Prisma,
@@ -20,7 +21,7 @@ import {
   PRE_DELIVERY_RENDER_STATUSES,
 } from "@/lib/video-generation/brief-delivery-state";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
-import { BRIEF_STITCH_FAILED_MESSAGE, isClipUnusable } from "@/lib/video-generation/stitch-failure";
+import { BRIEF_STITCH_FAILED_MESSAGE, isClipUnusable, takeNotComposedError } from "@/lib/video-generation/stitch-failure";
 import { fetchBrandLogo, type BrandLogo } from "@/lib/media/brand-logo";
 import { downloadToFile } from "@/lib/media/clip-download";
 import { isEphemeralSignedUrl } from "@/lib/media/ephemeral-url";
@@ -62,7 +63,7 @@ import {
   type StitchRuntimeMode,
 } from "@/lib/media/stitch-runtime";
 import { archiveSourceClip } from "./clip-archive-service";
-import { refundFailedBrief } from "./quota-refund-service";
+import { chargeReturnedCredit, refundFailedBrief, refundFailedSegmentRedo } from "./quota-refund-service";
 import { retryWrite } from "./retry-write";
 
 /**
@@ -657,7 +658,7 @@ export async function finishStitchTask(args: {
     const failure = error ?? "external stitcher returned no URL";
     /// P05-B：只重拼失败不落 FAILED——回滚到旧成片（READY + 旧 URL），brief 不动。
     if (fv.previousStitchedVideoUrl) {
-      const rolled = await rollbackRestitch(finalVideoId, `restitch failed: ${failure}`, {
+      const rolled = await rollbackRestitch(finalVideoId, failure, {
         status: [FinalVideoStatus.STITCHING],
         attemptToken: expectedAttemptToken,
       });
@@ -759,8 +760,8 @@ async function settleFailedStitch(briefId: string): Promise<void> {
   }
 }
 
-/// 只看最近一天：更早的早就收完了，或者是老数据，不该被一次上线突然改动
-const SETTLE_LOOKBACK_MS = 24 * 60 * 60_000;
+/// 往回看一个月（额度按月算，更早的退了也用不上）：上线之前没合成好、额度一直没退的老片也要收
+const SETTLE_LOOKBACK_MS = 31 * 24 * 60 * 60_000;
 const SETTLE_MAX_PER_RUN = 20;
 
 /**
@@ -1042,12 +1043,14 @@ export async function runClaimedStitchAttempt(args: {
 /**
  * 重置 FinalVideo 拼接状态以便再次尝试（不重新提交 Seedance）。
  * 用户在「合成失败」UI 上点重试时调用。片段本身不能用的拒绝：再合成多少次都一样。
+ * charge = 补扣已经退回的额度，和 retryFailedVideoJob 一样：动手之前扣一次，不够就不开始；排上队之后再看一眼。
  */
-export async function retryStitch(finalVideoId: string) {
+export async function retryStitch(finalVideoId: string, options: { charge?: () => Promise<unknown> } = {}) {
   const fv = await db.finalVideo.findUnique({ where: { id: finalVideoId } });
-  if (!fv) throw new Error("FinalVideo 不存在");
+  if (!fv) throw new RestitchRejectedError("RESOURCE_NOT_FOUND", "没有找到这条成片。");
+  /// 连点两下，第二下到的时候已经在做了：让他刷新看进度，不是出错
   if (fv.status !== FinalVideoStatus.FAILED) {
-    throw new Error("只有失败的成片合成任务可以重试");
+    throw new RestitchRejectedError("INVALID_STATE", "这条片已经在重新合成了，请刷新看最新进度。");
   }
   if (isClipUnusable(fv.ffmpegError)) {
     throw new RestitchRejectedError(
@@ -1055,6 +1058,7 @@ export async function retryStitch(finalVideoId: string) {
       "这条视频拍好的片段不能用，再合成也不会成。请用同样的素材再做一条。",
     );
   }
+  await options.charge?.();
   const reset = await db.finalVideo.updateMany({
     where: {
       id: finalVideoId,
@@ -1076,8 +1080,9 @@ export async function retryStitch(finalVideoId: string) {
     },
   });
   if (reset.count !== 1) {
-    throw new Error("成片状态已变化，请刷新后重试");
+    throw new RestitchRejectedError("INVALID_STATE", "这条片已经在重新合成了，请刷新看最新进度。");
   }
+  await chargeReturnedCredit(options.charge, finalVideoId);
   return stitchFinalVideo(finalVideoId);
 }
 
@@ -1340,8 +1345,6 @@ class SegmentRedoAdoptionConflict extends Error {}
  *      与 commitRestitch 同一套回滚依据，于是合成失败 / 清扫超时 / 取消都走 rollbackRestitch 回到旧成片。
  * 成片当时不空闲（正在重拼 / 合成）就不换挂，留给下一轮（adoptPendingRedoCandidates）。
  * 旧行已经不在成片上（被别的重做换掉了）：这次候选落选，打 supersededAt 让它不再挡后续重做。
- *
- * 回滚只恢复成片与后期快照，不把段换回去：新段是付过费的素材，留在成片上，下一次重拼会用到它。
  */
 export async function commitSegmentRedoRestitch(
   candidateJobId: string,
@@ -1452,14 +1455,14 @@ export async function commitSegmentRedoRestitch(
 }
 
 export interface RollbackRestitchOptions {
-  /// 事务内调用时传 tx（single-video-cancel-service）
-  client?: Pick<Prisma.TransactionClient, "finalVideo">;
   /// 只在这些状态下回滚（CAS 条件之一）；缺省 = 任何状态
   status?: FinalVideoStatus[];
   /// 只在仍持有这个 attempt token 时回滚（finishStitchTask / 清扫 STITCHING 超时）；
   /// undefined = 不检查 token
   attemptToken?: string | null;
   now?: Date;
+  /// 跟着退回来的那段重拍怎么记；缺省记成失败（合成没成）
+  returnedTake?: Prisma.VideoJobUpdateManyMutationInput;
 }
 
 /**
@@ -1471,7 +1474,11 @@ export interface RollbackRestitchOptions {
  *   配乐署名等读数会错）、清空两个 previous 字段、ffmpegError = reason；**不改 brief 状态**——
  *   客户视角成片一直都在，只是这次换设置没成。
  *
- *   五处调用：finishStitchTask 失败分支、sweepStuckStitching（STITCHING 超时达上限）、
+ *   这次重拼是为了换上重拍的一段：那一段同时退回去，原来的那段挂回成片。以前新的留在成片上，商家不知道，
+ *   下一次改字幕就悄悄换成了他没看过的画面；它要是本身就坏了，之后怎么改字幕都不成。退回去之后它和别的
+ *   「重拍没成」一样：这 1 段额度退回，页面给「再试一次」（画面没坏的接回来重新合成，不再付一次）。
+ *
+ *   四处调用：finishStitchTask 失败分支、sweepStuckStitching（STITCHING 超时达上限）、
  *   sweepAwaitingStitchTimeout（等合成超时）、cancelUnifiedOrderForUser（重拼中取消）。
  */
 export async function rollbackRestitch(
@@ -1479,42 +1486,93 @@ export async function rollbackRestitch(
   reason: string,
   options: RollbackRestitchOptions = {},
 ): Promise<{ rolledBack: boolean; stitchedVideoUrl: string | null }> {
-  const client = options.client ?? db;
   const now = options.now ?? new Date();
-  const row = await client.finalVideo.findUnique({
+  const row = await db.finalVideo.findUnique({
     where: { id: finalVideoId },
-    select: { previousStitchedVideoUrl: true, previousPostProduction: true },
+    select: { previousStitchedVideoUrl: true, previousPostProduction: true, postProduction: true },
   });
   const previous = row?.previousStitchedVideoUrl ?? null;
-  if (!previous) return { rolledBack: false, stitchedVideoUrl: null };
-  const previousPostProduction = row?.previousPostProduction ?? null;
+  if (!row || !previous) return { rolledBack: false, stitchedVideoUrl: null };
+  const previousPostProduction = row.previousPostProduction ?? null;
+  const ffmpegError = reason.replace(/https?:\/\/\S+/g, "<url>").slice(0, 500);
 
-  const updated = await client.finalVideo.updateMany({
-    where: {
-      id: finalVideoId,
-      previousStitchedVideoUrl: previous,
-      ...(options.status ? { status: { in: options.status } } : {}),
-      ...(options.attemptToken !== undefined ? { stitchAttemptToken: options.attemptToken } : {}),
-    },
-    data: {
-      status: FinalVideoStatus.READY,
-      stitchedVideoUrl: previous,
-      previousStitchedVideoUrl: null,
-      /// 旧快照写回（没存到就不动 postProduction——迁移前的在途行）
-      ...(previousPostProduction != null
-        ? { postProduction: previousPostProduction as Prisma.InputJsonValue }
-        : {}),
-      previousPostProduction: Prisma.DbNull,
-      ffmpegError: reason.replace(/https?:\/\/\S+/g, "<url>").slice(0, 500),
-      stitchAttemptToken: null,
-      finishedAt: now,
-    },
-  });
-  const rolledBack = updated.count > 0;
+  const restoreFilm = async (client: Pick<Prisma.TransactionClient, "finalVideo">) => {
+    const updated = await client.finalVideo.updateMany({
+      where: {
+        id: finalVideoId,
+        previousStitchedVideoUrl: previous,
+        ...(options.status ? { status: { in: options.status } } : {}),
+        ...(options.attemptToken !== undefined ? { stitchAttemptToken: options.attemptToken } : {}),
+      },
+      data: {
+        status: FinalVideoStatus.READY,
+        stitchedVideoUrl: previous,
+        previousStitchedVideoUrl: null,
+        /// 旧快照写回（没存到就不动 postProduction——迁移前的在途行）
+        ...(previousPostProduction != null
+          ? { postProduction: previousPostProduction as Prisma.InputJsonValue }
+          : {}),
+        previousPostProduction: Prisma.DbNull,
+        ffmpegError,
+        stitchAttemptToken: null,
+        finishedAt: now,
+      },
+    });
+    return updated.count > 0;
+  };
+
+  /// 改设置的重拼，前后两份快照一定不一样（没变的在预检就拒了）；一样的只有换段
+  const swap = isDeepStrictEqual(row.previousPostProduction, row.postProduction) ? await latestSegmentSwap(finalVideoId) : null;
+  const rolledBack = swap
+    ? await db.$transaction(async (tx) => {
+        if (!(await restoreFilm(tx))) return false;
+        const returned = await tx.videoJob.updateMany({
+          where: { id: swap.takeId, finalVideoId, status: VideoJobStatus.SUCCEEDED },
+          data: {
+            ...(options.returnedTake ?? {
+              status: VideoJobStatus.FAILED,
+              errorMessage: takeNotComposedError(ffmpegError),
+              userSafeError: "重拍的画面没能合成进成片，原来的成片不变。",
+              finishedAt: now,
+            }),
+            finalVideoId: null,
+          },
+        });
+        if (returned.count > 0) {
+          await tx.videoJob.updateMany({
+            where: { id: swap.replacedId, finalVideoId: null },
+            data: { finalVideoId, supersededAt: null },
+          });
+        }
+        return true;
+      })
+    : await restoreFilm(db);
   if (rolledBack) {
-    console.warn("[stitch] restitch rolled back to previous video", { finalVideoId, reason });
+    console.warn("[stitch] restitch rolled back to previous video", { finalVideoId, reason, returnedTake: swap?.takeId });
+  }
+  if (rolledBack && swap) {
+    await refundFailedSegmentRedo(swap.takeId, { now }).catch((error) => {
+      console.warn(`[segment-redo] refund for ${swap.takeId} deferred to sweep:`, (error as Error).message);
+    });
   }
   return { rolledBack, stitchedVideoUrl: previous };
+}
+
+/** 这条成片上最近换上来的那段重拍，和被它换下来的那一段。没重拍过是 null。 */
+async function latestSegmentSwap(finalVideoId: string): Promise<{ takeId: string; replacedId: string } | null> {
+  const takes = await db.videoJob.findMany({
+    where: { finalVideoId, replacesJobId: { not: null }, status: VideoJobStatus.SUCCEEDED },
+    select: { id: true, replacesJobId: true },
+  });
+  const replaced =
+    takes.length > 0 &&
+    (await db.videoJob.findFirst({
+      where: { id: { in: takes.map((take) => take.replacesJobId as string) }, finalVideoId: null, supersededAt: { not: null } },
+      orderBy: { supersededAt: "desc" },
+      select: { id: true },
+    }));
+  const take = replaced && takes.find((job) => job.replacesJobId === replaced.id);
+  return take ? { takeId: take.id, replacedId: replaced.id } : null;
 }
 
 /**

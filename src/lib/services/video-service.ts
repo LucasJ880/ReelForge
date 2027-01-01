@@ -58,6 +58,7 @@ import {
   videoJobDeadlineMin,
 } from "./video-watchdog";
 import { isHistoricalDispatchQuarantined } from "./historical-dispatch-quarantine";
+import { needsArchive } from "./clip-archive-service";
 import { CUSTOMER_CANCEL_MESSAGE, CUSTOMER_CANCELLED_CLASS } from "./single-video-cancel-service";
 import { isDeliveredBriefStatus } from "@/lib/video-generation/brief-delivery-state";
 import type { Session } from "next-auth";
@@ -69,6 +70,7 @@ import {
   SegmentRedoRejectedError,
   segmentRedoLogicalJobKey,
 } from "@/lib/video-generation/segment-redo";
+import { takeNotComposed } from "@/lib/video-generation/stitch-failure";
 import {
   currentUsagePeriodKey,
   isQuotaEnforced,
@@ -77,6 +79,7 @@ import {
   runSerializableQuotaTransaction,
 } from "./quota-service";
 import {
+  chargeReturnedCredit,
   chargeSegmentRedoInTransaction,
   QuotaRechargeUnavailableError,
   refundFailedSegmentRedo,
@@ -1711,11 +1714,12 @@ export class ProviderStatusUnavailableError extends Error {
  *   - 确认失败 → 换新的幂等键重新提交；
  *   - 问不到 → 抛 ProviderStatusUnavailableError，行保持原样。
  *
- * beforeCommit 在第一笔改动之前跑（路由在这里补扣已经退回的额度）：被拒绝、问不到都不会走到，不会白扣。
+ * charge = 补扣已经退回的额度（没退过的不扣）。第一笔改动之前跑一次，扣不到就不开始；被拒绝、问不到都不会走到，不会白扣。
+ * 认领之后再跑一次，见 chargeReturnedCredit。
  */
 export async function retryFailedVideoJob(
   jobId: string,
-  options: { beforeCommit?: () => Promise<unknown> } = {},
+  options: { charge?: () => Promise<unknown> } = {},
 ): Promise<VideoJob> {
   const job = await db.videoJob.findUnique({ where: { id: jobId } });
   if (!job) throw new Error("VideoJob 不存在");
@@ -1739,13 +1743,15 @@ export async function retryFailedVideoJob(
   const routeSnapshot = requiredJobVideoRouteSnapshot(job);
 
   let endedRawStatus = job.lastProviderStatus;
-  /// 读旧记录：成片画面质检（2026-11-16 整套删除）当年拦下的段，供应商端是 completed，但产物已被判废 →
-  /// 不能去查状态（会直接翻回 SUCCEEDED），必须重新生成
-  if (!job.errorMessage?.startsWith(FRAME_QA_ERROR_PREFIX)) {
+  /// 供应商那边是做完了，可产物不能用：重拍回来的画面有损坏、合成不了；或者（读旧记录）当年被画面质检拦下的段。
+  /// 不能去查状态（会把同一份坏画面接回来），必须重新生成
+  const productUnusable =
+    job.errorMessage?.startsWith(FRAME_QA_ERROR_PREFIX) || takeNotComposed(job.errorMessage) === "unusable_footage";
+  if (!productUnusable) {
     if (job.externalJobId) {
       let result: DirectProviderStatus;
       try {
-        result = await fetchVideoJobStatus({ ...job, externalJobId: job.externalJobId });
+        result = storedTake(job) ?? (await fetchVideoJobStatus({ ...job, externalJobId: job.externalJobId }));
       } catch (error) {
         throw new ProviderStatusUnavailableError(error);
       }
@@ -1755,8 +1761,10 @@ export async function retryFailedVideoJob(
         (isUnconfirmedFailureClass(job.submissionErrorClass) &&
           isUnconfirmedSupplierFailure(result.rawProviderStatus));
       if (!confirmedFailed) {
-        await options.beforeCommit?.();
-        return adoptProviderOutcome(job, result);
+        await options.charge?.();
+        const adopted = await adoptProviderOutcome(job, result);
+        await chargeReturnedCredit(options.charge, job.id);
+        return adopted;
       }
       endedRawStatus = result.rawProviderStatus;
     } else if (
@@ -1771,7 +1779,7 @@ export async function retryFailedVideoJob(
   const resubmission = await prepareResubmission(job, job.videoBriefId, routeSnapshot);
   /// 计划 / 提示词不合法要在认领之前抛：认领后再抛会把行卡在 SUBMITTING
   resubmission.build("preflight");
-  await options.beforeCommit?.();
+  await options.charge?.();
   if (job.finalVideoId) {
     /// 成片回到等合成（段重跑后不是只重拼，清掉回滚依据，P05-B）。放在认领之前、只动没做成的：
     /// 提交途中商家点取消会把成片判失败，受理之后再重置就把取消盖掉了。
@@ -1788,6 +1796,7 @@ export async function retryFailedVideoJob(
     });
   }
   const { submittedAt, providerRequestKey } = await claimFailedJobForRetry(job, endedRawStatus);
+  await chargeReturnedCredit(options.charge, job.id);
   return submitClaimedJob({
     jobId: job.id,
     providerRequestKey,
@@ -1797,6 +1806,18 @@ export async function retryFailedVideoJob(
     label: resubmission.label,
     retryCount: job.retryCount + 1,
   });
+}
+
+/** 重拍好了、只是没合成进去的一段，画面又已经存在自己这里：直接用它，不看供应商那边还在不在。 */
+function storedTake(job: VideoJob): DirectProviderStatus | null {
+  if (!takeNotComposed(job.errorMessage) || !job.outputVideoUrl || needsArchive(job.outputVideoUrl)) return null;
+  return {
+    jobId: job.id,
+    status: "completed",
+    rawProviderStatus: job.lastProviderStatus ?? "completed",
+    videoUrl: job.outputVideoUrl,
+    thumbnailUrl: job.outputThumbUrl ?? undefined,
+  };
 }
 
 /**

@@ -15,8 +15,10 @@ import { planSegments } from "../src/lib/duration/segment-planner";
 import { parseDirectorPlan } from "../src/lib/schemas/director-plan";
 import { mockDirectorPlan } from "./helpers/director-plan-fixture";
 import {
+  adoptPendingRedoCandidates,
   buildSegmentSubmitInput,
   commitSegmentRedo,
+  ProviderStatusUnavailableError,
   retryFailedVideoJob,
   __test__ as videoTest,
   type PreparedSegmentRedo,
@@ -33,6 +35,7 @@ import {
 } from "../src/lib/services/stitch-service";
 import {
   cancelUnifiedOrderForUser,
+  RESTITCH_CANCEL_MESSAGE,
   SEGMENT_REDO_CANCELLED_CLASS,
 } from "../src/lib/services/single-video-cancel-service";
 import { toUnifiedLibraryRow } from "../src/lib/services/unified-library-service";
@@ -243,11 +246,13 @@ function installRedoDb(t: TestContext, store: RedoStore) {
   };
   const findJob = (id: unknown) => store.videoJobs.find((row) => row.id === id);
   const stats = { jobCreates: 0, finalVideoWrites: 0 };
+  const readJob = async ({ where }: { where: Row }) => {
+    const row = findJob(where.id);
+    return row ? { ...row, batchJob: null, videoBrief: briefView(row.videoBriefId) } : null;
+  };
   Object.assign(models.videoJob, {
-    findUnique: async ({ where }: { where: Row }) => {
-      const row = findJob(where.id);
-      return row ? { ...row, batchJob: null, videoBrief: briefView(row.videoBriefId) } : null;
-    },
+    findUnique: readJob,
+    findUniqueOrThrow: readJob,
     create: async ({ data }: { data: Row }) => {
       if (data.logicalJobKey && store.videoJobs.some((row) => row.logicalJobKey === data.logicalJobKey)) {
         throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on logicalJobKey", {
@@ -762,12 +767,140 @@ test("成功后同一事务换挂：旧行摘下写 supersededAt、新行挂上�
     "每个 segmentIndex 只挂一行",
   );
 
-  /// 合成失败（任何一条回滚边）→ 统一回滚出口：回到旧片 URL + 旧快照，成片又是 READY
+  /// 合成失败（任何一条回滚边）→ 统一回滚出口：回到旧片 URL + 旧快照，成片又是 READY；段也换回原来那一段
   const rolled = await rollbackRestitch(FV, "合成失败");
   assert.equal(rolled.rolledBack, true);
   assert.equal(fv.status, FinalVideoStatus.READY);
   assert.equal(fv.stitchedVideoUrl, OLD_URL);
   assert.equal(fv.previousStitchedVideoUrl, null);
+  assert.deepEqual([old.finalVideoId, old.supersededAt], [FV, null], "原来的那段挂回成片");
+  assert.deepEqual([redo.finalVideoId, redo.status], [null, VideoJobStatus.FAILED], "新段退下来");
+});
+
+// ---------------------------------------------------------------------------
+// 重拍好了却没能合成进去：成片、分段、额度三样都回到重拍之前，再试一次不白付
+// ---------------------------------------------------------------------------
+
+const segments = () => periodMeter("SEEDANCE_SEGMENT");
+let meterStore: RedoStore;
+const periodMeter = (resource: string) => meterAmount(meterStore, USER, periodKey(), resource);
+const job = (id: string) => meterStore.videoJobs.find((row) => row.id === id) as Row;
+/** 成片上第 n 段现在用的是哪一行。 */
+const inFilm = (segmentIndex: number) =>
+  meterStore.videoJobs.filter((row) => row.finalVideoId === FV && row.segmentIndex === segmentIndex).map((row) => row.id);
+
+/** 花 1 段重拍第一段，拍好了，正在合成进成片。 */
+async function takeBeingComposed(t: TestContext, { url = REDO_URL } = {}) {
+  let orders = 0;
+  const prompts = installRuntime(t, async () => ({ jobId: `ext-redo-${(orders += 1)}` }));
+  /// 自己的存储就是 abc.public.blob…：REDO_URL 算已经存了一份
+  withEnv(t, { BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_abc_secret" });
+  t.mock.method(console, "warn", () => undefined);
+  const store = redoStore();
+  meterStore = store;
+  installRedoDb(t, store);
+  const take = await commitSegmentRedo(prepared(), { session: CUSTOMER });
+  Object.assign(job(take.id), { status: VideoJobStatus.SUCCEEDED, outputVideoUrl: url, finishedAt: new Date() });
+  assert.equal((await commitSegmentRedoRestitch(take.id)).adopted, true);
+  assert.deepEqual([inFilm(0), segments()], [[take.id], 1]);
+  const again = () =>
+    retryFailedVideoJob(take.id, { charge: () => rechargeRefundedSegmentRedoForSession(CUSTOMER, take.id) });
+  return { take: take.id, prompts, again };
+}
+
+test("重拍好了却没合成进去：马上退回这 1 段；再试一次直接用存好的画面，不问供应商、不重新拍", async (t) => {
+  const { take, prompts, again } = await takeBeingComposed(t);
+
+  await rollbackRestitch(FV, "ffmpeg exit 1");
+  assert.deepEqual([inFilm(0), segments()], [["seg-0"], 0], "成片还用原来那段，重拍不算");
+  assert.equal(selectAllRetryTargets(meterStore.videoJobs as never).candidates[0], job(take));
+  /// 又试着重拍：没有残留挡着
+  const row = job(take);
+  const shown = toUnifiedLibraryRow(libraryOrder(meterStore.videoJobs))?.segments[0];
+  assert.deepEqual([shown?.redo, shown?.redoCause, shown?.redoJobId, shown?.canRedo], ["failed", "finishing", take, true]);
+
+  /// 供应商一被问到就报错（installRuntime 不许联网）：走到这一步还能成，就是没去问
+  assert.equal((await again()).status, VideoJobStatus.SUCCEEDED);
+  assert.deepEqual([row.outputVideoUrl, prompts.length, segments()], [REDO_URL, 1, 1]);
+  await adoptPendingRedoCandidates({ briefId: BRIEF });
+  assert.deepEqual([inFilm(0), meterStore.finalVideos[0].status], [[take], FinalVideoStatus.PENDING]);
+
+  /// 又没成：再退一次，不多退也不少退
+  await rollbackRestitch(FV, "ffmpeg exit 1");
+  await reconcileUndeliveredQuotaRefunds(new Date(Date.now() + 60 * 60_000), { cutoff: new Date(0) });
+  assert.deepEqual([inFilm(0), segments()], [["seg-0"], 0]);
+});
+
+test("画面还只在供应商那边：再试一次照常先问；问不到就什么都不动，也不扣", async (t) => {
+  const { take, prompts, again } = await takeBeingComposed(t, { url: "https://supplier.example/redo.mp4" });
+  await rollbackRestitch(FV, "ffmpeg exit 1");
+  await assert.rejects(again(), ProviderStatusUnavailableError);
+  assert.deepEqual([job(take).status, prompts.length, segments()], [VideoJobStatus.FAILED, 1, 0]);
+});
+
+test("重拍的画面本身不能用：再试一次是重新拍，不把坏的那份接回来", async (t) => {
+  const { take, prompts, again } = await takeBeingComposed(t);
+  await rollbackRestitch(FV, "VOICEOVER_TRACK_MISSING: clip 1 has no audio stream");
+  const shown = toUnifiedLibraryRow(libraryOrder(meterStore.videoJobs))?.segments[0];
+  assert.deepEqual([shown?.redoCause, shown?.redoJobId], ["unusable_footage", take]);
+  assert.equal(toUnifiedLibraryRow(libraryOrder(meterStore.videoJobs))?.canRestitch, true, "旧成片照常能换字幕");
+
+  assert.equal((await again()).status, VideoJobStatus.RUNNING);
+  assert.deepEqual([prompts.length, segments()], [2, 1]);
+});
+
+test("正在把重拍的一段换上去时点取消：那一段记成已取消，退回 1 段，原来的成片和分段都在", async (t) => {
+  const { take } = await takeBeingComposed(t);
+  const orders = (db as unknown as Record<string, Record<string, unknown>>).deliveryOrder;
+  const original = orders.findFirst;
+  orders.findFirst = async () => ({
+    id: "order-1",
+    rounds: [{ angles: [{ videoBrief: { id: BRIEF, finalVideoId: FV, videoJobs: meterStore.videoJobs, finalVideo: meterStore.finalVideos[0] } }] }],
+  });
+  t.after(() => {
+    orders.findFirst = original;
+  });
+
+  const result = await cancelUnifiedOrderForUser(USER, "order-1");
+  assert.deepEqual(result, { ok: true, cancelledJobs: 0, refundedBriefs: 0, restitchRolledBack: 1 });
+  assert.equal(meterStore.finalVideos[0].ffmpegError, RESTITCH_CANCEL_MESSAGE);
+  assert.deepEqual(
+    [inFilm(0), segments(), job(take).status, job(take).submissionErrorClass, job(take).logicalJobKey],
+    [["seg-0"], 0, VideoJobStatus.CANCELLED, SEGMENT_REDO_CANCELLED_CLASS, null],
+  );
+});
+
+test("只退没合成进去的那一段：早先换好的重拍、只改了设置的重拼都不动分段", async (t) => {
+  const { take } = await takeBeingComposed(t);
+  const film = meterStore.finalVideos[0];
+  const composed = () => Object.assign(film, { status: FinalVideoStatus.READY, previousStitchedVideoUrl: null, previousPostProduction: null });
+  composed();
+
+  /// 换字幕没成：重拍过的那段早就在成片里了，留着
+  Object.assign(film, {
+    status: FinalVideoStatus.PENDING,
+    previousStitchedVideoUrl: OLD_URL,
+    previousPostProduction: POST_PRODUCTION,
+    postProduction: { ...POST_PRODUCTION, captions: { ...POST_PRODUCTION.captions, enabled: false } },
+  });
+  await rollbackRestitch(FV, "ffmpeg exit 1");
+  assert.deepEqual([inFilm(0), segments()], [[take], 1]);
+  assert.deepEqual(film.postProduction, POST_PRODUCTION);
+
+  /// 同一段又重拍了一次、没合成进去：退回到上一次重拍的，不是最早那一段
+  job("seg-0").supersededAt = new Date(Date.now() - 60_000);
+  const second = await commitSegmentRedo(prepared({ replacesJobId: take }), { session: CUSTOMER });
+  Object.assign(job(second.id), { status: VideoJobStatus.SUCCEEDED, outputVideoUrl: REDO_URL, finishedAt: new Date() });
+  assert.equal((await commitSegmentRedoRestitch(second.id)).adopted, true);
+  await rollbackRestitch(FV, "ffmpeg exit 1");
+  assert.deepEqual([inFilm(0), segments()], [[take], 1]);
+
+  /// 另一段重拍没合成进去：只退那一段
+  const other = await commitSegmentRedo(prepared({ segmentIndex: 1, replacesJobId: "seg-1" }), { session: CUSTOMER });
+  Object.assign(job(other.id), { status: VideoJobStatus.SUCCEEDED, outputVideoUrl: REDO_URL, finishedAt: new Date() });
+  assert.equal((await commitSegmentRedoRestitch(other.id)).adopted, true);
+  await rollbackRestitch(FV, "ffmpeg exit 1");
+  assert.deepEqual([inFilm(0), inFilm(1), segments()], [[take], ["seg-1"], 1]);
 });
 
 test("换挂守卫：成片在重拼中先不换（等下一轮）；旧行已被摘下则候选行退役，不重复挂", async (t) => {
@@ -837,6 +970,8 @@ test("成品库：重做在途 → 仍 READY、不能只重拼、各段都不能
   const seg = (index: number, overrides: Row = {}) => ({
     id: `seg-${index}`,
     status: VideoJobStatus.SUCCEEDED,
+    submissionState: ProviderSubmissionState.ACCEPTED,
+    externalJobId: `ext-${index}`,
     lastProgress: 100,
     submittedAt: CREATED,
     finishedAt: CREATED,
@@ -887,6 +1022,17 @@ test("成品库：重做在途 → 仍 READY、不能只重拼、各段都不能
     redoCause: "video_model",
     canRedo: true,
   });
+
+  /// 供应商收没收下还没弄清：接口不会再提交，页面就不摆「再试一次」
+  const unconfirmed = toUnifiedLibraryRow(libraryOrder([
+    seg(0),
+    seg(1),
+    seg(0, { id: "redo-1", status: VideoJobStatus.FAILED, submissionState: ProviderSubmissionState.ACK_UNKNOWN, externalJobId: null, finalVideoId: null, replacesJobId: "seg-0", outputVideoUrl: null, createdAt: later }),
+  ]));
+  assert.deepEqual(
+    [unconfirmed?.segments[0].redoCause, unconfirmed?.segments[0].redoJobId, unconfirmed?.segments[0].canRedo],
+    ["unconfirmed", null, true],
+  );
 });
 
 // ---------------------------------------------------------------------------

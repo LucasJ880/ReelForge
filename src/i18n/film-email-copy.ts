@@ -40,8 +40,8 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     failed: {
       subject: "Your video could not be made: {title}",
       heading: "This video could not be made",
-      body: "Something went wrong while we were making “{title}”. It doesn't count toward your monthly videos. You can try again from the video's page. Your photos and your text are still there.",
-      action: "Open it and try again",
+      body: "Something went wrong while we were making “{title}”. It doesn't count toward your monthly videos. Open it to see what you can do next. Your photos and your text are still there.",
+      action: "Open this video",
     },
     footer: {
       reason: "Aivora sent you this email because you asked for this video.",
@@ -68,8 +68,8 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     failed: {
       subject: "Votre vidéo n'a pas pu être créée\u00a0: {title}",
       heading: "Cette vidéo n'a pas pu être créée",
-      body: "Un problème est survenu pendant la création de la vidéo «\u00a0{title}\u00a0». Elle ne compte pas dans vos vidéos du mois. Vous pouvez réessayer à partir de la page de la vidéo. Vos photos et votre texte y sont toujours.",
-      action: "Ouvrir et réessayer",
+      body: "Un problème est survenu pendant la création de la vidéo «\u00a0{title}\u00a0». Elle ne compte pas dans vos vidéos du mois. Ouvrez-la pour voir ce que vous pouvez faire ensuite. Vos photos et votre texte y sont toujours.",
+      action: "Ouvrir cette vidéo",
     },
     footer: {
       reason: "Aivora vous envoie ce courriel parce que vous avez demandé cette vidéo.",
@@ -96,8 +96,8 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     failed: {
       subject: "这条视频没做成：{title}",
       heading: "这条视频没做成",
-      body: "做「{title}」的时候出了问题。这一条没有用掉你的额度：扣过的已经退回账户。在这条视频的页面上就能再试一次，照片和文字都还在。",
-      action: "打开并再试一次",
+      body: "做「{title}」的时候出了问题。这一条没有用掉你的额度：扣过的已经退回账户。打开它就能看到接下来可以怎么做，照片和文字都还在。",
+      action: "打开这条视频",
     },
     footer: {
       reason: "你提交了这条视频，所以 Aivora 发来这封邮件。",

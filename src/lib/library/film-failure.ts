@@ -1,6 +1,6 @@
 import { FRAME_QA_ERROR_PREFIX, classifyCustomerGenerationError } from "@/lib/api/customer-generation-error";
 import { looksLikeContentRefusal } from "@/lib/video-generation/refund-auto-retry-policy";
-import { isClipUnusable } from "@/lib/video-generation/stitch-failure";
+import { isClipUnusable, takeNotComposed } from "@/lib/video-generation/stitch-failure";
 import { isRetiredVideoProviderAdapter, isRetiredVideoRouteId } from "@/lib/video-generation/video-route-registry";
 
 /** 这条片断在哪儿，只分到客户听得懂、而且下一步不一样的几类。 */
@@ -100,10 +100,19 @@ export function needsChangeFirst(cause: FilmFailureCause): boolean {
   return cause === "content_check" || cause === "photo_missing";
 }
 
-/** 一个失败的分段为什么没成（重拍没成的那一段也用它）。 */
-export function segmentFailureCause(job: { errorMessage?: string | null }): FilmFailureCause {
+/** 一个失败的分段为什么没成。 */
+function segmentFailureCause(job: { errorMessage?: string | null }): FilmFailureCause {
   if (looksLikeContentRefusal(job.errorMessage)) return "content_check";
   const code = classifyCustomerGenerationError({ status: "FAILED", errorMessage: job.errorMessage })?.code;
   if (code === "ASSET_MISSING") return "photo_missing";
   return code === "PROVIDER_TIMEOUT" ? "timeout" : "video_model";
+}
+
+/** 重拍没成的那一段：为什么、能不能直接再试一次（供应商收没收下还没弄清的，接口不会再提交）。 */
+export function describeTakeFailure(job: FilmFailureJob): { cause: FilmFailureCause; canRetry: boolean } {
+  const notComposed = takeNotComposed(job.errorMessage);
+  if (notComposed) return { cause: notComposed, canRetry: true };
+  return submissionUnconfirmed(job)
+    ? { cause: "unconfirmed", canRetry: false }
+    : { cause: segmentFailureCause(job), canRetry: true };
 }

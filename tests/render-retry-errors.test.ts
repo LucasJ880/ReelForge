@@ -10,8 +10,9 @@ import {
 } from "../src/lib/contracts/customer-api";
 import { POST as renderRetry } from "../src/app/api/briefs/[id]/render-retry/route";
 import { GET as renderStatus } from "../src/app/api/briefs/[id]/render-status/route";
-import { refundFailedBrief } from "../src/lib/services/quota-refund-service";
+import { refundFailedBrief, refundFailedSegmentRedo } from "../src/lib/services/quota-refund-service";
 import { __test__ as videoTest } from "../src/lib/services/video-service";
+import { ProviderSubmissionError } from "../src/lib/video-generation/providers/submission-error";
 import { customerErrorText } from "../src/lib/api/customer-error-text";
 import { SEGMENT_REDO_NOTE_MAX } from "../src/lib/video-generation/segment-redo";
 import { LOCALES } from "../src/i18n/config";
@@ -201,4 +202,44 @@ test("上一次的结果查不到 → 503，不重新提交、不补扣；供应
   assert.equal((await request("brief-1", { all: true })).status, 200, "已经在做了，再点不再提交");
   assert.equal(submits, 1);
   assert.equal(chargedAmount(store), 2);
+});
+
+/// 2027-01-01 复核：页面按答复里的 redo.status 说话；以前当场没收也写着「已经开始」，这一步不补扣也没有测试会红
+test("重拍没成的那一段再试一次：视频模型当场没收，答复照实说没成；紧接着再点不多扣；收下了就是在做，一共只扣 1 段", async (t) => {
+  signIn(t, "owner-1");
+  patch(t, process.env, { QUOTA_ENFORCE: "true", QUOTA_REFUND_CUTOFF: "2026-10-24T20:21:31.000Z" });
+  const rows = filmInProgress({
+    job: { status: "SUCCEEDED", outputVideoUrl: "https://assets.example.test/clip.mp4", finishedAt: new Date() },
+    brief: { status: "QA_PENDING" },
+    finalVideo: { status: "READY", segmentCount: 1, stitchedVideoUrl: "https://assets.example.test/film.mp4" },
+  });
+  rows.videoJob!.push({
+    ...rows.videoJob![0], id: "take-1", logicalJobKey: "brief-1:segment:0:redo:1", providerRequestKey: "take-1:attempt:1", replacesJobId: "job-1",
+    finalVideoId: null, externalJobId: null, status: "FAILED", submissionState: "REJECTED", outputVideoUrl: null, errorMessage: "[provider:failed]",
+  });
+  rows.usageLog!.push({
+    id: "charge-take", userId: "owner-1", resource: "SEEDANCE_SEGMENT", amount: 1, createdAt: new Date(),
+    metadata: { candidateJobId: "take-1", phase: "segment_redo_authorization" },
+  });
+  rows.userUsagePeriod!.find((row) => row.resource === "SEEDANCE_SEGMENT")!.amount = 2;
+  const { store } = installFilmDb(t, rows);
+  t.after(() => videoTest.__setSubmitterForTests(null));
+  assert.equal(await refundFailedSegmentRedo("take-1"), "refunded");
+  assert.equal(chargedAmount(store), 2);
+
+  const again = async () => {
+    const response = await request("brief-1", { jobId: "take-1" });
+    return { status: response.status, redo: ((await response.json()) as { redo?: unknown }).redo };
+  };
+  videoTest.__setSubmitterForTests(async () => {
+    throw new ProviderSubmissionError("no capacity", { providerId: "shuyu", stage: "provider_response", providerConfirmedNoJob: true });
+  });
+  assert.deepEqual(await again(), { status: 200, redo: { jobId: "take-1", status: "FAILED" } });
+  assert.deepEqual(await again(), { status: 200, redo: { jobId: "take-1", status: "FAILED" } });
+  assert.equal(chargedAmount(store), 3);
+
+  videoTest.__setSubmitterForTests(async () => ({ jobId: "task-take" }));
+  assert.deepEqual(await again(), { status: 200, redo: { jobId: "take-1", status: "RUNNING" } });
+  assert.equal(chargedAmount(store), 3);
+  assert.equal(store.finalVideo[0].status, "READY", "原来的成片一直能看");
 });

@@ -10,7 +10,7 @@ import {
   syncBriefStatus,
 } from "../src/lib/services/video-service";
 import { cancelUnifiedOrderForUser } from "../src/lib/services/single-video-cancel-service";
-import { refundFailedBrief } from "../src/lib/services/quota-refund-service";
+import { rechargeRefundedBriefForSession, refundFailedBrief } from "../src/lib/services/quota-refund-service";
 import { setRetryWriteDelaysForTests } from "../src/lib/services/retry-write";
 import { ProviderSubmissionError } from "../src/lib/video-generation/providers/submission-error";
 import { createVideoRouteSnapshot } from "../src/lib/video-generation/video-route-registry";
@@ -58,6 +58,18 @@ const submitFirst = () =>
   });
 
 const cancel = () => cancelUnifiedOrderForUser("owner-1", "order-1");
+
+/** 路由交给重试的那个「补扣」：退回过才扣，没退过不扣。 */
+function chargeAgain(t: TestContext) {
+  const before = process.env.QUOTA_ENFORCE;
+  process.env.QUOTA_ENFORCE = "true";
+  t.after(() => {
+    if (before === undefined) delete process.env.QUOTA_ENFORCE;
+    else process.env.QUOTA_ENFORCE = before;
+  });
+  const session = { user: { id: "owner-1", email: "owner@example.test", role: "OPERATOR", userType: "PERSONAL" } };
+  return () => rechargeRefundedBriefForSession(session as never, "brief-1");
+}
 
 test("cancel while the submit is on the wire: the cancel stands, the supplier task id is kept, the credit comes back once", async (t) => {
   const film = setup(t, filmInProgress({ job: SUBMITTING }));
@@ -224,12 +236,36 @@ test("retry when the supplier says the first attempt finished: the film is deliv
   videoTest.__setStatusFetcherForTests(async (id) => ({
     jobId: id, status: "completed", rawProviderStatus: "completed", videoUrl: "https://assets.example.test/film.mp4",
   }));
-  let charges = 0;
-  const after = await retryFailedVideoJob("job-1", { beforeCommit: async () => { charges += 1; } });
+  await refundFailedBrief("brief-1");
+  assert.equal(chargedAmount(film.store), 0);
+  const after = await retryFailedVideoJob("job-1", { charge: chargeAgain(t) });
   assert.equal(after.status, "SUCCEEDED");
   assert.equal(film.job.outputVideoUrl, "https://assets.example.test/film.mp4");
-  assert.equal(charges, 1, "片子要交付了，退回过的额度照常补上");
+  assert.equal(chargedAmount(film.store), 2, "片子要交付了，退回过的额度照常补上，只补一次");
 });
+
+/// 每分钟的清扫正好在「补扣」之后、「认领」之前把额度退了：以前那一条就白送了
+for (const [reply, expected] of [
+  [{ status: "failed" as const, rawProviderStatus: "refunded" }, { status: "RUNNING", task: "task-2" }],
+  [{ status: "completed" as const, rawProviderStatus: "completed", videoUrl: "https://assets.example.test/film.mp4" }, { status: "SUCCEEDED", task: "task-1" }],
+] as const) {
+  test(`the credit comes back in the very moment of the retry (supplier says ${reply.status}): the film is still paid for once`, async (t) => {
+    const film = setup(t, filmInProgress({ job: FAILED, brief: { status: "RENDER_FAILED" } }));
+    videoTest.__setStatusFetcherForTests(async (id) => ({ jobId: id, ...reply }));
+    videoTest.__setSubmitterForTests(async () => ({ jobId: "task-2" }));
+    const charge = chargeAgain(t);
+    let charged = false;
+    film.before = async ({ table, method }) => {
+      if (!charged || table === "usageLog" || !/update/i.test(method)) return;
+      film.before = () => {};
+      assert.equal(await refundFailedBrief("brief-1"), "refunded");
+      assert.equal(chargedAmount(film.store), 0);
+    };
+    await retryFailedVideoJob("job-1", { charge: async () => { await charge(); charged = true; } });
+    assert.deepEqual({ status: film.job.status, task: film.job.externalJobId }, expected);
+    assert.equal(chargedAmount(film.store), 2);
+  });
+}
 
 test("retry when the supplier says the first attempt is still rendering: it is followed again with a fresh deadline", async (t) => {
   const film = setup(t, filmInProgress({
@@ -250,7 +286,7 @@ test("retry while the supplier cannot be reached: nothing changes, nothing is ch
   videoTest.__setSubmitterForTests(async () => ({ jobId: "task-2" }));
   const before = structuredClone(film.job);
   await assert.rejects(
-    () => retryFailedVideoJob("job-1", { beforeCommit: async () => assert.fail("没重新开始就不补扣") }),
+    () => retryFailedVideoJob("job-1", { charge: async () => assert.fail("没重新开始就不补扣") }),
     ProviderStatusUnavailableError,
   );
   assert.deepEqual(film.job, before);
@@ -265,7 +301,7 @@ test("the credit cannot be charged again: the retry stops before anything is cla
   videoTest.__setStatusFetcherForTests(async (id) => ({ jobId: id, status: "failed", rawProviderStatus: "refunded" }));
   videoTest.__setSubmitterForTests(async () => assert.fail("额度不够不能提交"));
   await assert.rejects(
-    () => retryFailedVideoJob("job-1", { beforeCommit: async () => { throw new Error("quota"); } }),
+    () => retryFailedVideoJob("job-1", { charge: async () => { throw new Error("quota"); } }),
     /quota/,
   );
   assert.equal(film.job.status, "FAILED");

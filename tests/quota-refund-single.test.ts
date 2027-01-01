@@ -516,11 +516,12 @@ test("money LENS-3: a brief refunded by dispatch compensation is re-charged on r
 
 test("D1 single retry route: re-charge happens once a new attempt is certain, and quota errors are returned as such", async () => {
   const route = await readFile("src/app/api/briefs/[id]/render-retry/route.ts", "utf8");
-  /// 2027-01-01 起补扣交给 retryFailedVideoJob，在「供应商说了准话、确定要重来」之后、重新提交之前才发生
-  /// （审计 reliability-ops 5：以前先补扣再查，查不到就白扣一次）。行为由 render-retry-errors.test.ts 守着
-  assert.equal(route.match(/\{ beforeCommit: rechargeIfRefunded \}/g)?.length, 2, "重试全部 / 重试一段");
-  assert.doesNotMatch(route, /await rechargeIfRefunded\(\);\s*(?:for|await retryFailedVideoJob)/);
-  assert.match(route, /await rechargeIfRefunded\(\);\s*await retryStitch/, "stitch-only retries are re-charged too");
+  /// 2027-01-01 起补扣交给 retryFailedVideoJob / retryStitch：「供应商说了准话、确定要重来」之后、动手之前扣一次，
+  /// 认领到手之后再看一眼（审计 reliability-ops 5：以前先补扣再查，查不到就白扣一次）。
+  /// 行为由 render-retry-errors、film-submit-races、stitch-recovery 三份测试守着
+  assert.equal(route.match(/retryFailedVideoJob\(job\.id, \{ charge \}\)/g)?.length, 2, "重试全部 / 重试一段");
+  assert.match(route, /retryStitch\(brief\.finalVideoId, \{ charge \}\)/, "stitch-only retries are re-charged too");
+  assert.doesNotMatch(route, /await (?:charge|rechargeRefundedBriefForSession)\(/, "路由自己不扣");
   assert.match(route, /quotaErrorResponse\(err\)/);
 });
 

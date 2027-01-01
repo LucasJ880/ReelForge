@@ -43,13 +43,15 @@ export function RetryVideoButton({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ all: true }),
       });
+      const body = (await response.json().catch(() => null)) as { code?: string; briefStatus?: string } | null;
       if (response.ok) {
-        toast.success(copy.retry.started);
+        /// 请求收下了，视频模型却当场没收这一条：页面刷新后会写原因，这里不能说「已经重新开始」
+        if (body?.briefStatus === "RENDER_FAILED") setProblem(copy.retry.failed);
+        else toast.success(copy.retry.started);
         requestPulseRefresh();
         startTransition(() => router.refresh());
         return;
       }
-      const body = (await response.json().catch(() => null)) as { code?: string } | null;
       setProblem(customerErrorText(body, locale, copy.retry.failed));
       setQuotaExhausted(body?.code === "QUOTA_EXCEEDED");
       /// 这条的状态和页面上看到的不一样了：把最新的拉回来

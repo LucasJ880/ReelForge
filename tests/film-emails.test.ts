@@ -6,6 +6,7 @@ import { EMAIL_LOCALES, getFilmEmailCopy, toEmailLocale } from "../src/i18n/film
 import { db } from "../src/lib/db";
 import { rememberAccountLocale } from "../src/lib/services/account-locale-service";
 import {
+  areFilmEmailsOff,
   FAILED_SETTLE_MS,
   filmEmailMessage,
   filmEmailSettingsUrl,
@@ -14,6 +15,7 @@ import {
   filmEmailsEnabledFor,
   readFilmEmailToken,
   runFilmEmailTick,
+  setFilmEmailsOff,
   type FilmEmailSubject,
 } from "../src/lib/services/video-notification-service";
 
@@ -119,7 +121,9 @@ function matches(row: Record<string, unknown>, where: Record<string, unknown>): 
 }
 
 /** 只实现这个服务用到的那几个查询；查询条件照真的判，不是见谁都给。 */
-function fakeDb(t: TestContext, films: Film[], setting: { locale?: string | null; filmEmailsOff?: boolean } | null = null) {
+type Setting = { locale?: string | null; filmEmailsOff?: boolean };
+
+function fakeDb(t: TestContext, films: Film[], setting: Setting | null = null) {
   const rows: Row[] = [];
   const table: Record<string, unknown> = {
     findUnique: async ({ where }: { where: { videoBriefId_kind_round: Record<string, unknown> } }) =>
@@ -155,6 +159,9 @@ function fakeDb(t: TestContext, films: Film[], setting: { locale?: string | null
   };
   const settings: Record<string, unknown> = {
     findUnique: async () => (setting ? { locale: setting.locale ?? null, filmEmailsOff: setting.filmEmailsOff ?? false } : null),
+    upsert: async ({ create, update }: { create: Setting; update: Setting }) => {
+      setting = setting ? Object.assign(setting, update) : create;
+    },
   };
   for (const [model, fake] of [[db.videoNotification, table], [db.videoBrief, briefs], [db.accountSetting, settings]] as const) {
     const target = model as unknown as Record<string, unknown>;
@@ -223,7 +230,7 @@ test("没做成：额度退回满 5 分钟才发，写明没有用掉额度、�
   assert.match(mails[0].subject, /^Your video could not be made: /);
   /// 2027-01-01：套餐按「每月几条视频」算，信里也这么说，不再说 credit
   assert.match(mails[0].text, /doesn't count toward your monthly videos/);
-  assert.match(mails[0].text, /try again/);
+  assert.match(mails[0].text, /see what you can do next/);
   assert.equal(mails[0].key, "aivora-film-b-FAILED-0");
 });
 
@@ -304,16 +311,23 @@ test("同一时刻不会两封都发：有成片就不说没做成；没成片�
   assert.equal(filmEmailSkipReason("FAILED", captions, now, START), null);
 });
 
-test("账号关掉了这类邮件：排进了队也不发", async (t) => {
+test("在退订页关掉这类邮件：排进了队也不发；再打开就照常收，账号的语言不受影响", async (t) => {
   const films: Film[] = [];
-  const store = fakeDb(t, films, { filmEmailsOff: true });
+  const store = fakeDb(t, films, { locale: "zh-CN" });
   const { mails, fetchImpl } = mailbox();
   await firstRun(fetchImpl);
+  await setFilmEmailsOff("owner-1", true);
+  assert.equal(await areFilmEmailsOff("owner-1"), true);
   films.push(ready("film-d", 22));
   assert.equal((await tick(23, fetchImpl)).skipped, 1);
   await tick(24, fetchImpl);
   assert.equal(mails.length, 0);
   assert.deepEqual([store.emails()[0].state, store.emails()[0].lastError], ["SKIPPED", "opted_out"]);
+
+  await setFilmEmailsOff("owner-1", false);
+  films.push(ready("film-e", 25));
+  await tick(26, fetchImpl);
+  assert.deepEqual(mails.map((mail) => /lang="([^"]+)"/.exec(mail.html)?.[1]), ["zh-CN"]);
 });
 
 test("语言：先看账号设置，再看这条片提交时的界面语言，都没有用英文", async (t) => {

@@ -168,9 +168,11 @@ export function createQuotaFakeDb(store: QuotaFakeStore) {
         const job = store.videoJobs.find((row) => matches(row, where));
         return job ? hydrateJob(job) : null;
       },
-      findFirst: async ({ where }: { where: Row }) => {
-        const job = store.videoJobs.find((row) => matches(row, where, jobRelations));
-        return job ? hydrateJob(job) : null;
+      findFirst: async ({ where, orderBy }: { where: Row; orderBy?: Row }) => {
+        const rows = store.videoJobs.filter((row) => matches(row, where, jobRelations));
+        const [field, direction] = Object.entries(orderBy ?? {})[0] ?? [];
+        if (field) rows.sort((a, b) => (num(a[field]) - num(b[field])) * (direction === "desc" ? -1 : 1));
+        return rows[0] ? hydrateJob(rows[0]) : null;
       },
       findMany: async ({ where }: { where?: Row } = {}) =>
         store.videoJobs.filter((row) => matches(row, where, jobRelations)).map(hydrateJob),

@@ -408,7 +408,7 @@ test("回滚边 ①：finishStitchTask 失败 → 回滚到 READY + 旧 URL，�
   assert.equal(state.stitchedVideoUrl, OLD_URL);
   assert.equal(state.previousStitchedVideoUrl, null, "回滚后清掉回滚依据");
   assert.equal(state.stitchAttemptToken, null);
-  assert.match(state.ffmpegError ?? "", /restitch failed: ffmpeg exit 1/);
+  assert.equal(state.ffmpegError, "ffmpeg exit 1", "机器码要在最前面：能不能再合成就看它");
   assert.deepEqual(state.postProduction, BASE_PLAN, "后期快照回到旧版（不是那套从没渲染成功的新设置）");
   assert.equal(state.previousPostProduction, null);
   assert.equal(bgmAttributionFor(state.postProduction), null, "配乐署名读数随快照复原（旧片没有配乐）");

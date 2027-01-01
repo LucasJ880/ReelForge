@@ -188,7 +188,8 @@ test("失败写进去了、退额度那一步数据库断了：下一分钟补�
   assert.equal(chargedAmount(handle.store), 2);
 
   handle.before = () => {};
-  await settleUnfinishedStitches();
+  /// 走定时任务的总入口：这一步以前能从那里删掉而没有测试发现
+  await runStitchDispatchTick({ env: { STITCH_RUNTIME: "local" } });
   assert.equal(handle.brief().status, "RENDER_FAILED");
   assert.equal(chargedAmount(handle.store), 0);
 });
@@ -198,11 +199,8 @@ test("商家点了重试又没成：补扣的那一份也退回来；刚补扣�
   await attempt(dropped);
   assert.equal(chargedAmount(store), 0);
 
-  setEnv(t, "QUOTA_ENFORCE", "true");
-  const session = { user: { id: "owner-1", email: "owner@example.test", role: "OPERATOR", userType: "PERSONAL" } };
-  await rechargeRefundedBriefForSession(session as never, "brief-1");
+  await retryStitch("final-1", { charge: chargeAgain(t) });
   assert.equal(chargedAmount(store), 2, "重试要重新占用额度");
-  await retryStitch("final-1");
   brief().status = "RENDERING";
 
   for (const waited of [0, minute, 5 * minute]) {
@@ -218,6 +216,58 @@ test("商家点了重试又没成：补扣的那一份也退回来；刚补扣�
   assert.equal(chargedAmount(store), 0);
 });
 
+/** 路由交给重试的那个「补扣」：退回过才扣，没退过不扣。 */
+function chargeAgain(t: TestContext) {
+  setEnv(t, "QUOTA_ENFORCE", "true");
+  const session = { user: { id: "owner-1", email: "owner@example.test", role: "OPERATOR", userType: "PERSONAL" } };
+  return () => rechargeRefundedBriefForSession(session as never, "brief-1");
+}
+
+/** 合成失败了，额度还没来得及退（写到一半断了，等下一分钟补）。 */
+const failedNotRefunded = { status: "FAILED", ffmpegError: "fetch failed", finishedAt: new Date() };
+
+test("连点两下重试：只重新合成一次，第二下得到「刷新看进度」，不是出错", async (t) => {
+  const { store, film } = footageDone(t, failedNotRefunded);
+  const charge = chargeAgain(t);
+  const [first, second] = await Promise.allSettled([retryStitch("final-1", { charge }), retryStitch("final-1", { charge })]);
+  assert.deepEqual([first.status, second.status].sort(), ["fulfilled", "rejected"]);
+  const refusal = [first, second].find((press): press is PromiseRejectedResult => press.status === "rejected")!.reason;
+  assert.ok(refusal instanceof RestitchRejectedError, String(refusal));
+  assert.equal(refusal.code, "INVALID_STATE");
+  assert.equal(film().status, "PENDING");
+  await assert.rejects(retryStitch("final-1", { charge }), { code: "INVALID_STATE" });
+  assert.equal(chargedAmount(store), 2);
+});
+
+test("按下重试的那一刻额度正好退回：照样只算一条；在合成的时候不再退", async (t) => {
+  const handle = footageDone(t, failedNotRefunded);
+  handle.before = async ({ table, method, args }) => {
+    if (table !== "finalVideo" || method !== "updateMany" || args.data.status !== "PENDING") return;
+    handle.before = () => {};
+    await settleUnfinishedStitches();
+    assert.equal(chargedAmount(handle.store), 0, "清扫抢先了一步");
+  };
+  await retryStitch("final-1", { charge: chargeAgain(t) });
+  assert.equal(handle.brief().status, "RENDER_FAILED", "页面刷新时才改回「出片中」");
+  assert.equal(chargedAmount(handle.store), 2);
+
+  for (const row of handle.store.usageLog) row.createdAt = new Date(row.createdAt.getTime() - 10 * minute);
+  assert.equal(await refundFailedBrief("brief-1"), "skipped");
+  assert.equal(chargedAmount(handle.store), 2);
+});
+
+test("上线之前就没合成好、额度一直没退的老片：补退一次，再早的不碰", async (t) => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * minute);
+  const { store, film, brief } = footageDone(t, { ...failedNotRefunded, finishedAt: daysAgo(40) });
+  await settleUnfinishedStitches();
+  assert.equal(chargedAmount(store), 2);
+
+  film().finishedAt = daysAgo(12);
+  await settleUnfinishedStitches();
+  assert.equal(brief().status, "RENDER_FAILED");
+  assert.equal(chargedAmount(store), 0);
+});
+
 test("成片写好了、这一单却没拿到地址：补上，不退额度", async (t) => {
   const handle = footageDone(t, { status: "READY", stitchedVideoUrl: FILM_URL, finishedAt: new Date() });
   await settleUnfinishedStitches();
@@ -226,7 +276,7 @@ test("成片写好了、这一单却没拿到地址：补上，不退额度", as
   assert.equal(chargedAmount(handle.store), 2);
 });
 
-test("收尾不碰别的：换字幕没成的、取消的、一天以前的都不动", async (t) => {
+test("收尾不碰别的：换字幕没成的、取消的都不动", async (t) => {
   const handle = footageDone(t, { status: "FAILED", finishedAt: new Date() });
   const untouched = async (reason: string) => {
     await settleUnfinishedStitches();
@@ -238,9 +288,6 @@ test("收尾不碰别的：换字幕没成的、取消的、一天以前的都�
   handle.film().previousStitchedVideoUrl = null;
   handle.store.videoJob[0].status = "CANCELLED";
   await untouched("取消走它自己的退款");
-  handle.store.videoJob[0].status = "SUCCEEDED";
-  handle.film().finishedAt = new Date(Date.now() - 25 * 60 * minute);
-  await untouched("一天以前的老数据");
 });
 
 test("收尾的同一刻商家点了重试：又在合成了，不能记成失败、把额度退掉", async (t) => {

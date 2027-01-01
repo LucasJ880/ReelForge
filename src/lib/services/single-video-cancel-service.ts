@@ -104,6 +104,16 @@ export async function cancelUnifiedOrderForUser(
   const cancellable = briefs.filter((brief) => canCancelFilm({ jobs: brief.videoJobs, finalVideo: brief.finalVideo }));
   if (cancellable.length === 0) {
     /// 重做某一段中取消 = 只取消候选行并退回这 1 段；同一单里若还有只重拼在途，一并回滚。
+    const cancelledRedo = {
+      status: VideoJobStatus.CANCELLED,
+      submissionErrorClass: SEGMENT_REDO_CANCELLED_CLASS,
+      userSafeError: SEGMENT_REDO_CANCEL_MESSAGE,
+      finishedAt: now,
+      /// 清幂等键：候选行的 `…:redo:n` 不再占位（n 按历史候选数算，不会撞回来）
+      logicalJobKey: null,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+    };
     const cancelledRedoIds: string[] = [];
     for (const brief of briefs) {
       const redoIds = brief.videoJobs
@@ -117,16 +127,7 @@ export async function cancelUnifiedOrderForUser(
           finalVideoId: null,
           status: { in: UNFINISHED_JOBS },
         },
-        data: {
-          status: VideoJobStatus.CANCELLED,
-          submissionErrorClass: SEGMENT_REDO_CANCELLED_CLASS,
-          userSafeError: SEGMENT_REDO_CANCEL_MESSAGE,
-          finishedAt: now,
-          /// 清幂等键：候选行的 `…:redo:n` 不再占位（n 按历史候选数算，不会撞回来）
-          logicalJobKey: null,
-          leaseOwner: null,
-          leaseExpiresAt: null,
-        },
+        data: cancelledRedo,
       });
       if (cancelled.count > 0) cancelledRedoIds.push(...redoIds);
     }
@@ -139,7 +140,7 @@ export async function cancelUnifiedOrderForUser(
       }
     }
 
-    /// 只重拼中取消 = 回滚到旧片，不取消订单、不返还、不改 brief。
+    /// 只重拼中取消 = 回滚到旧片，不取消订单、不改 brief；正在换上的是重拍的一段，就连它一起取消、退回这 1 段。
     const restitching = briefs.filter(
       (brief) =>
         brief.finalVideoId &&
@@ -155,6 +156,7 @@ export async function cancelUnifiedOrderForUser(
         const rolled = await rollbackRestitch(brief.finalVideoId as string, RESTITCH_CANCEL_MESSAGE, {
           status: COMPOSING,
           now,
+          returnedTake: cancelledRedo,
         });
         if (rolled.rolledBack) restitchRolledBack += 1;
       }

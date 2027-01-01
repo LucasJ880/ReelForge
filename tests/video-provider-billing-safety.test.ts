@@ -123,7 +123,7 @@ test("RF-003: retry status lookup timeout submits zero new jobs, charges nothing
   const before = { ...row };
   let charged = 0;
   await assert.rejects(
-    () => retryFailedVideoJob(String(row.id), { beforeCommit: async () => { charged += 1; } }),
+    () => retryFailedVideoJob(String(row.id), { charge: async () => { charged += 1; } }),
     ProviderStatusUnavailableError,
   );
   assert.equal(submitCalls, 0);

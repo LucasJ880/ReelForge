@@ -1,4 +1,5 @@
 import {
+  FinalVideoStatus,
   ProviderSubmissionState,
   VideoBriefStatus,
   VideoDispatchRequestState,
@@ -780,8 +781,20 @@ const BRIEF_REFUND_SELECT = {
       finishedAt: true,
     },
   },
-  finalVideo: { select: { finishedAt: true } },
+  finalVideo: { select: { status: true, finishedAt: true } },
 } as const;
+
+/** 各段都拍好了，成片排着队或正在合成：商家刚点了「再试一次」，还没有结果。 */
+function filmIsBeingPutTogether(brief: {
+  finalVideo: { status: FinalVideoStatus } | null;
+  videoJobs: ReadonlyArray<{ status: VideoJobStatus }>;
+}): boolean {
+  return (
+    (brief.finalVideo?.status === FinalVideoStatus.PENDING || brief.finalVideo?.status === FinalVideoStatus.STITCHING) &&
+    brief.videoJobs.length > 0 &&
+    brief.videoJobs.every((job) => job.status === VideoJobStatus.SUCCEEDED)
+  );
+}
 
 /**
  * 这一段的提交可能还在路上：SUBMITTING 且提交时刻（缺失时退回建行时刻）在
@@ -862,6 +875,7 @@ export async function refundFailedBrief(
     if (brief.videoJobs.some((job) => submissionMayBeInFlight(job, now))) {
       return "skipped" as const;
     }
+    if (filmIsBeingPutTogether(brief)) return "skipped" as const;
     if (!briefTerminalAfterCutoff(brief, cutoff)) return "skipped" as const;
 
     const ownerId = brief.contentAngle.round.deliveryOrder.createdById;
@@ -994,6 +1008,21 @@ export async function rechargeRefundedBriefForSession(
     }
     return { recharged: false, cleared: true };
   });
+}
+
+/**
+ * 重试认领到手之后再补扣一次。按下重试的那一刻，每分钟的清扫可能正好把额度退了，动手之前那次补扣还看不见；
+ * 认领之后这一条不再是失败，不会再退，补过这一次账就平了。补不上只记日志：片子已经重新开始，不为这一瞬间停下来。
+ */
+export async function chargeReturnedCredit(charge: (() => Promise<unknown>) | undefined, id: string): Promise<void> {
+  try {
+    await charge?.();
+  } catch (error) {
+    console.error("[quota-refund] retry started but the credit returned meanwhile could not be taken back", {
+      id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------

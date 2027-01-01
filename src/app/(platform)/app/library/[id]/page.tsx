@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { ArrowLeft, ChevronRight, CopyPlus, Languages, Music, Send } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { contactEmail } from "@/lib/config/contact";
@@ -45,9 +46,14 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-/** 浏览器标签页的标题 */
-export async function generateMetadata() {
-  return { title: `${getPlatformCopy(await getServerLocale()).routeStates.areas.libraryDetail} · Aivora` };
+/// 标签页的标题和页面要的是同一条片：一次打开只查一遍
+const loadFilm = cache((userId: string, id: string) => getUnifiedLibraryItem(userId, id));
+
+/** 标签页写这条片的名字：同时开着几条时分得清；打开不存在的片，就说没找到 */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const [session, { id }, locale] = await Promise.all([getServerSession(authOptions), params, getServerLocale()]);
+  const item = session?.user?.id ? await loadFilm(session.user.id, id) : null;
+  return { title: item ? `${libraryGroupName(item)} · Aivora` : getPlatformCopy(locale).notFound.meta };
 }
 
 /**
@@ -60,7 +66,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
   if (!session?.user?.id) redirect(`/login?from=/app/library/${id}`);
   /// 图文帖没有视频详情页；老链接/直达 URL 一律送回成品库（它的家「本周内容」2026-11-16 删了），不 404。
   if (id.startsWith("post-")) redirect("/app/library");
-  const item = await getUnifiedLibraryItem(session.user.id, id);
+  const item = await loadFilm(session.user.id, id);
   if (!item) notFound();
   const locale = await getServerLocale();
   const copy = getPlatformCopy(locale).library;

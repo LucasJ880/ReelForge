@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { generateMetadata } from "../src/app/(platform)/app/library/[id]/page";
+import { db } from "../src/lib/db";
 import { displayWidth, firstSentence, libraryDisplayTitle, libraryHeadline, TITLE_MAX_WIDTH } from "../src/lib/library/display-title";
+import { filmInProgress, installFilmDb, type Row } from "./helpers/film-db";
+
+const nextAuthRuntime = createRequire(import.meta.url)("next-auth/next") as Row;
 
 test("成片详情标题取第一句，过长截断；短标题原样", () => {
   assert.equal(
@@ -58,4 +64,24 @@ test("英文、法文标题：一定断在整词后面，不超过两行的宽�
   /// 第一句只有一个词，不能单独当标题
   assert.equal(libraryHeadline("New! Handmade ceramic mug. Holds 350 ml."), "New! Handmade ceramic mug");
   assert.equal(libraryHeadline("新品！婴儿纱布口水巾，三条一包"), "新品！婴儿纱布口水巾，三条一包");
+});
+
+test("成片页的标签标题写这条片的名字；别人的片、不存在的片、没登录，都只说没找到", async (t) => {
+  const title = "Matte bottle that keeps tea hot all day, for commuters";
+  installFilmDb(t, filmInProgress({ order: { title, targetPlatform: null, productInput: null, createdAt: new Date(), updatedAt: new Date() } }, 1));
+  const products = db.productProfile as unknown as Row;
+  const [{ getServerSession }, { findMany }] = [nextAuthRuntime, products];
+  products.findMany = async () => [];
+  t.after(() => {
+    nextAuthRuntime.getServerSession = getServerSession;
+    products.findMany = findMany;
+  });
+  const titleFor = async (userId: string | null, id: string) => {
+    nextAuthRuntime.getServerSession = async () => (userId ? { user: { id: userId } } : null);
+    return (await generateMetadata({ params: Promise.resolve({ id }) })).title;
+  };
+  assert.equal(await titleFor("owner-1", "order-1"), "Matte bottle that keeps tea hot all day · Aivora");
+  for (const [userId, id] of [["owner-2", "order-1"], ["owner-1", "order-404"], [null, "order-1"]] as const) {
+    assert.equal(await titleFor(userId, id), "Page not found · Aivora", `${userId} ${id}`);
+  }
 });

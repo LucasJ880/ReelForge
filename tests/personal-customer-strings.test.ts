@@ -65,7 +65,8 @@ test("统一成品页包含失败重试、支持提示与可行动空状态", as
 test("统一详情复用 owner-scoped service 与安全的重试按钮", async () => {
   const page = await readFile(path.join(ROOT, "src/app/(platform)/app/library/[id]/page.tsx"), "utf8");
   const actions = await readFile(path.join(ROOT, "src/components/library/video-actions.tsx"), "utf8");
-  assert.match(page, /getUnifiedLibraryItem\(session\.user\.id, id\)/);
+  assert.match(page, /cache\(\(userId: string, id: string\) => getUnifiedLibraryItem\(userId, id\)\)/);
+  assert.match(page, /const item = await loadFilm\(session\.user\.id, id\);/);
   assert.match(page, /item\.videoUrl/);
   assert.doesNotMatch(page, /\{\s*item\.status\s*\}/);
   assert.match(actions, /render-status/);

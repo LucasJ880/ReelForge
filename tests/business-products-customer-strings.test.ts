@@ -27,7 +27,8 @@ test("统一成品列表只展示安全 URL，失败态提供重试和支持", a
 
 test("统一详情按 session owner 查询，历史 persona 不触发跨路由重定向", async () => {
   const page = await readFile(path.join(ROOT, "src/app/(platform)/app/library/[id]/page.tsx"), "utf8");
-  assert.match(page, /getUnifiedLibraryItem\(session\.user\.id, id\)/);
+  assert.match(page, /cache\(\(userId: string, id: string\) => getUnifiedLibraryItem\(userId, id\)\)/);
+  assert.match(page, /const item = await loadFilm\(session\.user\.id, id\);/);
   assert.doesNotMatch(page, /\/personal|\/business|persona\s*===/);
 });
 

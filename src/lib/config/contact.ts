@@ -1,8 +1,10 @@
 /**
- * 对外联系邮箱的唯一来源（2026-10-25 创始人指定：CEO Lucas，lucas@sunnyshutter.ca）。
- * 隐私 / 条款页、试点申请与成品库的「联系支持」、试点申请提醒邮件的收件人都从这里取；
- * 环境变量仍可覆盖（AIVORA_CONTACT_EMAIL / NEXT_PUBLIC_PRIVACY_EMAIL / AIVORA_FOUNDER_EMAIL）。
- * 之前隐私页默认写的 privacy@aivora.ai 没有对应邮箱，客户写信会退回。
+ * 对外联系邮箱的唯一来源：隐私与条款页、出错页、「联系支持」、试点申请提醒邮件的收件人都从这里取。
+ *
+ * 正式做法：在部署环境里配 AIVORA_CONTACT_EMAIL（Aivora 自己域名上、确实有人收信的地址；旧名字 NEXT_PUBLIC_PRIVACY_EMAIL 仍然认）。
+ * 没配时用下面这个：创始人 2026-10-25 指定的邮箱。它是另一家公司的域名，但真的有人看，先保证客户的来信不丢——
+ * 更早写过的 privacy@aivora.ai 没有对应的邮箱，客户写信会退回。域名上的邮箱建好、确认收得到信之后，
+ * 除了配环境变量，也把这里换掉：根布局出错时的那一页（global-error）在浏览器里画，读不到环境变量，只会显示这一个。
  */
 export const DEFAULT_CONTACT_EMAIL = "lucas@sunnyshutter.ca";
 

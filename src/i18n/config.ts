@@ -54,7 +54,8 @@ export function localeFromAcceptLanguage(
 }
 
 export const LOCALE_COOKIE = "aivora_locale";
-export const LOCALE_STORAGE_KEY = "aivora.locale";
+/** 记住语言选择一年（秒） */
+export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export const LOCALE_LABELS: Record<Locale, string> = {
   "en-US": "English",

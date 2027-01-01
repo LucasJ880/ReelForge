@@ -7,7 +7,7 @@ import type { BusinessIndustry } from "@/lib/onboarding/industries";
  */
 
 /// 注册时同意的条款版本：改服务条款或隐私政策正文时同步改这里，注册记录里存的是这个值。
-export const TERMS_VERSION = "terms-2026-10-25";
+export const TERMS_VERSION = "terms-2027-01-01";
 
 export type RegisterErrorCode =
   | "INVALID_EMAIL"

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test, { } from "node:test";
+import { LOCALES } from "../src/i18n/config";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { VIDEO_ROUTE_REGISTRY } from "../src/lib/video-generation/video-route-registry";
@@ -33,7 +34,7 @@ test("LENS-2 隐私政策点名唯一的客户视频线路的供应商（Shuyu�
   assert.doesNotMatch(en, /before adding a new processor/);
 });
 
-test("LENS-2 代码里真在调的外部供应商，中英两版处理方名单都点了名", () => {
+test("LENS-2 代码里真在调的外部供应商，每种语言的处理方名单都点了名", () => {
   /// 供应商模块 → 政策里应出现的名字（模块被删了这里会先红，提醒同步改政策）
   const wired: Array<[file: string, names: string[]]> = [
     ["src/lib/providers/shuyu.ts", ["Shuyu"]],
@@ -43,7 +44,7 @@ test("LENS-2 代码里真在调的外部供应商，中英两版处理方名单�
     ["src/lib/services/notification-service.ts", ["Resend"]],
     /// 2026-11-17 第 4 批：两条直连 Seedance 线路（BytePlus / 火山引擎）的代码已删，政策里那一句也去掉了。
   ];
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const body = getPublicPageCopy(locale).privacy.processors.body;
     for (const [file, names] of wired) {
       assert.ok(existsSync(file), `${file} 不存在：供应商变了，先同步隐私政策`);
@@ -63,9 +64,10 @@ test("LENS-2 询盘与试点申请的联系方式：写清用途与保存多久�
   assert.match(zh.information.body, /保存到你申请删除为止/);
   assert.match(en.information.body, /inquiry page or our pilot application form/);
   assert.match(en.information.body, /kept until you ask us to delete them/);
-  /// 2026-11-17 转正式版（CEO 定）：不再标「草案」，标签改成生效日期；保存期限、责任限制、管辖法律写明
-  assert.equal(zh.versionLabel, "2026 年 11 月 17 日生效");
-  assert.equal(en.versionLabel, "EFFECTIVE NOVEMBER 17, 2026");
+  /// 2026-11-17 转正式版（CEO 定）：不再标「草案」，标签改成生效日期；保存期限、责任限制、管辖法律写明。
+  /// 2027-01-01 两份文字按实际情况重写、加上法文，生效日期跟着改（日期的写法见 public-pages-i18n）
+  assert.equal(zh.versionLabel, "2027年1月1日起生效");
+  assert.equal(en.versionLabel, "Effective January 1, 2027");
 });
 
 /* ── LENS-1 读数墙：名字与口径在窄屏折行，不截断 ─────────────────────── */

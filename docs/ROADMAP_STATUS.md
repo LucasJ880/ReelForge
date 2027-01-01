@@ -1,5 +1,8 @@
 # Aivora Roadmap Status — 进度看板
 
+> **已过期（2027-01-01 标注）**：这份看板写到 2026-05-20 为止（个人 / 商家两端、Stripe 付费、Phase 4–8），后来没有照它走，
+> 只当历史记录留着；打印它的 `npm run roadmap` 已经删了。现在的实施依据是 [PRD v3.3](roadmap/2026-07-29-ecommerce-workflow-prd.md)。
+
 > 这份文件是**单一事实来源（SSOT）**：任何时候想知道"我们走到哪了 / 下一步该干什么"，
 > 直接读这一份，不要再去翻 chat 历史或 commit log。
 > 任何 phase 推进时（开始 / 完成 / 阻塞）必须同步更新本文件，并在同一个 commit 里。

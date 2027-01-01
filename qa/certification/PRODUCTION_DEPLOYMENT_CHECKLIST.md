@@ -304,24 +304,12 @@ WHERE status IN ('QUEUED', 'RUNNING')
 
 ## 9. Sixty-minute RF-005 cadence evidence
 
-After at least 60 complete minutes on the exact deployment, export at least 70 minutes of production logs as JSON Lines:
+After at least 60 complete minutes on the exact deployment:
 
-```bash
-vercel logs --deployment "$DEPLOYMENT_ID" \
-  --environment production --since 70m --until now \
-  --json --no-follow --limit 1000 \
-  > /tmp/reelforge-production-heartbeats.ndjson
-
-node qa/certification/collect-scheduler-heartbeats.mjs \
-  /tmp/reelforge-production-heartbeats.ndjson \
-  > qa/evidence/phase2/rf005-production-heartbeats.json
-```
-
-The evaluator fails closed unless each scheduler has at least 55 unique finished runs, at least 55 minutes of coverage, p95 gap at most 120 seconds, maximum boundary/internal gap at most 180 seconds, and zero `error`/`degraded` outcomes.
-
+- [ ] `GET /api/health?check=scheduler` still returns HTTP 200, and the Vercel logs of the window show a finished `scheduler_heartbeat` every minute and no `error`/`degraded` outcome.
 - [ ] Re-run the section 6 snapshots after the window and prove no provider submission/poll occurred.
 - [ ] Record the deployment ID and time window in the report; never include the Vercel access token.
-- [ ] Only after this report passes may RF-005 move to VERIFIED and `node qa/certification/check-gate-c0.mjs` be expected to return 6/6.
+- [ ] Only then may RF-005 move to VERIFIED.
 
 ## Rollback points
 

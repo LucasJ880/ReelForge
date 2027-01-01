@@ -29,13 +29,10 @@
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "codemap:build": "tsx scripts/build-codemap.ts",
     "context:find": "tsx scripts/context-router.ts",
-    "context:video": "tsx scripts/context-router.ts video generation ffmpeg demo blob",
     "tokens:generate": "tsx scripts/generate-design-tokens.ts",
     "director": "tsx scripts/director/run.ts",
     "report:feedback": "tsx --env-file=.env.local scripts/ops/video-feedback-report.ts",
     "mode:check": "tsx scripts/check-real-mode.ts",
-    "mode:check:strict": "tsx scripts/check-real-mode.ts -- --strict",
-    "roadmap": "tsx scripts/roadmap.ts",
     "pretest": "node scripts/check-node-version.mjs",
     "test": "node --import tsx --test tests/*.test.ts"
   },

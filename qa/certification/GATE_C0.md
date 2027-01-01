@@ -5,6 +5,8 @@
 - Gate verdict: **BLOCKED — 5/6 dependencies VERIFIED**
 - Real provider calls / paid operations: **0**
 
+> **Note, 2027-01-01:** the two tools named below, `check-gate-c0.mjs` and `collect-scheduler-heartbeats.mjs`, are gone. Batch production, which this gate certified, left the product on 2026-11-17, and with it the `process-batches` schedule the second tool waited for, so it could only fail. `GET /api/health?check=scheduler` now says whether the schedules run.
+
 ## Dependency check
 
 | Dependency | Ledger status | C0 result | Evidence / missing proof |

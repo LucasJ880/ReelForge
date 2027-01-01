@@ -66,7 +66,7 @@ export interface OpsAlertDeps {
   webhookUrl: () => string | null;
   /** 占去重闩锁：true = 本窗口第一条。抛错视为「占到了」（宁可重复，不可漏报） */
   claim: (bucketKey: string, windowKey: string) => Promise<boolean>;
-  post: (url: string, body: unknown) => Promise<{ ok: boolean; status: number }>;
+  post: (url: string, body: unknown) => Promise<{ ok: boolean; status: number; refusedWith?: number }>;
   /** 群机器人用不上时的退路：发给内部收件人；没配发信或没发出去返回 false */
   email?: (message: { subject: string; text: string }) => Promise<boolean>;
   now: () => Date;
@@ -153,14 +153,25 @@ async function claimInDb(bucketKey: string, windowKey: string): Promise<boolean>
   return (await countRateLimitHit(bucketKey, windowKey)) === 1;
 }
 
-async function postJson(url: string, body: unknown): Promise<{ ok: boolean; status: number }> {
+/// 飞书、钉钉、企业微信的机器人拒收（关键词、签名、频率）时也回 HTTP 200，要看正文里的 code / errcode：0 才是收下了
+const CODE_IN_BODY_HOST = /(?:^|\.)(?:feishu\.cn|larksuite\.com|dingtalk\.com|weixin\.qq\.com)$/;
+
+async function robotRefusal(url: string, response: Response): Promise<number | undefined> {
+  if (!CODE_IN_BODY_HOST.test(new URL(url).hostname)) return undefined;
+  const answer = (await response.json().catch(() => null)) as { code?: unknown; errcode?: unknown } | null;
+  const code = Number(answer?.errcode ?? answer?.code ?? 0);
+  return code === 0 ? undefined : code;
+}
+
+async function postJson(url: string, body: unknown): ReturnType<OpsAlertDeps["post"]> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(POST_TIMEOUT_MS),
   });
-  return { ok: response.ok, status: response.status };
+  const refusedWith = await robotRefusal(url, response);
+  return { ok: response.ok && refusedWith === undefined, status: response.status, refusedWith };
 }
 
 /** 邮件的半小时格：`2026-11-09T21:00` / `2026-11-09T21:30`。 */
@@ -226,7 +237,7 @@ export async function sendOpsAlert(alert: OpsAlert, overrides: Partial<OpsAlertD
     let failure: string | null = null;
     if (url) {
       failure = await deps.post(url, opsAlertRequestBody(url, alert)).then(
-        (response) => (response.ok ? null : `http_${response.status}`),
+        ({ ok, status, refusedWith }) => (ok ? null : refusedWith === undefined ? `http_${status}` : `robot_${refusedWith}`),
         (error: unknown) => (error instanceof Error ? error.name : "UnknownError"),
       );
       if (!failure) return { outcome: "sent" };

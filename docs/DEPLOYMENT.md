@@ -38,6 +38,19 @@ curl -s -H "Authorization: Bearer $CRON_SECRET" https://<域名>/api/health
    ```
 
    不要用 `prisma db push` 或 `prisma migrate dev` 碰生产。数据库只加表、加列，不删。
+
+   迁移建的表归 owner，网站用的是另一个数据库账号（生产 `DATABASE_URL` 里的用户名）。加了新表，就在 Neon 的 SQL Editor 里核对它读写得了：
+
+   ```sql
+   select tablename from pg_tables
+   where schemaname = 'public' and tablename <> '_prisma_migrations'
+     and not (has_table_privilege('<网站的账号>', format('%I.%I', schemaname, tablename), 'SELECT')
+          and has_table_privilege('<网站的账号>', format('%I.%I', schemaname, tablename), 'INSERT')
+          and has_table_privilege('<网站的账号>', format('%I.%I', schemaname, tablename), 'UPDATE'));
+   ```
+
+   一行都不出就对了。出来的表，逐个补 `grant select, insert, update, delete on "<表名>" to "<网站的账号>";`。
+   漏了也不会全站打不开：只有用到这张表的功能停着，日志里有一条 `[db] 应用的数据库账号没有权限读写表 …`。
 2. 合并到 `main`，等 Vercel 部署完成。
 3. 打开 `/api/health`：`ok` 应为 `true`，`schema` 应为 `in_sync`（`behind` = 有迁移还没跑），`release` 应是刚合并的那个提交。
    几分钟后 `scheduler` 应为 `ok`（轮询与合成两个定时任务 5 分钟内都正常跑完过）。
@@ -64,7 +77,14 @@ Vercel 调用时自带 `Authorization: Bearer <CRON_SECRET>`；没配 `CRON_SECR
 
 ## 6. 回滚
 
-Vercel 项目 → Deployments → 找到上一个好的部署 → Promote to Production。数据库只加不删，旧代码能认新库，不需要回滚迁移。
+Vercel 项目首页 → Production Deployment 那一格 → **Instant Rollback**，选上一个好的部署（Pro 可以选任何一个上过生产、还没删掉的）。
+上过生产的部署不能再点一次 Promote（[说明](https://vercel.com/docs/deployments/promoting-a-deployment)）。数据库只加不删，旧代码认得新库，不用回滚迁移。
+
+回滚之后（[说明](https://vercel.com/docs/instant-rollback)）：
+
+- **再合并到 `main` 也不会自动上线了。** 修好之后，在同一格点 **Manage**，选新的部署并确认（或运行 `vercel promote <新部署的网址>`），自动上线才恢复。
+- 旧部署带的是它当时的环境变量和定时任务，后来改的不算数。
+- 回到 2026-12-31 之前的版本时，品牌名超过 24 个字符、或行动指引超过 28 个字符的片子，旧版合成不了，会判失败、退回额度。换回新版之后，商家点「重试」就能做完。
 
 ## 7. 打包产物检查
 
@@ -91,5 +111,5 @@ npm run build && node scripts/check-function-packages.mjs
 |---|---|
 | 迁移报 `42501 must be owner of table` | 用了普通连接串。改用 `npm run db:migrate:deploy`；之前的失败记录先 `prisma migrate resolve --rolled-back <迁移名>` |
 | 迁移报 `P1002` 超时 | 锁泄漏在连接池里。迁移本身可重复执行时用 `npm run db:migrate:deploy:unlock`，不要去杀生产连接 |
-| 片子一直停在「生成中」 | `/api/health` 的 `scheduler`；带密钥再看 `oldestRunningMinutes`（在跑的里面最久的一条跑了多少分钟）；然后搜日志 `[poll-videos]` |
+| 片子一直停在「生成中」 | `/api/health` 的 `scheduler`；带密钥再看 `oldestRunningMinutes`（在跑的里面最久的一条跑了多少分钟）；然后搜日志 `[cron/poll-videos]` |
 | 出片全部失败 | 带密钥看 `/api/health` 的供应商配置；搜日志 `[ops-alert]`（余额见底、价目表变了都会报）；供应商把型号下架也会这样（见 `.env.example` 的 `OPENING_FRAME_IMAGE_MODELS`） |

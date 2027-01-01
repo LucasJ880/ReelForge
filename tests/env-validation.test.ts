@@ -49,6 +49,8 @@ test("parseAppEnv: 线上残留的旧值 VIDEO_PROVIDER=byteplus 按 shuyu 处�
     VIDEO_PROVIDER: "byteplus",
     VIDEO_ENGINE_MOCK: "false",
     SHUYU_API_KEY: "shuyu-key",
+    OPENAI_API_KEY: "openai-key",
+    BLOB_READ_WRITE_TOKEN: "blob-token",
   } as EnvMap);
   assert.equal(r.ok, true, r.missing.join("; "));
   assert.ok(r.warnings.some((w) => /VIDEO_PROVIDER=byteplus/.test(w) && /按 shuyu 处理/.test(w)));
@@ -304,6 +306,8 @@ const PRODUCTION: EnvMap = {
   VERCEL_ENV: "production",
   VIDEO_ENGINE_MOCK: "false",
   SHUYU_API_KEY: "shuyu-key",
+  OPENAI_API_KEY: "openai-key",
+  BLOB_READ_WRITE_TOKEN: "blob-token",
 };
 
 test("validateDeploymentEnv: 生产缺 CRON_SECRET → 不健康；本地和预览不要求", () => {
@@ -311,6 +315,36 @@ test("validateDeploymentEnv: 生产缺 CRON_SECRET → 不健康；本地和预�
   assert.equal(r.ok, false);
   assert.ok(r.missing.some((m) => m.startsWith("CRON_SECRET")));
   assert.equal(validateDeploymentEnv({ ...PRODUCTION, VERCEL_ENV: "preview" }).ok, true);
+});
+
+test("validateDeploymentEnv: 生产缺写脚本或存储的密钥 → 不健康，说清后果；本地和预览不要求", () => {
+  const production = { ...PRODUCTION, CRON_SECRET: "cron-secret" };
+  assert.equal(validateDeploymentEnv(production).ok, true);
+  for (const [name, consequence] of [
+    ["OPENAI_API_KEY", /写不了脚本/],
+    ["BLOB_READ_WRITE_TOKEN", /照片传不上来/],
+  ] as const) {
+    const r = validateDeploymentEnv({ ...production, [name]: " " });
+    assert.equal(r.ok, false, name);
+    assert.equal(r.missing.length, 1);
+    assert.ok(r.missing[0]!.startsWith(name));
+    assert.match(r.missing[0]!, consequence);
+    assert.equal(validateDeploymentEnv({ ...production, [name]: undefined, VERCEL_ENV: "preview" }).ok, true);
+  }
+});
+
+test("validateDeploymentEnv: 网址少写 https:// 会提醒——邮件链接点不开、告警当没配", () => {
+  const production = { ...PRODUCTION, CRON_SECRET: "cron-secret", RESEND_API_KEY: "re_secret", EMAIL_FROM: "a@b.ca" };
+  const r = validateDeploymentEnv({
+    ...production, APP_BASE_URL: "www.aivora.example", OPS_ALERT_WEBHOOK_URL: "http://hooks.example/secret-path",
+  });
+  assert.equal(r.ok, true, "只提醒，不拦");
+  assert.equal(r.warnings.length, 2);
+  assert.match(r.warnings[0]!, /APP_BASE_URL.*邮件里的链接都点不开/);
+  assert.match(r.warnings[1]!, /OPS_ALERT_WEBHOOK_URL 不是 https:\/\/ 开头.*改发邮件/);
+  assert.doesNotMatch(r.warnings.join("\n"), /secret-path/);
+  /// 带端口、又没写协议的写法，URL 会把域名当成协议
+  assert.match(validateDeploymentEnv({ ...production, APP_BASE_URL: "aivora.example:443" }).warnings[0]!, /APP_BASE_URL/);
 });
 
 test("validateDeploymentEnv: 生产没配发信 / 告警地址只提醒、不拦；提醒说清后果，也不回显值", () => {

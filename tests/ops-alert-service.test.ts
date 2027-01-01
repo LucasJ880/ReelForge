@@ -186,6 +186,37 @@ test("webhook 配了却发不出去：同样改发邮件；发信自己坏了不
   assert.match(broken.logs[0] ?? "", /^\[ops-alert\] \(未配置 OPS_ALERT_WEBHOOK_URL\)/);
 });
 
+test("群机器人回 200 但没收下（关键词、签名不对）：看正文里的 code，当没发出去，改发邮件", async (t) => {
+  const realFetch = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = realFetch));
+  const answer = async (webhook: string, body: string, status = 200) => {
+    globalThis.fetch = async () => new Response(body, { status });
+    const mails: string[] = [];
+    const { deps } = harness({ webhookUrl: () => webhook, email: async ({ subject }) => mails.push(subject) > 0 });
+    delete (deps as Partial<OpsAlertDeps>).post;
+    const result = await sendOpsAlert(ALERT, deps);
+    const withoutEmail = harness({ webhookUrl: () => webhook });
+    delete (withoutEmail.deps as Partial<OpsAlertDeps>).post;
+    return { outcome: result.outcome, mails: mails.length, detail: (await sendOpsAlert(ALERT, withoutEmail.deps)).detail };
+  };
+  const dingtalk = "https://oapi.dingtalk.com/robot/send?access_token=x";
+  const feishu = "https://open.feishu.cn/open-apis/bot/v2/hook/x";
+  const wecom = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=x";
+  const sent = { outcome: "sent", mails: 0, detail: undefined };
+
+  assert.deepEqual(await answer(dingtalk, '{"errcode":310000,"errmsg":"keywords not in content"}'), { outcome: "emailed", mails: 1, detail: "robot_310000" });
+  assert.deepEqual(await answer(wecom, '{"errcode":93000,"errmsg":"invalid webhook url"}'), { outcome: "emailed", mails: 1, detail: "robot_93000" });
+  assert.deepEqual(await answer(feishu, '{"code":19024,"msg":"Key Words Not Found"}'), { outcome: "emailed", mails: 1, detail: "robot_19024" });
+  assert.deepEqual(await answer(feishu, "gone", 404), { outcome: "emailed", mails: 1, detail: "http_404" });
+
+  assert.deepEqual(await answer(dingtalk, '{"errcode":0,"errmsg":"ok"}'), sent);
+  assert.deepEqual(await answer(feishu, '{"StatusCode":0,"code":0,"msg":"success"}'), sent);
+  assert.deepEqual(await answer(feishu, "not json"), sent, "读不懂的 200 当收下了");
+  /// 别家的 code 各有各的意思，只看 HTTP 状态
+  assert.deepEqual(await answer("https://alerts.example.com/in", '{"code":200}'), sent);
+  assert.deepEqual(await answer("https://notdingtalk.com/in", '{"errcode":1}'), sent);
+});
+
 test("非线上环境：不占闩锁、不外发，只打日志", async () => {
   const { deps, posts, claims, logs } = harness({ enabled: () => false });
   assert.deepEqual(await sendOpsAlert(ALERT, deps), { outcome: "disabled" });

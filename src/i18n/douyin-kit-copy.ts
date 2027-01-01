@@ -51,7 +51,7 @@ export const DOUYIN_KIT_COPY = {
     hashtags: "话题要 {min}–{max} 个，每个不超过 {length} 个字。",
   } as KitLimits,
   assetsTitle: "导出素材",
-  assetsHint: "发布版成片会重新编码一次，烧入常驻「AI生成」角标；封面是成片里的一帧加标题字。不调用任何生成，不扣额度。",
+  assetsHint: "发布版成片带常驻「AI生成」角标，片子里没有的会补上；封面是成片里的一帧加标题字。不调用任何生成，不扣额度。",
   renderAssets: "生成发布素材",
   rerenderAssets: "重新生成发布素材",
   renderCoverOnly: "只换封面",

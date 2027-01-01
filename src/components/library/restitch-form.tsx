@@ -26,7 +26,7 @@ import { BgmPicker } from "@/components/video-generation/bgm-picker";
 /**
  * 成品库详情 · P05-B 只重拼：READY 成片换字幕样式 / 位置 / BGM / 右上角 Logo / 片尾落款。
  *
- * 复用 AudioCaptionControls 的字幕样式 / 位置 / BGM 子集（同一份选项与样式类），不放口播：
+ * 复用 AudioCaptionControls 的字幕样式（同一份选项），不放口播：
  * 改口播稿要重新生成，不是重拼。提交到 render-retry 的 { restitch } 分支，零生成计费；
  * 服务端限流 action "restitch"；合成没成会自动回滚到旧成片。
  * 新的一版在做的时候表单留在原处、只是锁住：商家按下去的地方就写着做到哪一步了，页面也不往上跳。
@@ -52,12 +52,11 @@ export type SignoffCopy = {
   brandRequired: string;
   brandTooLong: string;
   ctaTooLong: string;
-  /** 「在品牌名上方带上 Logo」；{name} = 品牌包的名字 */
+  /** 「在品牌名上方带上 Logo」 */
   logoToggle: string;
   logoHint: string;
 };
 
-/// 与创作页的缺省配乐音量一致（streamlined-video-studio 的 bgmVolume: 0.2）
 const DEFAULT_BGM_VOLUME = 0.2;
 
 const SELECT_CLASS =
@@ -129,7 +128,7 @@ export function RestitchForm({
   /** 已有品牌封装成片：提示换完要重新封装（服务端会清空旧封装） */
   branded?: boolean;
   /** 第一次勾选落款时预填的品牌名 / 行动指引：商家自己工作区的默认品牌包（不取全局包）；商家可以改 */
-  signoffSuggestion?: { brandName: string; cta: string | null; packageName?: string; logoUrl?: string | null } | null;
+  signoffSuggestion?: { brandName: string; cta: string | null; logoUrl?: string | null } | null;
   signoffCopy: SignoffCopy;
   copy: {
     title: string;
@@ -421,9 +420,7 @@ export function RestitchForm({
                   {/* 预览用的就是合成时会取的那张：商家自己默认品牌包的 Logo */}
                   <LogoThumb url={signoffSuggestion?.logoUrl ?? ""} />
                   <span className="min-w-0">
-                    <span className="block text-body text-foreground">
-                      {signoffCopy.logoToggle.replace("{name}", signoffSuggestion?.packageName ?? "")}
-                    </span>
+                    <span className="block text-body text-foreground">{signoffCopy.logoToggle}</span>
                     <span className="block">{signoffCopy.logoHint}</span>
                   </span>
                 </span>

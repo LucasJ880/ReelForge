@@ -70,7 +70,6 @@ export function useProductPhotos(initial: UploadedAsset[], onEdit: () => void) {
         }
         const [asset] = await uploadFilesToAssets([file], {
           forceRole: "product_image",
-          skipAiClassification: true,
           signal,
           onProgress: (progress) => patch(key, { progress }),
         });

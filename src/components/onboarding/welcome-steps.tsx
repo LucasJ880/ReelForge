@@ -280,7 +280,7 @@ function BrandStep({
     setBusy("upload");
     setError(null);
     try {
-      const [asset] = await uploadFilesToAssets([file], { forceRole: "logo", skipAiClassification: true });
+      const [asset] = await uploadFilesToAssets([file], { forceRole: "logo" });
       if (!asset) return setError(copy.welcome.failed);
       setLogo({ id: asset.assetId ?? asset.id, url: asset.url });
     } catch (uploadError) {

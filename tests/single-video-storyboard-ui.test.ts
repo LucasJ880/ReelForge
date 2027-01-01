@@ -102,15 +102,12 @@ test("P05-A：重做这一帧带 body——可选补充要求（≤1000 字）�
 });
 
 test("creation uploads skip AI classification while retaining server-side security upload", async () => {
-  const [photos, uploadAssets, uploadRoute] = await Promise.all([
-    readFile("src/components/video-generation/use-product-photos.ts", "utf8"),
+  const [uploadAssets, uploadRoute] = await Promise.all([
     readFile("src/components/personal/upload-assets.ts", "utf8"),
     readFile("src/app/api/upload/blob/route.ts", "utf8"),
   ]);
 
-  assert.match(photos, /skipAiClassification: true/);
-  assert.match(uploadAssets, /skipAiClassification/);
-  assert.match(uploadAssets, /if \(!opts\?\.skipAiClassification\)/);
+  assert.doesNotMatch(uploadAssets, /classify-asset/);
   assert.match(uploadRoute, /validateFileMagicBytes/);
   assert.match(uploadRoute, /MAX_UPLOAD_BYTES/);
   assert.match(uploadRoute, /SUPPORTED_UPLOAD_TYPES/);

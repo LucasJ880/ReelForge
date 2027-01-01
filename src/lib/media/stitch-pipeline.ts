@@ -1010,7 +1010,6 @@ export async function composeTimeline(
         aspectRatio,
         position: postProduction.captions.position,
         style: postProduction.captions.style,
-        language: postProduction.captions.language,
         platform: input.platform ?? null,
         topInset: topCornersBottom({ badge: burnBadge ? badge : null, cornerLogoAspect: input.cornerLogoAspect, width, height }),
       }),

@@ -91,7 +91,7 @@ test("字幕烧出来在安全区里、最多两行，量宽的表没有少算",
     { aspectRatio: "1:1", width: 1080, height: 1080, platform: null, safe: { left: 0.06, right: 0.94, top: 0.5, bottom: 0.94 }, fontSize: 72 },
   ] as const;
   for (const { aspectRatio, width, height, platform, safe, fontSize } of shapes) {
-    const ass = renderAssCaptions(cues, { aspectRatio, position: "bottom", style: "word_by_word", platform, language: "fr-CA" });
+    const ass = renderAssCaptions(cues, { aspectRatio, position: "bottom", style: "word_by_word", platform });
     const frames = await burn(dir, ass, { width, height, seconds: cues.length, level: 0 });
     assert.equal(frames.length, cues.length);
     frames.forEach((pixels, index) => {

@@ -598,7 +598,6 @@ async function applyPostProduction(args: {
             : "9:16",
         position: snapshot.captions.position,
         style: snapshot.captions.style,
-        language: snapshot.captions.language,
       }),
       "utf8",
     );

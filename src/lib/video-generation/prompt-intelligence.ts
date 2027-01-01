@@ -225,7 +225,7 @@ function nearestSpeechBoundary(
  * Cuts snap to speech boundaries; joining the chunks reproduces the trimmed
  * script exactly.
  *
- * 同一规则在 audio-post-production.splitScriptByWindows 里还有一份（字幕按段窗口
+ * 同一规则在 audio-post-production.splitScriptByDurations 里还有一份（字幕按段窗口
  * 回退时要和派发时各段拿到的台词一致；拼接器 / runner 不能 import 本模块）。
  * 两边由 tests/unified-audio-contract.test.ts 的一致性用例锁住。
  */

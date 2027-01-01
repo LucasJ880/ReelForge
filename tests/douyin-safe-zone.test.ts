@@ -103,13 +103,6 @@ test("字幕烧录用的就是这些边距；选哪个竖版平台都一样，�
   assert.deepEqual(style, { alignment: 2, marginL: 80, marginR: 152, marginV: 399 });
   /// 只有边距不同，其余（字号、事件）一样
   assert.equal(douyin.replace(",80,152,399,1", ",195,195,687,1"), generic);
-  /// karaoke 样式行同样带安全区边距
-  const karaoke = renderAssCaptions(
-    [{ ...cues[0], words: [{ text: "一拧即开", startMs: 0, endMs: 1000 }, { text: "随时补水", startMs: 1000, endMs: 2000 }] }],
-    { ...options, style: "karaoke", platform: "douyin", language: "zh-CN" },
-  );
-  const karaokeLine = karaoke.split("\n").find((row) => row.startsWith("Style: Karaoke,"));
-  assert.ok(karaokeLine?.endsWith(`,${style.marginL},${style.marginR},${style.marginV},1`));
   /// 横版抖音不改
   assert.equal(
     renderAssCaptions(cues, { ...options, aspectRatio: "16:9", platform: "douyin" }),

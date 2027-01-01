@@ -1,5 +1,4 @@
 import {
-  burnedText,
   FONT_LINE_HEIGHT_EM,
   frenchSpacing,
   hasCjk,
@@ -16,9 +15,6 @@ type AspectRatio = "9:16" | "16:9" | "1:1";
 type CaptionPosition = "top" | "center" | "bottom";
 type CaptionStyle = "word_by_word" | "karaoke" | "plain";
 
-/** 一个词的时间戳（绝对毫秒）。Phase 1 还没有供应商来源；字段先定好，有了就能点亮逐词高亮。 */
-export type CaptionWord = { text: string; startMs: number; endMs: number };
-
 /** 字幕窗口（绝对毫秒）：一个 AI 段在成片里的起止 */
 export type CaptionWindow = { startMs: number; endMs: number };
 
@@ -27,8 +23,6 @@ export type CaptionCue = {
   text: string;
   startMs: number;
   endMs: number;
-  /** 逐词时间戳（绝对毫秒）；有它 karaoke / word_by_word 才是真高亮，没有就回退到整句 */
-  words?: CaptionWord[];
 };
 
 /// 曲库的唯一目录在 bgm-catalog（2026-11-10 从 1 首扩到 8 首）；这里保留原来的导出名，合成器与 runner 不用改。
@@ -187,7 +181,7 @@ export function buildDeterministicCues(
 
 /**
  * P04-B：按 AI 段窗口铺字幕，而不是在整片里均分——每段只背自己那句台词，
- * 段内再按字重均分。这是没有逐词时间戳时的默认路径。
+ * 段内再按字重均分。
  * chunks[i] 对应 windows[i]（多出来的 chunk 并进最后一个窗；缺的窗不出字幕）。
  * 任何 cue 都不跨窗。
  */
@@ -270,17 +264,6 @@ export function splitScriptByDurations(
   }
   while (chunks.length < segmentCount) chunks.push("");
   return chunks;
-}
-
-/** 同上，权重取窗口跨度。 */
-export function splitScriptByWindows(
-  script: string,
-  windows: ReadonlyArray<{ startMs: number; endMs: number }>,
-): string[] {
-  return splitScriptByDurations(
-    script,
-    windows.map((window) => (window.endMs - window.startMs) / 1_000),
-  );
 }
 
 /**
@@ -404,125 +387,11 @@ export function clearCaptionsForSignoff(
   let neededMs = lastStaysOnCard ? MIN_READABLE_CUE_MS : LAST_CAPTION_MS;
   for (let index = cleared.length - 1; index >= 0 && cleared[index].endMs > limitMs; index--) {
     const startMs = Math.max(0, Math.min(cleared[index].startMs, limitMs - neededMs));
-    /// 起止动过了，逐词时间就对不上了：整句显示
-    cleared[index] = { ...cleared[index], startMs, endMs: limitMs, words: undefined };
+    cleared[index] = { ...cleared[index], startMs, endMs: limitMs };
     limitMs = startMs;
     neededMs = MIN_READABLE_CUE_MS;
   }
   return cleared.filter((cue) => cue.endMs > cue.startMs);
-}
-
-/** 两个相邻词之间的连接符：任一侧含 CJK 直接相接，否则空格；都没有字母时听 language 提示 */
-function wordSeparator(left: string, right: string, cjkHint: boolean | null): string {
-  if (hasCjk(left) || hasCjk(right)) return "";
-  if (!/\p{L}/u.test(left + right) && cjkHint) return "";
-  return " ";
-}
-
-function joinWords(words: ReadonlyArray<CaptionWord>, cjkHint: boolean | null): string {
-  return words.reduce(
-    (text, word, index) =>
-      index === 0 ? word.text : `${text}${wordSeparator(words[index - 1].text, word.text, cjkHint)}${word.text}`,
-    "",
-  );
-}
-
-function countNonSpaceGraphemes(value: string): number {
-  return Array.from(value).filter((character) => !/\s/u.test(character)).length;
-}
-
-/**
- * P04-B：有逐词时间戳时，按 readableChunks 同一套断句规则把词分组成 cue，
- * cue 起止取组内首词 / 末词的真实时间。词永不被切开：断句边界落在词中间时整词归前一句。
- * 短于 MIN_READABLE_CUE_MS 的组并进前一句（只要并完仍在可读字数内），避免闪字。
- */
-export function buildTimedCues(
-  words: ReadonlyArray<CaptionWord>,
-  options: { maxEndMs?: number; language?: string } = {},
-): CaptionCue[] {
-  const cjkHint = options.language ? /^(zh|ja|ko)/iu.test(options.language) : null;
-  const maxEndMs =
-    options.maxEndMs !== undefined && Number.isFinite(options.maxEndMs) && options.maxEndMs > 0
-      ? options.maxEndMs
-      : null;
-  const sorted = words
-    .map((word) => ({
-      text: word.text.trim(),
-      startMs: Math.round(word.startMs),
-      endMs: Math.round(word.endMs),
-    }))
-    .filter(
-      (word) =>
-        word.text.length > 0 &&
-        Number.isFinite(word.startMs) &&
-        Number.isFinite(word.endMs) &&
-        word.endMs >= word.startMs &&
-        word.startMs >= 0 &&
-        (maxEndMs === null || word.startMs < maxEndMs),
-    )
-    .map((word) => ({
-      ...word,
-      endMs: maxEndMs === null ? word.endMs : Math.min(word.endMs, maxEndMs),
-    }))
-    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
-  /// 只有标点的 token（供应商常把「，」「.」单独给）直接贴到前一个词上，不占独立的高亮段、不加空格
-  const clean: CaptionWord[] = [];
-  for (const word of sorted) {
-    const previous = clean[clean.length - 1];
-    if (previous && !/[\p{L}\p{N}]/u.test(word.text)) {
-      previous.text = `${previous.text}${word.text}`;
-      previous.endMs = Math.max(previous.endMs, word.endMs);
-      continue;
-    }
-    clean.push({ ...word });
-  }
-  if (clean.length === 0) return [];
-
-  const chunks = readableChunks(joinWords(clean, cjkHint));
-  const groups: CaptionWord[][] = [];
-  let wordCursor = 0;
-  let consumedGraphemes = 0;
-  let targetGraphemes = 0;
-  for (const chunk of chunks) {
-    targetGraphemes += countNonSpaceGraphemes(chunk);
-    const group: CaptionWord[] = [];
-    while (wordCursor < clean.length && consumedGraphemes < targetGraphemes) {
-      const word = clean[wordCursor++];
-      group.push(word);
-      consumedGraphemes += countNonSpaceGraphemes(word.text);
-    }
-    if (group.length > 0) groups.push(group);
-  }
-  if (wordCursor < clean.length) groups.push(clean.slice(wordCursor));
-
-  /// 太短的组并进前一句（并完仍可读才并）
-  const merged: CaptionWord[][] = [];
-  for (const group of groups) {
-    const previous = merged[merged.length - 1];
-    const spanMs = Math.max(...group.map((word) => word.endMs)) - group[0].startMs;
-    if (previous && spanMs < MIN_READABLE_CUE_MS) {
-      const combined = joinWords([...previous, ...group], cjkHint);
-      if (layoutBurnedText(combined, CAPTION_CHUNK_EM).scale === 1) {
-        previous.push(...group);
-        continue;
-      }
-    }
-    merged.push([...group]);
-  }
-
-  const cues: CaptionCue[] = merged.map((group, index) => ({
-    index: index + 1,
-    text: joinWords(group, cjkHint),
-    startMs: group[0].startMs,
-    endMs: Math.max(...group.map((word) => word.endMs)),
-    words: group,
-  }));
-  /// 相邻 cue 不重叠：上一句最晚只到下一句开口（供应商给的词尾常拖过下一词的起点）
-  for (let index = 0; index + 1 < cues.length; index++) {
-    const nextStart = cues[index + 1].startMs;
-    cues[index].endMs = Math.min(cues[index].endMs, Math.max(cues[index].startMs + 1, nextStart));
-  }
-  return cues;
 }
 
 /* ── 按真实语音对齐（2026-11-10）──────────────────────────────────────────
@@ -540,7 +409,7 @@ export function buildTimedCues(
  */
 
 /** 语音识别出的一个字 / 词及其起止时间（毫秒，相对成片开头）。 */
-export type SpokenWord = CaptionWord;
+export type SpokenWord = { text: string; startMs: number; endMs: number };
 
 /** 字幕比人声早出现这么多：读的人需要一点预备 */
 const SPEECH_LEAD_MS = 120;
@@ -593,7 +462,7 @@ function longestCommonSubsequence(left: string[], right: string[]): Array<[numbe
 export function alignCuesToSpeech(
   script: string,
   words: ReadonlyArray<SpokenWord>,
-  options: { spanMs: number; minCoverage?: number; wholeLastLine?: boolean },
+  options: { spanMs: number; wholeLastLine?: boolean },
 ): { cues: CaptionCue[]; coverage: number; speechEndMs: number } | null {
   const spanMs = Math.round(options.spanMs);
   if (!Number.isFinite(spanMs) || spanMs <= 0) return null;
@@ -631,7 +500,7 @@ export function alignCuesToSpeech(
     spoken.map((unit) => unit.key),
   );
   const coverage = pairs.length / scriptUnits.length;
-  if (coverage < (options.minCoverage ?? SPEECH_MIN_COVERAGE)) return null;
+  if (coverage < SPEECH_MIN_COVERAGE) return null;
 
   /// 每一句被说出来的时段：首尾对上的字定位置，句首 / 句尾没对上的字按这一句的语速外推
   const firstUnitOfChunk: number[] = [];
@@ -726,16 +595,13 @@ export function renderSrtCaptions(cues: CaptionCue[]): string {
     .concat(cues.length > 0 ? "\n" : "");
 }
 
-function assTimestampFromCs(centiseconds: number): string {
+function assTimestamp(ms: number): string {
+  const centiseconds = Math.floor(ms / 10);
   const hours = Math.floor(centiseconds / 360_000);
   const minutes = Math.floor((centiseconds % 360_000) / 6_000);
   const seconds = Math.floor((centiseconds % 6_000) / 100);
   const remainder = centiseconds % 100;
   return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(remainder).padStart(2, "0")}`;
-}
-
-function assTimestamp(ms: number): string {
-  return assTimestampFromCs(Math.floor(ms / 10));
 }
 
 function escapeAssText(value: string): string {
@@ -766,14 +632,9 @@ function assAlignment(position: CaptionPosition): number {
  */
 export const CAPTION_FONT_FAMILY = "Noto Sans SC";
 
-/** 赢家金（样式表里是 AABBGGRR；行内 \1c 覆盖写 &HBBGGRR&）：当前词 / 已念过的词 */
+/** 赢家金（样式表里是 AABBGGRR） */
 const ASS_GOLD = "&H0000D7FF";
-const ASS_GOLD_INLINE = "&H00D7FF&";
 const ASS_WHITE = "&H00FFFFFF";
-
-function assTimeCs(ms: number): number {
-  return Math.floor(ms / 10);
-}
 
 /** 缩到几成才放得下：写成行内字号 */
 function fontSizeTag(scale: number, fontSize: number): string {
@@ -786,94 +647,12 @@ function captionMarkup(text: string, layout: { maxEm: number; fontSize: number }
   return fontSizeTag(scale, layout.fontSize) + lines.map(escapeAssText).join("\\N");
 }
 
-type TimedLine = {
-  words: ReadonlyArray<CaptionWord>;
-  /** 每个词前面的连接符：空格、什么都没有，或者换行 */
-  separators: string[];
-  sizeTag: string;
-};
-
-/** 带逐词时间的一条：换行落在词与词之间，位置和整句时一样。 */
-function timedLine(
-  words: ReadonlyArray<CaptionWord>,
-  cjkHint: boolean | null,
-  layout: { maxEm: number; fontSize: number },
-): TimedLine {
-  const { lines, scale } = layoutBurnedText(joinWords(words, cjkHint), layout.maxEm, CAPTION_MIN_SCALE);
-  const firstLineLength = countNonSpaceGraphemes(lines[0] ?? "");
-  let length = 0;
-  let wrapped = lines.length < 2;
-  const separators = words.map((word, index) => {
-    const wrapHere = !wrapped && index > 0 && length >= firstLineLength;
-    length += countNonSpaceGraphemes(burnedText(word.text));
-    if (wrapHere) {
-      wrapped = true;
-      return "\\N";
-    }
-    return index === 0 ? "" : wordSeparator(words[index - 1].text, word.text, cjkHint);
-  });
-  return { words, separators, sizeTag: fontSizeTag(scale, layout.fontSize) };
-}
-
-/**
- * karaoke：一条 Dialogue，每个词前缀 {\kf<厘秒>}。\kf 的语义是「未念 = SecondaryColour、
- * 念过 = PrimaryColour、念到哪填到哪」，所以 Karaoke 样式 Primary=金、Secondary=白。
- * 各词厘秒合计恰好等于 cue 时长（按与 Dialogue 时间戳相同的向下取整算）。
- */
-function karaokeDialogue(cue: CaptionCue, { words, separators, sizeTag }: TimedLine): string {
-  const startCs = assTimeCs(cue.startMs);
-  const totalCs = Math.max(1, assTimeCs(cue.endMs) - startCs);
-  const boundaries: number[] = [];
-  for (const [index, word] of words.entries()) {
-    const raw = Math.min(totalCs, Math.max(0, assTimeCs(word.startMs) - startCs));
-    boundaries.push(index === 0 ? raw : Math.max(raw, boundaries[index - 1]));
-  }
-  let text = sizeTag + (boundaries[0] > 0 ? `{\\kf${boundaries[0]}}` : "");
-  words.forEach((word, index) => {
-    const next = index + 1 < words.length ? boundaries[index + 1] : totalCs;
-    const durationCs = Math.max(0, next - boundaries[index]);
-    text += `${separators[index]}{\\kf${durationCs}}${escapeAssText(burnedText(word.text))}`;
-  });
-  return `Dialogue: 0,${assTimestamp(cue.startMs)},${assTimestamp(cue.endMs)},Karaoke,,0,0,0,,${text}`;
-}
-
-/** word_by_word：每个词一条 Dialogue，整句都在、只有当前词是金色 */
-function wordByWordDialogues(cue: CaptionCue, { words, separators, sizeTag }: TimedLine): string[] {
-  const line = (highlight: number | null) =>
-    sizeTag +
-    words
-      .map((word, index) => {
-        const escaped = escapeAssText(burnedText(word.text));
-        return `${separators[index]}${index === highlight ? `{\\1c${ASS_GOLD_INLINE}}${escaped}{\\r}${sizeTag}` : escaped}`;
-      })
-      .join("");
-  const dialogue = (startCs: number, endCs: number, text: string) =>
-    `Dialogue: 0,${assTimestampFromCs(startCs)},${assTimestampFromCs(endCs)},Captions,,0,0,0,,${text}`;
-  const events: string[] = [];
-  const cueStartCs = assTimeCs(cue.startMs);
-  const cueEndCs = Math.max(cueStartCs + 1, assTimeCs(cue.endMs));
-  const firstStartCs = Math.max(cueStartCs, assTimeCs(words[0].startMs));
-  if (firstStartCs > cueStartCs) events.push(dialogue(cueStartCs, firstStartCs, line(null)));
-  let cursorCs = firstStartCs;
-  words.forEach((word, index) => {
-    const startCs = Math.max(cursorCs, assTimeCs(word.startMs));
-    const nextCs = index + 1 < words.length ? assTimeCs(words[index + 1].startMs) : cueEndCs;
-    /// 同一厘秒起点的词也至少亮 1cs——零长的 Dialogue 等于这个词从没被高亮过
-    const endCs = Math.max(startCs + 1, nextCs);
-    events.push(dialogue(startCs, endCs, line(index)));
-    cursorCs = endCs;
-  });
-  return events;
-}
-
 export function renderAssCaptions(
   cues: CaptionCue[],
   options: {
     aspectRatio: AspectRatio;
     position: CaptionPosition;
     style: CaptionStyle;
-    /** 口播 / 字幕语言（如 zh-CN）：写进 Script Info，并在词与词之间都没有字母时决定是否留空格 */
-    language?: string;
     /** 目标平台：决定竖版字幕要让开哪些界面（platform-safe-zone） */
     platform?: string | null;
     /** 画面顶上已经有别的东西（「AI 生成」角标、角标 Logo）：顶部字幕至少从这个高度（像素）往下排 */
@@ -885,15 +664,8 @@ export function renderAssCaptions(
   const bold = options.style === "plain" ? 0 : -1;
   const marginV = options.position === "top" ? Math.max(margins.marginV, options.topInset ?? 0) : margins.marginV;
   const placement = `${assAlignment(options.position)},${margins.marginL},${margins.marginR},${marginV},1`;
-  const language = options.language?.trim().replace(/[\r\n]+/gu, " ");
-  const cjkHint = language ? /^(zh|ja|ko)/iu.test(language) : null;
-  /// 逐词渲染的门槛：样式不是 plain，且至少一个 cue 真带逐词时间戳；不满足就整句渲染
-  const timedWords = (cue: CaptionCue) =>
-    cue.words?.filter((word) => word.text.trim().length > 0) ?? [];
-  const karaoke =
-    options.style === "karaoke" && cues.some((cue) => timedWords(cue).length > 0);
   const header = `[Script Info]
-ScriptType: v4.00+${karaoke && language ? `\n; Language: ${language}` : ""}
+ScriptType: v4.00+
 PlayResX: ${resolution.width}
 PlayResY: ${resolution.height}
 ScaledBorderAndShadow: yes
@@ -901,25 +673,14 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Captions,${CAPTION_FONT_FAMILY},${fontSize},${ASS_WHITE},${ASS_GOLD},&H90000000,&H50000000,${bold},0,0,0,100,100,0,0,1,${outline},${CAPTION_SHADOW},${placement}${
-    karaoke
-      ? `\nStyle: Karaoke,${CAPTION_FONT_FAMILY},${fontSize},${ASS_GOLD},${ASS_WHITE},&H90000000,&H50000000,-1,0,0,0,100,100,0,0,1,${outline},${CAPTION_SHADOW},${placement}`
-      : ""
-  }
+Style: Captions,${CAPTION_FONT_FAMILY},${fontSize},${ASS_WHITE},${ASS_GOLD},&H90000000,&H50000000,${bold},0,0,0,100,100,0,0,1,${outline},${CAPTION_SHADOW},${placement}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text`;
-  const events = cues.flatMap((cue) => {
-    const words = timedWords(cue);
-    /// 没有逐词时间戳（常态）或 plain：整句一条
-    if (words.length === 0 || options.style === "plain") {
-      return [
-        `Dialogue: 0,${assTimestamp(cue.startMs)},${assTimestamp(cue.endMs)},Captions,,0,0,0,,${captionMarkup(cue.text, layout)}`,
-      ];
-    }
-    const line = timedLine(words, cjkHint, layout);
-    return options.style === "karaoke" ? [karaokeDialogue(cue, line)] : wordByWordDialogues(cue, line);
-  });
+  const events = cues.map(
+    (cue) =>
+      `Dialogue: 0,${assTimestamp(cue.startMs)},${assTimestamp(cue.endMs)},Captions,,0,0,0,,${captionMarkup(cue.text, layout)}`,
+  );
   return `${header}\n${events.join("\n")}\n`;
 }
 
@@ -968,18 +729,16 @@ export function buildAudioFilterPlan(options: {
   bgmVolume: number;
   hasNativeAudio: boolean;
   durationSec?: number;
-  sourceAudioInputIndex?: number;
   /**
    * 原生音轨来自滤镜图里的某个标签（如单遍合成里 concat 出来的 "[acat]"），
-   * 而不是某个输入文件的音频流。给了就优先于 sourceAudioInputIndex。
+   * 而不是第一个输入文件的音频流。
    */
   sourceAudioLabel?: string;
   bgmInputIndex?: number;
 }): AudioFilterPlan {
   const volume = Math.min(0.35, Math.max(0, options.bgmVolume));
   const hasBgm = volume > 0;
-  const sourceIndex = options.sourceAudioInputIndex ?? 0;
-  const source = options.sourceAudioLabel ?? `[${sourceIndex}:a]`;
+  const source = options.sourceAudioLabel ?? "[0:a]";
   const bgmIndex = options.bgmInputIndex ?? 1;
   const { durationSec = 0 } = options;
   /// 曲子比片子长：截到片尾，最后收一下，不突然断掉

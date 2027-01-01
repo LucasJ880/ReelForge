@@ -3,7 +3,7 @@ process.env.LLM_FORCE_MOCK = "true";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { unifiedVideoGenerationRequestSchema } from "../src/lib/schemas/unified-input";
-import { splitScriptByWindows } from "../src/lib/video-generation/audio-post-production";
+import { splitScriptByDurations } from "../src/lib/video-generation/audio-post-production";
 import { splitVoiceoverScript } from "../src/lib/video-generation/prompt-intelligence";
 
 const legacyFixture = {
@@ -123,14 +123,8 @@ test("P04-B：字幕回退路径的按段切分与派发时的口播切分是同
   for (const script of fixtures) {
     for (const layout of layouts) {
       const slots = layout.map((durationSec) => ({ durationSec }));
-      let cursor = 0;
-      const windows = layout.map((durationSec) => {
-        const window = { startMs: cursor * 1_000, endMs: (cursor + durationSec) * 1_000 };
-        cursor += durationSec;
-        return window;
-      });
       assert.deepEqual(
-        splitScriptByWindows(script, windows),
+        splitScriptByDurations(script, layout),
         splitVoiceoverScript(script, slots),
         `layout ${layout.join("/")} :: ${script.slice(0, 12)}`,
       );

@@ -177,10 +177,6 @@ test("落款出现时字幕收掉；最后一条来不及看的早一点出来�
   assert.deepEqual(spans(clearCaptionsForSignoff(crowded, 13_800)), [[0, 6_000], [11_600, 12_300], [12_300, 13_800]]);
   /// 最后一句接着写在落款里：和声音对着放就好
   assert.deepEqual(spans(clearCaptionsForSignoff(late, 13_800, true)), [[0, 6_000], [11_000, 13_000], [13_000, 13_800]]);
-  /// 动过时间的那条按整句显示；没碰到落款的原样
-  const words = [{ text: "第1句", startMs: 0, endMs: 900 }];
-  const timed = clearCaptionsForSignoff([{ ...cue(1, 0, 1_000), words }, { ...cue(2, 12_500, 15_000), words }], 12_800);
-  assert.deepEqual(timed.map((entry) => entry.words), [words, undefined]);
   assert.deepEqual(clearCaptionsForSignoff(cues, 15_000), cues, "字幕本来就先结束的不动");
 });
 

@@ -80,7 +80,7 @@ npm run build && node scripts/check-function-packages.mjs
 - **大小**：Vercel 一个函数缺省最多 250 MB，超了这次部署会失败（线上还是上一版）。合成那个函数带着 ffmpeg 和两份中文字体，
   离上限最近。不够用了，在 `next.config.ts` 的 `runtimeTracingExcludes` 里排除用不到的文件；或者在 Vercel 里设
   `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`（测试版功能，上限提到 5 GB）。
-- **图片库的原生文件**：`sharp` 0.35 起换了文件名，Next 16.2 认不出来，靠 `imageRuntimeTracingIncludes` 写明。
+- **图片库的原生文件**：`sharp` 0.35 起接口文件名带版本号，Next 16.2 认不出来、漏带配套的原生库，靠 `imageRuntimeTracingIncludes` 写明。
   漏了的话，传照片、片尾落款、右上角 Logo、封面都打不开，而单测和构建一个都不会红。
 
 发布之后再看一次 `/api/health/media`：它在线上真画一张片尾、真合成一小段，`ok` 是 `true` 才算图片和合成都能用。

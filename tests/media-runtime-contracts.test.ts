@@ -299,7 +299,7 @@ test("函数包排除仓库杂物（C3 上线时品牌封装 299.6MB 超过 Verc
   }
 });
 
-test("图片库的原生文件写明进每个函数：Next 的追踪认不出带完整版本号的文件名，漏了线上凡是碰图片的都打不开", (t) => {
+test("图片库的原生文件写明进每个函数：Next 的追踪认不出带版本号的接口文件名，漏了线上凡是碰图片的都打不开", (t) => {
   const addon = "node_modules/@img/sharp-linux-x64/lib";
   if (!existsSync(path.join(ROOT, addon))) return t.skip("这台机器装的不是线上那一份（linux-x64 glibc）");
   const [binding] = readdirSync(path.join(ROOT, addon)).filter((name) => name.endsWith(".node"));
@@ -322,7 +322,7 @@ test("依赖里只排除别的环境才用的文件：线上要用的原生库�
   const excluded = picomatch((runtimeTracingExcludes["*"] ?? []).map((glob) => path.join(process.cwd(), glob)), { contains: true, dot: true });
   const at = (file: string) => excluded(path.join(process.cwd(), "node_modules", file));
   for (const needed of [
-    "@img/sharp-linux-x64/lib/sharp-linux-x64.node",
+    "@img/sharp-linux-x64/lib/sharp-linux-x64-0.35.6.node",
     "@img/sharp-libvips-linux-x64/lib/libvips-cpp.so",
     "next/node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so",
     ".prisma/client/libquery_engine-rhel-openssl-3.0.x.so.node",

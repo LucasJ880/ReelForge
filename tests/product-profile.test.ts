@@ -202,7 +202,7 @@ test("商品页组件：客户端文件不引服务端模块；归档要先确�
 test("创作页：?product= 带入商品图和那段话；「接着拍」先放存好的商品", () => {
   const page = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   assert.match(page, /await loadProductProfilePrefill\(session\.user\.id, product\)/);
-  assert.match(page, /productProfilePrompt\(productPrefill, locale === "en-US" \? "en" : "zh"\)/);
+  assert.match(page, /productProfilePrompt\(productPrefill, locale !== "zh-CN" \? "en" : "zh"\)/);
   assert.match(page, /await loadCreateShortcutsOrNone\(session\.user\.id\)/);
   assert.match(page, /`\/app\/create\?product=\$\{encodeURIComponent\(shortcut\.id\)\}`/);
   assert.match(page, /`\/app\/create\?retry=\$\{encodeURIComponent\(shortcut\.id\)\}`/);

@@ -11,29 +11,26 @@ import { drawPhonePhoto, readOptionColors } from "./prod-smoke-page";
  * 冒烟的探测器先自检一遍（离线，不碰生产）：探测器要是认不出坏样子，冒烟就会对着坏掉的生产报绿；
  * 浏览器升级改了计算样式的行为，也是这里先红。随冒烟一起跑（playwright.prod-smoke.config.ts）。
  *
- * 下拉页面照 streamlined-video-studio 的 ChipSelect 写：透明、不可见的原生 select 叠在芯片上，
+ * 下拉页面照创作页的 SelectField（create-fields.tsx）写：标签和原生 select 用 for / id 连着，
  * 页面是深底浅字——选项不单独上色时，原生弹层就是 10-30 的白底白字。
  */
-function chipSelectPage(optionCss: string): string {
+function selectFieldPage(optionCss: string): string {
   return `<!doctype html><html><head><style>
     body { background: #000; color: #fff; }
     ${optionCss}
   </style></head><body><main>
-    <label style="position: relative; display: inline-flex;">
-      <span>创意模板</span><span aria-hidden="true">自动匹配（推荐）</span>
-      <select style="position: absolute; inset: 0; appearance: none; opacity: 0;">
-        <option value="auto">自动匹配（推荐）</option>
-        <option value="unboxing">开箱测评</option>
-        <option value="pain-point">痛点解决</option>
-      </select>
-    </label>
+    <label for="template">创意模板</label>
+    <select id="template" style="appearance: none; background: transparent; color: inherit;">
+      <option value="auto">自动匹配（推荐）</option>
+      <option value="unboxing">开箱上手</option>
+      <option value="pain-point">痛点解决</option>
+    </select>
   </main></body></html>`;
 }
 
 async function templateOptionProblems(page: Page, optionCss: string): Promise<Array<string | null>> {
-  await page.setContent(chipSelectPage(optionCss));
-  const template = page.locator("label").filter({ hasText: "创意模板" }).locator("select");
-  return (await readOptionColors(template)).map(optionColorProblem);
+  await page.setContent(selectFieldPage(optionCss));
+  return (await readOptionColors(page.getByLabel("创意模板", { exact: true }))).map(optionColorProblem);
 }
 
 test.describe("探测器自检（离线）", () => {

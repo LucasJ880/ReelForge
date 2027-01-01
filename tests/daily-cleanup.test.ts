@@ -4,6 +4,7 @@ import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
 import { runDailyCleanup } from "../src/lib/services/daily-cleanup-service";
 import { cleanCopyPathname, recordIssuedUpload } from "../src/lib/services/direct-upload-service";
+import { assertRegisterRateLimit, RateLimitExceededError } from "../src/lib/services/quota-service";
 
 /**
  * 每日清理：没人登记的上传、过期的限流计数。表放内存里，条件按 Prisma 的写法真的过一遍。
@@ -113,6 +114,22 @@ test("限流计数：超过 31 天没动过的删掉（大月里的月度次数�
   const result = await runDailyCleanup(NOW, async () => assert.fail("nothing to delete in storage"));
   assert.equal(result?.rateLimitRows, 3);
   assert.deepEqual(table.keys(), ["sign-in:known:abc:def", "register:net:5f1c", "daily-cleanup"]);
+});
+
+test("注册限流新写下的计数里没有原始 IP，也没有邮箱；同一个邮箱换大小写算同一个", async (t) => {
+  const previous = process.env.QUOTA_ENFORCE;
+  process.env.QUOTA_ENFORCE = "true";
+  t.after(() => {
+    if (previous === undefined) delete process.env.QUOTA_ENFORCE;
+    else process.env.QUOTA_ENFORCE = previous;
+  });
+  const table = install(t, []);
+  await assertRegisterRateLimit({ ip: "203.0.113.9", email: "Someone@Example.com" });
+  await assertRegisterRateLimit({ ip: "198.51.100.7", email: "someone@example.com" });
+  assert.equal(table.rows.length, 3, "两个网络各一行，邮箱一行");
+  assert.doesNotMatch(table.keys().join("\n"), /203\.0|198\.51|someone|example/iu);
+  await assertRegisterRateLimit({ ip: "192.0.2.8", email: "someone@example.com" });
+  await assert.rejects(assertRegisterRateLimit({ ip: "192.0.2.9", email: "someone@example.com" }), RateLimitExceededError);
 });
 
 test("一天只干一次：当天后面的调用直接返回，第二天再干", async (t) => {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { Prisma } from "@prisma/client";
+import { db } from "../src/lib/db";
 import { reconcileVideoJob, __test__ as videoTest } from "../src/lib/services/video-service";
 import { submitScheduledRefundRetries } from "../src/lib/services/refund-auto-retry-service";
 import { cancelUnifiedOrderForUser } from "../src/lib/services/single-video-cancel-service";
@@ -228,6 +229,23 @@ test("at most two per minute, none past the deadline, none over the hourly cap",
   assert.deepEqual(await film.run({ now: () => new Date(Date.now() + 61_000) }), { submitted: 0, gaveUp: 0, waiting: 3 });
   assert.deepEqual(await film.run(), { submitted: 2, gaveUp: 0, waiting: 1 });
   assert.deepEqual(await film.run(), { submitted: 1, gaveUp: 0, waiting: 0 });
+});
+
+test("the hourly cap is one counter for everybody: the 20th submission goes out, the 21st waits", async (t) => {
+  setup(t, filmsInProgress([{}, {}]));
+  for (const id of ["job-1", "job-2"]) await reconcileVideoJob(id);
+  let count = 19;
+  const buckets = new Set<string>();
+  const table = db.rateLimitBucket as unknown as Record<string, unknown>;
+  const original = table.upsert;
+  table.upsert = async ({ where }: { where: { bucketKey_windowKey: { bucketKey: string } } }) => {
+    buckets.add(where.bucketKey_windowKey.bucketKey);
+    return { count: (count += 1) };
+  };
+  t.after(() => { table.upsert = original; });
+  const tick = await submitScheduledRefundRetries({ deadlineMs: Date.now() + 60_000 }, { blockedBecause: async () => null });
+  assert.deepEqual(tick, { submitted: 1, gaveUp: 0, waiting: 1 });
+  assert.deepEqual([...buckets], ["auto-retry:global"]);
 });
 
 test("one film that cannot be prepared does not stop the next", async (t) => {

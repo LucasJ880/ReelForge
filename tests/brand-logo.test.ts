@@ -70,8 +70,8 @@ test("读不了的 Logo：不带它，不抛错；日志里说清是哪一条片
   assert.equal(warnings.mock.callCount(), 0);
   assert.equal(await fetched("web-page", "<!doctype html><title>Not found</title>"), null);
   assert.equal(await fetched("cut-off", intact.subarray(0, 200)), null);
-  /// 文本格式的播放列表会让 ffmpeg 去读别的文件：不开
-  assert.equal(await fetched("playlist", `ffconcat version 1.0\nfile '${path.join(dir, "intact.png")}'\n`), null);
+  /// 文本格式的播放列表会让 ffmpeg 去读别的文件：不开（同一个目录里的，ffmpeg 自己不拦）
+  assert.equal(await fetched("playlist", "ffconcat version 1.0\nfile 'intact.png'\n"), null);
   assert.equal(await fetchBrandLogo(fileUrl(path.join(dir, "gone.png")), { finalVideoId: "film-1", workDir: dir, name: "gone" }), null);
   assert.equal(warnings.mock.callCount(), 4);
   for (const { arguments: line } of warnings.mock.calls) assert.match(JSON.stringify(line), /composing without it.*film-1/);

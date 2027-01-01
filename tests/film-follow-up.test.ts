@@ -6,6 +6,7 @@ import {
   reconcileVideoJob,
 } from "../src/lib/services/video-service";
 import { evaluateDispatchBreaker } from "../src/lib/services/dispatch-breaker";
+import { CUSTOMER_CANCELLED_CLASS } from "../src/lib/services/single-video-cancel-service";
 import { filmFollowState } from "../src/lib/video-generation/film-follow-state";
 import { LOCALES } from "../src/i18n/config";
 import { getFilmPageCopy } from "../src/i18n/film-page-copy";
@@ -89,16 +90,24 @@ test("a film we gave up on turns out to be refunded: it becomes an ordinary fail
 
 test("films the merchant cancelled, or orders that were closed, are never looked for again", async (t) => {
   const givenUp = { status: "FAILED", errorMessage: "[watchdog:timeout] x", finishedAt: minutesAgo(30), lastCheckedAt: minutesAgo(6) };
-  for (const closed of [
-    { order: { status: "CANCELLED" } },
-    { brief: { takedownAt: new Date() } },
-    { job: { finishedAt: minutesAgo(73 * 60) } },
-  ]) {
-    const db = setup(t, filmInProgress({ ...closed, job: { ...givenUp, ...closed.job } }));
-    videoTest.__setStatusFetcherForTests(async () => assert.fail("不该再去问"));
+  const look = async (overrides: NonNullable<Parameters<typeof filmInProgress>[0]>, otherSegment?: object) => {
+    const rows = filmInProgress({ ...overrides, job: { ...givenUp, ...overrides.job } });
+    if (otherSegment) rows.videoJob!.push({ ...rows.videoJob![0], id: "job-2", logicalJobKey: "segment-2", providerRequestKey: "segment-2", ...otherSegment });
+    setup(t, rows);
+    /// 只数次数：查的时候出错只记日志，在这里抛错拦不住
+    let lookups = 0;
+    videoTest.__setStatusFetcherForTests(async (jobId) => {
+      lookups += 1;
+      return { jobId, status: "processing", rawProviderStatus: "processing" };
+    });
     await pollRunningJobs();
-    assert.equal(db.store.videoJob[0].status, "FAILED");
-  }
+    return lookups;
+  };
+  assert.equal(await look({}), 1, "没人撤掉的照样去找");
+  assert.equal(await look({}, { status: "CANCELLED", submissionErrorClass: CUSTOMER_CANCELLED_CLASS }), 0, "商家取消的");
+  assert.equal(await look({ order: { status: "CANCELLED" } }), 0, "订单关了");
+  assert.equal(await look({ brief: { takedownAt: new Date() } }), 0, "下架了");
+  assert.equal(await look({ job: { finishedAt: minutesAgo(73 * 60) } }), 0, "超过三天");
 });
 
 test("one film that throws does not stop the others", async (t) => {

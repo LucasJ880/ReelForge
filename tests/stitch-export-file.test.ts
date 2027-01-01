@@ -57,6 +57,16 @@ test("片段的文件断了一截：按坏片段报错，不把画面停住的�
       `只剩 ${share * 100}% 的文件`,
     );
   }
+  /// 文件本身完整，只是画面比声音早停了三秒：ffmpeg 不会报错，要靠数帧认出来
+  const pictureStops = path.join(dir, "picture-stops.mp4");
+  await runFfmpeg(
+    [...QUIET_FFMPEG, "-f", "lavfi", "-i", "testsrc2=s=360x360:r=24:d=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", ...ENCODE, pictureStops],
+    { timeoutMs: 60_000 },
+  );
+  await assert.rejects(
+    compose(pictureStops, "picture-stops"),
+    (error: unknown) => error instanceof StitchCompositionError && error.code === "CLIP_UNREADABLE" && !/cut short/.test(error.message),
+  );
   const whole = await compose(intact, "intact");
   assert.ok(Math.abs(whole.durationSec - 6) < 0.1);
 });

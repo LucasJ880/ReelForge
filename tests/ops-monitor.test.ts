@@ -11,6 +11,7 @@ import {
   schedulerState,
   startSchedulerHeartbeat,
 } from "../src/lib/scheduler-heartbeat";
+import { __setCapabilityStoreForTests, createMemoryCapabilityStore } from "../src/lib/services/capability-status-service";
 import type { OpsAlert } from "../src/lib/services/ops-alert-service";
 import { checkFilmPipeline, supplierFailureAlert, type SubmissionOutcome } from "../src/lib/services/ops-monitor-service";
 
@@ -162,6 +163,20 @@ test("单测和本地开发里的心跳只进日志，绝不写库（.env.local 
   startSchedulerHeartbeat("poll-videos").finish("ok");
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(touched, 0);
+});
+
+test("线上的心跳：跑完一轮就写库，一轮只写一次", async (t) => {
+  const writes: Array<{ where: { key: string }; update: unknown }> = [];
+  patch(t, db.capabilityStatus, { upsert: async (args: (typeof writes)[number]) => writes.push(args) });
+  __setCapabilityStoreForTests(createMemoryCapabilityStore());
+  t.after(() => __setCapabilityStoreForTests(null));
+  const heartbeat = startSchedulerHeartbeat("poll-videos", { now: () => NOW });
+  heartbeat.finish("ok");
+  heartbeat.finish("ok");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(writes.map(({ where, update }) => ({ where, update })), [
+    { where: { key: "cron:poll-videos" }, update: { status: "ok", checkedAt: NOW } },
+  ]);
 });
 
 test("定时任务路由：两件事互不拖累——巡检挂了照样回 200，邮件那一步挂了回 500 但巡检照跑", async (t) => {

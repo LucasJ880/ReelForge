@@ -96,6 +96,7 @@ test("省名、时间结尾的一句话照样断在句末；名字里的首字�
   assert.deepEqual(captions("We close at 9 p.m. Come and see us in store today."), ["We close at 9 p.m.", "Come and see us in store today."]);
   assert.deepEqual(captions("Jusqu'au 30 nov. Faites vite, il en reste peu!"), ["Jusqu'au 30 nov.", "Faites vite, il en reste peu!"]);
   assert.deepEqual(layoutBurnedText("Open until 9 p.m. Saturday and Sunday this week.", 15).lines, ["Open until 9 p.m. Saturday", "and Sunday this week."]);
+  assert.deepEqual(captions("Your new favourite boots from L.L. Bean are here."), ["Your new favourite boots", "from L.L. Bean are here."]);
   assert.deepEqual(layoutBurnedText("Ask for the L.L. Bean-style tote in spruce green.", 15).lines, ["Ask for the L.L. Bean-style", "tote in spruce green."]);
 });
 

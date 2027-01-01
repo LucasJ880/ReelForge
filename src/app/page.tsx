@@ -1,23 +1,16 @@
-import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { ShowroomLanding } from "@/components/landing/showroom-landing";
-import { getGrowthCopy } from "@/i18n/growth-copy";
 import { getServerLocale } from "@/i18n/server";
 import { contactEmail } from "@/lib/config/contact";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const copy = getGrowthCopy(await getServerLocale()).landing;
-  return { title: copy.metaTitle, description: copy.metaDescription };
-}
-
 /**
  * Routing matrix（1025 起）:
- *  - 未登录 → 公开首页「展厅」（2026-10-28 学 Seedance 2.5 官网）：主行动「免费试做 3 条」→ 注册 → /app/welcome；
- *    次行动「看样片」/「申请 30 天陪跑」→ 本页锚点
+ *  - 未登录 → 公开首页「展厅」：主行动「免费试做 3 条」→ 注册 → /app/welcome；次行动「看样片」/「申请 30 天试点」→ 本页锚点。
+ *    标题和说明由根布局给（site-metadata.ts：全站缺省就是首页这一份）
  *  - userType=BUSINESS → /business
  *  - userType=PERSONAL → /personal
  *  - userType=OPERATOR / SUPER_ADMIN → /app（旧中台 2026-10-28 删除；最后一页帧质检运维页 2026-11-16 随质检一起删）

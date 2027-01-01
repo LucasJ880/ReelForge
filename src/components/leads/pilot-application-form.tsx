@@ -122,9 +122,12 @@ export function PilotApplicationForm({ locale, fallbackEmail }: { locale: Locale
           <Field id="pilot-whatsapp" label={copy.whatsapp}>
             <Input id="pilot-whatsapp" type="tel" value={form.whatsapp} onChange={set("whatsapp")} maxLength={32} />
           </Field>
-          <Field id="pilot-wechat" label={copy.wechat}>
-            <Input id="pilot-wechat" value={form.wechat} onChange={set("wechat")} maxLength={40} />
-          </Field>
+          {/* 微信只问看中文页的人：英文、法文页的商家多半没有，多一格只会让人犹豫 */}
+          {locale === "zh-CN" ? (
+            <Field id="pilot-wechat" label={copy.wechat}>
+              <Input id="pilot-wechat" value={form.wechat} onChange={set("wechat")} maxLength={40} />
+            </Field>
+          ) : null}
         </div>
       </fieldset>
 

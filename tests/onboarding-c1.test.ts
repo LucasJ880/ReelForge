@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { LOCALES } from "../src/i18n/config";
 import { getOnboardingCopy, TERMS_VERSION } from "../src/i18n/onboarding-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { stateTone, stateWord } from "../src/lib/exchange/state-vocab";
@@ -87,24 +88,27 @@ test("状态词典：上手一步的三种状态（进行中是半圆金，等�
   assert.equal(stateTone("setupStep", "done"), "filled");
 });
 
-test("首页「怎么做」的样例是导演线路的真实产物：一张开场画面 + 逐镜头脚本，文件随仓库带、不走 /brand/*", () => {
-  for (const url of Object.values(LANDING_SCRIPT_SAMPLE)) {
+test("首页「怎么做」的样例是导演线路的真实产物：商品图 + 一张开场画面 + 逐镜头脚本 + 成片，文件随仓库带、不走 /brand/*", () => {
+  /// 2027-01-01：商品图也摆了出来；英文、法文页各放一份换了字幕的成片，所以成片按语言取
+  const { productImages, openingFrame, film } = LANDING_SCRIPT_SAMPLE;
+  for (const url of [...productImages, openingFrame, ...LOCALES.flatMap((locale) => [film[locale].video, film[locale].poster])]) {
     assert.match(url, /^\/landing\/blanket-/, url);
     assert.ok(existsSync(join(process.cwd(), "public", url)), url);
   }
-  for (const locale of ["zh-CN", "en-US"] as const) {
+  for (const locale of LOCALES) {
     const sample = getGrowthCopy(locale).landing.showroom.scriptSample;
     assert.equal(sample.shots.length, 6);
     assert.equal(sample.shots.filter((shot) => shot.line === null).length, 1, "有一个镜头不说话");
+    assert.ok(statSync(join(process.cwd(), "public", film[locale].video)).size < 1_200_000, `${locale}：手机流量看得起`);
   }
   const landing = readFileSync(join(process.cwd(), "src/components/landing/showroom-landing.tsx"), "utf8");
   assert.doesNotMatch(landing, /show-frames|LANDING_STORYBOARD_FRAMES/, "四帧故事板不再出现在首页");
 });
 
-test("首页媒体：都在生产 Blob（不走 /brand/*），英雄墙标 AI 生成，真实交付写明关联方", () => {
+test("首页媒体：大文件在生产 Blob（不走 /brand/*），英雄墙标 AI 生成，样片写明关联方", () => {
   const all = [
     ...LANDING_HERO_SCENES.flatMap((item) => [item.video, item.poster]),
-    ...LANDING_PROOF_VIDEOS.flatMap((item) => [item.video, item.poster]),
+    ...LANDING_PROOF_VIDEOS.flatMap((item) => [item.film.video, item.film.poster]),
   ];
   for (const url of all) {
     /// 1025 的证明片与分镜 + 2026-10-28 晚换上的英雄墙（landing-1028，Veo 3.1 商品广告镜头）
@@ -114,21 +118,25 @@ test("首页媒体：都在生产 Blob（不走 /brand/*），英雄墙标 AI �
   for (const item of LANDING_HERO_SCENES) {
     assert.match(item.video, /\/landing-1028\/hero-[a-z]+\.mp4$/, item.video);
     assert.match(item.poster, /\/landing-1028\/hero-[a-z]+\.jpg$/, item.poster);
+    /// 手机版是裁好的小文件，随仓库带
+    assert.ok(statSync(join(process.cwd(), "public", item.phoneVideo)).size < 800_000, item.phoneVideo);
   }
-  /// 英雄墙的场景名中英两套都齐，且不再写上门服务
-  for (const locale of ["zh-CN", "en-US"] as const) {
-    const copy = getGrowthCopy(locale).landing;
-    for (const item of LANDING_HERO_SCENES) assert.ok(copy.heroScenes[item.scene]?.trim(), `${locale} ${item.scene}`);
-    assert.doesNotMatch(copy.heroWallLabel, /上门服务|local service/i);
+  /// 英雄墙的场景名每种语言都齐，且不再写上门服务（原来查的 heroWallLabel 没有地方显示，已删，改查首屏真正显示的两句）
+  for (const locale of LOCALES) {
+    const { heroScenes, showroom } = getGrowthCopy(locale).landing;
+    for (const item of LANDING_HERO_SCENES) assert.ok(heroScenes[item.scene]?.trim(), `${locale} ${item.scene}`);
+    assert.doesNotMatch(showroom.heroTitle + showroom.heroLead, /上门服务|local service|service à domicile/i);
   }
-  /// 2026-10-28 展厅：首屏视频与每张成片卡都标 AI 生成；关联方交付写明关系
+  /// 首屏视频与每张图、每条成片都标 AI 生成。首屏的标注 2027-01-01 起是右下角暂停钮旁边的一句话，不再是标题上面的小标签
+  assert.match(read("src/components/landing/hero-reel.tsx"), /<span>\{sceneLabel\}<\/span>/);
+  for (const locale of LOCALES) assert.match(getGrowthCopy(locale).landing.showroom.sceneLabel, /AI[- ]generated|générée par IA|AI 生成/, locale);
   const landing = read("src/components/landing/showroom-landing.tsx");
-  assert.match(landing, /<AiGeneratedLabel compact className="mb-4" \/>/);
   assert.ok((landing.match(/<AiGeneratedLabel compact \/>/g) ?? []).length >= 4, "每张成片卡都有 AI 标注");
-  assert.match(getGrowthCopy("zh-CN").landing.showroom.deliveredBody, /关联方 SunnyShutter/);
-  assert.match(getGrowthCopy("en-US").landing.showroom.deliveredBody, /affiliate SunnyShutter/);
-  assert.match(getGrowthCopy("zh-CN").landing.proofNote, /关联方，不是第三方客户/);
-  assert.match(getGrowthCopy("en-US").landing.proofNote, /related party of Aivora, not an independent customer/);
+  /// 关联方写明关系，也写明不算第三方评价（原来分两处写，现在合成样片标题下面的一段）
+  const samples = (locale: (typeof LOCALES)[number]) => getGrowthCopy(locale).landing.showroom.samplesBody;
+  assert.match(samples("zh-CN"), /关联方 SunnyShutter[\s\S]*不算第三方评价/);
+  assert.match(samples("en-US"), /affiliate SunnyShutter[\s\S]*isn't an independent review/);
+  assert.match(samples("fr-CA"), /SunnyShutter[\s\S]*nous est affiliée[\s\S]*pas un avis indépendant/);
 });
 
 test("迁移只加可空列（铁律：只加不删）", () => {

@@ -479,21 +479,33 @@
 }
 
 /*
- * 公开首页「展厅」（2026-10-28，学 Seedance 2.5 官网）。
- * 第一幕：全屏静音视频轮播，文字只放在底部 1/3；压在视频上的控件是 .on-media 里的玻璃胶囊。
- * 第二幕：浅灰画廊，每节 = 标题 + 一句话 + 600px 高的「输入 → 成片」横向轮播。
+ * 公开首页「展厅」（原型是 2026-10-28 学的 Seedance 2.5 官网，2027-01-01 按三种语言重排）。
+ * 第一幕：全屏静音视频，上面压一句话标题、一段说明和三个胶囊。首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
+ * 第二幕：浅灰画廊，片子和字分开放，字不压在片子上。
  * 毛玻璃只允许出现在 .on-media 作用域内（视频之上），门禁测试守着。
  */
 .showroom {
+  /* 左右留白；--edge 让顶栏、首屏文字、各节和页脚对齐同一条左边线（内容最宽 1216px） */
+  --gutter: clamp(16px, 5.5vw, 80px);
+  --edge: max(var(--gutter), (100% - 1216px) / 2);
+  position: relative;
   background: var(--show-field);
   color: var(--show-on-media);
+  font-size: var(--show-text-body);
+  line-height: 1.55;
 }
 
+/* 中文标题只在标点处换行，不把词劈成两半；实在太长才硬断 */
+.showroom:lang(zh) :is(h1, h2, h3) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 不设 display：登录页在窄屏上用工具类把这一块整个藏掉 */
 .show-hero {
   position: relative;
   isolation: isolate;
-  height: 100svh;
-  min-height: 560px;
+  min-height: 100svh;
   overflow: hidden;
   background: var(--show-field);
 }
@@ -521,43 +533,49 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: var(--show-scrim-top), var(--show-scrim-bottom);
+  background: var(--show-scrim-top), var(--show-scrim-side), var(--show-scrim-bottom);
 }
 
+/* 上边留给顶栏，下边留给「AI 画面 + 暂停」那一条 */
 .show-hero-copy {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
+  position: relative;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px 40px;
-  padding: 0 clamp(16px, 5.5vw, 112px) clamp(32px, 6vh, 64px);
+  min-height: 100svh;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 96px var(--edge) 72px;
 }
 
 .show-title {
+  max-width: 20ch;
   font-family: var(--font-display-family);
   font-size: var(--show-text-title);
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.04;
   letter-spacing: -0.02em;
 }
 
 .show-lead {
-  max-width: 46ch;
+  max-width: 54ch;
   margin-top: 16px;
-  font-size: var(--show-text-body);
+  font-size: var(--show-text-lead);
   line-height: 1.5;
+  text-wrap: pretty;
   color: var(--show-on-media-2);
 }
 
+.show-hero-note {
+  margin-top: 12px;
+  font-size: var(--show-text-ui);
+}
+
 .show-cta-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  width: min(100%, 720px);
+  margin-top: 24px;
 }
 
 .on-media .show-glass {
@@ -566,7 +584,7 @@
   justify-content: center;
   gap: 8px;
   min-height: 48px;
-  padding: 13px 20px;
+  padding: 12px 24px;
   border-radius: var(--radius-pill);
   background: var(--show-glass);
   box-shadow: var(--show-pill-shadow);
@@ -583,6 +601,12 @@
   background: var(--show-glass-hover);
 }
 
+.on-media .show-glass[data-shape="icon"] {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
 .show-glass[data-primary="true"] {
   background: var(--show-primary);
   color: var(--show-primary-ink);
@@ -593,10 +617,22 @@
 }
 
 .on-media .show-glass:focus-visible,
-.show-nav-pill:focus-visible,
-.show-arrow:focus-visible {
+.show-home:focus-visible,
+.show-nav-pill:focus-visible {
   outline: 2px solid var(--show-on-media);
   outline-offset: 2px;
+}
+
+.show-reel-bar {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--show-on-media-2);
+  font-size: var(--show-text-chip);
 }
 
 .show-nav {
@@ -608,19 +644,33 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px clamp(16px, 2.5vw, 40px);
+  padding: 12px var(--edge);
+}
+
+.show-home {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-pill);
+}
+
+.show-wordmark {
+  font-size: var(--show-text-wordmark);
+  font-weight: 600;
+  letter-spacing: 0.14em;
 }
 
 .show-nav-pill {
   display: inline-flex;
   align-items: center;
-  height: 32px;
+  height: 36px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
   background: var(--show-nav-pill);
   color: var(--show-on-media);
   font-size: var(--show-text-ui);
-  letter-spacing: 0.02em;
+  white-space: nowrap;
   transition: background-color var(--motion-base) var(--ease-out);
 }
 
@@ -628,293 +678,202 @@
   background: var(--show-nav-pill-hover);
 }
 
-.show-scene {
-  position: absolute;
-  right: clamp(16px, 2.5vw, 40px);
-  top: 50%;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transform: translateY(-50%);
-}
-
-.show-scene-dot {
-  width: 3px;
-  height: 22px;
-  border-radius: var(--radius-pill);
-  background: var(--show-glass);
-  transition: background-color var(--motion-base) var(--ease-out);
-}
-
-.show-scene-dot[aria-current="true"] {
-  background: var(--show-on-media);
-}
-
-.show-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: var(--radius-show-chip);
-  background: var(--show-chip);
-  color: var(--show-chip-ink);
-  font-size: var(--show-text-chip);
-  line-height: 1.4;
-}
-
-.show-canvas {
-  background: var(--show-canvas);
-  color: var(--show-ink);
-}
-
 .show-section {
-  padding: clamp(72px, 10vw, 120px) 0 0;
-}
-
-.show-section:last-child {
-  padding-bottom: clamp(72px, 10vw, 120px);
-}
-
-.show-section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px 32px;
-  padding: 0 clamp(16px, 7.8vw, 113px);
+  padding: clamp(64px, 8vw, 104px) var(--edge) 0;
 }
 
 .show-section-title {
   font-family: var(--font-display-family);
   font-size: var(--show-text-section);
   font-weight: 500;
-  line-height: 1.375;
+  line-height: 1.25;
+}
+
+.show-item-title {
+  font-size: var(--show-text-item);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.show-canvas {
+  padding-bottom: clamp(64px, 8vw, 104px);
+  background: var(--show-canvas);
   color: var(--show-ink);
 }
 
-.show-section-body {
-  max-width: 780px;
-  margin-top: 12px;
-  font-size: var(--show-text-body);
-  line-height: 1.55;
+.show-canvas p {
+  max-width: 64ch;
+  margin-top: 8px;
+  text-wrap: pretty;
   color: var(--show-ink-2);
 }
 
-.show-arrow {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-pill);
-  background: var(--show-arrow);
-  color: var(--show-ink);
-  transition: background-color var(--motion-base) var(--ease-out);
+.show-canvas .show-section-title + p {
+  margin-top: 16px;
 }
 
-.show-arrow:hover {
-  background: var(--show-arrow-hover);
-}
-
-.show-rail {
-  display: flex;
-  gap: 16px;
-  margin-top: 40px;
-  padding: 0 clamp(16px, 7.8vw, 113px) 8px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: clamp(16px, 7.8vw, 113px);
-  scrollbar-width: none;
-}
-
-.show-rail::-webkit-scrollbar {
-  display: none;
-}
-
-.show-card {
-  position: relative;
-  flex: none;
-  height: clamp(420px, 62vh, 600px);
-  overflow: hidden;
+/* 片子按自己的长宽比占位，封面没到之前版面也不跳 */
+.show-film {
+  display: block;
+  width: 100%;
+  height: auto;
   border-radius: var(--radius-show-card);
   background: var(--show-field);
-  scroll-snap-align: start;
 }
 
-.show-card-wide {
-  aspect-ratio: 16 / 9;
-}
-
-.show-card-tall {
-  aspect-ratio: 9 / 16;
-}
-
-.show-card-media {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.show-card-scrim {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--show-card-scrim);
-}
-
-.show-card-top {
-  position: absolute;
-  inset-inline: 16px;
-  top: 16px;
+.show-caption {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.show-card-inputs {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-  border-radius: var(--radius-show-panel);
-  background: var(--show-chip);
-}
-
-.show-card-inputs img {
-  width: clamp(64px, 7vw, 96px);
-  aspect-ratio: 1;
-  border-radius: var(--radius-show-thumb);
-  object-fit: cover;
-}
-
-.show-card-caption {
-  position: absolute;
-  inset-inline: 16px;
-  bottom: 16px;
-  color: var(--show-on-media);
-  font-size: var(--show-text-caption);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 12px;
   font-weight: 500;
 }
 
-/* 「怎么做」的样例卡：左边是定稿的开场画面，右边是那条片真实的镜头脚本（时间、动作、台词）。 */
-.show-card-script {
-  aspect-ratio: 16 / 9;
-  color: var(--show-on-media);
+.show-samples,
+.show-trust {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px 56px;
+}
+
+.show-films {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.show-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 40px;
+  margin-top: 32px;
+}
+
+/* 一个真实的例子，按真实顺序排：商品图和开场画面 → 脚本 → 成片 */
+.show-example {
+  display: grid;
+  grid-template-areas:
+    "head head"
+    "pics pics"
+    "script film";
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 32px 40px;
+  margin-top: 64px;
+  padding-top: 40px;
+  border-top: 1px solid var(--show-hairline);
+}
+
+.show-example-head {
+  grid-area: head;
+}
+
+.show-example-pics {
+  grid-area: pics;
+  display: flex;
+  gap: 24px;
+}
+
+.show-example-pics > figure > div {
+  display: flex;
+  gap: 8px;
+}
+
+/* 三张图一样高，宽度各按自己的比例；最窄的手机上也刚好排成一行 */
+.show-example-pics img {
+  width: auto;
+  max-width: none;
+  height: clamp(120px, 42vw, 240px);
+  border-radius: var(--radius-lg);
 }
 
 .show-script {
+  grid-area: script;
+  align-self: start;
+  padding: 24px;
+  border: 1px solid var(--show-hairline);
+  border-radius: var(--radius-show-card);
+  background: var(--show-paper);
+}
+
+.show-script ol {
+  margin-top: 16px;
+}
+
+/* 左边时间，右边上一行画面、下一行台词 */
+.show-script li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas:
-    "frame head"
-    "frame shots";
-  column-gap: clamp(20px, 3vw, 40px);
-  row-gap: 20px;
-  height: 100%;
-  padding: 20px;
-}
-
-.show-script-frame {
-  position: relative;
-  grid-area: frame;
-  height: 100%;
-  aspect-ratio: 9 / 16;
-  min-height: 0;
-}
-
-.show-script-frame img {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-show-frame);
-  object-fit: cover;
-}
-
-.show-script-frame figcaption {
-  position: absolute;
-  left: 8px;
-  top: 8px;
-}
-
-.show-script-head {
-  grid-area: head;
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  padding-top: 4px;
-}
-
-.show-script-head h3 {
-  font-size: var(--show-text-section);
-  font-weight: 600;
-  line-height: 1.2;
-  text-wrap: balance;
-}
-
-.show-script-head p {
-  color: var(--show-on-media-2);
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 2px 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--show-hairline);
   font-size: var(--show-text-ui);
 }
 
-.show-script-shots {
-  grid-area: shots;
-  display: grid;
-  align-content: space-between;
-  min-height: 0;
-  padding-right: 4px;
+.show-script li p {
+  margin-top: 0;
 }
 
-.show-script-shots li {
-  display: grid;
-  grid-template-columns: 5.5em minmax(0, 1fr);
-  gap: 16px;
-  align-items: baseline;
-  padding-block: 8px;
-  border-top: 1px solid var(--show-nav-pill-hover);
+.show-script li p:last-child {
+  grid-column: 2;
+}
+
+.show-script li p[data-spoken="true"] {
+  color: var(--show-ink);
+  font-size: var(--show-text-body);
+  font-weight: 500;
 }
 
 .show-script-time {
-  color: var(--show-on-media-2);
-  font-size: var(--show-text-chip);
-  font-variant-numeric: tabular-nums;
+  color: var(--show-ink-2);
   white-space: nowrap;
 }
 
-.show-script-action {
-  display: block;
-  color: var(--show-on-media-2);
-  font-size: var(--show-text-ui);
-  line-height: 1.45;
+.show-example-film {
+  grid-area: film;
 }
 
-.show-script-line {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--show-text-body);
+.show-trust ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 40px;
+}
+
+.show-apply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px 56px;
+  padding-bottom: clamp(64px, 8vw, 104px);
+}
+
+/* 表单跟页面正文一样大：字 16px（再小，iPhone 点进输入框会自动放大整页），框高 44px。
+   两个类连写：打包时 .gate-theme 那组选择器会合成一个 :is()，只写一个类压不过它。 */
+.gate-theme.show-apply {
+  --control-height: 44px;
+  --font-size-body: 16px;
+  --font-size-meta: 14px;
+}
+
+.show-apply ol {
+  display: grid;
+  gap: 12px;
+  margin-block: 24px;
+  color: var(--show-on-media-2);
+}
+
+.show-apply li {
+  display: flex;
+  gap: 12px;
+}
+
+.show-apply li > span {
+  color: var(--show-on-media);
+}
+
+.show-link {
   font-weight: 500;
-  line-height: 1.45;
-}
-
-.show-script-line[data-silent="true"] {
-  color: var(--show-on-media-2);
-  font-size: var(--show-text-ui);
-  font-weight: 400;
-}
-
-/* 入场只在脚本接管后才隐藏（data-shown="false" 由 ShowRail 挂载时写入）：
-   没有 JS、水合失败、爬虫与链接预览看到的都是完整可见的画廊。 */
-.show-reveal {
-  transition:
-    opacity var(--reveal-base) var(--ease-cinema),
-    transform var(--reveal-slow) var(--ease-cinema);
-}
-
-.show-reveal[data-shown="false"] {
-  opacity: 0;
-  transform: translateY(24px);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* 登录门：压在视频上的口号（比首页标题小一档，中文两行） */
@@ -927,110 +886,139 @@
   color: var(--show-on-media);
 }
 
-.show-wordmark {
-  font-size: var(--show-text-wordmark);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-}
-
-.show-on-dark {
-  color: var(--show-on-media);
-}
-
-.show-apply-step {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  font-size: var(--show-text-ui);
-  color: var(--show-on-media-2);
-}
-
-.show-apply-step > :first-child {
-  color: var(--show-on-media);
-}
-
 .show-foot {
   display: flex;
-  min-height: 56px;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding: 0 16px;
-  border-top: 1px solid var(--show-nav-pill);
-  font-size: var(--show-text-chip);
+  gap: 8px 32px;
+  margin-inline: var(--edge);
+  padding-block: 20px 32px;
+  border-top: 1px solid var(--show-nav-pill-hover);
   color: var(--show-on-media-2);
+  font-size: var(--show-text-chip);
+  text-wrap: pretty;
+}
+
+.show-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.show-foot a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--show-on-media);
 }
 
 .show-foot a:hover {
-  color: var(--show-on-media);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (min-width: 1120px) {
+  .show-samples,
+  .show-trust {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 2.2fr);
+  }
+
+  .show-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+
+  .show-example {
+    grid-template-areas:
+      "head head head"
+      "pics script film";
+    grid-template-columns: 224px minmax(0, 1fr) minmax(0, 0.84fr);
+    column-gap: 48px;
+  }
+
+  .show-example-pics {
+    flex-direction: column;
+  }
+
+  /* 竖着排时图撑满这一列：两张商品图并排，开场画面在下面 */
+  .show-example-pics img {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+  }
+
+  .show-apply {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .show-nav-pill {
+    height: 44px;
+  }
 }
 
 @media (max-width: 640px) {
+  .show-hero-scrim {
+    background: var(--show-scrim-phone);
+  }
+
+  .show-hero-copy {
+    padding-top: 80px;
+  }
+
   .show-cta-row {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-self: stretch;
+    margin-top: 20px;
   }
 
-  .show-card {
-    height: auto;
+  .show-example-pics {
+    gap: 16px;
   }
 
-  .show-card-wide {
-    width: 86vw;
+  /* 图注跟着图的宽度换行，不把三张图挤出屏幕 */
+  .show-example-pics > figure {
+    width: min-content;
   }
 
-  .show-card-tall {
-    width: 62vw;
+  /* 手机上横着滑：一条占七成宽，露出下一条的边 */
+  .show-films {
+    grid-template-columns: none;
+    grid-auto-columns: 72%;
+    grid-auto-flow: column;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
   }
 
-  /* 手机上脚本占满卡宽，开场画面缩成题头旁的一张小图 */
-  .show-card-script {
-    aspect-ratio: auto;
-    width: 86vw;
+  .show-films li {
+    scroll-snap-align: start;
+  }
+
+  .show-steps,
+  .show-trust ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .show-example {
+    grid-template-areas:
+      "head"
+      "pics"
+      "script"
+      "film";
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 48px;
+    padding-top: 32px;
   }
 
   .show-script {
-    grid-template-columns: 84px minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    grid-template-areas:
-      "frame head"
-      "shots shots";
-    column-gap: 14px;
-    row-gap: 14px;
-    height: auto;
-    padding: 16px;
-  }
-
-  .show-script-frame {
-    height: auto;
-    align-self: start;
-  }
-
-  .show-script-frame figcaption {
-    display: none;
-  }
-
-  .show-script-head h3 {
-    font-size: 18px;
-  }
-
-  .show-script-shots li {
-    grid-template-columns: 4.6em minmax(0, 1fr);
-    gap: 10px;
-    padding-block: 8px;
-  }
-
-  .show-script-line {
-    font-size: var(--show-text-ui);
-  }
-
-  /* 小卡只露一张输入缩略图；轮播靠手指滑，不放箭头 */
-  .show-card-inputs img {
-    width: 44px;
-  }
-
-  .show-card-inputs img + img,
-  .show-arrow {
-    display: none;
+    padding: 20px 16px;
   }
 }
 
@@ -1174,13 +1162,8 @@ a.studio-card:hover,
     background-image: none;
   }
 
-  /* 展厅：不推镜、不入场位移，视频只留首帧海报（hero-reel 不自动播放） */
-  .show-hero-video,
-  .show-reveal {
+  /* 展厅：不推镜，视频只留首帧海报（hero-reel 不自动播放） */
+  .show-hero-video {
     transform: none;
-  }
-
-  .show-reveal {
-    opacity: 1;
   }
 }

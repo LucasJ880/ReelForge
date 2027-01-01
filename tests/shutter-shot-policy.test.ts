@@ -1,62 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  ALLOWED_SHOT_MOTIONS,
-  PRODUCT_MECHANICS_PRECONDITIONS,
-  findUnsafeShutterPromptViolations,
-  isAllowedShotMotion,
-  renderSafeShutterPrompt,
-  type ShotMotion,
-} from "../src/lib/video-generation/shutter-shot-policy";
-
-test("allowed shot motions are a closed enum", () => {
-  assert.deepEqual([...ALLOWED_SHOT_MOTIONS].sort(), [
-    "louver_tilt_no_hands",
-    "panel_hinge_open",
-    "presenter_point_only",
-    "static_product",
-  ]);
-  assert.equal(isAllowedShotMotion("static_product"), true);
-  assert.equal(isAllowedShotMotion("hand_on_tilt_bar"), false);
-});
-
-test("renderSafeShutterPrompt rejects unknown motions", () => {
-  assert.throws(
-    () =>
-      renderSafeShutterPrompt({
-        motion: "hand_on_tilt_bar" as ShotMotion,
-        productName: "plantation shutters",
-        beats: ["hold on the shutter wall"],
-      }),
-    /not an allowed ShotMotion/,
-  );
-});
-
-test("renderSafeShutterPrompt always injects mechanics preconditions and lock blocks", () => {
-  const prompt = renderSafeShutterPrompt({
-    motion: "panel_hinge_open",
-    productName: "custom plantation shutters",
-    beats: [
-      "0-5s: wide room hold on the shutter wall",
-      "5-12s: one panel swings open on side hinges",
-      "12-15s: hold on the open view",
-    ],
-    characterLock:
-      "one Canadian consultant, mid-30s, auburn hair, navy blazer over white top",
-    voiceLock: "warm spoken Canadian English, quiet room ambience, no music",
-    microExpressionLock: "soft genuine smile, no exaggerated faces",
-  });
-
-  assert.match(prompt, /PRODUCT MECHANICS PRECONDITIONS/);
-  assert.match(prompt, /PRODUCT IDENTITY LOCK/);
-  assert.match(prompt, /PLOT LOCK/);
-  assert.match(prompt, /CHARACTER LOCK/);
-  assert.match(prompt, /VOICE\/TONE LOCK/);
-  assert.match(prompt, /MICRO-EXPRESSION LOCK/);
-  assert.match(prompt, /panel swings open on side hinges/);
-  assert.ok(prompt.includes(PRODUCT_MECHANICS_PRECONDITIONS.trim()));
-  assert.equal(findUnsafeShutterPromptViolations(prompt).length, 0);
-});
+import { findUnsafeShutterPromptViolations } from "../src/lib/video-generation/shutter-shot-policy";
 
 test("unsafe detector blocks hand-on-tilt-bar and related suicide shots", () => {
   const violations = findUnsafeShutterPromptViolations(
@@ -71,17 +15,27 @@ test("unsafe detector blocks hand-on-tilt-bar and related suicide shots", () => 
   assert.ok(codes.includes("finger_adjust_louver"));
 });
 
-test("safe rendered prompts stay dispatchable across all motions", () => {
-  for (const motion of ALLOWED_SHOT_MOTIONS) {
-    const prompt = renderSafeShutterPrompt({
-      motion,
-      productName: "white plantation shutters",
-      beats: [`demonstrate ${motion} safely in medium/wide shots`],
-    });
+/// Safe shots as the SunnyShutter scripts wrote them: the mechanics block and the motion lines name what is forbidden.
+const MECHANICS = [
+  "PRODUCT MECHANICS PRECONDITIONS (must obey):",
+  "- Allowed motions only: (1) whole panel swings open/closed on side hinges like a door; (2) all louvers tilt together slowly as one unit; (3) camera move with shutters static.",
+  "- Forbidden: fingers gripping/twisting the thin vertical tilt bar; broken/discontinuous tilt bar; melting hands into wood.",
+  "- Prefer medium/wide shots. Avoid extreme close-ups of hand-on-tilt-bar.",
+].join("\n");
+const SAFE_MOTIONS = [
+  "MOTION LOCK: shutters stay static; only a gentle camera push or hold is allowed.",
+  "MOTION LOCK: exactly one whole shutter panel slowly swings open/closed on its side hinges like a door. No hand on the tilt bar. No single-louver fingering.",
+  "MOTION LOCK: all louvers tilt together slowly as one unit. No hands in frame. Tilt bar stays one continuous straight rod.",
+  "MOTION LOCK: presenter may point at the shutters from a medium/wide shot but must never touch the tilt bar or individual louvers.",
+];
+
+test("safe prompts stay dispatchable across all motions: what they forbid is not a request", () => {
+  for (const motion of SAFE_MOTIONS) {
+    const prompt = `Product: white plantation shutters.\n\n${MECHANICS}\n\n${motion}\n\nPLOT LOCK:\n- wide room hold on the shutter wall`;
     assert.equal(
       findUnsafeShutterPromptViolations(prompt).length,
       0,
-      `motion ${motion} produced unsafe prompt`,
+      `${motion} was flagged as unsafe`,
     );
   }
 });

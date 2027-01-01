@@ -5,7 +5,7 @@
  * 内容锁死（logo + CTA + 电话 + 官网 + 地址），Seedance 永不渲染这些。
  * 角标水印不再自动强制（logo 走印上式，见 brand-watermark-policy.ts）。
  *
- * Visual: Image2-designed still under public/brand/ (see generate script);
+ * Visual: Image2-designed still under assets/sunnyshutter/;
  * typography for phone/address is burned exactly by the end-card renderer.
  */
 
@@ -21,7 +21,7 @@ import type { BrandPackagingPlan } from "@/types/video-generation";
 
 /**
  * 历史锁（2026-07-19）：角标一律左上。0805 起平台管线停用角标
- * （CORNER_LOGO_WATERMARK_ENABLED=false），此常量仅供 scripts 显式 opt-in 使用。
+ * （CORNER_LOGO_WATERMARK_ENABLED=false），此常量只在品牌封装请求显式要角标时用到。
  */
 export const SUNNYSHUTTER_LOGO_OVERLAY_PLACEMENT = "top-left" as const;
 

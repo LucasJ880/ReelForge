@@ -133,6 +133,24 @@ test("JPEG：注释、图片编辑记录、实况照片带的视频、多图文�
   assert.deepEqual(Buffer.from(await withoutImageMetadata(loaded)), photo);
 });
 
+test("JPEG：两段 Exif 写着不同的方向、方向用少见的数字类型写：地点照样去掉，方向跟看图软件读到的一样", async (t) => {
+  const warned = t.mock.method(console, "warn", () => undefined);
+  const exifOf = async (orientation: number) => (await sharp(await phonePhoto("jpeg", orientation)).metadata()).exif!;
+  const asLong = Buffer.from(await exifOf(6));
+  const littleEndian = asLong.includes("II*");
+  const tag = asLong.indexOf(Buffer.from(littleEndian ? [0x12, 0x01, 3, 0] : [0x01, 0x12, 0, 3]));
+  assert.ok(tag > 0, "the fixture really has a direction written as SHORT");
+  asLong.set(littleEndian ? [0x12, 0x01, 4, 0, 1, 0, 0, 0, 6, 0, 0, 0] : [0x01, 0x12, 0, 4, 0, 0, 0, 1, 0, 0, 0, 6], tag);
+  const plain = await picture().jpeg({ quality: 92 }).toBuffer();
+  for (const blocks of [[await exifOf(6), await exifOf(1)], [await exifOf(1), await exifOf(6)], [asLong]]) {
+    const photo = Buffer.concat([plain.subarray(0, 2), ...blocks.map((block) => jpegSegment(0xe1, block)), plain.subarray(2)]);
+    const clean = Buffer.from(await withoutImageMetadata(photo));
+    assert.equal(clean.includes(PLACE), false);
+    assert.deepEqual((await upright(clean)).data, (await upright(photo)).data);
+  }
+  assert.equal(warned.mock.callCount(), 0);
+});
+
 test("JPEG：渐进式、带复位标记、标记前有填充字节的都认得；印刷四色图的颜色标记留着", async () => {
   const progressive = await picture(3).withExifMerge(PHONE_EXIF).jpeg({ progressive: true }).toBuffer();
   const clean = await withoutImageMetadata(progressive);

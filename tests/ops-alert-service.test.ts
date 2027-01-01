@@ -99,7 +99,7 @@ test("报文：按机器人域名选形状，认不出的发通用 JSON", () => 
 
 test("报文纪律：形似密钥的片段与 URL 查询串被抹掉，单行截断", () => {
   const scrubbed = scrubAlertLine(
-    "401 Incorrect API key provided: sk-proj-abcdefghijklmnop1234 see https://x.r2.dev/a.mp4?X-Amz-Signature=deadbeef&token=1 Bearer abcdefghijklmnopqrstuvwxyz",
+    "401 Incorrect API key provided: sk-proj-abcdefghijklmnop1234 see https://x.r2.dev/a.mp4?X-Amz-Signature=deadbeef&token=1 Bearer abcdefghijklmnopqrstuvwxyz", // secret-scan:ignore 编的
   );
   assert.ok(!scrubbed.includes("abcdefghijklmnop1234"));
   assert.ok(!scrubbed.includes("deadbeef"));

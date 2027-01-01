@@ -38,6 +38,7 @@ const zhCN = {
   STORYBOARD_IN_DISPATCH: "这一轮已经交去出片，不能再取消脚本了。请到成品库看这条片。",
   STORYBOARD_IN_BATCH: "这份脚本属于一批视频，不能单独取消。",
   TRIAL_DAILY_LIMIT: "试用账号今天合用的名额用完了，不算你的条数。请明天再试；急用请联系我们。",
+  TRIAL_ACCOUNT_DAILY_LIMIT: "试用账号每天能画的开场画面有限，你今天的用完了，不算你的条数。请明天再试；急用请联系我们。",
   FRAME_TIMED_OUT: "这张画得太久，我们停掉了，没有扣额度。可以重画一张。",
   FRAME_CHECKING: "这张的进度还在核对，不用操作，有结果会自己更新。",
   FRAME_REGENERATION_LIMIT:
@@ -106,6 +107,8 @@ const enUS: ErrorCopy = {
   STORYBOARD_IN_BATCH: "This script belongs to a group of videos and can't be cancelled on its own.",
   TRIAL_DAILY_LIMIT:
     "Trial accounts have reached their shared limit for today. This doesn't count against your videos. Try again tomorrow, or contact us if you need it sooner.",
+  TRIAL_ACCOUNT_DAILY_LIMIT:
+    "You've used today's opening frames for a trial account. This doesn't count toward your monthly videos. Try again tomorrow, or contact us if you need it sooner.",
   FRAME_TIMED_OUT: "This frame took too long, so we stopped it. Nothing was used. You can redraw it.",
   FRAME_CHECKING: "We're still checking on this frame. Nothing to do; it updates by itself.",
   FRAME_REGENERATION_LIMIT:
@@ -188,6 +191,8 @@ const frCA: ErrorCopy = {
   STORYBOARD_IN_BATCH: "Ce scénario fait partie d'un groupe de vidéos et ne peut pas être annulé seul.",
   TRIAL_DAILY_LIMIT:
     "Les comptes d'essai ont atteint leur limite commune pour aujourd'hui. Ça ne compte pas dans vos vidéos. Réessayez demain, ou écrivez-nous si c'est pressant.",
+  TRIAL_ACCOUNT_DAILY_LIMIT:
+    "Vous avez utilisé toutes les images d'ouverture offertes aujourd'hui avec un compte d'essai. Ça ne compte pas dans vos vidéos du mois. Réessayez demain, ou écrivez-nous si c'est pressant.",
   FRAME_TIMED_OUT:
     "Cette image prenait trop de temps, nous l'avons arrêtée. Rien n'a été utilisé. Vous pouvez la refaire.",
   FRAME_CHECKING: "Nous vérifions encore où en est cette image. Rien à faire\u00a0: la page se met à jour toute seule.",

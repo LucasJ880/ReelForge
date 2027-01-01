@@ -264,6 +264,7 @@ function requestHarness(fake: ReturnType<typeof createFakePrisma>, overrides: Pa
     rateLimit: async (bucketKey, windowKey, max) => {
       rateCalls.push({ bucketKey, windowKey, max });
     },
+    isKnownNetwork: async () => false,
     defer: (task) => {
       deferred.push(task);
     },
@@ -416,7 +417,7 @@ test("限流：网段每小时 + 邮箱每小时 / 每天三个桶；桶键是�
     windowKey: "2026-10-25T16",
     max: PASSWORD_RESET_RATE_LIMIT.perNetworkPerHour,
   });
-  assert.match(hourly.bucketKey, /^password-reset:email-hour:[0-9a-f]{32}$/);
+  assert.match(hourly.bucketKey, /^password-reset:email-hour:[0-9a-f]{32}:[0-9a-f]{32}$/);
   assert.equal(hourly.windowKey, "2026-10-25T16");
   assert.equal(hourly.max, PASSWORD_RESET_RATE_LIMIT.perEmailPerHour);
   assert.match(daily.bucketKey, /^password-reset:email-day:[0-9a-f]{32}$/);
@@ -431,6 +432,32 @@ test("限流：网段每小时 + 邮箱每小时 / 每天三个桶；桶键是�
     second.rateCalls.map((call) => call.bucketKey),
     first.rateCalls.map((call) => call.bucketKey),
   );
+});
+
+test("别人替店主点「忘记密码」：每小时的名额各算各的，店主常用的网段当天照样要得到链接", async () => {
+  const fake = createFakePrisma({ users: seedUsers() });
+  const counts = new Map<string, number>();
+  const known = hashVisitorNetwork("203.0.113.9");
+  const harness = requestHarness(fake, {
+    rateLimit: async (bucketKey, windowKey, max) => {
+      const count = (counts.get(`${bucketKey}|${windowKey}`) ?? 0) + 1;
+      counts.set(`${bucketKey}|${windowKey}`, count);
+      if (count > max) throw new RateLimitExceededError();
+    },
+    isKnownNetwork: async ({ ip }) => hashVisitorNetwork(ip) === known,
+  });
+  const ask = (ip: string) =>
+    requestPasswordReset({ email: "owner@sunnyshutter.ca", ip, locale: "en-US" }, harness.deps).then(
+      () => "sent",
+      (error) => (error instanceof RateLimitExceededError ? "refused" : Promise.reject(error)),
+    );
+  const stranger: string[] = [];
+  for (let network = 1; network <= 6; network += 1) {
+    for (let index = 0; index < 4; index += 1) stranger.push(await ask(`198.51.${network}.7`));
+  }
+  assert.equal(stranger.filter((result) => result === "sent").length, PASSWORD_RESET_RATE_LIMIT.perEmailPerDay, "一天一个邮箱最多收这么多封");
+  assert.equal(await ask("192.0.2.50"), "refused", "没见过的网段，当天的名额已经用完");
+  assert.equal(await ask("203.0.113.9"), "sent", "店主自己的网段");
 });
 
 test("超限：存在与不存在的邮箱都抛 RateLimitExceededError，不查账号、不排后续任务", async () => {

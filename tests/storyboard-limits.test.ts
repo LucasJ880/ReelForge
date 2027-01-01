@@ -2,7 +2,11 @@ process.env.LLM_FORCE_MOCK = "true";
 
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { STORYBOARD_ROUNDS_PER_MONTH, TRIAL_OPENING_FRAMES_PER_DAY } from "../src/lib/config/quota-tiers";
+import {
+  STORYBOARD_ROUNDS_PER_MONTH,
+  TRIAL_OPENING_FRAMES_PER_ACCOUNT_PER_DAY,
+  TRIAL_OPENING_FRAMES_PER_DAY,
+} from "../src/lib/config/quota-tiers";
 import { db } from "../src/lib/db";
 import { currentUsagePeriodKey } from "../src/lib/services/quota-service";
 import { dailyWindowKey } from "../src/lib/services/rate-limit-service";
@@ -16,7 +20,8 @@ import {
 
 /**
  * 写脚本、出开场画面的上限（2026-12-31）：以前只按小时限流，一个免费账号一晚上就能把大家共用的出图余额用完。
- * 这里守：每月按档位封顶、试用账号一天合起来封顶、哪道没放行前面占的都还回去、内部账号与没开额度时不计。
+ * 这里守：每月按档位封顶、试用账号一天合起来封顶（每个账号另有自己的一份，用完合用的要告诉团队）、
+ * 哪道没放行前面占的都还回去、内部账号与没开额度时不计。
  */
 
 const LIMIT_ENV = [
@@ -71,6 +76,7 @@ function counters(t: TestContext, env: Record<string, string> = {}) {
     counts,
     month: (userId: string) => counts.get(`storyboard-month:user:${userId}@${currentUsagePeriodKey()}`) ?? 0,
     trialToday: () => counts.get(`storyboard-trial-frames:all@${dailyWindowKey()}`) ?? 0,
+    framesToday: (userId: string) => counts.get(`storyboard-trial-frames:user:${userId}@${dailyWindowKey()}`) ?? 0,
     hour: (userId: string, action = "create") =>
       [...counts].filter(([key]) => key.startsWith(`storyboard-${action}:user:${userId}@`)).reduce((sum, [, count]) => sum + count, 0),
   };
@@ -88,9 +94,9 @@ test("每月的轮数按档位封顶：用满之后的一轮被拒，也不多�
     const userId = `${plan}-1`;
     const max = STORYBOARD_ROUNDS_PER_MONTH[plan];
     for (let round = 0; round < max; round += 1) {
-      /// 每小时那道另外测：这里占一次清一次
+      /// 每小时、每天那两道另外测：这里占一次清一次
       await takeStoryboardSlots({ userId, action: "create" });
-      for (const key of meter.counts.keys()) if (key.startsWith("storyboard-create:")) meter.counts.delete(key);
+      for (const key of meter.counts.keys()) if (/^storyboard-(?:create|trial-frames:user):/.test(key)) meter.counts.delete(key);
     }
     await assert.rejects(takeStoryboardSlots({ userId, action: "create" }), isRefusal());
     assert.equal(meter.month(userId), max);
@@ -135,6 +141,48 @@ test("试用账号一天合起来的出图上限：一轮算两张、重画算�
   await assert.rejects(takeStoryboardSlots({ userId: "trial-3", action: "create" }), isRefusal("TRIAL_DAILY_LIMIT"));
 });
 
+test("一个试用账号一天只能用自己的那份：三个账号占不光大家合用的，别的试用账号照做", async (t) => {
+  /// 每月的轮数放宽：这里要量的是每天那道
+  const meter = counters(t, { STORYBOARD_MONTHLY_LIMIT_TRIAL: "100" });
+  const mine = TRIAL_OPENING_FRAMES_PER_ACCOUNT_PER_DAY;
+  assert.ok(mine * 5 <= TRIAL_OPENING_FRAMES_PER_DAY, "a handful of accounts can't use up everyone's day");
+  assert.ok(mine >= STORYBOARD_ROUNDS_PER_MONTH.trial * 2, "the whole month's rounds can be used on the first day");
+  for (let round = 0; round < mine / 2; round += 1) await takeStoryboardSlots({ userId: "trial-1", action: "create" });
+  const before = [...meter.counts];
+  for (const action of ["create", "frame-regenerate"] as const) {
+    await assert.rejects(takeStoryboardSlots({ userId: "trial-1", action }), isRefusal("TRIAL_ACCOUNT_DAILY_LIMIT"));
+  }
+  assert.deepEqual([meter.framesToday("trial-1"), meter.trialToday()], [mine, mine]);
+  assert.deepEqual([...meter.counts].filter(([, count]) => count > 0), before, "被拒的什么都没多占");
+  await takeStoryboardSlots({ userId: "trial-2", action: "create" });
+  await takeStoryboardSlots({ userId: "starter-1", action: "create" });
+  assert.deepEqual([meter.framesToday("trial-2"), meter.framesToday("starter-1")], [2, 0]);
+});
+
+test("合用的那份用到四分之三、用完了都告诉团队；账号自己的用完、自己关掉试用出图的不吵", async (t) => {
+  const alerts = t.mock.method(console, "error", () => undefined);
+  const told = () =>
+    alerts.mock.calls
+      .map((call) => String(call.arguments[0]))
+      .filter((line) => line.includes("trial_frames_used_up"))
+      .map((line) => /用了四分之三|用完了/.exec(line)?.[0]);
+  const meter = counters(t, { TRIAL_OPENING_FRAMES_PER_DAY: "0" });
+  await assert.rejects(takeStoryboardSlots({ userId: "trial-1", action: "create" }), isRefusal("TRIAL_DAILY_LIMIT"));
+  process.env.TRIAL_OPENING_FRAMES_PER_DAY = "100";
+  meter.counts.set(`storyboard-trial-frames:user:trial-1@${dailyWindowKey()}`, TRIAL_OPENING_FRAMES_PER_ACCOUNT_PER_DAY);
+  await assert.rejects(takeStoryboardSlots({ userId: "trial-1", action: "create" }), isRefusal("TRIAL_ACCOUNT_DAILY_LIMIT"));
+  meter.counts.set(`storyboard-trial-frames:all@${dailyWindowKey()}`, 72);
+  await takeStoryboardSlots({ userId: "trial-2", action: "create" });
+  assert.deepEqual(told(), []);
+  /// 一轮两张，第 75 张落在这一轮中间：也要说，而且只说一次
+  await takeStoryboardSlots({ userId: "trial-2", action: "create" });
+  await takeStoryboardSlots({ userId: "trial-3", action: "create" });
+  assert.deepEqual(told(), ["用了四分之三"]);
+  meter.counts.set(`storyboard-trial-frames:all@${dailyWindowKey()}`, 100);
+  await assert.rejects(takeStoryboardSlots({ userId: "trial-2", action: "create" }), isRefusal("TRIAL_DAILY_LIMIT"));
+  assert.deepEqual(told(), ["用了四分之三", "用完了"]);
+});
+
 test("每小时那道没放行：每月与试用合计占的也还回去，说的是「太频繁」不是「用完了」", async (t) => {
   const meter = counters(t, { STORYBOARD_CREATE_RATE_LIMIT_PER_HOUR: "1" });
   await takeStoryboardSlots({ userId: "trial-1", action: "create" });
@@ -165,19 +213,19 @@ test("计数表出错：前面占的还回去，错误原样抛（不冒充「�
     },
   });
   await assert.rejects(takeStoryboardSlots({ userId: "trial-1", action: "create" }), /connection reset/);
-  assert.deepEqual([meter.month("trial-1"), meter.trialToday()], [0, 0]);
+  assert.deepEqual([meter.month("trial-1"), meter.framesToday("trial-1"), meter.trialToday()], [0, 0, 0]);
 });
 
-test("没写成脚本：每月、试用合计、每小时的名额全还；重画被拒、写到一半取消，只还大家合用的那份", async (t) => {
+test("没写成脚本：每月、每天、每小时的名额全还；重画被拒、写到一半取消，只还按张数算的那两份", async (t) => {
   const meter = counters(t);
   await (await takeStoryboardSlots({ userId: "trial-1", action: "create" })).giveBackAfterFailure();
-  assert.deepEqual([meter.month("trial-1"), meter.trialToday(), meter.hour("trial-1")], [0, 0, 0]);
+  assert.deepEqual([meter.month("trial-1"), meter.framesToday("trial-1"), meter.trialToday(), meter.hour("trial-1")], [0, 0, 0, 0]);
 
-  await (await takeStoryboardSlots({ userId: "trial-1", action: "frame-regenerate" })).giveBackSharedFrames();
-  assert.deepEqual([meter.trialToday(), meter.hour("trial-1", "frame-regenerate")], [0, 1]);
+  await (await takeStoryboardSlots({ userId: "trial-1", action: "frame-regenerate" })).giveBackUndrawnFrames();
+  assert.deepEqual([meter.framesToday("trial-1"), meter.trialToday(), meter.hour("trial-1", "frame-regenerate")], [0, 0, 1]);
 
-  await (await takeStoryboardSlots({ userId: "trial-1", action: "create" })).giveBackSharedFrames();
-  assert.deepEqual([meter.month("trial-1"), meter.trialToday(), meter.hour("trial-1")], [1, 0, 1]);
+  await (await takeStoryboardSlots({ userId: "trial-1", action: "create" })).giveBackUndrawnFrames();
+  assert.deepEqual([meter.month("trial-1"), meter.framesToday("trial-1"), meter.trialToday(), meter.hour("trial-1")], [1, 0, 0, 1]);
 });
 
 // ---------------------------------------------------------------------------

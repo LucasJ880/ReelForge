@@ -68,6 +68,12 @@ export const STORYBOARD_ROUNDS_PER_MONTH: Record<QuotaPlanId, number> = {
 export const TRIAL_OPENING_FRAMES_PER_DAY = 120;
 
 /**
+ * 一个试用账号一天最多画几张：第一天就把这个月的十轮全开完也够（一轮两张），正常试用碰不到。
+ * 没有这一道，三个账号反复重画就能把上面合用的 120 张占光，当天别的人谁都试不了。
+ */
+export const TRIAL_OPENING_FRAMES_PER_ACCOUNT_PER_DAY = 20;
+
+/**
  * 试用的确定性信号：注册路由把 AdminUser.subscriptionTier 写成 "trial"。
  *
  * 为什么不是 Workspace.planId = "trial"：planId 外键指向 PlanEntitlement，

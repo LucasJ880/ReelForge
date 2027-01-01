@@ -38,6 +38,8 @@ export const OPS_ALERT_KINDS = [
   "scheduler_stalled",
   /// 2027-01-01：提交出片的请求中途断了，额度已退回、故事板已放开（dispatch-request-sweep）
   "dispatch_interrupted",
+  /// 2027-01-01：所有试用账号一天合用的开场画面用完了（storyboard-limits）
+  "trial_frames_used_up",
 ] as const;
 export type OpsAlertKind = (typeof OPS_ALERT_KINDS)[number];
 

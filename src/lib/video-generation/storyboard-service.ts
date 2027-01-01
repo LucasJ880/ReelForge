@@ -883,7 +883,7 @@ async function writeStoryboardRun(
   }
   /// 写脚本这几分钟里商家取消了：这一轮照样记下来，画面一张都不去画。查不到就当没取消，页面拿到这一轮还会再停一次
   if (slots && (await storyboardWritingState(input.userId, input.idempotencyKey).catch(() => null)) === "cancelled") {
-    await slots.giveBackSharedFrames();
+    await slots.giveBackUndrawnFrames();
     return cancelStoryboardRun(id, input.userId);
   }
   /// 这里只交第一张：写脚本已经用掉大半个请求时限。第二张留在排队里，页面的第一次轮询（几秒后）或后台任务
@@ -1893,7 +1893,7 @@ export async function regenerateStoryboardFrame(input: {
     });
   }).catch(async (error: unknown) => {
     /// 一张都没去画（已取消、重做到顶、刚被别处改过）：大家合用的出图名额还回去
-    await slots?.giveBackSharedFrames();
+    await slots?.giveBackUndrawnFrames();
     throw error;
   });
   await submitStoryboardFrame(created.id);

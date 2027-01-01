@@ -26,12 +26,13 @@ async function readQuery(searchParams: PageProps["searchParams"]) {
   return { token: read("t"), locale, notSaved: read("error") === "1" };
 }
 
-/// 链接里带着签名：不往外站发 Referer、不进搜索索引
+/// 链接里带着签名：不往外站发 Referer、不进搜索索引。用 same-origin 而不是 no-referrer：
+/// 后一种连同站的表单都不带来源，脚本还没到就按下按钮的人会被 Next 当成别的网站拒掉（500）
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { locale } = await readQuery(searchParams);
   return {
     title: getFilmEmailCopy(locale).page.title,
-    referrer: "no-referrer",
+    referrer: "same-origin",
     robots: { index: false, follow: false },
   };
 }

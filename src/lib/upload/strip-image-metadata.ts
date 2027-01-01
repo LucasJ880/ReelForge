@@ -19,27 +19,9 @@ function keep(pieces: Buffer[], piece: Buffer): void {
   pieces.push(piece);
 }
 
-/// Exif 在 JPEG 里带这个前缀；WebP 有的软件带、有的不带
+/// Exif 在 JPEG 里带这个前缀
 const EXIF_PREFIX = Buffer.from("Exif\0\0", "latin1");
 const ORIENTATION_TAG = 0x0112;
-
-function readOrientation(block: Buffer): number {
-  const tiff = block.subarray(0, EXIF_PREFIX.length).equals(EXIF_PREFIX) ? block.subarray(EXIF_PREFIX.length) : block;
-  const littleEndian = tiff.toString("latin1", 0, 2) === "II";
-  const u16 = (at: number) => (littleEndian ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
-  try {
-    const directory = littleEndian ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4);
-    for (let index = 0; index < u16(directory); index += 1) {
-      const entry = directory + 2 + index * 12;
-      if (u16(entry) !== ORIENTATION_TAG) continue;
-      const value = u16(entry + 8);
-      return value >= 1 && value <= 8 ? value : 1;
-    }
-  } catch {
-    // Exif 本身是坏的：当作没写方向，看图软件也读不出来
-  }
-  return 1;
-}
 
 /// 只写了拍摄方向这一项的 Exif
 function orientationOnly(orientation: number): Buffer {
@@ -62,10 +44,9 @@ function isJpegMetadata(marker: number, payload: Buffer): boolean {
   return !keep[marker] || !payload.toString("latin1", 0, 12).startsWith(keep[marker]);
 }
 
-function stripJpeg(input: Buffer): Buffer {
+function stripJpeg(input: Buffer, orientation: number): Buffer {
   const head = [input.subarray(0, 2)];
   const rest: Buffer[] = [];
-  let orientation = 1;
   let offset = 2;
   while (offset < input.length) {
     const start = input.indexOf(0xff, offset);
@@ -83,10 +64,7 @@ function stripJpeg(input: Buffer): Buffer {
     const segment = input.subarray(start, end);
     const payload = input.subarray(at + 4, end);
     offset = end;
-    if (isJpegMetadata(marker, payload)) {
-      if (marker === 0xe1 && payload.subarray(0, 6).equals(EXIF_PREFIX)) orientation = readOrientation(payload);
-      continue;
-    }
+    if (isJpegMetadata(marker, payload)) continue;
     keep(marker === 0xe0 ? head : rest, segment);
     if (marker !== 0xda) continue;
     /// 压缩数据一直到下一个真正的标记：FF00 是转义，FFD0–FFD7 是复位标记，都还在数据里
@@ -119,9 +97,8 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return chunk;
 }
 
-function stripPng(input: Buffer): Buffer {
+function stripPng(input: Buffer, orientation: number): Buffer {
   const kept: Buffer[] = [];
-  let orientation = 1;
   let offset = 8;
   for (let type = ""; type !== "IEND"; ) {
     const end = offset + 12 + input.readUInt32BE(offset);
@@ -129,7 +106,6 @@ function stripPng(input: Buffer): Buffer {
     type = input.toString("latin1", offset + 4, offset + 8);
     const chunk = input.subarray(offset, end);
     offset = end;
-    if (type === "eXIf") orientation = readOrientation(chunk.subarray(8, -4));
     /// 类型首字母大写的是关键块，少了就画不出来
     if (/^[A-Z]/.test(type) || PNG_VISUAL_CHUNKS.has(type)) keep(kept, chunk);
   }
@@ -143,12 +119,11 @@ const WEBP_VISUAL_CHUNKS = new Set(["VP8X", "ICCP", "ANIM", "ANMF", "ALPH", "VP8
 const WEBP_EXIF_FLAG = 0x08;
 const WEBP_XMP_FLAG = 0x04;
 
-function stripWebp(input: Buffer): Buffer {
+function stripWebp(input: Buffer, orientation: number): Buffer {
   const fileEnd = 8 + input.readUInt32LE(4);
   if (fileEnd > input.length) throw new Error("WebP file is cut short");
   const kept: Buffer[] = [];
   let extended: Buffer | null = null;
-  let orientation = 1;
   let offset = 12;
   while (offset + 8 <= fileEnd) {
     const type = input.toString("latin1", offset, offset + 4);
@@ -156,7 +131,6 @@ function stripWebp(input: Buffer): Buffer {
     const dataEnd = offset + 8 + size;
     if (dataEnd > fileEnd) throw new Error("WebP chunk runs past the end of the file");
     let chunk = input.subarray(offset, Math.min(dataEnd + (size % 2), fileEnd));
-    if (type === "EXIF") orientation = readOrientation(input.subarray(offset + 8, dataEnd));
     if (type === "VP8X") chunk = extended = Buffer.from(chunk);
     if (WEBP_VISUAL_CHUNKS.has(type)) keep(kept, chunk);
     offset = dataEnd + (size % 2);
@@ -176,16 +150,16 @@ function stripWebp(input: Buffer): Buffer {
   return output;
 }
 
-const STRIPPERS: Record<string, (input: Buffer) => Buffer> = {
+const STRIPPERS: Record<string, (input: Buffer, orientation: number) => Buffer> = {
   "image/jpeg": stripJpeg,
   "image/png": stripPng,
   "image/webp": stripWebp,
 };
 
 /// 摘完之后必须还是同一张图：格式、尺寸、方向、通道、帧数都对得上
-async function shape(image: Buffer): Promise<string> {
+async function shape(image: Buffer) {
   const { format, width, height, orientation = 1, channels, pages = 1 } = await sharp(image).metadata();
-  return JSON.stringify({ format, width, height, orientation, channels, pages });
+  return { format, width, height, orientation, channels, pages };
 }
 
 /**
@@ -197,11 +171,13 @@ export async function withoutImageMetadata(bytes: Uint8Array): Promise<Uint8Arra
   if (!strip) return bytes;
   const input = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   try {
-    const output = strip(input);
+    /// 方向问图像库，不自己读：带两段 Exif、或写法少见的图，两边读得不一样就会白白放弃，把地点留在图里
+    const before = await shape(input);
+    const output = strip(input, before.orientation);
     /// 只会少、不会多：长度没变就是没有可去的
     if (output.length === input.length) return bytes;
-    const [before, after] = await Promise.all([shape(input), shape(output)]);
-    if (before !== after) throw new Error(`image changed: ${before} -> ${after}`);
+    const [was, is] = [before, await shape(output)].map((image) => JSON.stringify(image));
+    if (was !== is) throw new Error(`image changed: ${was} -> ${is}`);
     return output;
   } catch (error) {
     console.warn("[upload] image metadata was not removed", error instanceof Error ? error.message : "UnknownError");

@@ -22,7 +22,7 @@ import {
   hourlyWindowKey,
 } from "@/lib/services/rate-limit-service";
 import { forgetSessionCutoff, writeSessionCutoff } from "@/lib/services/session-cutoff-service";
-import { forgiveSignInFailures } from "@/lib/services/sign-in-throttle-service";
+import { forgiveSignInFailures, isKnownSignInNetwork } from "@/lib/services/sign-in-throttle-service";
 
 /**
  * 密码找回（1025 整合轮）。
@@ -30,8 +30,9 @@ import { forgiveSignInFailures } from "@/lib/services/sign-in-throttle-service";
  * 申请（requestPasswordReset）：
  *  - 永不透露邮箱是否注册：注册过、没注册、已停用，响应内容一样；查账号、写令牌、发信全部放到
  *    响应之后（runAfterResponse），连耗时也不随账号存在与否变化。
- *  - 限流先于一切账号查询：按访客网段每小时、按邮箱每小时 / 每天计数（桶键都是单向哈希，
+ *  - 限流先于一切账号查询：按访客网段每小时、按「邮箱 + 网段」每小时、按邮箱每天计数（桶键都是单向哈希，
  *    库里不存原始 IP 与邮箱）。429 对存在与不存在的邮箱一视同仁，同样不泄露账号。
+ *    每天那一条不拦这个账号登录成功过的网段：不然别人替店主点几次「忘记密码」，店主自己当天就再也要不到链接。
  *  - 只有「发信没开通」（缺 RESEND_API_KEY / EMAIL_FROM / 站点根地址）返回 unavailable——
  *    这是全站配置，与具体账号无关；前端据此改为给联系邮箱。
  *  - 停用账号、演示账号（共享口令，重置会把所有人锁在外面）、保留测试域名账号（邮件投递不到）一律不发。
@@ -50,7 +51,7 @@ export const RESET_TOKEN_BYTES = 32;
 export const RESET_TOKEN_TTL_MINUTES = 30;
 export const RESET_TOKEN_TTL_MS = RESET_TOKEN_TTL_MINUTES * 60 * 1000;
 
-/// 访客网段（IPv4 /24、IPv6 /48）每小时 10 次；同一邮箱每小时 3 次、每天 6 次（防邮件轰炸，也护住发信额度）
+/// 访客网段（IPv4 /24、IPv6 /48）每小时 10 次，其中同一邮箱 3 次；同一邮箱不分网段每天 6 次（防邮件轰炸，也护住发信额度）
 export const PASSWORD_RESET_RATE_LIMIT = {
   perNetworkPerHour: 10,
   perEmailPerHour: 3,
@@ -106,6 +107,8 @@ export type PasswordResetDeps = {
   env?: NodeJS.ProcessEnv;
   now?: () => Date;
   rateLimit?: (bucketKey: string, windowKey: string, max: number, message?: string) => Promise<void>;
+  /// 这个网段最近登录成功过这个账号（不吃「每天」那一条）；默认 isKnownSignInNetwork
+  isKnownNetwork?: (source: { email: string; ip: string | null; now: Date }) => Promise<boolean>;
   /// 把「查账号 + 写令牌 + 发信」挪到响应之后；默认 runAfterResponse
   defer?: (task: () => Promise<unknown>) => void;
   sendEmail?: SendResetEmail;
@@ -268,25 +271,28 @@ export async function requestPasswordReset(
   const now = (deps.now ?? (() => new Date()))();
   const rateLimit = deps.rateLimit ?? bumpRateLimit;
   const emailKey = hashVisitorKey(`password-reset-email:${normalizeAccountEmail(input.email)}`);
+  const networkKey = hashVisitorNetwork(input.ip);
   /// 计数先于任何账号查询：超限抛 RateLimitExceededError（路由回 429），对存在 / 不存在的邮箱一样
   await rateLimit(
-    `password-reset:net:${hashVisitorNetwork(input.ip)}`,
+    `password-reset:net:${networkKey}`,
     hourlyWindowKey(now),
     PASSWORD_RESET_RATE_LIMIT.perNetworkPerHour,
     RATE_LIMIT_MESSAGE,
   );
   await rateLimit(
-    `password-reset:email-hour:${emailKey}`,
+    `password-reset:email-hour:${emailKey}:${networkKey}`,
     hourlyWindowKey(now),
     PASSWORD_RESET_RATE_LIMIT.perEmailPerHour,
     RATE_LIMIT_MESSAGE,
   );
-  await rateLimit(
-    `password-reset:email-day:${emailKey}`,
-    dailyWindowKey(now),
-    PASSWORD_RESET_RATE_LIMIT.perEmailPerDay,
-    RATE_LIMIT_MESSAGE,
-  );
+  if (!(await (deps.isKnownNetwork ?? isKnownSignInNetwork)({ email: input.email, ip: input.ip, now }))) {
+    await rateLimit(
+      `password-reset:email-day:${emailKey}`,
+      dailyWindowKey(now),
+      PASSWORD_RESET_RATE_LIMIT.perEmailPerDay,
+      RATE_LIMIT_MESSAGE,
+    );
+  }
 
   const defer = deps.defer ?? runAfterResponse;
   defer(() => issuePasswordReset({ ...input, now, baseUrl }, deps));

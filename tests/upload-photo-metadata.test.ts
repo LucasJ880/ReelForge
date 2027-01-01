@@ -94,7 +94,7 @@ function completeIn(state: World, overrides: CompleteDependencies = {}) {
         body: JSON.stringify({ ticket: "ticket" }),
       }) as never,
     );
-    return { status: response.status, body: (await response.json()) as { asset?: { id: string; url: string }; code?: string } };
+    return { status: response.status, body: (await response.json()) as { asset?: { id: string; url: string }; code?: string; action?: string } };
   };
 }
 
@@ -148,18 +148,18 @@ test("上一次存完副本就断了：再登记一次照常完成", async () =>
   assert.ok(await isClean(state.objects.get(CLEAN_PATH)!));
 });
 
-test("副本存不上：登记原图，不让商家传不了图", async (t) => {
+test("副本存不上：带着拍摄地点的原图不登记、也不留在存储里，不计额度，请商家再传一次", async (t) => {
   const logged = t.mock.method(console, "error", () => undefined);
   const state = world(photo);
-  const result = await completeIn(state, {
+  const failed = await completeIn(state, {
     storeObject: async () => {
       throw new Error("storage hiccup");
     },
   })();
-  assert.equal(result.status, 201);
-  assert.equal(result.body.asset?.url, state.url(TICKET_PATH));
-  assert.ok(state.objects.has(TICKET_PATH));
-  assert.equal(logged.mock.callCount(), 1);
+  assert.equal(failed.status, 503);
+  assert.deepEqual([state.assets.length, state.charged.length, logged.mock.callCount()], [0, 0, 1]);
+  assert.equal(state.objects.size, 0, "the next try is a whole new upload");
+  assert.deepEqual([failed.body.code, failed.body.action], ["STORAGE_UNAVAILABLE", "retry"]);
 });
 
 test("额度不够或登记失败：原图和副本都不留", async (t) => {

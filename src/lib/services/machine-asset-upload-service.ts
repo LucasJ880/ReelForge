@@ -435,13 +435,14 @@ const defaultDependencies: MachineAssetUploadDependencies = {
   getStorageProvider,
   assertQuota: assertQuotaForUser,
   createOwnedMediaAsset,
-  bumpRateLimit: (userId) =>
-    bumpRateLimit(
+  bumpRateLimit: async (userId) => {
+    await bumpRateLimit(
       `machine-asset-upload:user:${userId}`,
       hourlyWindowKey(),
       machineAssetRateLimitPerHour(),
       "素材上传过于频繁，请一小时后再试。",
-    ),
+    );
+  },
   randomUUID,
   now: () => new Date(),
 };

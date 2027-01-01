@@ -201,11 +201,35 @@ export function createUploadCompletePostHandler(
     const mimeType = magic.detected.startsWith("image/") ? magic.detected : ticket.contentType;
 
     const clean = await withoutImageMetadata(bytes);
+    let object = { storageKey: ticket.pathname, url: stored.url, bytes };
+    const discardAll = async () => {
+      await discard();
+      if (object.storageKey !== ticket.pathname) await discard(object.storageKey);
+    };
+    if (clean !== bytes) {
+      try {
+        const copy = await dependencies.storeObject(cleanPathname, clean, mimeType);
+        object = { storageKey: cleanPathname, url: copy.url, bytes: clean };
+      } catch (error) {
+        /// 隐私政策写着「上传时去掉拍摄地点」：副本没存上就不登记，不拿带着地点的原图顶上。
+        /// 再试一次是从头重传（浏览器不会拿旧票据再来），所以带着地点的原图也不留在存储里
+        await discard();
+        console.error("[upload/blob/complete] clean copy not stored", {
+          name: error instanceof Error ? error.name : "UnknownError",
+        });
+        return errorResponse({
+          status: 503,
+          code: "STORAGE_UNAVAILABLE",
+          message: "素材存储暂不可用，请稍后重试。",
+          action: "retry",
+        });
+      }
+    }
 
     try {
       await dependencies.assertQuotaForSession(guard.session, "BLOB_UPLOAD_BYTES", clean.byteLength);
     } catch (error) {
-      await discard();
+      await discardAll();
       const quotaResponse = quotaErrorResponse(error);
       if (quotaResponse) return quotaResponse;
       return errorResponse({
@@ -216,19 +240,6 @@ export function createUploadCompletePostHandler(
       });
     }
 
-    let object = { storageKey: ticket.pathname, url: stored.url, bytes };
-    if (clean !== bytes) {
-      try {
-        const copy = await dependencies.storeObject(cleanPathname, clean, mimeType);
-        object = { storageKey: cleanPathname, url: copy.url, bytes: clean };
-      } catch (error) {
-        /// 副本没存上就登记原图：不能因为这一步让商家传不了图
-        console.error("[upload/blob/complete] clean copy not stored, keeping the original", {
-          name: error instanceof Error ? error.name : "UnknownError",
-        });
-      }
-    }
-
     try {
       const asset = await dependencies.createOwnedMediaAsset({ userId, mimeType, ...object });
       if (object.storageKey !== ticket.pathname) await discard();
@@ -237,8 +248,7 @@ export function createUploadCompletePostHandler(
       /// 并发重放撞上 storageKey 唯一键：另一个请求已经登记成功，返回那一条，对象不能删。
       const raced = await findRegistered();
       if (raced) return assetResponse(raced);
-      await discard();
-      if (object.storageKey !== ticket.pathname) await discard(object.storageKey);
+      await discardAll();
       console.error("[upload/blob/complete] asset persistence failed", {
         name: error instanceof Error ? error.name : "UnknownError",
       });

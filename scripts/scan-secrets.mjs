@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 /// 只收「形状本身就说明是真钥匙」的：测试里的假值、.env.example 的占位都不命中。误报多了就没人看了。
 const RULES = [
   { name: "private-key", shape: /-----BEGIN [A-Z ]*PRIVATE KEY/ },
-  { name: "openai-or-supplier-key", shape: /\bsk-[A-Za-z0-9_-]{40,}/ },
+  { name: "openai-or-supplier-key", shape: /\b(sk-[A-Za-z0-9_-]{20,})/, real: (value) => value.length > 42 || looksGenerated(value) },
   { name: "payment-key", shape: /\b[sr]k_live_[A-Za-z0-9]{20,}/ },
   { name: "cloud-access-key", shape: /\bA[KS]IA[0-9A-Z]{16}\b|\bAKLT[A-Za-z0-9%_-]{12,}|\bAIza[0-9A-Za-z_-]{35}/ },
   { name: "github-token", shape: /\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_[A-Za-z0-9_]{40,}/ },
@@ -31,8 +31,18 @@ const RULES = [
   },
   {
     name: "named-secret",
-    shape: /(?:api[_-]?key|secret|token|passw(?:or)?d)["']?\s*[:=]\s*["']?([A-Za-z0-9+/_-]{24,})/i,
+    /// 竖线和反引号：文档表格里的「| CRON_SECRET | `…` |」
+    shape: /(?:api[_-]?key|secret|token|passw(?:or)?d)["'`]?\s*[:=|]\s*["'`]?([A-Za-z0-9+/_-]{24,})/i,
     real: looksGenerated,
+  },
+  /// 命令里直接写着的：curl -H "Authorization: Bearer …"、--token …
+  { name: "token-in-command", shape: /(?:\bBearer\s+|--token[=\s]+["']?)([A-Za-z0-9._~+/=-]{16,})/, real: looksGenerated },
+  /// 引号里的登录密码，短的、带标点的也算（测试自己编的不算）
+  {
+    name: "written-password",
+    shape: /passw(?:or)?d\w*["']?\s*[:=]\s*(?:"([^"\s]{8,})"|'([^'\s]{8,})')/i,
+    real: (value) => /[A-Za-z]/.test(value) && /\d/.test(value),
+    in: /^(?!tests\/)/,
   },
   /// 验收记录里不该留下的：能直接打开客户文件的链接、真人的私人邮箱、数据库分支标识
   { name: "stored-file-link", shape: /https:\/\/[a-z0-9]{8,}\.(?:public|private)\.blob\.vercel-storage\.com\/[\w-]/, in: /^(?:qa|docs)\// },
@@ -55,7 +65,7 @@ export function secretRulesIn(path, line) {
   return RULES.filter((rule) => {
     if (rule.in && !rule.in.test(path)) return false;
     const match = rule.shape.exec(line);
-    return match !== null && (!rule.real || rule.real(match[1]));
+    return match !== null && (!rule.real || rule.real(match.slice(1).find(Boolean) ?? ""));
   }).map((rule) => rule.name);
 }
 

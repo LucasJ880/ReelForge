@@ -41,7 +41,7 @@ test("原因：直接用错误信息，压成一行、截断、抹掉疑似密�
   assert.equal(planningDegradationReason("镜头卡设计超时（40 秒没返回）"), "镜头卡设计超时（40 秒没返回）");
   assert.equal(planningDegradationReason(new Error(`x${"y".repeat(500)}`)).length, 300);
   assert.equal(
-    planningDegradationReason(new Error("401 Incorrect API key provided: sk-abcdefghijklmnop1234")),
+    planningDegradationReason(new Error("401 Incorrect API key provided: sk-abcdefghijklmnop1234")), // secret-scan:ignore 编的
     "401 Incorrect API key provided: sk-[REDACTED]",
   );
   assert.equal(planningDegradationReason(new Error("")), "unknown error");

@@ -36,12 +36,13 @@ export function minutesWindowKey(minutes: number, date = new Date()): string {
   return `${hourlyWindowKey(date)}:${String(slot).padStart(2, "0")}`;
 }
 
+/** 记一次，超过上限就抛。返回这个窗口里到现在一共记了几次。 */
 export async function bumpRateLimit(
   bucketKey: string,
   windowKey: string,
   max: number,
   message?: string,
-): Promise<void> {
+): Promise<number> {
   const row = await db.rateLimitBucket.upsert({
     where: { bucketKey_windowKey: { bucketKey, windowKey } },
     create: { bucketKey, windowKey, count: 1 },
@@ -51,6 +52,7 @@ export async function bumpRateLimit(
   if (row.count > max) {
     throw new RateLimitExceededError(message);
   }
+  return row.count;
 }
 
 /**

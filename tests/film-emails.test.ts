@@ -461,6 +461,33 @@ test("正文：纯文本和 HTML 说的是同一件事；片名里的尖括号�
   }
 });
 
+test("片名里的网址不进邮件：拿别人的邮箱注册，也没法让我们替他寄链接；普通的字照写", () => {
+  const mail = (title: string) =>
+    filmEmailMessage({
+      to: "owner@shop.ca",
+      kind: "READY",
+      locale: "en-CA",
+      title,
+      filmUrl: "https://aivora.test/app/library/order-1",
+      settingsUrl: "https://aivora.test/privacy/film-emails?t=a.b&lang=en-CA",
+      contact: "help@aivora.test",
+    });
+  for (const [written, shown] of [
+    ["Your parcel is held, pay at https://evil.example/pay?id=1", "Your parcel is held, pay at"],
+    ["Claim it on evil-prizes.xyz/now today", "Claim it on today"],
+    ["WWW.EVIL.COM soap", "soap"],
+    ["evil.com", "Aivora"],
+    ["Savon artisanal.Fait à la main", "Savon artisanal.Fait à la main"],
+    ["Tea tin No.5, 3.5oz, $12.50", "Tea tin No.5, 3.5oz, $12.50"],
+    ["便携榨汁杯，350ml，USB-C 充电", "便携榨汁杯，350ml，USB-C 充电"],
+  ]) {
+    const message = mail(written!);
+    assert.equal(message.subject, `Your video is ready: ${shown}`);
+    assert.ok(message.text.includes(`“${shown}”`), message.text);
+    assert.doesNotMatch(`${message.subject}${message.text}${message.html}`, /evil/i);
+  }
+});
+
 test("法语按魁北克的写法：问号前不空格，冒号前与 « » 里是不换行空格", () => {
   const text = JSON.stringify(getFilmEmailCopy("fr-CA"));
   assert.doesNotMatch(text, / [:?!;»]|« /);

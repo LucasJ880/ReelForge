@@ -25,6 +25,7 @@ const HELP: Readonly<Record<string, CreateNotice["help"]>> = {
   QUOTA_EXCEEDED: "plan",
   STORYBOARD_LIMIT_REACHED: "plan",
   TRIAL_DAILY_LIMIT: "plan",
+  TRIAL_ACCOUNT_DAILY_LIMIT: "plan",
   /// 已经在做了、或者还在核对有没有开始做：别再交一次，去成品库看
   STORYBOARD_IN_DISPATCH: "library",
   STORYBOARD_ALREADY_USED: "library",

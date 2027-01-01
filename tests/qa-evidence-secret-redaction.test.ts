@@ -28,6 +28,11 @@ const samples: Array<[rule: string, path: string, line: string]> = [
   ["database-password", ".env.example", `PASS=${"npg_"}${random.slice(0, 12)}`],
   ["database-address-with-password", "docs/a.md", `${"postgres"}://app:${random.slice(0, 16)}@ep-x.us-east-1.aws.neon.tech/db`],
   ["named-secret", "src/a.ts", `webhookSecret: "${random.slice(0, 32)}"`],
+  ["named-secret", "docs/a.md", `| CRON_SECRET | \`${random.slice(0, 32)}\` |`],
+  ["openai-or-supplier-key", "docs/a.md", `curl with sk-${random.slice(0, 24)}`],
+  ["token-in-command", "docs/a.md", `curl -H "Authorization: Bearer ${random.slice(0, 24)}"`],
+  ["token-in-command", "scripts/a.sh", `vercel pull --token ${random.slice(0, 20)}`],
+  ["written-password", "scripts/a.ts", `const login = { password: "${random.slice(0, 7)}!" };`],
   ["stored-file-link", "docs/log.jsonl", `{"video":"https://abcdefgh12345678.public.${"blob"}.vercel-storage.com/final-videos/a.mp4"}`],
   ["personal-email", "qa/scan.json", `"text":"Jane jane.doe@${"gmail"}.com"`],
   ["database-branch-id", "docs/a.md", "restored from `br-quiet-river-a1b2c3d4`"],
@@ -47,6 +52,9 @@ test("密钥扫描：占位、手写的假值、公开首页自己的素材地�
     ["scripts/a.ts", "postgresql://postgres:postgres123456@127.0.0.1:5432/app"],
     ["src/lib/config/landing-media.ts", `https://abcdefgh12345678.public.${"blob"}.vercel-storage.com/home/a.mp4`],
     ["docs/a.md", "写信到 support@shop.example；成片在对象存储"],
+    ["docs/a.md", 'curl -H "Authorization: Bearer $CRON_SECRET"'],
+    ["src/a.ts", 'password: "Choose at least 8 characters"'],
+    ["tests/a.test.ts", 'password: "offline-Pass-2026"'],
   ]) {
     assert.deepEqual(secretRulesIn(path, line), [], `${path} should pass`);
   }

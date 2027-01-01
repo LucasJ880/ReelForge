@@ -18,7 +18,8 @@ import {
  * - 同一账号 + 同一网段：盯着一个账号试，和本人自己记错，都先碰到这条；
  * - 同一网段、不分账号：拿一批泄露的口令挨个账号试；
  * - 同一账号、不分网段：换着地址试同一个账号。
- * 后两条不拦「这个账号登录成功过的网段」，否则陌生人随便试几十次就能把真正的店主挡在门外。
+ * 后两条不拦「这个账号登录成功过的网段」。知道店铺邮箱的人谁都能故意输错，所以最后一条也不拦才输错
+ * 三次以内的新网段：店主换了手机、换了网络，第一次就输对，照样进得去。真有成百个地址轮着试，才对新网段全关。
  *
  * 邮箱和 IP 只以单向哈希进桶键。有没有这个账号都走同一条路、同样计数，从结果看不出账号存不存在。
  * 计数的表读写失败时照常登录：限速是附加的保护，不能自己变成登录不了的原因。
@@ -28,6 +29,10 @@ export const SIGN_IN_FAILURE_LIMITS = {
   perAccountAndNetwork: 10,
   perNetwork: 40,
   perAccount: 30,
+  /// 过了上一条，一个新网段还能试几次
+  perAccountFromNewNetwork: 3,
+  /// 过了这条，没登录成功过的网段都不放行
+  perAccountAnywhere: 300,
 } as const;
 /// 登录成功过的网段记多久
 export const KNOWN_NETWORK_DAYS = 30;
@@ -68,7 +73,7 @@ async function isKnownNetwork(buckets: SignInBuckets, now: Date): Promise<boolea
 }
 
 async function takeAttempt(buckets: SignInBuckets, now: Date): Promise<void> {
-  const { perAccountAndNetwork, perNetwork, perAccount } = SIGN_IN_FAILURE_LIMITS;
+  const { perAccountAndNetwork, perNetwork, perAccount, perAccountFromNewNetwork, perAccountAnywhere } = SIGN_IN_FAILURE_LIMITS;
   const refuse = (line: string): never => {
     console.warn("[auth] sign-in throttled", { line });
     throw new SignInThrottledError();
@@ -80,14 +85,21 @@ async function takeAttempt(buckets: SignInBuckets, now: Date): Promise<void> {
   ]);
   if (!known && networkFailures >= perNetwork) refuse("network");
   /// 先数最细的这条：一台老是提交旧密码的设备只锁住它自己，不把整个办公室的名额用光
-  if ((await countRateLimitHit(buckets.pair, buckets.window)) > perAccountAndNetwork) refuse("account+network");
+  const pairHits = await countRateLimitHit(buckets.pair, buckets.window);
+  if (pairHits > perAccountAndNetwork) refuse("account+network");
   const [networkHits, accountHits] = await Promise.all([
     countRateLimitHit(buckets.network, buckets.window),
     countRateLimitHit(buckets.account, buckets.window),
   ]);
   if (known) return;
   if (networkHits > perNetwork) refuse("network");
-  if (accountHits > perAccount) refuse("account");
+  if (accountHits > perAccount && pairHits > perAccountFromNewNetwork) refuse("account");
+  if (accountHits > perAccountAnywhere) refuse("account, everywhere");
+}
+
+/** 这个网段最近登录成功过这个账号：找回密码用它认出店主本人。查不到就当不认识。 */
+export async function isKnownSignInNetwork(source: SignInSource): Promise<boolean> {
+  return isKnownNetwork(signInBuckets(source), source.now ?? new Date()).catch(() => false);
 }
 
 /** 记账失败不影响已经成功的登录 / 重置。 */

@@ -246,16 +246,32 @@ test("一个网段挨个账号试：到上限就停，不再为每个新邮箱�
   assert.equal(buckets.size, rows);
 });
 
-test("换着网段试同一个账号会被拦；登录成功过的网段不受影响，店主照常进", async (t) => {
+/// 陌生人从第几个网段起，每个网段连着输错几次；返回有几次碰到了密码
+async function guessFrom(networks: number[], tries: number) {
+  const before = compared;
+  for (const network of networks) {
+    for (let index = 0; index < tries; index += 1) await outcome("jane@shop.ca", "wrong", `10.${network >> 8}.${network & 255}.1`);
+  }
+  return compared - before;
+}
+const networks = (from: number, count: number) => Array.from({ length: count }, (_, index) => from + index);
+
+test("换着网段试同一个账号：三十次之后一个新网段只剩三次；店主换了手机换了网络，第一次输对照样进得去", async (t) => {
+  install(t);
+  accounts = [account("jane@shop.ca")];
+  const { perAccount, perAccountAndNetwork, perAccountFromNewNetwork } = SIGN_IN_FAILURE_LIMITS;
+  assert.equal(await guessFrom(networks(0, perAccount / perAccountAndNetwork), perAccountAndNetwork), perAccount);
+  assert.equal(await guessFrom(networks(50, 1), perAccountAndNetwork), perAccountFromNewNetwork);
+  assert.equal(await outcome("jane@shop.ca", PASSWORD, "192.0.2.77"), "jane@shop.ca");
+});
+
+test("成百个网段轮着试：没登录成功过的网段全关；登录成功过的不受影响，店主照常进", async (t) => {
   install(t);
   accounts = [account("jane@shop.ca")];
   const owner = "203.0.113.9";
   assert.equal(await outcome("jane@shop.ca", PASSWORD, owner), "jane@shop.ca");
-  let blocked = 0;
-  for (let index = 0; index < SIGN_IN_FAILURE_LIMITS.perAccount + 10; index += 1) {
-    if ((await outcome("jane@shop.ca", "wrong", `198.51.${index}.1`)) === "SIGN_IN_THROTTLED") blocked += 1;
-  }
-  assert.ok(blocked > 0);
+  await guessFrom(networks(0, SIGN_IN_FAILURE_LIMITS.perAccountAnywhere), 1);
+  assert.equal(await guessFrom(networks(400, 20), 1), 0);
   assert.equal(await outcome("jane@shop.ca", PASSWORD, "192.0.2.77"), "SIGN_IN_THROTTLED", "a network never used before");
   assert.equal(await outcome("jane@shop.ca", PASSWORD, owner), "jane@shop.ca");
 });

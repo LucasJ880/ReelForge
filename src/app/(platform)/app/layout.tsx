@@ -7,7 +7,7 @@ import { isInternalRole } from "@/lib/auth-role-policy";
 import { db } from "@/lib/db";
 import { keepFirstAccountLocale } from "@/lib/services/account-locale-service";
 import { loadPulse } from "@/lib/services/exchange-readings";
-import { getCapabilities } from "@/lib/services/capability-status-service";
+import { getCapabilitiesFor } from "@/lib/services/capability-status-service";
 import { runAfterResponse } from "@/lib/services/notification-service";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     }),
     loadPulse(userId),
     /// C4：能力状态（进程内缓存 60 秒，永不抛出）——状态栏据此亮「部分 AI 能力暂停」。
-    getCapabilities(),
+    getCapabilitiesFor(session.user.role),
   ]);
   return (
     <PlatformShell

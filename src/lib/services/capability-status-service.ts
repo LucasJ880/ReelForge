@@ -1,5 +1,7 @@
+import { isInternalRole, type AccountRole } from "@/lib/auth-role-policy";
 import {
   CAPABILITY_KEYS,
+  capabilitiesForCustomers,
   isCapabilityKey,
   isCapabilityReason,
   isCapabilityStatus,
@@ -281,9 +283,13 @@ async function loadRecords(options: { now: Date; store: CapabilityStore; fresh: 
   return [...cache.records.values()];
 }
 
-/**
- * 客户视图（壳层、创作页、本周内容、状态页、GET /api/capabilities 共用）。永不抛出。
- */
+/** 壳层、状态页与 GET /api/capabilities 用的那一份：按账号角色给（自己人看整份）。永不抛出。 */
+export async function getCapabilitiesFor(role: AccountRole | null | undefined): Promise<PublicCapabilities> {
+  const all = await getCapabilities();
+  return isInternalRole(role) ? all : capabilitiesForCustomers(all);
+}
+
+/** 整份视图。永不抛出。 */
 export async function getCapabilities(
   options: { now?: Date; env?: EnvLike; store?: CapabilityStore; fresh?: boolean } = {},
 ): Promise<PublicCapabilities> {

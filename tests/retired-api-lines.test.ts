@@ -176,14 +176,14 @@ test("客户视图：登记在册的能力全列、全计数；留下的线路�
   assert.ok(writing?.features.includes("scriptWriting"), "仍在用的功能照列");
 });
 
-test("状态页、壳层与 /api/capabilities 三处直接用 getCapabilities() 的整份视图：不再有「去掉已下线线路」那一步", () => {
+test("状态页、壳层与 /api/capabilities 三处同一个口径：按账号角色取，不再有「去掉已下线线路」那一步", () => {
   for (const path of [
     "src/app/(platform)/app/status/page.tsx",
     "src/app/(platform)/app/layout.tsx",
     "src/app/api/capabilities/route.ts",
   ]) {
     const source = read(path);
-    assert.match(source, /getCapabilities\(\)/, path);
+    assert.match(source, /getCapabilitiesFor\((?:guard\.)?session\.user\.role\)/, path);
     assert.doesNotMatch(source, /withoutRetiredCapabilities|isRetiredCapability|RETIRED_CAPABILITY_KEYS/, path);
   }
 });

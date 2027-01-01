@@ -485,19 +485,8 @@ export function resolveCapabilities(input: {
   for (const record of input.records) {
     if (isCapabilityKey(record.key)) byKey.set(record.key, record);
   }
-  const counts: Record<CapabilityStatus, number> = {
-    available: 0,
-    degraded: 0,
-    unavailable: 0,
-    not_configured: 0,
-  };
-  let lastCheckedAt: string | null = null;
   const items = CAPABILITY_KEYS.map((key): PublicCapability => {
     const resolved = resolveOne(key, byKey, input.configured);
-    counts[resolved.status] += 1;
-    if (resolved.checkedAt && (!lastCheckedAt || laterOrEqual(resolved.checkedAt, lastCheckedAt))) {
-      lastCheckedAt = resolved.checkedAt;
-    }
     return {
       key,
       ...resolved,
@@ -506,14 +495,32 @@ export function resolveCapabilities(input: {
       features: featuresForCapability(key),
     };
   });
+  return summarize(items, input.now.toISOString());
+}
+
+function summarize(items: PublicCapability[], generatedAt: string): PublicCapabilities {
+  const counts: Record<CapabilityStatus, number> = { available: 0, degraded: 0, unavailable: 0, not_configured: 0 };
+  let lastCheckedAt: string | null = null;
+  for (const { status, checkedAt } of items) {
+    counts[status] += 1;
+    if (checkedAt && (!lastCheckedAt || laterOrEqual(checkedAt, lastCheckedAt))) lastCheckedAt = checkedAt;
+  }
   return {
-    generatedAt: input.now.toISOString(),
+    generatedAt,
     items,
     counts,
     paused: counts.unavailable > 0,
     unstable: counts.unavailable === 0 && counts.degraded > 0,
     lastCheckedAt,
   };
+}
+
+/** 「AI 生成 Logo」那颗按钮只有自己人看得到（品牌页） */
+const STAFF_ONLY: ReadonlySet<CapabilityKey> = new Set(["graphics"]);
+
+/** 商家看到的那一份：他们用不到的不列，坏了也不让他们的页面亮「部分 AI 能力暂停」。 */
+export function capabilitiesForCustomers(all: PublicCapabilities): PublicCapabilities {
+  return summarize(all.items.filter(({ key }) => !STAFF_ONLY.has(key)), all.generatedAt);
 }
 
 export function findCapability(

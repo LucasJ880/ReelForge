@@ -10,6 +10,7 @@ import { CUSTOMER_ROUTE_FALLBACKS, CUSTOMER_ROUTE_WALL_CELLS } from "../src/comp
 import { LOCALES } from "../src/i18n/config";
 import {
   CAPABILITY_KEYS,
+  capabilitiesForCustomers,
   resolveCapabilities,
   type CapabilityKey,
   type CapabilityRecord,
@@ -56,7 +57,7 @@ test("API：路由只做鉴权 + 调 service；拒绝在前，不碰任何服务
   const route = read("src/app/api/capabilities/route.ts");
   const guard = route.indexOf("const guard = await requireAuth()");
   const deny = route.indexOf("if (!guard.ok) return guard.response");
-  const call = route.indexOf("await getCapabilities()");
+  const call = route.indexOf("await getCapabilitiesFor(guard.session.user.role)");
   assert.ok(guard > 0 && deny > guard && call > deny, "鉴权 → 拒绝 → service");
   assert.match(route, /export async function GET\(\)/);
   assert.doesNotMatch(route, /@\/lib\/db|prisma|fetch\(/, "路由里不写业务、不直连库");
@@ -117,13 +118,13 @@ test("创作页：写作暂停时写明现在写不了脚本；正常时不摆�
 
 /* ── 壳层状态栏 + 状态页 ───────────────────────────────────────────── */
 
-test("壳层：状态栏挂能力提示（首屏用服务端值）；layout 传入 getCapabilities()", () => {
+test("壳层：状态栏挂能力提示（首屏用服务端值）；layout 传入按角色取的那一份", () => {
   const shell = read("src/components/platform/platform-shell.tsx");
   assert.match(shell, /<CapabilityIndicator initial=\{initialCapabilities\} locale=\{locale\} \/>/);
   const footer = shell.slice(shell.indexOf("<footer"), shell.indexOf("</footer>"));
   assert.match(footer, /CapabilityIndicator/, "提示在状态栏里");
   const layout = read("src/app/(platform)/app/layout.tsx");
-  assert.match(layout, /getCapabilities\(\),/);
+  assert.match(layout, /getCapabilitiesFor\(session\.user\.role\),/);
   assert.match(layout, /initialCapabilities=\{capabilities\}/);
 
   const paused = renderToStaticMarkup(React.createElement(CapabilityIndicator, { initial: PRODUCTION_1025, locale: "zh-CN" }));
@@ -158,6 +159,20 @@ test("状态页：视频不稳定不承诺备用线路——套餐漂移 / 限�
     );
     assert.match(en, /retrying automatically/, reason);
     assert.doesNotMatch(en, /backup/i, reason);
+  }
+});
+
+test("商家用不到 AI 画 Logo：状态页不列它，它坏了也不亮暂停提示；自己人照样看得到", () => {
+  const logoDown = view([{ key: "graphics", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString(), failingSince: NOW.toISOString() }]);
+  const forCustomers = capabilitiesForCustomers(logoDown);
+  assert.equal(logoDown.paused, true);
+  assert.deepEqual([forCustomers.paused, forCustomers.counts.unavailable, forCustomers.lastCheckedAt], [false, 0, null]);
+  assert.equal(Object.values(forCustomers.counts).reduce((sum, count) => sum + count, 0), forCustomers.items.length);
+
+  for (const locale of LOCALES) {
+    assert.equal(renderToStaticMarkup(React.createElement(CapabilityIndicator, { initial: forCustomers, locale })), "", locale);
+    assert.doesNotMatch(renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: forCustomers, locale })), /logo/i, locale);
+    assert.match(renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: logoDown, locale })), /data-capability="graphics"/, locale);
   }
 });
 

@@ -20,8 +20,8 @@ test("旧 brief 兼容：segmentIndex IS NULL 视为单段（不进入拼接）"
   /// 旧 5s/15s 数据只有一段，不进入拼接
   assert.equal(planSegments(5).length, 1);
   assert.equal(planSegments(15).length, 1);
-  /// 20s 旧数据：planSegments 会切成 2 段（兜底路径），但这种历史数据不应有 directorPlan，
-  /// dispatchVideoForBrief 会因此走 dispatchVideoGeneration（旧路径）；保护是在 video-service 通过 directorPlan 检查
+  /// 20s 旧数据：planSegments 会切成 2 段（兜底路径），但这种历史数据不应有 directorPlan；
+  /// 保护是在 video-service 通过 directorPlan 检查
   assert.equal(planSegments(20).length, 2);
 });
 

@@ -14,7 +14,7 @@ import { oldStoryboardFrames } from "./helpers/old-storyboard-frames";
 
 /**
  * 1025 真机验收：单条视频照通用 UGC 配方拍成了客厅口播，商家写的场景与已确认的故事板帧都没进提示词；
- * 故事板帧还画成了四宫格 / 五宫格拼图。锁住：派发时按故事板改写提示词；出帧提示词单镜头。
+ * 故事板帧还画成了四宫格 / 五宫格拼图。锁住：按故事板改写提示词的规则；出帧提示词单镜头。
  */
 const TEMPLATE = [
   "9:16 vertical UGC-style short video shot on a phone, 15s continuous story told in 5 quick cuts.",
@@ -80,14 +80,7 @@ test("界面上的节奏名按语言显示，未知的原样显示", () => {
   assert.equal(storyboardBeatLabel("custom beat", "zh-CN"), "custom beat");
 });
 
-test("接线：派发前按故事板改写提示词并写回 directorPlan；该段负面提示词一并传入预算", async () => {
-  const service = await readFile("src/lib/services/video-service.ts", "utf8");
-  assert.match(service, /requireApprovedStoryboardVideoInputsForBrief\(briefId, \{\n\s*includeAnchorAndPersonReferences: true,/);
-  /// 10-29 起 Shuyu 单段用首帧版，其余情况仍是这一版（Kling 开场帧版随 Runway 线路 2026-11-16 一起删了）
-  assert.match(service, /seedancePrompt: groundSegment\(segment\.seedancePrompt/);
-  assert.match(service, /const groundSegment = seedanceOpeningFrame\s*\? groundSegmentPromptForSeedanceOpeningFrame\s*: groundSegmentPromptInStoryboard;/);
-  assert.match(service, /negativePrompt: segment\.negativePrompt,/);
-  assert.match(service, /directorPlan: \{ \.\.\.groundedPlan, referenceLayout \} as unknown as Prisma\.InputJsonValue/);
+test("接线：负面提示词的拼接方式与预算用的分隔符一致", async () => {
   // 视频 provider 真正发出的拼接方式必须与预算用的分隔符一致（出片适配器只剩 Shuyu 这一个）
   const providerFile = "src/lib/video-generation/providers/shuyu-video-provider.ts";
   const provider = await readFile(providerFile, "utf8");

@@ -9,7 +9,6 @@ import { db } from "../src/lib/db";
 import { planSegments } from "../src/lib/duration/segment-planner";
 import { mockDirectorPlan } from "./helpers/director-plan-fixture";
 import {
-  dispatchVideoGeneration,
   retryFailedVideoJob,
   __test__ as videoTest,
 } from "../src/lib/services/video-service";
@@ -20,12 +19,11 @@ import { parseDirectorPlan } from "../src/lib/schemas/director-plan";
  * P03-B 账实一致：单条视频提交被供应商受理后，行上的计价快照要换成「本次实际
  * 使用的套餐」（Shuyu 提交级降级会让实际套餐与创建时按默认套餐的估价不同）。
  *
- * 覆盖四处 submitVideoJob → persistAcceptedSubmission 调用点：
- *   1. submitSegmentJob（多段流首次提交）
- *   2. dispatchVideoGeneration（按镜头提交，旧单段流）
- *   3. retryFailedVideoJob 段重试分支
- *   4. retryFailedVideoJob 单段旧路径重试分支
- * 四处都跑 buddy 线路快照（出片只有 Shuyu；两条直连线路 2026-11-17 下线，它们的旧记录
+ * 覆盖三处 submitVideoJob → persistAcceptedSubmission 调用点：
+ *   1. submitSegmentJob（首次提交）
+ *   2. retryFailedVideoJob 段重试分支
+ *   3. retryFailedVideoJob 单段旧路径重试分支
+ * 三处都跑 buddy 线路快照（出片只有 Shuyu；两条直连线路 2026-11-17 下线，它们的旧记录
  * 重试会被明确拒绝，见 direct-seedance-retired-legacy-rows.test.ts）；
  * 另有 CAS 落空时什么都不写的守卫。回写范围只有 providerPlanId / providerUnitPoints，
  * providerUnitPriceUsd 不在本轮（任何路径都不得写它）。
@@ -230,56 +228,8 @@ test("调用点 1 · submitSegmentJob（buddy）：受理后以实际套餐覆�
   assert.equal(where.providerRequestKey, table.row.providerRequestKey);
 });
 
-test("调用点 2 · dispatchVideoGeneration（buddy）：按镜头提交同样回写", async (t) => {
-  installRealMode(t);
-  const table = fakeVideoJobTable(t);
-  const brief = {
-    id: "brief-cost-scene",
-    status: "RENDER_QUEUED",
-    errorMessage: null,
-    finalVideoId: null,
-    aspectRatio: "9:16",
-    durationSec: 15,
-    referenceImageUrls: [],
-    ...BUDDY_ROUTE,
-    scripts: [{ id: "script-cost-scene" }],
-  };
-  patch(t, db.videoBrief as unknown as Row, {
-    findUnique: async () => ({ ...brief }),
-    update: async () => ({ ...brief }),
-    updateMany: async () => ({ count: 1 }),
-  });
-  patch(t, db.scenePlan as unknown as Row, {
-    findMany: async () => [
-      {
-        id: "scene-cost-1",
-        sceneIndex: 0,
-        durationSec: 10,
-        videoPrompts: [
-          {
-            promptText: "Show the real product on a desk",
-            provider: VideoProvider.SEEDANCE_T2V,
-            params: { ratio: "9:16" },
-            referenceImageUrl: null,
-          },
-        ],
-      },
-    ],
-  });
-  videoTest.__setSubmitterForTests(async () => ({
-    jobId: "shuyu-scene-task-1",
-    ...ACTUAL_AT_ACCEPT,
-  }));
-
-  const created = await dispatchVideoGeneration("brief-cost-scene");
-
-  assert.equal(created.length, 1);
-  assert.equal(created[0]?.externalJobId, "shuyu-scene-task-1");
-  assertActualSnapshotPersisted(table);
-});
-
 for (const [routeLabel, route] of ROUTE_VARIANTS) {
-  test(`调用点 3 · retryFailedVideoJob 段重试（${routeLabel}）：重试受理后回写实际套餐，retryCount 同步`, async (t) => {
+  test(`调用点 2 · retryFailedVideoJob 段重试（${routeLabel}）：重试受理后回写实际套餐，retryCount 同步`, async (t) => {
     installRealMode(t);
     const table = fakeVideoJobTable(t, failedSegmentJob({ ...route }));
     patch(t, db.videoBrief as unknown as Row, {
@@ -309,7 +259,7 @@ for (const [routeLabel, route] of ROUTE_VARIANTS) {
     assert.equal(table.acceptWrite().data.retryCount, 1);
   });
 
-  test(`调用点 4 · retryFailedVideoJob 单段旧路径（${routeLabel}）：从 ScenePlan 重提后同样回写`, async (t) => {
+  test(`调用点 3 · retryFailedVideoJob 单段旧路径（${routeLabel}）：从 ScenePlan 重提后同样回写`, async (t) => {
     installRealMode(t);
     const table = fakeVideoJobTable(
       t,

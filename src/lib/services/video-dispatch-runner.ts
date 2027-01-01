@@ -873,13 +873,12 @@ export async function executeVideoDispatch({
     }> = [];
     for (let i = 0; i < batchCount; i++) {
       const { briefId, deliveryOrderId } = await createBriefTransaction(i);
-      /// 调 Seedance（multi-segment 或 single-segment 自动选）
       providerSubmissionStarted = true;
       const dispatched = await dispatchVideoForBrief(briefId);
       batchResults.push({
         briefId,
         deliveryOrderId,
-        videoJobs: Array.isArray(dispatched) ? dispatched : [dispatched],
+        videoJobs: dispatched,
       });
     }
 

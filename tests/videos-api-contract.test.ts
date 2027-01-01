@@ -113,7 +113,7 @@ test("脏值不落库：非枚举的档位直接不写这一列", () => {
   assert.deepEqual(snapshot, {});
 });
 
-test("三处 VideoJob 创建点都要落配方快照", () => {
+test("两处 VideoJob 创建点都要落配方快照", () => {
   /// providerUnitPriceUsd 当初就是「列加了、没有写入点」，全代码库统计不出成本。
   /// 这条测试守住配方列不重蹈覆辙。
   const root = process.cwd();
@@ -124,8 +124,8 @@ test("三处 VideoJob 创建点都要落配方快照", () => {
   const briefWrites = video.match(/briefCreativeRecipe\(/g) ?? [];
   assert.equal(
     briefWrites.length,
-    4,
-    "video-service 的单段、多段与段重做候选行（P05-C）三个 create 都要落配方（含函数定义共 4 处）",
+    3,
+    "video-service 的首派与段重做候选行（P05-C）两个 create 都要落配方（含函数定义共 3 处）",
   );
 });
 

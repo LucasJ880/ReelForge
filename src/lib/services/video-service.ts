@@ -106,15 +106,10 @@ import { retryWrite } from "./retry-write";
 import { recordEndedAttempt } from "./video-job-attempt-service";
 import {
   requireApprovedStoryboardForBrief,
-  requireApprovedStoryboardVideoInputsForBrief,
   SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT,
-  singleVideoReferenceImageLimitForAdapter,
 } from "@/lib/video-generation/storyboard-service";
 import {
-  groundSegmentPromptForSeedanceOpeningFrame,
-  groundSegmentPromptInStoryboard,
   readStoryboardReferenceLayout,
-  shuyuOpeningFramePromptEnabled,
   type StoryboardReferenceLayout,
 } from "@/lib/video-generation/storyboard-beats";
 
@@ -661,146 +656,49 @@ async function claimFailedJobForRetry(job: VideoJob, endedRawStatus: string | nu
 const deadlineMs = () => videoJobDeadlineMin() * 60_000;
 
 /**
- * 总入口：根据 brief 配置自动选择单段 / 多段流水线。
+ * 出片总入口：带着镜头脚本的 brief（导演线路，唯一的出片方式）按持久化的线路派发。
  *
- * - 有 directorPlan + targetDurationSec > 15 → 走 dispatchMultiSegmentGeneration（PART 4）
- * - 否则（旧流程，含 Sunny Shutter）→ 走 dispatchVideoGeneration（基于 ScenePlan / VideoPrompt）
+ * 段提示词已经是脚本拼出来的整条片。参考图照脚本里的 image N 排：实拍图在前、确认过的开场帧最后；
+ * 张数写进 referenceLayout，重试读同一份。
  *
- * 调用方应优先用 dispatchVideoForBrief，让 video-service 自己决定路径，
- * 避免在路由里重复判断逻辑。
- *
- * 按 brief 上持久化的线路派发，故事板改写与参考图上限都按这条线路来。没有备用线路（2026-11-16）：
- * 线路当场拒单就原样返回被拒的任务，调用方按「明确未创建」返还额度并报错。
+ * 没有备用线路（2026-11-16）：线路当场拒单就原样返回被拒的任务，调用方按「明确未创建」返还额度并报错。
  */
-export async function dispatchVideoForBrief(
-  briefId: string,
-  options: { referenceImageLimit?: number } = {},
-) {
+export async function dispatchVideoForBrief(briefId: string) {
   const brief = await db.videoBrief.findUnique({
     where: { id: briefId },
-    select: {
-      id: true,
-      targetDurationSec: true,
-      directorPlan: true,
-      /// P02-F2：参考图上限按持久化线路的适配器取
-      videoRouteSnapshot: true,
-      videoModelSnapshot: true,
-      videoProviderAdapterSnapshot: true,
-    },
+    select: { id: true, directorPlan: true },
   });
   if (!brief) throw new Error("Brief 不存在");
 
-  /// Unified-input / DirectorPlan 管线：有 directorPlan 就用 segmentPlan 直发 Seedance
-  ///（含 15s 单段；旧 Sunny Shutter / ScenePlan brief 无 directorPlan，仍走下方 legacy 路径）
-  if (brief.directorPlan != null) {
-    /// 导演线路（11-17）：这条片带着一份镜头脚本，段提示词已经是脚本拼出来的整条片，不按故事板改写。
-    /// 参考图照脚本里的 image N 排：实拍图在前、确认过的开场帧最后；张数写进 referenceLayout，重试读同一份。
-    const directorLine = readStoredDirectorScript(
-      (brief.directorPlan as { directorLine?: unknown } | null)?.directorLine,
-    );
-    if (directorLine) {
-      const [openingFrameUrl] = await requireApprovedStoryboardForBrief(briefId);
-      const references = openingFrameUrl
-        ? directorVideoReferenceUrls(directorLine.job, openingFrameUrl)
-        : null;
-      if (!references) {
-        throw new Error("导演线路的镜头脚本缺少参考图地址，无法出片");
-      }
-      const referenceLayout: StoryboardReferenceLayout = {
-        productPhotoCount: references.length - 1,
-        anchorCount: 0,
-        personCount: 0,
-        frameCount: 1,
-        limit: references.length,
-      };
-      await db.videoBrief.update({
-        where: { id: briefId },
-        data: {
-          referenceImageUrls: references,
-          directorPlan: {
-            ...(brief.directorPlan as Record<string, unknown>),
-            referenceLayout,
-          } as unknown as Prisma.InputJsonValue,
-        },
-      });
-      return dispatchMultiSegmentGeneration(briefId, { referenceImageLimit: references.length });
-    }
-    /// 参考图 = 商家实拍在前 + 已确认的故事板帧在后（此前只剩故事板帧，模型看不到实拍）。
-    /// 写回 brief：分段重试读同一份，首发与重试同参。
-    /// 提示词按已确认的故事板改写（商家原话 + 帧序），写回 directorPlan——重试读同一份。
-    /// P02-F(v)：参考图按 实拍 → 切片 → 主播 → 帧 分组，帧序号跳过切片与主播；
-    /// 各组张数与上限写进 directorPlan.referenceLayout，重试 / 重做按它对齐。
-    /// P02-F2：显式覆盖 > 线路适配器上限（Shuyu 9）> 历史 / 未知线路缺省 8；写进 referenceLayout 后重试沿用。
-    const routeRead = readVideoRouteSnapshot(brief);
-    const referenceImageLimit = segmentReferenceImageLimit(
-      null,
-      options.referenceImageLimit ??
-        (routeRead.state === "historical_unknown"
-          ? undefined
-          : singleVideoReferenceImageLimitForAdapter(routeRead.videoProviderAdapterSnapshot)),
-    );
-    /// 计划解析失败就不改写（分段派发会给出带原因的错误），只写回参考图。
-    let plan: DirectorPlan | null = null;
-    try {
-      plan = parseDirectorPlan(brief.directorPlan);
-    } catch {
-      plan = null;
-    }
-    /// Shuyu 单段按首帧版改写（10-29，Kelin 团队做法）：参考图只带开场帧，剧情交给英文时间线。多段照旧逐帧。
-    /// `SHUYU_OPENING_FRAME_PROMPT=off` 一键退回逐帧版（没经评测集验证就上线，留个不用回滚代码的退路）。
-    const seedanceOpeningFrame =
-      routeRead.state === "persisted"
-      && routeRead.videoProviderAdapterSnapshot === "shuyu"
-      && plan?.segmentPlan.length === 1
-      && shuyuOpeningFramePromptEnabled();
-    const storyboard = await requireApprovedStoryboardVideoInputsForBrief(briefId, {
-      includeAnchorAndPersonReferences: true,
-      limit: referenceImageLimit,
-      openingFrameOnly: seedanceOpeningFrame,
-    });
-    const groundSegment = seedanceOpeningFrame
-      ? groundSegmentPromptForSeedanceOpeningFrame
-      : groundSegmentPromptInStoryboard;
-    const groundedPlan: DirectorPlan | null = plan && {
-      ...plan,
-      segmentPlan: plan.segmentPlan.map((segment) => ({
-        ...segment,
-        seedancePrompt: groundSegment(segment.seedancePrompt, {
-          aspectRatio: storyboard.aspectRatio,
-          story: storyboard.story,
-          beats: storyboard.beats,
-          productPhotoCount: storyboard.productPhotoCount,
-          anchorCount: storyboard.anchorCount,
-          personCount: storyboard.personCount,
-          totalDurationSec: storyboard.totalDurationSec,
-          fromSec: segment.fromSec,
-          toSec: segment.toSec,
-          negativePrompt: segment.negativePrompt,
-          shotCards: storyboard.shotCards,
-        }),
-      })),
-    };
-    const referenceLayout: StoryboardReferenceLayout = {
-      productPhotoCount: storyboard.productPhotoCount,
-      anchorCount: storyboard.anchorCount,
-      personCount: storyboard.personCount,
-      frameCount: storyboard.frameCount,
-      limit: referenceImageLimit,
-    };
-    await db.videoBrief.update({
-      where: { id: briefId },
-      data: {
-        referenceImageUrls: storyboard.references,
-        ...(groundedPlan
-          ? {
-              directorPlan: { ...groundedPlan, referenceLayout } as unknown as Prisma.InputJsonValue,
-            }
-          : {}),
-      },
-    });
-    return dispatchMultiSegmentGeneration(briefId, { referenceImageLimit });
+  const directorLine = readStoredDirectorScript(
+    (brief.directorPlan as { directorLine?: unknown } | null)?.directorLine,
+  );
+  if (!directorLine) throw new Error("Brief 没有镜头脚本，无法出片");
+  const [openingFrameUrl] = await requireApprovedStoryboardForBrief(briefId);
+  const references = openingFrameUrl
+    ? directorVideoReferenceUrls(directorLine.job, openingFrameUrl)
+    : null;
+  if (!references) {
+    throw new Error("导演线路的镜头脚本缺少参考图地址，无法出片");
   }
-  return dispatchVideoGeneration(briefId);
+  const referenceLayout: StoryboardReferenceLayout = {
+    productPhotoCount: references.length - 1,
+    anchorCount: 0,
+    personCount: 0,
+    frameCount: 1,
+    limit: references.length,
+  };
+  await db.videoBrief.update({
+    where: { id: briefId },
+    data: {
+      referenceImageUrls: references,
+      directorPlan: {
+        ...(brief.directorPlan as Record<string, unknown>),
+        referenceLayout,
+      } as unknown as Prisma.InputJsonValue,
+    },
+  });
+  return dispatchMultiSegmentGeneration(briefId, { referenceImageLimit: references.length });
 }
 
 /**
@@ -1166,7 +1064,7 @@ const SEGMENT_SUBMIT_BRIEF_SELECT = {
 /**
  * 单条视频每段随行的参考图张数上限：显式传入 > 首派写回 directorPlan.referenceLayout 的上限 > 默认 8。
  * 首派、失败段重试、成功段重做都走这里——grounding 写进提示词的帧序号是按首派的截断算的，
- * 重提用别的上限会让序号错位。P02-F2 再在派发入口按线路传值。
+ * 重提用别的上限会让序号错位。
  */
 export function segmentReferenceImageLimit(directorPlan: unknown, override?: number): number {
   const limit =
@@ -1187,8 +1085,6 @@ export function buildSegmentSubmitInput(args: {
   providerRequestKey: string;
   model: string;
   redoNote?: string | null;
-  /// 参考图张数上限；缺省按首派写回的上限（见 segmentReferenceImageLimit）
-  referenceImageLimit?: number;
 }): { options: CreateVideoJobOptions; segment: SegmentPlan; segmentCount: number } {
   if (!args.brief.directorPlan) {
     throw new Error("Brief 缺少 DirectorPlan，无法重提该段");
@@ -1206,7 +1102,7 @@ export function buildSegmentSubmitInput(args: {
   /// 此前重试丢失参考图与 1080p → 重试段产品外观漂移、分辨率降档，成片段间质量不一致。
   const refs = (args.brief.referenceImageUrls ?? []).slice(
     0,
-    segmentReferenceImageLimit(args.brief.directorPlan, args.referenceImageLimit),
+    segmentReferenceImageLimit(args.brief.directorPlan),
   );
   const hasRefs = refs.length > 0;
   const prompt =
@@ -1241,159 +1137,6 @@ export function buildSegmentSubmitInput(args: {
       },
     },
   };
-}
-
-/**
- * 触发一个 VideoBrief 的视频生成：把每个 scene 的 prompt 提交成一个 VideoJob。
- * 第一个 scene 若包含 I2V 参考图，会先经过抠图预处理。
- *
- * 幂等保护：
- * - 如果该 brief 已经存在 RUNNING 且 externalJobId 非空的 VideoJob，
- *   不再向 Provider 提交新任务，避免重复扣费；调用方应优先调 reconcileBriefRenderStatus。
- */
-export async function dispatchVideoGeneration(briefId: string) {
-  const brief = await db.videoBrief.findUnique({
-    where: { id: briefId },
-    include: {
-      scripts: { where: { isCurrent: true }, take: 1 },
-    },
-  });
-  if (!brief) throw new Error("Brief 不存在");
-  const script = brief.scripts[0];
-  if (!script) throw new Error("Brief 尚未有脚本");
-  const briefRouteSnapshot = requiredVideoRouteSnapshot(brief);
-
-  const scenes = await db.scenePlan.findMany({
-    where: { scriptId: script.id },
-    orderBy: { sceneIndex: "asc" },
-    include: { videoPrompts: true },
-  });
-  if (scenes.length === 0) throw new Error("请先生成分镜/Prompt");
-
-  const inflightExisting = await db.videoJob.findMany({
-    where: {
-      videoBriefId: briefId,
-      OR: [
-        { status: { in: [VideoJobStatus.QUEUED, VideoJobStatus.RUNNING] } },
-        {
-          submissionState: {
-            in: [
-              ProviderSubmissionState.SUBMITTING,
-              ProviderSubmissionState.ACK_UNKNOWN,
-            ],
-          },
-        },
-      ],
-    },
-  });
-  if (inflightExisting.length > 0) {
-    /// 已经有付费在跑的 Provider 任务 → 不重新提交，直接调和现有状态后返回
-    await reconcileBriefRenderStatus(briefId);
-    return inflightExisting;
-  }
-
-  await db.videoBrief.update({
-    where: { id: briefId },
-    data: { status: VideoBriefStatus.RENDER_QUEUED, errorMessage: null },
-  });
-
-  /// 参考图原样使用（这里原来过一遍 remove-bg 的「抠图预处理」，那是个永远原样返回的空壳，2026-11-16 删）
-  const processed = brief.referenceImageUrls?.length ? [...brief.referenceImageUrls] : [];
-
-  /// 没有 externalJobId 的孤立 QUEUED/RUNNING（可能上次提交失败但残留）→ 标 CANCELLED
-  await db.videoJob.updateMany({
-    where: {
-      videoBriefId: briefId,
-      status: { in: [VideoJobStatus.QUEUED, VideoJobStatus.RUNNING] },
-      externalJobId: null,
-      submissionState: ProviderSubmissionState.NOT_STARTED,
-    },
-    data: { status: VideoJobStatus.CANCELLED },
-  });
-
-  const created = await Promise.all(
-    scenes.map(async (scene) => {
-      const prompt = scene.videoPrompts[0];
-      if (!prompt) throw new Error(`Scene #${scene.sceneIndex} 没有 prompt`);
-      const logicalJobKey = `${briefId}:scene:${scene.id}`;
-      const id = randomUUID();
-      const providerRequestKey = `${id}:attempt:1`;
-      const submittedAt = new Date();
-      const routeSnapshot: VideoRouteSnapshot = briefRouteSnapshot;
-      let job;
-      try {
-        job = await db.videoJob.create({
-          data: {
-            id,
-            logicalJobKey,
-            providerRequestKey,
-            submissionState: ProviderSubmissionState.SUBMITTING,
-            submitAttempts: 1,
-            submittedAt,
-            timeoutAt: new Date(submittedAt.getTime() + deadlineMs()),
-            videoBriefId: briefId,
-            provider:
-              routeSnapshot.videoRouteSnapshot === "mock"
-                ? VideoProvider.MOCK
-                : prompt.provider,
-            status: VideoJobStatus.RUNNING,
-            ...routeSnapshot,
-            ...(await resolveVideoRouteCostSnapshot(
-              routeSnapshot.videoRouteSnapshot,
-              brief.durationSec ?? 15,
-            )),
-            ...briefCreativeRecipe(
-              (prompt.params as { ratio?: string } | null)?.ratio ??
-                brief.aspectRatio,
-            ),
-          },
-        });
-      } catch (error) {
-        if (!isUniqueConstraintError(error)) throw error;
-        const existing = await db.videoJob.findUnique({
-          where: { logicalJobKey },
-        });
-        if (!existing) throw error;
-        return existing;
-      }
-
-      const ratio =
-        (prompt.params as { ratio?: string } | null)?.ratio ?? brief.aspectRatio;
-      return submitClaimedJob({
-        jobId: job.id,
-        providerRequestKey,
-        submittedAt,
-        routeSnapshot,
-        options: () => ({
-          providerRequestKey,
-          prompt: prompt.promptText,
-          referenceImages:
-            prompt.provider === VideoProvider.SEEDANCE_I2V
-              ? prompt.referenceImageUrl
-                ? [prompt.referenceImageUrl, ...processed.slice(1)].map(
-                    (url) => ({ url, role: "content" as const }),
-                  )
-                : processed.map((url) => ({ url, role: "content" as const }))
-              : undefined,
-          durationSec: scene.durationSec,
-          aspectRatio: ratio,
-          model: routeSnapshot.videoModelSnapshot,
-          mockHints: {
-            briefId,
-            segmentIndex: scene.sceneIndex,
-            segmentCount: scenes.length,
-            durationSec: scene.durationSec,
-            aspectRatio: ratio,
-            purpose: "scene",
-          },
-        }),
-        label: "submit",
-      });
-    }),
-  );
-
-  await syncBriefStatus(briefId);
-  return created;
 }
 
 /**

@@ -15,6 +15,7 @@ test("第一次打开用哪种语言", () => {
     ["de,en;q=0.5,zh;q=0.8", "zh-CN", "zh-CN"],
     ["en;q=0.3, FR-ca ; q=0.7", "en-US", "fr-CA"],
     ["zh;q=0,en", "en-US", "en-US"],
+    ["zh;q=0,de", null, null],
     ["de-DE,de;q=0.9", null, null],
     ["*", null, null],
     ["", null, null],

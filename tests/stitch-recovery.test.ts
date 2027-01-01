@@ -239,6 +239,17 @@ test("连点两下重试：只重新合成一次，第二下得到「刷新看�
   assert.equal(chargedAmount(store), 2);
 });
 
+test("额度已经退回、这个月又用完了：重试不开始，成片还停在没做成，一条也没扣", async (t) => {
+  const { store, film } = footageDone(t, { stitchAttempts: 2, startedAt: new Date(Date.now() - 10 * minute) });
+  await attempt(dropped);
+  assert.equal(chargedAmount(store), 0);
+
+  const usedUp = new Error("no videos left this month");
+  await assert.rejects(retryStitch("final-1", { charge: async () => { throw usedUp; } }), usedUp);
+  assert.equal(film().status, "FAILED", "没扣成就不能排进去白做一条");
+  assert.equal(chargedAmount(store), 0);
+});
+
 test("按下重试的那一刻额度正好退回：照样只算一条；在合成的时候不再退", async (t) => {
   const handle = footageDone(t, failedNotRefunded);
   handle.before = async ({ table, method, args }) => {

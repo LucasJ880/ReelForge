@@ -19,7 +19,6 @@ const DAY = 24 * HOUR;
 /** 按条件真的筛一遍（只认这条查询用到的几种写法，别的直接报错）。 */
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, condition]) => {
-    if (key === "OR") return condition.some((item: Row) => matches(row, item));
     if (condition === null || typeof condition !== "object") return (row[key] ?? null) === condition;
     if ("in" in condition) return condition.in.includes(row[key]);
     if ("gte" in condition) return row[key] >= condition.gte;
@@ -59,14 +58,14 @@ function library(t: TestContext, rows: Row[]) {
   });
 }
 
-test("等着选画面的、画好已选定的、还在画的留 14 天；没成的只留一天；取消的、交去出片的不再提", async (t) => {
+test("没拍的一轮留 14 天，画面没画成的也一样（脚本还在，重画就能接着做）；取消的、交去出片的不再提", async (t) => {
   library(t, [
     round("today", "AWAITING_APPROVAL", HOUR),
     round("two-days", "APPROVED", 2 * DAY),
     round("thirteen-days", "GENERATING", 13 * DAY),
     round("fifteen-days", "AWAITING_APPROVAL", 15 * DAY),
-    round("failed-today", "FAILED", 23 * HOUR),
     round("failed-yesterday", "FAILED", 25 * HOUR),
+    round("failed-long-ago", "FAILED", 15 * DAY),
     round("cancelled", "CANCELLED", HOUR),
     round("filming", "APPROVED", HOUR, { videoBriefId: "brief-1" }),
     round("batch", "AWAITING_APPROVAL", HOUR, { videoJobId: "job-1" }),
@@ -74,7 +73,7 @@ test("等着选画面的、画好已选定的、还在画的留 14 天；没成�
     round("not-mine", "AWAITING_APPROVAL", HOUR, { userId: "owner-2" }),
   ]);
   const waiting = await listPendingStoryboardsForUser("owner-1");
-  assert.deepEqual(waiting.map((item) => item.id), ["today", "failed-today", "two-days", "thirteen-days"]);
+  assert.deepEqual(waiting.map((item) => item.id), ["today", "failed-yesterday", "two-days", "thirteen-days"]);
   const { updatedAt, ...first } = waiting[0]!;
   assert.ok(updatedAt instanceof Date);
   assert.deepEqual(first, {

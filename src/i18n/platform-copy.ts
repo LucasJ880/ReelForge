@@ -44,7 +44,7 @@ const zh = {
   routeStates: {
     loading: "正在加载{area}…",
     errorTitle: "{area}暂时无法加载",
-    errorBody: "这是服务故障，不是空数据。请重试；如果问题持续，请联系支持并附上错误编号。",
+    errorBody: "这边出了点问题，你的视频和设置都还在。请再试一次；一直不行就联系我们，附上错误编号。",
     retry: "重试",
     backTo: "返回{area}",
     errorCode: "错误编号",
@@ -63,7 +63,7 @@ const zh = {
     flowSteps: [
       { title: "添加商品图", body: "至少一张：片子里的商品是照着你的实拍图拍的。正面、侧面、细节各来一张最好，最多 9 张。" },
       { title: "写描述", body: "写清谁在用、在哪、想让人记住哪一点；再看一眼台词语言、时长和画幅。" },
-      { title: "生成脚本", body: "AI 导演看着你的商品图写好镜头脚本，再画两张开场画面让你挑，约 1–3 分钟，不扣视频额度。" },
+      { title: "生成脚本", body: "AI 导演看着你的商品图写好镜头脚本，再画两张开场画面让你挑，约 2–5 分钟，不扣视频额度。" },
       { title: "挑一张开场画面", body: "挑商品画得更准的那张，台词也看一眼。画面可以重做，台词可以直接改；脚本不对路就放弃它，改描述重来。" },
       { title: "Aivora 生成视频", body: "整条片一次拍完，一般 10–15 分钟；进度在成品库里看，成片也会进成品库。" },
     ],
@@ -108,7 +108,7 @@ const zh = {
     /// 成品库顶部：脚本写好了、还没开拍的几轮（unfinished-rounds）。14 天 = storyboard-service 的保留期
     pendingStoryboard: {
       title: "还没开拍",
-      hint: "点开就能接着做。画好的开场画面留 14 天。",
+      hint: "点开就能接着做，14 天内都行。",
       GENERATING: "正在画开场画面，画好了 {ready}/{total} 张",
       AWAITING_APPROVAL: "开场画面画好了，等你挑一张",
       APPROVED: "开场画面选好了，还没开拍",
@@ -123,7 +123,7 @@ const zh = {
     cancelFilm: {
       action: "取消这条",
       title: "取消这条视频？",
-      hint: "额度马上退回。照片、开场画面和描述都留着，改一改就能重新开始。",
+      hint: "额度马上退回。照片和描述都留着；脚本和开场画面要重新做。",
       confirm: "取消这条",
       keep: "接着做",
     },
@@ -318,7 +318,8 @@ const zh = {
     scope: "统计口径：只数本工作区；全局预设由平台维护，只读可套用",
     newPackage: "新建品牌包",
     wallTitle: "正在用 Aivora 出片的品牌",
-    wallHint: "只展示平台审核并公开的客户 Logo；工作区私有 Logo 永远不会进入这里。",
+    wallHint: "只展示审核过、可以公开的品牌 Logo；你账号里的 Logo 不会出现在这里。",
+    wallAffiliate: "我们的关联方",
   },
   notFound: {
     code: "错误 404",
@@ -334,7 +335,7 @@ const zh = {
   /** C4 · 能力状态页（/app/status）与各页的暂停提示。状态词从 state-vocab 的 capability 取。 */
   status: {
     title: "能力状态",
-    subtitle: "现在哪些 AI 能力在工作、哪些暂停，以及暂停会影响什么。恢复后会自动启用，不用你做任何事。",
+    subtitle: "现在哪些 AI 能力在工作、哪些暂停，以及暂停会影响什么。恢复后会自动启用，不用你设置。",
     readingsLabel: "能力读数",
     operationalCaption: "项能力在工作",
     unstableCaption: "项可能变慢",
@@ -405,7 +406,7 @@ const en: PlatformCopy = {
     flowSteps: [
       { title: "Add product photos", body: "At least one: your video is made from your real photos. Front, side and a close-up work best, up to 9." },
       { title: "Describe your video", body: "Say who uses your product, where, and the one thing people should remember. Then check the spoken language, length and shape." },
-      { title: "Write the script", body: "The AI director writes a shot script from your photos and draws two opening frames to pick from. It takes about 1 to 3 minutes and doesn't count toward your monthly videos." },
+      { title: "Write the script", body: "The AI director writes a shot script from your photos and draws two opening frames to pick from. It takes about 2 to 5 minutes and doesn't count toward your monthly videos." },
       { title: "Pick your opening frame", body: "Choose the one where your product looks right, and read the spoken lines. You can redraw a frame or change a line. Wrong idea? Discard the script and change your description." },
       { title: "Generate with Aivora", body: "The whole video is made in one go, usually in 10 to 15 minutes. Follow it in your library; the finished video lands there too." },
     ],
@@ -445,7 +446,7 @@ const en: PlatformCopy = {
     waitingQueued: "It starts by itself when it's next. You don't need to do anything.",
     pendingStoryboard: {
       title: "Not made yet",
-      hint: "Open one to carry on. Finished opening frames are kept for 14 days.",
+      hint: "Open one to carry on. You can pick it up for 14 days.",
       GENERATING: "Drawing your opening frames: {ready}\u00a0of\u00a0{total} ready",
       AWAITING_APPROVAL: "Opening frames are ready for you to pick from",
       APPROVED: "Opening frame picked, video not started yet",
@@ -458,7 +459,7 @@ const en: PlatformCopy = {
     cancelFilm: {
       action: "Cancel this video",
       title: "Cancel this video?",
-      hint: "It won't count toward your videos this month. Your photos, opening frame and description are kept, so you can change things and start again.",
+      hint: "It won't count toward your videos this month. Your photos and description are kept. You'll need a new script and a new opening frame.",
       confirm: "Cancel this video",
       keep: "Keep making it",
     },
@@ -646,6 +647,7 @@ const en: PlatformCopy = {
     newPackage: "New brand package",
     wallTitle: "Brands making videos with Aivora",
     wallHint: "Only logos we've approved to show publicly appear here. The private logos in your account never do.",
+    wallAffiliate: "Our affiliate",
   },
   notFound: {
     code: "Error 404",
@@ -660,7 +662,7 @@ const en: PlatformCopy = {
   },
   status: {
     title: "Service status",
-    subtitle: "Which AI features are working right now, which are paused, and what that affects. They come back by themselves; there's nothing you need to do.",
+    subtitle: "Which AI features are working right now, which are paused, and what that affects. They come back by themselves; there's nothing for you to switch on.",
     readingsLabel: "Service status in numbers",
     operationalCaption: "features working",
     unstableCaption: "may be slow",
@@ -729,7 +731,7 @@ const fr: PlatformCopy = {
     flowSteps: [
       { title: "Ajouter des photos du produit", body: "Au moins une\u00a0: la vidéo est créée à partir de vos vraies photos. De face, de côté et en gros plan, c'est l'idéal; 9\u00a0photos au maximum." },
       { title: "Décrire la vidéo", body: "Dites qui utilise le produit, où, et la seule chose à retenir. Vérifiez ensuite la langue de la narration, la durée et le format." },
-      { title: "Écrire le scénario", body: "Le réalisateur IA écrit le scénario à partir de vos photos et prépare deux images d'ouverture au choix. Ça prend de 1 à 3\u00a0minutes et ça ne compte pas dans vos vidéos du mois." },
+      { title: "Écrire le scénario", body: "Le réalisateur IA écrit le scénario à partir de vos photos et prépare deux images d'ouverture au choix. Ça prend de 2 à 5\u00a0minutes et ça ne compte pas dans vos vidéos du mois." },
       { title: "Choisir l'image d'ouverture", body: "Prenez celle où votre produit est le mieux rendu, et lisez les répliques. Vous pouvez refaire une image ou changer une réplique. Ce n'est pas la bonne idée? Abandonnez le scénario et modifiez votre description." },
       { title: "Créer la vidéo", body: "La vidéo est créée d'un seul coup, habituellement en 10 à 15\u00a0minutes. Suivez-la dans votre bibliothèque; c'est aussi là que vous la trouverez une fois terminée." },
     ],
@@ -769,7 +771,7 @@ const fr: PlatformCopy = {
     waitingQueued: "Elle commencera toute seule quand son tour viendra. Vous n'avez rien à faire.",
     pendingStoryboard: {
       title: "À terminer",
-      hint: "Ouvrez-en une pour continuer. Les images d'ouverture déjà faites sont conservées 14\u00a0jours.",
+      hint: "Ouvrez-en une pour continuer. Vous pouvez la reprendre pendant 14\u00a0jours.",
       GENERATING: "Création de vos images d'ouverture\u00a0: {ready}\u00a0sur\u00a0{total}",
       AWAITING_APPROVAL: "Vos images d'ouverture sont prêtes\u00a0: il reste à en choisir une",
       APPROVED: "Image d'ouverture choisie, vidéo pas encore lancée",
@@ -782,7 +784,7 @@ const fr: PlatformCopy = {
     cancelFilm: {
       action: "Annuler cette vidéo",
       title: "Annuler cette vidéo?",
-      hint: "Elle ne comptera pas dans vos vidéos du mois. Vos photos, l'image d'ouverture et la description sont conservées\u00a0: vous pourrez les modifier et recommencer.",
+      hint: "Elle ne comptera pas dans vos vidéos du mois. Vos photos et votre description sont conservées. Il faudra un nouveau scénario et une nouvelle image d'ouverture.",
       confirm: "Annuler cette vidéo",
       keep: "Continuer la création",
     },
@@ -971,6 +973,7 @@ const fr: PlatformCopy = {
     newPackage: "Nouvelle trousse de marque",
     wallTitle: "Des marques qui créent leurs vidéos avec Aivora",
     wallHint: "Seuls les logos que nous avons approuvés pour un affichage public apparaissent ici. Les logos privés de votre compte n'y sont jamais.",
+    wallAffiliate: "Entreprise affiliée à la nôtre",
   },
   notFound: {
     code: "Erreur 404",
@@ -985,7 +988,7 @@ const fr: PlatformCopy = {
   },
   status: {
     title: "État des services",
-    subtitle: "Les fonctions IA en service, celles qui sont en pause et ce que ça change pour vous. Elles reprennent toutes seules; vous n'avez rien à faire.",
+    subtitle: "Les fonctions IA en service, celles qui sont en pause et ce que ça change pour vous. Elles reprennent toutes seules; vous n'avez rien à réactiver.",
     readingsLabel: "Les services en chiffres",
     operationalCaption: "fonctions en service",
     unstableCaption: "pourraient être plus lentes",

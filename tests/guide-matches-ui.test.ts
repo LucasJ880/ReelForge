@@ -34,7 +34,7 @@ const CREATE_NAMES: ReadonlyArray<Record<Locale, string>> = [
   { "zh-CN": "自动匹配", "en-US": "Auto match", "fr-CA": "Choix automatique" },
   { "zh-CN": "换个开头", "en-US": "Change the opening", "fr-CA": "Changer l'ouverture" },
   { "zh-CN": "商品尺寸", "en-US": "Product size", "fr-CA": "Dimensions du produit" },
-  { "zh-CN": "想让 AI 照着念的口播稿", "en-US": "Your own voiceover script", "fr-CA": "Votre propre texte de narration" },
+  { "zh-CN": "你自己的口播稿", "en-US": "Your own voiceover script", "fr-CA": "Votre propre texte de narration" },
   { "zh-CN": "全程在右上角挂上 Logo", "en-US": "Keep your logo in the top-right corner", "fr-CA": "Afficher votre logo dans le coin supérieur droit" },
   { "zh-CN": "用这一张", "en-US": "Use this one", "fr-CA": "Utiliser celle-ci" },
   { "zh-CN": "重做这一帧", "en-US": "Redraw", "fr-CA": "Refaire" },

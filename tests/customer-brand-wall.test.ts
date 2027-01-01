@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
+  CustomerBrandWall,
   filterPublicBrandWallEntries,
   type BrandWallEntry,
 } from "../src/components/brand/customer-brand-wall";
@@ -46,4 +49,20 @@ test("brand wall renders only global, customer-owned, safe logo assets", () => {
     filterPublicBrandWallEntries(fixtures).map((entry) => entry.id),
     ["customer-global"],
   );
+});
+
+test("SunnyShutter 是我们的关联方，名字下面写明；别的品牌不写", () => {
+  const entry = (brandName: string, clientProfileId: string): BrandWallEntry => ({
+    id: clientProfileId, brandName, clientProfileId, scope: "global", logoUrl: `https://assets.example.test/${clientProfileId}.png`,
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(CustomerBrandWall, {
+      title: "Brands",
+      hint: "",
+      affiliate: "Our affiliate",
+      entries: [entry("Maple Bakery", "maple-bakery"), entry("SUNNY Shutters", "sunnyshutter")],
+    }),
+  );
+  assert.equal(html.match(/Our affiliate/g)?.length, 1);
+  assert.match(html, /SUNNY Shutters<\/span><span[^>]*>Our affiliate/);
 });

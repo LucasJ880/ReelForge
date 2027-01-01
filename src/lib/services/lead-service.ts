@@ -787,9 +787,10 @@ export async function findLeadPageWorkspaceByOwnerEmail(email: string): Promise<
   };
 }
 
-export async function listLeadPageWorkspaces(): Promise<AdminLeadPageWorkspace[]> {
+/** 已经设好的，加上申请了还没开通的：申请只发过一封提醒邮件，没收到也要在这里看得见。 */
+export async function listLeadPageWorkspaces(): Promise<Array<AdminLeadPageWorkspace & { requestedAt: Date | null }>> {
   const rows = await db.workspace.findMany({
-    where: { OR: [{ leadPageEnabled: true }, { publicSlug: { not: null } }] },
+    where: { OR: [{ leadPageEnabled: true }, { publicSlug: { not: null } }, { leadPageRequestedAt: { not: null } }] },
     orderBy: { updatedAt: "desc" },
     take: 50,
     select: {
@@ -797,6 +798,7 @@ export async function listLeadPageWorkspaces(): Promise<AdminLeadPageWorkspace[]
       name: true,
       publicSlug: true,
       leadPageEnabled: true,
+      leadPageRequestedAt: true,
       leadPageConfig: true,
       owner: { select: { email: true } },
     },
@@ -807,6 +809,7 @@ export async function listLeadPageWorkspaces(): Promise<AdminLeadPageWorkspace[]
     ownerEmail: row.owner.email,
     publicSlug: row.publicSlug,
     leadPageEnabled: row.leadPageEnabled,
+    requestedAt: row.leadPageRequestedAt,
     allowedHosts: allowedHostsFromConfig(row.leadPageConfig),
   }));
 }

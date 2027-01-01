@@ -162,7 +162,7 @@ export const authOptions: NextAuthOptions = {
         } catch (error) {
           if (error instanceof SignInThrottledError) throw error;
           /// NextAuth 把 message 原样放进回给浏览器的网址：库的报错留在日志里，
-          /// 登录页只收到错误码，说「服务暂时繁忙」而不是「密码错误」。
+          /// 登录页只收到错误码，说「暂时用不了」而不是「密码错误」。
           console.error("[auth] sign-in failed on our side", error);
           throw new Error("UNAVAILABLE");
         }

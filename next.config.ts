@@ -99,7 +99,7 @@ export const imageRuntimeTracingIncludes: Record<string, string[]> = {
  * 运行时真正读的仓库文件（assets/fonts、assets/sunnyshutter、scripts/assets 的 BGM）不在排除之列。
  *
  * 依赖里也有一批别的环境才用的文件（2027-01-01 量过，上限 250 MiB：加粗体字之后，合成函数连同 Next 自带部分
- * 244 MiB，只剩 6；排掉下面这几组是 191）：Vercel 的函数是 glibc 的 linux-x64，用不到 musl 和 WASM 版的 sharp；
+ * 244 MiB，只剩 6；排掉下面这几组之后，最大的函数是 183）：Vercel 的函数是 glibc 的 linux-x64，用不到 musl 和 WASM 版的 sharp；
  * Prisma 走的是原生查询引擎（.prisma/client/libquery_engine-*.node），用不到各家数据库的 WASM 引擎。
  * 换部署环境（Alpine 镜像、Edge）或换成 driver adapter 时，这几行要跟着改。
  */

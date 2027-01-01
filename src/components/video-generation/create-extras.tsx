@@ -28,7 +28,7 @@ interface ExtrasCopy {
 const COPY: Record<Locale, ExtrasCopy> = {
   "zh-CN": {
     recentTitle: "接着拍这些商品",
-    recentHint: "点一下带回商品图和上次的描述，改一改再拍。",
+    recentHint: "点一下带回商品图和描述，改一改再拍。",
     recentManage: "管理商品",
     recentImages: { other: "{n} 张图" },
     guideTitle: "第一次使用，顺着五步完成",
@@ -39,7 +39,7 @@ const COPY: Record<Locale, ExtrasCopy> = {
   },
   "en-US": {
     recentTitle: "Make another video for one of these products",
-    recentHint: "Tap one to bring back its photos and your last description, then change what you like.",
+    recentHint: "Tap one to bring back its photos and description, then change what you like.",
     recentManage: "Manage products",
     recentImages: { one: "{n} photo", other: "{n} photos" },
     guideTitle: "Follow five clear steps for your first video",
@@ -50,7 +50,7 @@ const COPY: Record<Locale, ExtrasCopy> = {
   },
   "fr-CA": {
     recentTitle: "Créer une autre vidéo pour un de ces produits",
-    recentHint: "Choisissez-en un pour reprendre ses photos et votre dernière description, puis changez ce que vous voulez.",
+    recentHint: "Choisissez-en un pour reprendre ses photos et sa description, puis changez ce que vous voulez.",
     recentManage: "Gérer les produits",
     recentImages: { one: "{n}\u00a0photo", other: "{n}\u00a0photos" },
     guideTitle: "Votre première vidéo en cinq étapes",

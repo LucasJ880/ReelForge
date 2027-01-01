@@ -302,6 +302,7 @@ interface GrowthCopy {
     hostsInvalid: string;
     activeTitle: string;
     activeEmpty: string;
+    requestedOn: string;
   };
   statuses: Record<LeadStatusKey, string>;
   sources: Record<LeadSourceKey, string>;
@@ -568,8 +569,9 @@ const ZH: GrowthCopy = {
     slugInvalid: "地址格式不对：2–64 位小写字母、数字或连字符，不能以连字符开头或结尾。",
     slugRequired: "开通前要先设地址。",
     hostsInvalid: "有域名格式不对：只填域名，不带 https:// 和路径。",
-    activeTitle: "已设地址的工作台",
+    activeTitle: "已设地址、或在等开通的账号",
     activeEmpty: "还没有开通询盘页的商家。",
+    requestedOn: "{date} 申请开通",
   },
   statuses: {
     NEW: "新询盘",
@@ -904,8 +906,9 @@ const EN: GrowthCopy = {
     slugInvalid: "Invalid address: 2–64 lowercase letters, digits or hyphens, not starting or ending with a hyphen.",
     slugRequired: "Set an address before switching the page on.",
     hostsInvalid: "A domain is invalid: enter the domain only, without https:// or a path.",
-    activeTitle: "Accounts with an address",
+    activeTitle: "Accounts with an address, or waiting for one",
     activeEmpty: "No inquiry pages switched on yet.",
+    requestedOn: "Asked on {date}",
   },
   statuses: {
     NEW: "New",

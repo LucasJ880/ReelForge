@@ -65,7 +65,7 @@ export default async function PlatformBrandsPage() {
           logoProjectId={latestOrder?.id ?? null}
         />
         {/* 展示墙对所有人可见，但只读；能否套用全局包由 visibleBrandPackageScope 决定。 */}
-        <CustomerBrandWall title={copy.wallTitle} hint={copy.wallHint} entries={wallEntries} />
+        <CustomerBrandWall title={copy.wallTitle} hint={copy.wallHint} affiliate={copy.wallAffiliate} entries={wallEntries} />
       </WorkspacePage>
     </BrandPackageDraftProvider>
   );

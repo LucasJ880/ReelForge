@@ -1589,16 +1589,15 @@ export async function getStoryboardRunForUser(
   return storyboardRunView(await reconcileStoryboardRun(runId, userId));
 }
 
-/// 脚本写好、画面画好（或还在画）的一轮留两周：小店主常常周一晚上弄一半、周三才回来，以前过一天就找不到了。
-/// 没成的只留一天——没有可以接着用的东西，再提只是打扰。
+/// 没拍的一轮留两周：小店主常常周一晚上弄一半、周三才回来，以前过一天就找不到了。
+/// 画面没画成的也一样久：脚本还在，重画一张就能接着做，页面上写的也是「脚本还在」。
 const STORYBOARD_RESUME_WINDOW_MS = 14 * 24 * 60 * 60_000;
-const STORYBOARD_FAILED_RESUME_WINDOW_MS = 24 * 60 * 60_000;
 
 /** 还能接着做的那些轮：没交去出片、在保留期内。恢复与成品库的提示用同一个条件。 */
 function resumableStoryboardWhere(userId: string, now: Date = new Date()): Prisma.StoryboardRunWhereInput {
-  const touchedWithin = (windowMs: number) => ({ updatedAt: { gte: new Date(now.getTime() - windowMs) } });
   return {
     userId,
+    updatedAt: { gte: new Date(now.getTime() - STORYBOARD_RESUME_WINDOW_MS) },
     purpose: "single-video-storyboard",
     videoBriefId: null,
     videoJobId: null,
@@ -1612,19 +1611,6 @@ function resumableStoryboardWhere(userId: string, now: Date = new Date()): Prism
         StoryboardRunStatus.FAILED,
       ],
     },
-    OR: [
-      touchedWithin(STORYBOARD_FAILED_RESUME_WINDOW_MS),
-      {
-        status: {
-          in: [
-            StoryboardRunStatus.GENERATING,
-            StoryboardRunStatus.AWAITING_APPROVAL,
-            StoryboardRunStatus.APPROVED,
-          ],
-        },
-        ...touchedWithin(STORYBOARD_RESUME_WINDOW_MS),
-      },
-    ],
   };
 }
 

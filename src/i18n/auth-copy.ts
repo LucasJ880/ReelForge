@@ -186,7 +186,7 @@ const COPY: Record<Locale, AuthCopy> = {
     autoLoginFailed: "注册成功但自动登录失败，请前往登录页手动登录",
     hasAccount: "已经有账号？",
     loginNow: "立即登录",
-    randomnessNote: "注册即代表你了解 AI 生成内容可能存在轻微随机性。",
+    randomnessNote: "视频由 AI 生成，商品细节可能拍错，发布前请先看一遍。",
   },
 };
 

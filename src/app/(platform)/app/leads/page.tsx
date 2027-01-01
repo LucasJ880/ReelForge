@@ -173,7 +173,13 @@ export default async function LeadsPage() {
           </section>
           <section aria-label={growth.admin.enableTitle} className="space-y-3">
             <SectionHead title={growth.admin.enableTitle} hint={growth.admin.enableHint} />
-            <LeadAdminPanel locale={locale} active={activePages} />
+            <LeadAdminPanel
+              locale={locale}
+              active={activePages.map(({ requestedAt, ...row }) => ({
+                ...row,
+                requestedOn: requestedAt?.toISOString().slice(0, 10) ?? null,
+              }))}
+            />
           </section>
         </>
       ) : null}

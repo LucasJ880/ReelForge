@@ -113,10 +113,10 @@ test("Shuyu：余额不够一条 15 秒视频 → 视频暂停（额度），图
   assert.deepEqual(pick(result.image), { status: "available", reason: "ok" });
 });
 
-test("Shuyu：套餐漂移 → 视频不稳定；视频套餐消失 → 暂停；图像套餐消失 → 产品图暂停；key 被拒 → 都暂停", () => {
+test("Shuyu：套餐漂移 → 视频暂停（派发用同一把尺子，每条新片都会被拒）；视频套餐消失 → 暂停；图像套餐消失 → 产品图暂停；key 被拒 → 都暂停", () => {
   assert.deepEqual(
     pick(shuyuCapabilityObservations({ ...SHUYU_OK, auditedPlanFound: false, drifts: [{ field: "durations", expected: "15", actual: "5,10" }] }, null).video),
-    { status: "degraded", reason: "contract_drift" },
+    { status: "unavailable", reason: "contract_drift" },
   );
   assert.deepEqual(
     pick(shuyuCapabilityObservations({ ...SHUYU_OK, auditedPlanFound: false, videoPlansGone: true }, null).video),

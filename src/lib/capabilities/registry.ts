@@ -263,13 +263,13 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
         "fr-CA": "La création de vidéos fonctionne normalement.",
         "zh-CN": "视频生成正常。",
       },
-      /// 不承诺「已切换备用线路」：生产没有可切的备用套餐，只有自动重试。
+      /// 不承诺「已切换备用线路」（生产没有可切的备用套餐），也不承诺「正在自动重试」：没做成的片自动再做一次的开关缺省是关的。
       degraded: {
         "en-US":
-          "Video creation is unstable: we're retrying automatically, so a video may take longer. Finished videos aren't affected.",
+          "Video creation is unstable: a video may take longer, not start, or fail. One that doesn't get made doesn't count toward your monthly videos; try again in a few minutes. Finished videos aren't affected.",
         "fr-CA":
-          "La création de vidéos est instable\u00a0: nous réessayons automatiquement, et une vidéo peut prendre plus de temps. Vos vidéos terminées ne sont pas touchées.",
-        "zh-CN": "视频生成线路有波动：正在自动重试，生成可能稍慢；已完成的成片不受影响。",
+          "La création de vidéos est instable\u00a0: une vidéo peut prendre plus de temps, ne pas démarrer ou échouer. Une vidéo qui n'a pas pu être créée ne compte pas dans vos vidéos du mois; réessayez dans quelques minutes. Vos vidéos terminées ne sont pas touchées.",
+        "zh-CN": "视频生成不稳定：可能变慢、开不了拍或偶尔做不成；没做成的不扣额度，过几分钟再试一次。已完成的成片不受影响。",
       },
       unavailable: {
         "en-US":

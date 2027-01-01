@@ -161,7 +161,7 @@ const COPY: Record<Locale, PanelCopy> = {
     checkingHint: "开场画面还在核对，不用操作，有结果这一页会自己更新。",
     stuckHint: "开场画面没画成，也不能单独重画。请重新写一份脚本：照片和描述都留着，不扣额度。",
     lockedHint: "成片从这一帧开始，按列出的镜头一次拍完。",
-    slow: "这次比平时慢，已经等了 {n} 分钟：出图的人多，正在排队。可以继续等，离开这页也行；也可以放弃这份脚本、稍后再来，取消不扣额度。",
+    slow: "这次比平时慢，已经等了 {n} 分钟。可以继续等，离开这页也行；也可以放弃这份脚本、稍后再来，取消不扣额度。",
     candidate: "开场画面 · 候选 {n}",
     frame: "第 {n} 张画面",
     pick: "用这一张",
@@ -178,7 +178,7 @@ const COPY: Record<Locale, PanelCopy> = {
     references: "参考图",
     referencesHint: "最多 {max} 张；不选就沿用全部商品图",
     viewPrompt: "查看提示词",
-    promptHint: "这是画图时发出去的原文，只供参考，不用改。",
+    promptHint: "这是画图时发出去的原文（英文），只供参考，不用改。",
     setAside: "先做另一条",
     discard: "放弃这份脚本",
     readyOne: "开场画面画好了。",
@@ -202,7 +202,7 @@ const COPY: Record<Locale, PanelCopy> = {
     checkingHint: "We're still checking on the opening frames. Nothing to do; this page updates by itself.",
     stuckHint: "The opening frames didn't come out and can't be redrawn. Please start a new script. Your photos and description stay, and this doesn't count toward your monthly videos.",
     lockedHint: "Your video starts on this frame and follows the listed shots in one go.",
-    slow: "This is slower than usual: {n} minutes so far, because many pictures are being drawn right now. You can keep waiting, even with this page closed. Or discard this script and come back later. It doesn't count toward your monthly videos.",
+    slow: "This is slower than usual: {n} minutes so far. You can keep waiting, even with this page closed. Or discard this script and come back later. It doesn't count toward your monthly videos.",
     candidate: "Opening frame, option {n}",
     frame: "Frame {n}",
     pick: "Use this one",
@@ -243,7 +243,7 @@ const COPY: Record<Locale, PanelCopy> = {
     checkingHint: "Nous vérifions encore où en sont les images d'ouverture. Vous n'avez rien à faire; la page se met à jour toute seule.",
     stuckHint: "Les images d'ouverture n'ont pas pu être créées, et elles ne peuvent pas être refaites. Commencez un nouveau scénario. Vos photos et votre description sont conservées, et ça ne compte pas dans vos vidéos du mois.",
     lockedHint: "La vidéo commence sur cette image, puis enchaîne les plans de la liste.",
-    slow: "C'est plus long que d'habitude\u00a0: déjà {n}\u00a0minutes, parce que beaucoup d'images sont en cours de création. Vous pouvez continuer d'attendre, même en fermant cette page, ou abandonner ce scénario et revenir plus tard. Ça ne compte pas dans vos vidéos du mois.",
+    slow: "C'est plus long que d'habitude\u00a0: déjà {n}\u00a0minutes. Vous pouvez continuer d'attendre, même en fermant cette page, ou abandonner ce scénario et revenir plus tard. Ça ne compte pas dans vos vidéos du mois.",
     candidate: "Image d'ouverture, option {n}",
     frame: "Image {n}",
     pick: "Utiliser celle-ci",
@@ -260,7 +260,7 @@ const COPY: Record<Locale, PanelCopy> = {
     references: "Photos de référence",
     referencesHint: "{max} au maximum; si vous n'en choisissez aucune, toutes vos photos du produit seront utilisées",
     viewPrompt: "Voir le texte envoyé à l'IA",
-    promptHint: "C'est le texte exact qui a servi à créer l'image. Il est là à titre indicatif; pas besoin de le modifier.",
+    promptHint: "C'est le texte exact (en anglais) qui a servi à créer l'image. Il est là à titre indicatif; pas besoin de le modifier.",
     setAside: "Commencer une autre vidéo",
     discard: "Abandonner ce scénario",
     readyOne: "Votre image d'ouverture est prête.",
@@ -720,7 +720,7 @@ function PromptDetails({ copy, frames }: { copy: PanelCopy; frames: StoryboardFr
       </summary>
       <p className="text-meta text-tertiary">{copy.promptHint}</p>
       {prompts.map((prompt) => (
-        <p key={prompt} className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-(--radius-sm) bg-sunken p-2 font-mono text-micro leading-relaxed text-muted-foreground">
+        <p key={prompt} lang="en" className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-(--radius-sm) bg-sunken p-2 font-mono text-micro leading-relaxed text-muted-foreground">
           {prompt}
         </p>
       ))}

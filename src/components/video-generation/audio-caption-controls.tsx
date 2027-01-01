@@ -115,7 +115,7 @@ const COPY: Record<Locale, ControlsCopy> = {
     srt: "Ajouter un fichier de sous-titres à télécharger (SRT)",
   },
   "zh-CN": {
-    script: "想让 AI 照着念的口播稿（可不填）",
+    script: "你自己的口播稿（可不填）",
     scriptPlaceholder: "不填的话，AI 会按你的描述给每个镜头写一句台词。",
     length: { word: { other: "{n} 词" }, character: { other: "{n} 字" } },
     fits: {

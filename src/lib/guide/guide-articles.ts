@@ -200,11 +200,11 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "脚本不对路，重新写",
-            body: "拍的不是你想要的场景、卖点没讲到，就点「放弃这份脚本」：照片和描述都留着。把描述写具体一点（谁在用、在哪用、最想让人记住哪一点），再点「生成脚本」。想自己定全部台词，在「更多设置」里填「想让 AI 照着念的口播稿」。",
+            body: "拍的不是你想要的场景、卖点没讲到，就点「放弃这份脚本」：照片和描述都留着。把描述写具体一点（谁在用、在哪用、最想让人记住哪一点），再点「生成脚本」。想从自己写的话开始，在「更多设置」里填「你自己的口播稿」：AI 导演照着它写，放不下时会缩短。每句台词都还能用「改台词」逐字定。",
           },
           {
             heading: "想过几天再拍",
-            body: "不用当场拍完。点「先做另一条」，这份脚本就留在成品库的「还没开拍」里，点开接着做；画好的开场画面留 14 天。脚本还没写就离开也没关系：照片、描述和选项，这台设备会记 14 天。",
+            body: "不用当场拍完。点「先做另一条」，这份脚本就留在成品库的「还没开拍」里，14 天内点开都能接着做。脚本还没写就离开也没关系：照片、描述和选项，这台设备会记 14 天。",
           },
         ],
         cta: "去创作",
@@ -234,11 +234,11 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Start over with another idea",
-            body: "Wrong scene, or the main point is missing? Choose “Discard this script”. Your photos and description stay. Say more clearly who uses the product, where, and what to remember, then choose “Write the script” again. To decide every word yourself, fill in “Your own voiceover script” under “More options”.",
+            body: "Wrong scene, or the main point is missing? Choose “Discard this script”. Your photos and description stay. Say more clearly who uses the product, where, and what to remember, then choose “Write the script” again. Want to start from your own words? Fill in “Your own voiceover script” under “More options”: the AI director follows it, and may shorten it to fit. You can still set every word with “Edit line”.",
           },
           {
             heading: "Come back to it later",
-            body: "You don't have to make the video today. Choose “Start another video”, and this script waits in your library under “Not made yet”. Finished opening frames are kept for 14 days. If you leave before you have a script, this device remembers your photos, text and settings for 14 days.",
+            body: "You don't have to make the video today. Choose “Start another video”, and this script waits in your library under “Not made yet”. You can pick it up for 14 days. If you leave before you have a script, this device remembers your photos, text and settings for 14 days.",
           },
         ],
         cta: "Create a video",
@@ -268,11 +268,11 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Repartir d'une autre idée",
-            body: "Ce n'est pas la bonne scène, ou l'essentiel manque? Choisissez «\u00a0Abandonner ce scénario\u00a0». Vos photos et votre description sont conservées. Précisez qui se sert du produit, où, et ce qu'il faut retenir, puis choisissez de nouveau «\u00a0Écrire le scénario\u00a0». Pour décider de chaque mot vous-même, remplissez «\u00a0Votre propre texte de narration\u00a0» dans «\u00a0Plus d'options\u00a0».",
+            body: "Ce n'est pas la bonne scène, ou l'essentiel manque? Choisissez «\u00a0Abandonner ce scénario\u00a0». Vos photos et votre description sont conservées. Précisez qui se sert du produit, où, et ce qu'il faut retenir, puis choisissez de nouveau «\u00a0Écrire le scénario\u00a0». Vous préférez partir de votre propre texte? Remplissez «\u00a0Votre propre texte de narration\u00a0» dans «\u00a0Plus d'options\u00a0»\u00a0: le réalisateur IA le suit, quitte à le raccourcir pour qu'il tienne. Vous pouvez toujours fixer chaque mot avec «\u00a0Modifier\u00a0».",
           },
           {
             heading: "Y revenir plus tard",
-            body: "Vous n'avez pas à créer la vidéo aujourd'hui. Choisissez «\u00a0Commencer une autre vidéo\u00a0»\u00a0: ce scénario vous attend dans votre bibliothèque, sous «\u00a0À terminer\u00a0». Les images d'ouverture déjà faites sont conservées 14\u00a0jours. Si vous partez avant d'avoir un scénario, cet appareil garde en mémoire vos photos, votre texte et vos réglages pendant 14\u00a0jours.",
+            body: "Vous n'avez pas à créer la vidéo aujourd'hui. Choisissez «\u00a0Commencer une autre vidéo\u00a0»\u00a0: ce scénario vous attend dans votre bibliothèque, sous «\u00a0À terminer\u00a0». Vous pouvez le reprendre pendant 14\u00a0jours. Si vous partez avant d'avoir un scénario, cet appareil garde en mémoire vos photos, votre texte et vos réglages pendant 14\u00a0jours.",
           },
         ],
         cta: "Créer une vidéo",
@@ -298,7 +298,7 @@ const ARTICLES: readonly ArticleSource[] = [
               seed: "{group}：{names}。让人想拥有。",
               texture: "{group}：{names}。慢一点、近一点，卖用料和做工。",
               story: "{group}：{names}。用一个小故事带出商品。",
-              place: "{group}：{names}。带买家走一遍真实的厂房或门店，放的是场地照片。",
+              place: "{group}：{names}。上传场地照片，照着你的厂房或门店走一圈，最后落到商品。",
             }),
             tip: "选中一种，下面会写一句它拍出来是什么感觉。优惠写在描述里：价格会念出来、做成字幕，不会画进画面。",
           },
@@ -587,7 +587,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "什么时候扣额度",
             body: "点「用这一张，生成视频」开拍时用掉一条额度。创作页上写着本月用了几条，每月 1 日重新算。生成脚本、重画开场画面、换字幕和片尾落款都不扣。",
-            tip: "写脚本和整条重拍另外有每月的上限，用完了页面会告诉你。",
+            tip: "写脚本另外有每月的上限；新拍和整条重拍合用一个总量，重拍多了，新片就可能拍不满条数。用完了页面会告诉你。",
           },
           {
             heading: "等的时候",
@@ -599,7 +599,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "做好之前随时可以取消",
-            body: "点开那条，选「取消这条」。额度马上退回，照片、描述和开场画面都留着，改一改就能重新开始。",
+            body: "点开那条，选「取消这条」。额度马上退回，照片和描述都留着；脚本和开场画面要重新做。",
           },
           {
             heading: "标明是 AI 做的",
@@ -616,7 +616,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "What counts",
             body: "A video counts once you choose “Use this frame and make the video”. The Create page shows how many you've used, and the count starts over on the 1st of each month. Writing a script, redrawing a frame, and changing the captions or the end card don't count.",
-            tip: "Scripts, and remaking a video, have monthly limits of their own. If you reach one, the page tells you.",
+            tip: "Scripts have their own monthly limit. New videos and remakes share another one, so many remakes can use it up before you reach your number of videos.",
           },
           {
             heading: "While a video is being made",
@@ -628,7 +628,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Cancel any time before it's ready",
-            body: "Open the video and choose “Cancel this video”. It stops counting right away. Your photos, description and opening frame are kept, so you can change things and start again.",
+            body: "Open the video and choose “Cancel this video”. It stops counting right away. Your photos and description are kept, but you'll need a new script and a new opening frame.",
           },
           {
             heading: "Say it was made with AI",
@@ -645,7 +645,7 @@ const ARTICLES: readonly ArticleSource[] = [
           {
             heading: "Ce qui compte",
             body: "Une vidéo compte dès que vous choisissez «\u00a0Créer la vidéo avec cette image\u00a0». La page Créer affiche combien vous en avez utilisé, et le compte repart à zéro le 1er\u00a0du mois. Écrire un scénario, refaire une image, changer les sous-titres ou la carte de fin\u00a0: rien de tout ça ne compte.",
-            tip: "Les scénarios et les vidéos refaites ont chacun leur propre limite mensuelle. Si vous en atteignez une, la page vous le dit.",
+            tip: "Les scénarios ont leur propre limite mensuelle. Les nouvelles vidéos et les vidéos refaites en partagent une autre\u00a0: beaucoup de reprises peuvent l'épuiser avant que vous ayez créé toutes vos vidéos.",
           },
           {
             heading: "Pendant la création",
@@ -657,7 +657,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Annuler tant qu'elle n'est pas prête",
-            body: "Ouvrez la vidéo et choisissez «\u00a0Annuler cette vidéo\u00a0». Elle cesse aussitôt de compter. Vos photos, votre description et l'image d'ouverture sont conservées\u00a0: vous pourrez les modifier et recommencer.",
+            body: "Ouvrez la vidéo et choisissez «\u00a0Annuler cette vidéo\u00a0». Elle cesse aussitôt de compter. Vos photos et votre description sont conservées, mais il faudra un nouveau scénario et une nouvelle image d'ouverture.",
           },
           {
             heading: "Dire que c'est fait avec l'IA",

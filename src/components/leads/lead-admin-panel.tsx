@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
 import type { Locale } from "@/i18n/config";
-import { getGrowthCopy } from "@/i18n/growth-copy";
+import { fillGrowth, getGrowthCopy } from "@/i18n/growth-copy";
 import { Field, FormAlert } from "./form-fields";
 import { sendJson } from "./leads-api";
 
@@ -21,11 +21,14 @@ export type AdminWorkspaceRow = {
   allowedHosts: string[];
 };
 
+/** requestedOn：商家申请开通的日期（YYYY-MM-DD） */
+type ListedWorkspace = AdminWorkspaceRow & { requestedOn: string | null };
+
 /**
  * 超管面板：按账号邮箱找到工作区 → 开通 / 关闭询盘页、设地址与允许跳转的 https 商家域名。
  * 服务端再校验一遍（保留词、格式、唯一、域名），这里只负责把原因说成人话。
  */
-export function LeadAdminPanel({ locale, active }: { locale: Locale; active: AdminWorkspaceRow[] }) {
+export function LeadAdminPanel({ locale, active }: { locale: Locale; active: ListedWorkspace[] }) {
   const copy = getGrowthCopy(locale).admin;
   const leads = getGrowthCopy(locale).leads;
   const router = useRouter();
@@ -125,6 +128,9 @@ export function LeadAdminPanel({ locale, active }: { locale: Locale; active: Adm
                   <StatusTick entity="leadPage" state={row.leadPageEnabled ? "on" : "off"} locale={locale} />
                   <span className="font-mono text-data text-foreground">{row.publicSlug ?? "—"}</span>
                   <span className="text-muted-foreground">{row.ownerEmail}</span>
+                  {!row.leadPageEnabled && row.requestedOn ? (
+                    <span className="text-gold">{fillGrowth(copy.requestedOn, { date: row.requestedOn })}</span>
+                  ) : null}
                 </button>
               </li>
             ))}

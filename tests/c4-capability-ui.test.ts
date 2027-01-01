@@ -141,24 +141,24 @@ test("壳层：状态栏挂能力提示（首屏用服务端值）；layout 传�
   assert.match(unstable, /Some AI features unstable/);
 });
 
-test("状态页：视频不稳定不承诺备用线路——套餐漂移 / 限流 / 上游抖动都只写正在自动重试（P03-K）", () => {
-  for (const reason of ["contract_drift", "rate_limited", "upstream"] as const) {
+test("状态页：视频不稳定不承诺备用线路，也不承诺自动重试（缺省是关的）——限流 / 上游抖动都说能做什么（P03-K）", () => {
+  for (const reason of ["rate_limited", "upstream"] as const) {
     const zh = renderToStaticMarkup(
       React.createElement(CapabilityBoard, {
         capabilities: view([{ key: "video", status: "degraded", reason, failingSince: NOW.toISOString() }]),
         locale: "zh-CN",
       }),
     );
-    assert.match(zh, /视频生成线路有波动：正在自动重试/, reason);
-    assert.doesNotMatch(zh, /备用线路|备用套餐/, reason);
+    assert.match(zh, /视频生成不稳定.*没做成的不扣额度，过几分钟再试一次/, reason);
+    assert.doesNotMatch(zh, /备用线路|备用套餐|自动重试/, reason);
     const en = renderToStaticMarkup(
       React.createElement(CapabilityBoard, {
         capabilities: view([{ key: "video", status: "degraded", reason, failingSince: NOW.toISOString() }]),
         locale: "en-US",
       }),
     );
-    assert.match(en, /retrying automatically/, reason);
-    assert.doesNotMatch(en, /backup/i, reason);
+    assert.match(en, /try again in a few minutes/, reason);
+    assert.doesNotMatch(en, /backup|automatically/i, reason);
   }
 });
 

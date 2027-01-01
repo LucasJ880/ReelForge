@@ -227,11 +227,12 @@ test("看图文案只写现在真在用的事：出方案时看商品图；成�
   assert.equal(CAPABILITY_COPY.vision.messages.available["zh-CN"], "AI 看图正常：写镜头脚本时会看你的商品图，把商品的样子写进每个镜头。");
 });
 
-test("P03-K：视频「不稳定」不承诺备用线路（生产没有可切的套餐），无论什么原因都只说正在自动重试", () => {
+test("P03-K：视频「不稳定」不承诺备用线路（生产没有可切的套餐），也不承诺自动重试（开关缺省是关的），无论什么原因都说同一句", () => {
   const degraded = CAPABILITY_COPY.video.messages.degraded;
   assert.doesNotMatch(degraded["zh-CN"], /备用/);
   assert.doesNotMatch(degraded["en-US"], /backup/i);
-  assert.match(degraded["zh-CN"], /正在自动重试/);
+  for (const text of Object.values(degraded)) assert.doesNotMatch(text, /自动重试|automatically|automatiquement/);
+  assert.match(degraded["zh-CN"], /没做成的不扣额度/);
   assert.match(degraded["zh-CN"], /已完成的成片不受影响/);
   for (const key of CAPABILITY_KEYS) {
     for (const status of CAPABILITY_STATUSES) {
@@ -239,8 +240,8 @@ test("P03-K：视频「不稳定」不承诺备用线路（生产没有可切的
       assert.doesNotMatch(CAPABILITY_COPY[key].messages[status]["en-US"], /backup (line|plan)/i, `${key}.${status}`);
     }
   }
-  /// 文案只看状态，不按原因换词：套餐漂移与限流说的是同一句
-  for (const reason of ["contract_drift", "rate_limited", "upstream"] as const) {
+  /// 文案只看状态，不按原因换词：限流与上游抖动说的是同一句
+  for (const reason of ["rate_limited", "upstream"] as const) {
     const view = resolveCapabilities({
       records: [record("video", { status: "degraded", reason, checkedAt: NOW.toISOString() })],
       configured: ALL_CONFIGURED,

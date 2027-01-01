@@ -3,7 +3,7 @@
  *
  * 0805 语义（CEO 决策）：这是「结尾联系方式帧」——用户逐视频可选；选上时
  * 内容锁死（logo + CTA + 电话 + 官网 + 地址），Seedance 永不渲染这些。
- * 角标水印不再自动强制（logo 走印上式，见 brand-watermark-policy.ts）。
+ * 角标水印不再自动强制（见 brand-watermark-policy.ts）。
  *
  * Visual: Image2-designed still under assets/sunnyshutter/;
  * typography for phone/address is burned exactly by the end-card renderer.
@@ -68,7 +68,7 @@ export const SUNNYSHUTTER_END_CARD_COPY: Record<
   SunnyShutterLockedEndCardCopy
 > = {
   /// 0805 联系方式帧改版：补上官网（此前缺失）、电话标注可短信、CTA 转向
-  /// 预约动作 —— 这一帧承担全部转化信息（角标已停用，logo 印在产品上）。
+  /// 预约动作 —— 这一帧承担全部转化信息（角标已停用）。
   en: {
     language: "en",
     brandName: "SUNNY Shutters",

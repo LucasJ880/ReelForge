@@ -72,7 +72,6 @@ export interface BrandEndCardRenderInput {
 export interface BrandEndCardRenderResult {
   url: string | null;
   durationSec: number;
-  cacheKey: string;
   source: EndCardSource;
   warnings: string[];
 }
@@ -428,17 +427,8 @@ async function rasterizeToPng(
 
   /// When using a designed still, render typography on a transparent SVG so the
   /// Image2 background shows through (no solid gradient fill).
-  const svgInput = designedBg
-    ? {
-        ...input,
-        plan: {
-          ...input.plan,
-          /// Force a known brief so palette pick is irrelevant (bg is transparent).
-        },
-      }
-    : input;
   const svg = designedBg
-    ? buildSvgTransparentTextOverlay(svgInput)
+    ? buildSvgTransparentTextOverlay(input)
     : buildSvg(input);
 
   let png: Buffer;
@@ -492,14 +482,12 @@ async function rasterizeToPng(
         /// 计算叠加位置（top 1/3 居中）
         const meta = await sharp(resizedLogo).metadata();
         const lw = meta.width ?? logoMax;
-        const lh = meta.height ?? logoMax;
         const top = Math.round(dims.height * (isVertical ? 0.14 : 0.1));
         const left = Math.round((dims.width - lw) / 2);
         png = await sharp(png)
           .composite([{ input: resizedLogo, top, left }])
           .png()
           .toBuffer();
-        void lh; /// only used for layout debugging
       } catch (err) {
         warnings.push(`Logo composite failed: ${(err as Error).message}`);
       }
@@ -632,7 +620,6 @@ export async function renderBrandEndCard(
     return {
       url: null,
       durationSec: dur,
-      cacheKey,
       source: "deferred-external",
       warnings: [
         ...warnings,
@@ -646,7 +633,6 @@ export async function renderBrandEndCard(
     return {
       url: null,
       durationSec: dur,
-      cacheKey,
       source: "skipped",
       warnings: [
         ...warnings,
@@ -668,7 +654,6 @@ export async function renderBrandEndCard(
       return {
         url: null,
         durationSec: dur,
-        cacheKey,
         source: "skipped",
         warnings: [...warnings, `End card MP4 encode failed: ${(err as Error).message}`],
       };
@@ -681,7 +666,6 @@ export async function renderBrandEndCard(
   return {
     url: persisted.url,
     durationSec: dur,
-    cacheKey,
     source: persisted.uploaded ? "ffmpeg-overlay-blob" : "ffmpeg-overlay",
     warnings,
   };

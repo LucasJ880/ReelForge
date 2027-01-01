@@ -266,7 +266,7 @@ test("integration：要口播但 AI 段全都没有音轨 → VOICEOVER_TRACK_MI
   );
   await assert.rejects(
     composeTimeline({
-      clips: [{ path: mute, intendedDurationSec: null, trimToFit: false, role: "broll", requireAudio: true }],
+      clips: [{ path: mute, intendedDurationSec: null, trimToFit: false, role: "other", requireAudio: true }],
       aspectRatio: "9:16",
       postProduction: null,
       workDir: path.join(dir, "work2"),

@@ -1,5 +1,3 @@
-import { FinalVideoStatus } from "@prisma/client";
-import { db } from "@/lib/db";
 import { renderBrandEndCard } from "@/lib/video-generation/brand-end-card-renderer";
 import { applyBrandOverlayIfConfigured } from "@/lib/video-generation/brand-overlay-renderer";
 import { CORNER_LOGO_WATERMARK_ENABLED } from "@/lib/video-generation/brand-watermark-policy";
@@ -35,18 +33,6 @@ export interface AssemblyClipInput {
   intendedDurationSec: number;
   /// trimToFit=true 表示该 clip 长度可能超出，stitch 时按 intendedDurationSec 裁剪
   trimToFit: boolean;
-  notes?: string;
-}
-
-export interface AssembleResult {
-  finalVideoId: string;
-  ok: boolean;
-  status: FinalVideoStatus;
-  stitchedVideoUrl?: string | null;
-  error?: string | null;
-  awaitingExternal?: boolean;
-  warnings: string[];
-  skipped?: boolean;
 }
 
 export interface AssemblyFinalVideoInput {
@@ -74,11 +60,6 @@ export interface AssemblyInputs {
   clips: AssemblyClipInput[];
   warnings: string[];
   brandKitLogoUrl: string | null;
-}
-
-/** 纯函数：尾卡 / CTA 卡不背字幕（字幕窗口按实际时长自动扣掉它们） */
-export function isEndCardClipType(type: string): boolean {
-  return type === "brand_end_card" || type === "cta_card";
 }
 
 /**
@@ -152,44 +133,6 @@ export async function resolveAssemblyInputs(
 }
 
 /**
- * 兼容入口（无生产调用方）：本地认领 + 统一合成器 + 唯一成功写入点。
- * 改造前这里有自己的一套 READY 写入与 markBriefReady，现已收敛到 stitch-service。
- */
-export async function executeAssembly(
-  finalVideoId: string,
-): Promise<AssembleResult> {
-  const fv = await db.finalVideo.findUnique({
-    where: { id: finalVideoId },
-    select: { status: true },
-  });
-  if (!fv) {
-    return {
-      finalVideoId,
-      ok: false,
-      status: FinalVideoStatus.FAILED,
-      error: "FinalVideo 不存在",
-      warnings: [],
-    };
-  }
-  const { claimFinalVideoForStitch, runClaimedStitchAttempt } = await import(
-    "@/lib/services/stitch-service"
-  );
-  const attemptToken = await claimFinalVideoForStitch(finalVideoId);
-  if (!attemptToken) {
-    return { finalVideoId, ok: false, status: fv.status, skipped: true, warnings: [] };
-  }
-  const outcome = await runClaimedStitchAttempt({ finalVideoId, attemptToken });
-  return {
-    finalVideoId,
-    ok: outcome.result.ok,
-    status: outcome.result.status,
-    stitchedVideoUrl: outcome.result.stitchedVideoUrl ?? null,
-    error: outcome.result.error ?? null,
-    warnings: [],
-  };
-}
-
-/**
  * logo 角标（0805 起平台策略关闭：CORNER_LOGO_WATERMARK_ENABLED=false 时原样返回）。
  */
 export async function applyAssemblyLogoOverlay(input: {
@@ -201,8 +144,8 @@ export async function applyAssemblyLogoOverlay(input: {
   fallbackLogoUrl: string | null;
   warnings: string[];
 }): Promise<string> {
-  /// 0805 产品决策：logo 走印上式（产品图 imprint），封装只留联系方式帧，
-  /// 平台管线不再自动盖角标水印。见 brand-watermark-policy.ts。
+  /// 0805 产品决策：封装只留联系方式帧，平台管线不再自动盖角标水印。
+  /// 见 brand-watermark-policy.ts。
   if (!CORNER_LOGO_WATERMARK_ENABLED) return input.sourceVideoUrl;
   if (input.plan.mode === "none") return input.sourceVideoUrl;
   const logoUrl = input.assets.find(
@@ -309,7 +252,6 @@ async function resolveClips(args: ResolveArgs): Promise<AssemblyClipInput[]> {
         url: job.outputVideoUrl,
         intendedDurationSec: intendedDur,
         trimToFit: true,
-        notes: `AI seg ${aiIdx}`,
       });
       continue;
     }
@@ -334,7 +276,6 @@ async function resolveClips(args: ResolveArgs): Promise<AssemblyClipInput[]> {
         url: asset.url,
         intendedDurationSec: intendedDur,
         trimToFit: true,
-        notes: `uploaded ${effectiveAssetRole(asset)}`,
       });
       continue;
     }
@@ -365,7 +306,6 @@ async function resolveClips(args: ResolveArgs): Promise<AssemblyClipInput[]> {
         url: rendered.url,
         intendedDurationSec: rendered.durationSec,
         trimToFit: false,
-        notes: `end card (${rendered.source})`,
       });
       continue;
     }

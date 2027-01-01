@@ -16,21 +16,20 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n/useTranslation";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { AuthTransitionScreen } from "@/components/auth/auth-transition-screen";
+import { customerErrorText } from "@/lib/api/customer-error-text";
+import { safeReturnPath } from "@/lib/safe-return-path";
 
 export default function LoginPage() {
   const router = useRouter();
   const { locale } = useTranslation();
   const copy = getPlatformCopy(locale).auth;
   const searchParams = useSearchParams();
-  const requestedFrom = searchParams.get("from");
   /// 会话过期由 SessionExpiryWatcher / middleware 带过来，登录页负责解释原因，
   /// 否则用户只会看到「莫名其妙又要登录一次」。
   const sessionExpired = searchParams.get("reason") === "expired";
   /// 从 /reset-password 设置好新密码后回到这里：告诉用户密码已经换好
   const passwordReset = searchParams.get("reset") === "done";
-  const from = requestedFrom?.startsWith("/") && !requestedFrom.startsWith("//")
-    ? requestedFrom
-    : "/app/create";
+  const from = safeReturnPath(searchParams.get("from"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -46,7 +45,8 @@ export default function LoginPage() {
         redirect: false,
       });
       if (!result || result.error) {
-        setError(copy.invalidCredentials);
+        /// 试错太多、服务繁忙带着自己的错误码；其余（CredentialsSignin）都是账号或密码不对
+        setError(customerErrorText({ code: result?.error }, locale, copy.invalidCredentials));
         setLoading(false);
         return;
       }
@@ -124,7 +124,7 @@ export default function LoginPage() {
             <p className="text-right">
               <Link
                 href="/forgot-password"
-                className="text-meta text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                className="inline-flex items-center text-meta text-muted-foreground underline-offset-4 hover:text-foreground hover:underline max-md:min-h-11 pointer-coarse:min-h-11"
               >
                 {copy.forgotPassword}
               </Link>

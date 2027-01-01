@@ -6,8 +6,9 @@ import type { BusinessIndustry } from "@/lib/onboarding/industries";
  * 不写价格、不写效果主张；试用额度的数字以服务端真实计量为准，这里只描述规则。
  */
 
-/// 注册时同意的条款版本：改服务条款或隐私政策正文时同步改这里，注册记录里存的是这个值。
-export const TERMS_VERSION = "terms-2026-10-25";
+/// 注册时同意的条款版本，存进注册记录：日期就是 public-copy 里两份文本的生效日期，
+/// 改文本就得一起改（tests/onboarding-c1.test.ts 守着两边是同一天）。
+export const TERMS_VERSION = "terms-2026-11-17";
 
 export type RegisterErrorCode =
   | "INVALID_EMAIL"
@@ -418,6 +419,8 @@ const EN: OnboardingCopy = {
   },
 };
 
+const ONBOARDING_COPY: Record<Locale, OnboardingCopy> = { "zh-CN": ZH, "en-US": EN };
+
 export function getOnboardingCopy(locale: Locale): OnboardingCopy {
-  return locale === "en-US" ? EN : ZH;
+  return ONBOARDING_COPY[locale];
 }

@@ -369,7 +369,7 @@ Screen recordings to capture:
 Existing sample MP4 to include:
 
 - Use the current `DEMO_SEED_VIDEO_URL` exported pet-store sample MP4 as the proof/case-study video.
-- Current source: `https://jke9jtodu89xlpcy.public.blob.vercel-storage.com/demo-seed/pet_store_chinese_demo_30s_no_text_bgm_v2.mp4`
+- Current source: `https://redacted.invalid/stored-file`
 - Use it briefly in the walkthrough render scene if helpful, but keep its main role as the lower-page proof video after integration.
 
 UI sections to show:

@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
 import { createUploadCompletePostHandler } from "../src/app/api/upload/blob/complete/route";
 import { createUploadTicketPostHandler } from "../src/app/api/upload/blob/ticket/route";
-import { QuotaExceededError } from "../src/lib/services/quota-service";
+import { QUOTA_LIMITS } from "../src/lib/config/quota-tiers";
+import { db } from "../src/lib/db";
+import {
+  QuotaExceededError,
+  RateLimitExceededError,
+  assertQuotaRemainingForSession,
+} from "../src/lib/services/quota-service";
 import type { MediaAssetRecord } from "../src/lib/services/media-asset-service";
 import {
   signDirectUploadTicket,
   verifyDirectUploadTicket,
 } from "../src/lib/upload/direct-upload-ticket";
-import { uploadTicketResponseSchema } from "../src/lib/contracts/upload-blob";
+import { uploadBlobQuotaErrorSchema, uploadTicketResponseSchema } from "../src/lib/contracts/upload-blob";
 
 /**
  * 2026-10-30 CEO 演示翻车：商品图上传「上传失败 (413)」。Vercel 函数请求体上限 4.5MB，
@@ -28,6 +34,13 @@ const ONE_PIXEL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   "base64",
 );
+
+function patch(t: TestContext, target: object, values: Record<string, unknown>) {
+  const record = target as Record<string, unknown>;
+  const originals = Object.fromEntries(Object.keys(values).map((key) => [key, record[key]]));
+  Object.assign(record, values);
+  t.after(() => void Object.assign(record, originals));
+}
 
 const signedIn = async () => ({ ok: true as const, session: { user: { id: USER } } as never });
 
@@ -49,7 +62,8 @@ function storage(id: "vercel_blob", configured = true) {
 }
 
 function ticketHandler(overrides: Parameters<typeof createUploadTicketPostHandler>[0] = {}) {
-  const tokens: Array<{ pathname: string; contentType: string; validUntil: number }> = [];
+  const tokens: Array<{ pathname: string; contentType: string; maximumSizeInBytes: number; validUntil: number }> = [];
+  const recorded: string[] = [];
   const handler = createUploadTicketPostHandler({
     requireAuth: signedIn,
     getStorageProvider: storage("vercel_blob"),
@@ -57,16 +71,17 @@ function ticketHandler(overrides: Parameters<typeof createUploadTicketPostHandle
       tokens.push(args);
       return "vercel_blob_client_test_token";
     },
+    recordIssuedUpload: async (pathname) => void recorded.push(pathname),
     signTicket: (ticket) => signDirectUploadTicket(ticket, SECRET),
     randomUUID: () => "fixed-id",
     now: () => NOW,
     ...overrides,
   });
-  return { handler, tokens };
+  return { handler, tokens, recorded };
 }
 
 test("ticket：只签一个路径、一种类型的凭证，票据绑定本人", async () => {
-  const { handler, tokens } = ticketHandler();
+  const { handler, tokens, recorded } = ticketHandler();
   const response = await handler(
     jsonRequest("http://localhost/api/upload/blob/ticket", {
       contentType: "image/jpeg",
@@ -79,8 +94,15 @@ test("ticket：只签一个路径、一种类型的凭证，票据绑定本人",
   assert.equal(body.mode, "direct");
   assert.equal(body.pathname, "uploads/unified-input/fixed-id.jpg");
   assert.deepEqual(tokens, [
-    { pathname: "uploads/unified-input/fixed-id.jpg", contentType: "image/jpeg", validUntil: NOW + 30 * 60 * 1000 },
+    {
+      pathname: "uploads/unified-input/fixed-id.jpg",
+      contentType: "image/jpeg",
+      /// 凭证只放行报上来的大小（加一点余量），不再是谁都能写满 100MB
+      maximumSizeInBytes: 7 * 1024 * 1024,
+      validUntil: NOW + 30 * 60 * 1000,
+    },
   ]);
+  assert.deepEqual(recorded, [body.pathname], "签出去的路径记进台账，没人登记的第二天清掉");
   const ticket = verifyDirectUploadTicket(body.ticket, { userId: USER, now: NOW, secret: SECRET });
   assert.equal(ticket?.pathname, body.pathname);
   assert.equal(ticket?.contentType, "image/jpeg");
@@ -100,6 +122,65 @@ test("ticket：类型、大小、目录不合法在签凭证之前就拒绝", as
     assert.equal(response.status, status, JSON.stringify(payload));
     assert.equal(tokens.length, 0);
   }
+});
+
+test("ticket：凭证放行的大小不超过 100MB 上限", async () => {
+  const { handler, tokens } = ticketHandler();
+  await handler(jsonRequest("http://localhost/api/upload/blob/ticket", { contentType: "video/mp4", size: 100 * 1024 * 1024 }));
+  assert.equal(tokens[0].maximumSizeInBytes, 100 * 1024 * 1024);
+});
+
+test("ticket：每小时张数超了、剩余额度放不下就不签；查不了这两样时照签，登记那一步还会核对", async (t) => {
+  const request = { contentType: "image/jpeg", size: 5000 };
+  const limited = ticketHandler({
+    assertRateLimit: async ({ action, userId }) => {
+      assert.deepEqual([action, userId], ["upload-ticket", USER]);
+      throw new RateLimitExceededError("太频繁了");
+    },
+  });
+  const limitedResponse = await limited.handler(jsonRequest("http://localhost/api/upload/blob/ticket", request));
+  assert.deepEqual([limitedResponse.status, ((await limitedResponse.json()) as { code: string }).code], [429, "RATE_LIMITED"]);
+  assert.equal(limited.tokens.length, 0);
+
+  const overQuota = ticketHandler({
+    assertQuotaRemaining: async (_session, resource, amount) => {
+      assert.equal(amount, 5000);
+      throw new QuotaExceededError({ resource, used: 10, limit: 10, periodKey: "2026-10" });
+    },
+  });
+  const overQuotaResponse = await overQuota.handler(jsonRequest("http://localhost/api/upload/blob/ticket", request));
+  assert.equal(overQuotaResponse.status, 429);
+  assert.ok(uploadBlobQuotaErrorSchema.safeParse(await overQuotaResponse.json()).success);
+  assert.equal(overQuota.tokens.length, 0);
+
+  t.mock.method(console, "warn", () => undefined);
+  const databaseDown = ticketHandler({
+    assertRateLimit: async () => {
+      throw new Error("db down");
+    },
+  });
+  assert.equal((await databaseDown.handler(jsonRequest("http://localhost/api/upload/blob/ticket", request))).status, 200);
+});
+
+test("剩余额度只看不扣：放得下就过，放不下抛额度用完；内部账号不看", async (t) => {
+  const enforced = process.env.QUOTA_ENFORCE;
+  process.env.QUOTA_ENFORCE = "true";
+  t.after(() => void (enforced === undefined ? delete process.env.QUOTA_ENFORCE : (process.env.QUOTA_ENFORCE = enforced)));
+  const limit = QUOTA_LIMITS.starter.BLOB_UPLOAD_BYTES;
+  let reads = 0;
+  patch(t, db.workspace, { findUnique: async () => null });
+  patch(t, db.userUsagePeriod, {
+    findMany: async () => {
+      reads += 1;
+      return [{ resource: "BLOB_UPLOAD_BYTES", amount: limit - 1000 }];
+    },
+  });
+  const session = (userType: string) => ({ user: { id: USER, userType } }) as never;
+  await assertQuotaRemainingForSession(session("PERSONAL"), "BLOB_UPLOAD_BYTES", 1000);
+  await assert.rejects(assertQuotaRemainingForSession(session("PERSONAL"), "BLOB_UPLOAD_BYTES", 1001), QuotaExceededError);
+  assert.equal(reads, 2);
+  await assertQuotaRemainingForSession(session("OPERATOR"), "BLOB_UPLOAD_BYTES", 1001);
+  assert.equal(reads, 2);
 });
 
 test("ticket：只回直传凭证，没有「退回中转」这个分支了（mode=server 2026-11-16 删除）；没登录不签", async () => {
@@ -167,14 +248,12 @@ function completeHandler(
   } = {},
 ) {
   const calls: string[] = [];
-  let lookups = 0;
   const handler = createUploadCompletePostHandler({
     requireAuth: signedIn,
     verifyTicket: (raw, expected) => verifyDirectUploadTicket(raw, { ...expected, now: NOW, secret: SECRET }),
-    findExistingAsset: async () => {
-      lookups += 1;
-      return lookups === 1 ? options.existing ?? null : options.existingAfterFailure ?? null;
-    },
+    /// 一次要查两个地址（原图、去掉元数据的副本），所以按「试没试过入库」区分，不数第几次查
+    findExistingAsset: async () =>
+      (calls.some((call) => call.startsWith("persist")) ? options.existingAfterFailure : options.existing) ?? null,
     headObject: async () => {
       calls.push("head");
       return options.stored === undefined

@@ -8,6 +8,7 @@ import { createOwnedMediaAsset } from "@/lib/services/media-asset-service";
 import { assertQuotaForSession } from "@/lib/services/quota-service";
 import { getStorageProvider } from "@/lib/storage";
 import { validateFileMagicBytes } from "@/lib/upload/media-file-validation";
+import { withoutImageMetadata } from "@/lib/upload/strip-image-metadata";
 import {
   MAX_UPLOAD_BYTES,
   SAFE_UPLOAD_PREFIX,
@@ -138,8 +139,12 @@ export function createUploadBlobPostHandler(
     });
   }
 
+  /// 照片里的拍摄地点等元数据在存之前去掉
+  const original = new Uint8Array(await file.arrayBuffer());
+  const bytes = await withoutImageMetadata(original);
+
   try {
-    await dependencies.assertQuotaForSession(guard.session, "BLOB_UPLOAD_BYTES", file.size);
+    await dependencies.assertQuotaForSession(guard.session, "BLOB_UPLOAD_BYTES", bytes.byteLength);
   } catch (err) {
     const quotaRes = quotaErrorResponse(err);
     if (quotaRes) return quotaRes;
@@ -157,7 +162,7 @@ export function createUploadBlobPostHandler(
   let assetPersisted = false;
   let stage: "storage_upload" | "asset_persistence" = "storage_upload";
   try {
-    result = await storage.uploadFile("uploads", file, {
+    result = await storage.uploadFile("uploads", bytes === original ? file : new Blob([Buffer.from(bytes)]), {
       key,
       access: "public",
       contentType: mimeType || undefined,
@@ -168,7 +173,7 @@ export function createUploadBlobPostHandler(
       storageKey: result.key,
       url: result.url,
       mimeType,
-      bytes: Buffer.from(await file.arrayBuffer()),
+      bytes,
     });
     assetPersisted = true;
     return NextResponse.json(

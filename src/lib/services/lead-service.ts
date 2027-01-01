@@ -2,6 +2,7 @@ import { Prisma, type LeadStatus } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { LOCALES, type Locale } from "@/i18n/config";
+import { findAccountByEmail } from "@/lib/services/account-lookup-service";
 import {
   LEAD_CONSENT_VERSION,
   LEAD_STATUSES,
@@ -777,12 +778,9 @@ export type AdminLeadPageWorkspace = {
 };
 
 export async function findLeadPageWorkspaceByOwnerEmail(email: string): Promise<AdminLeadPageWorkspace | null> {
-  const owner = await db.adminUser.findUnique({
-    where: { email: email.trim().toLowerCase() },
-    select: {
-      email: true,
-      workspace: { select: { id: true, name: true, publicSlug: true, leadPageEnabled: true, leadPageConfig: true } },
-    },
+  const owner = await findAccountByEmail(email, {
+    email: true,
+    workspace: { select: { id: true, name: true, publicSlug: true, leadPageEnabled: true, leadPageConfig: true } },
   });
   if (!owner?.workspace) return null;
   return {

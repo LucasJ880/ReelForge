@@ -4,7 +4,7 @@
 - Production release: `dd811de` (PR #2 merge)
 - Production deployment: `dpl_AycPKRcWQADBTZpypLCyTYW9q2uG`
 - Real provider calls / paid operations: **0**
-- Database rollback point: Neon branch `br-dark-sun-amkoqa3j` (`rf019-prewrite-restore-20260714-185257`)
+- Database rollback point: Neon branch `[redacted-branch-id]` (`rf019-prewrite-restore-20260714-185257`)
 
 ## Failure reproduced
 
@@ -16,7 +16,7 @@
 ## Safety preparation
 
 - Confirmed the checkout is clean and descends from `7860985`, `2dded10`, `5b713b9`, and `419bb12`.
-- Created fresh production-head rehearsal branch `br-lingering-silence-amr52l16`.
+- Created fresh production-head rehearsal branch `[redacted-branch-id]`.
 - Rehearsal observed state: all four migration history rows absent and all target schema objects absent.
 - Rehearsal preflight: 17 batches; 409 video jobs; 0 active batches; 0 queued/running jobs; 0 provider-pollable jobs.
 - Completed the exact bootstrap, dependent migrations, helper grants, schema-drift check, data invariants, app-role transaction/rollback probe, and current Prisma read probes on the rehearsal branch.

@@ -18,7 +18,7 @@
 | 7 | 弹层取消 | ✅ 随时可退，素材保留（铁律 #7） |
 
 READY 锚点：`cmscmqk7k000bliopr4t261iy` · sku `sunnyshutter-honeycomb-shade-ui` ·
-[切片](https://jke9jtodu89xlpcy.public.blob.vercel-storage.com/renders/product-anchors/cmscmqk7k000bliopr4t261iy/cutout.png)
+[切片](https://redacted.invalid/stored-file)
 
 ## 真机抓出的缺陷（本次修复）
 

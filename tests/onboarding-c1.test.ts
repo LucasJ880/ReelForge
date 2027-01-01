@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { LOCALES } from "../src/i18n/config";
 import { getOnboardingCopy, TERMS_VERSION } from "../src/i18n/onboarding-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
+import { getPublicPageCopy } from "../src/i18n/public-copy";
 import { stateTone, stateWord } from "../src/lib/exchange/state-vocab";
 import { LANDING_HERO_SCENES, LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE } from "../src/lib/config/landing-media";
 
@@ -36,6 +38,18 @@ test("onboarding-copy：中英结构一致，英文界面不出现中文", () =>
   assert.deepEqual(keyShape(en), keyShape(zh));
   for (const text of strings(en)) assert.doesNotMatch(text, CJK, text);
   assert.match(TERMS_VERSION, /^terms-\d{4}-\d{2}-\d{2}$/);
+});
+
+test("注册记下的条款版本就是页面上正在生效的那一版：两份文本、每种语言都是同一天", () => {
+  const date = new Date(`${TERMS_VERSION.replace("terms-", "")}T00:00:00Z`);
+  const plain = (text: string) => text.replace(/\s/g, "").toLowerCase();
+  for (const locale of LOCALES) {
+    const shown = plain(new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(date));
+    for (const page of ["terms", "privacy"] as const) {
+      const { versionLabel } = getPublicPageCopy(locale)[page];
+      assert.ok(plain(versionLabel).includes(shown), `${locale} ${page}: ${versionLabel} is not ${TERMS_VERSION}`);
+    }
+  }
 });
 
 test("每一步做没做完从真实数据推出来：档案、品牌包、成片、询盘页", () => {

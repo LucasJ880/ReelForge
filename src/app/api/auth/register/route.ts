@@ -4,7 +4,10 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { quotaErrorResponse } from "@/lib/api-quota";
 import { TRIAL_SUBSCRIPTION_TIER } from "@/lib/config/quota-tiers";
+import { isUniqueViolation } from "@/lib/prisma-errors";
+import { emailHasAccount } from "@/lib/services/account-lookup-service";
 import { assertRegisterRateLimit } from "@/lib/services/quota-service";
+import { clientIpFromHeaders } from "@/lib/services/tracked-link-service";
 import { BUSINESS_INDUSTRIES } from "@/lib/onboarding/industries";
 import { TERMS_VERSION, type RegisterErrorCode } from "@/i18n/onboarding-copy";
 
@@ -79,6 +82,13 @@ function registerErrorCode(path: PropertyKey | undefined): RegisterErrorCode {
   }
 }
 
+function emailTaken() {
+  return NextResponse.json(
+    { ok: false, code: "EMAIL_TAKEN" satisfies RegisterErrorCode, error: "该邮箱已注册，请直接登录" },
+    { status: 409 },
+  );
+}
+
 export async function POST(req: NextRequest) {
   let body: unknown;
   try {
@@ -102,11 +112,7 @@ export async function POST(req: NextRequest) {
   const { email, password, name, businessName, industry, city } = parsed.data;
 
   try {
-    const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      req.headers.get("x-real-ip") ??
-      null;
-    await assertRegisterRateLimit({ ip, email });
+    await assertRegisterRateLimit({ ip: clientIpFromHeaders(req.headers), email });
   } catch (err) {
     const quotaRes = quotaErrorResponse(err);
     if (quotaRes) {
@@ -120,38 +126,38 @@ export async function POST(req: NextRequest) {
     throw err;
   }
 
-  const existing = await db.adminUser.findUnique({ where: { email } });
-  if (existing) {
-    return NextResponse.json(
-      { ok: false, code: "EMAIL_TAKEN" satisfies RegisterErrorCode, error: "该邮箱已注册，请直接登录" },
-      { status: 409 },
-    );
-  }
+  if (await emailHasAccount(email)) return emailTaken();
 
   const hashedPassword = await bcrypt.hash(password, 12);
 
-  await db.adminUser.create({
-    data: {
-      email,
-      hashedPassword,
-      name: name && name.length > 0 ? name : email.split("@")[0],
-      role: "CUSTOMER",
-      // Temporary compatibility discriminator; removed after test-map review.
-      userType: "PERSONAL",
-      /// D5 试用额度标记；超管手工转正时改写。
-      subscriptionTier: TRIAL_SUBSCRIPTION_TIER,
-      termsAcceptedAt: new Date(),
-      termsVersion: TERMS_VERSION,
-      workspace: {
-        create: {
-          name: businessName,
-          planId: "starter",
-          isDefault: true,
-          businessProfile: { industry, ...(city ? { city } : {}) },
+  try {
+    await db.adminUser.create({
+      data: {
+        email,
+        hashedPassword,
+        name: name && name.length > 0 ? name : email.split("@")[0],
+        role: "CUSTOMER",
+        // Temporary compatibility discriminator; removed after test-map review.
+        userType: "PERSONAL",
+        /// D5 试用额度标记；超管手工转正时改写。
+        subscriptionTier: TRIAL_SUBSCRIPTION_TIER,
+        termsAcceptedAt: new Date(),
+        termsVersion: TERMS_VERSION,
+        workspace: {
+          create: {
+            name: businessName,
+            planId: "starter",
+            isDefault: true,
+            businessProfile: { industry, ...(city ? { city } : {}) },
+          },
         },
       },
-    },
-  });
+    });
+  } catch (error) {
+    /// 连点两下「注册」：第二个请求在查重之后才撞上唯一键，答复和查重查到一样
+    if (isUniqueViolation(error)) return emailTaken();
+    throw error;
+  }
 
   return NextResponse.json({ ok: true, persona: "PERSONAL" });
 }

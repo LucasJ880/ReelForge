@@ -84,7 +84,7 @@ const ZH: PasswordResetCopy = {
   },
   reset: {
     title: "设置新密码",
-    lead: "新密码至少 8 位。设置成功后，用新密码重新登录。",
+    lead: "新密码至少 8 位。保存后用新密码重新登录，其他设备会在一分钟内退出登录。",
     password: "新密码（至少 8 位）",
     passwordPlaceholder: "输入至少 8 位密码",
     confirm: "再输一次",
@@ -138,7 +138,7 @@ const EN: PasswordResetCopy = {
   },
   reset: {
     title: "Set a new password",
-    lead: "Use at least 8 characters. Once it is saved, sign in with the new password.",
+    lead: "Use at least 8 characters. Once it is saved, sign in with the new password. Your other devices are signed out within a minute.",
     password: "New password (8+ characters)",
     passwordPlaceholder: "Enter at least 8 characters",
     confirm: "Confirm password",
@@ -168,5 +168,5 @@ const EN: PasswordResetCopy = {
 export const PASSWORD_RESET_COPY: Record<Locale, PasswordResetCopy> = { "zh-CN": ZH, "en-US": EN };
 
 export function getPasswordResetCopy(locale: Locale): PasswordResetCopy {
-  return locale === "en-US" ? EN : ZH;
+  return PASSWORD_RESET_COPY[locale];
 }

@@ -6,14 +6,17 @@ import {
   uploadBlobSuccess,
   uploadCompleteRequestSchema,
 } from "@/lib/contracts/upload-blob";
+import { cleanCopyPathname } from "@/lib/services/direct-upload-service";
 import {
   createOwnedMediaAsset,
   findOwnedMediaAssetByStorageKey,
   type MediaAssetRecord,
 } from "@/lib/services/media-asset-service";
 import { assertQuotaForSession } from "@/lib/services/quota-service";
+import { getStorageProvider } from "@/lib/storage";
 import { verifyDirectUploadTicket } from "@/lib/upload/direct-upload-ticket";
 import { validateMediaMagicBytes } from "@/lib/upload/media-file-validation";
+import { withoutImageMetadata } from "@/lib/upload/strip-image-metadata";
 import { MAX_UPLOAD_BYTES, UPLOAD_TOO_LARGE_MESSAGE } from "@/lib/upload/upload-policy";
 
 /// 登记要把对象读回来算哈希与尺寸；100MB 视频在同区读一遍要几秒，给足余量。
@@ -30,6 +33,7 @@ interface UploadCompleteDependencies {
   findExistingAsset: typeof findOwnedMediaAssetByStorageKey;
   headObject: (pathname: string) => Promise<StoredObject | null>;
   readObject: (url: string) => Promise<Uint8Array>;
+  storeObject: (pathname: string, bytes: Uint8Array, contentType: string) => Promise<{ url: string }>;
   deleteObject: (pathname: string) => Promise<void>;
   assertQuotaForSession: typeof assertQuotaForSession;
   createOwnedMediaAsset: typeof createOwnedMediaAsset;
@@ -54,6 +58,14 @@ const defaultDependencies: UploadCompleteDependencies = {
     if (!response.ok) throw new Error(`object read failed: ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
   },
+  /// 覆盖写：上一次存完没来得及登记就断了，重试时还是这个地址、同样的内容
+  storeObject: (pathname, bytes, contentType) =>
+    getStorageProvider().uploadBuffer("uploads", bytes, {
+      key: pathname,
+      access: "public",
+      contentType,
+      overwrite: true,
+    }),
   deleteObject: async (pathname) => {
     const { del } = await import("@vercel/blob");
     await del(pathname, { token: process.env.BLOB_READ_WRITE_TOKEN });
@@ -99,6 +111,7 @@ function errorResponse(args: {
  * 浏览器直传第三步：凭票据登记资产。
  *
  * 只信票据里签过的路径与类型，再把对象从存储读回来亲自验：大小、文件签名、额度。
+ * 照片带着拍摄地点等元数据的，登记的是去掉之后的副本，原图删掉。
  * 任何一关不过都删掉对象，不留没人认领的文件；同一张票据重复登记返回同一条资产，
  * 不重复扣额度（网络抖动时前端会重试这一步）。
  */
@@ -124,18 +137,27 @@ export function createUploadCompletePostHandler(
       });
     }
 
-    const existing = await dependencies
-      .findExistingAsset({ userId, storageKey: ticket.pathname })
-      .catch(() => null);
+    const cleanPathname = cleanCopyPathname(ticket.pathname);
+    const findRegistered = async () => {
+      for (const storageKey of [ticket.pathname, cleanPathname]) {
+        const asset = await dependencies.findExistingAsset({ userId, storageKey }).catch(() => null);
+        if (asset) return asset;
+      }
+      return null;
+    };
+    const existing = await findRegistered();
     if (existing) return assetResponse(existing);
 
-    const discard = () => dependencies.deleteObject(ticket.pathname).catch(() => undefined);
+    const discard = (pathname = ticket.pathname) => dependencies.deleteObject(pathname).catch(() => undefined);
 
     let stored: StoredObject | null;
     let bytes: Uint8Array;
     try {
       stored = await dependencies.headObject(ticket.pathname);
       if (!stored) {
+        /// 同一张票据的另一个请求可能刚登记完、把原图删了
+        const raced = await findRegistered();
+        if (raced) return assetResponse(raced);
         return errorResponse({
           status: 409,
           code: "ASSET_MISSING",
@@ -178,8 +200,10 @@ export function createUploadCompletePostHandler(
     /// 以文件签名为准（与中转上传同一口径）：「.png 名字、JPEG 内容」按真实类型入库。
     const mimeType = magic.detected.startsWith("image/") ? magic.detected : ticket.contentType;
 
+    const clean = await withoutImageMetadata(bytes);
+
     try {
-      await dependencies.assertQuotaForSession(guard.session, "BLOB_UPLOAD_BYTES", bytes.byteLength);
+      await dependencies.assertQuotaForSession(guard.session, "BLOB_UPLOAD_BYTES", clean.byteLength);
     } catch (error) {
       await discard();
       const quotaResponse = quotaErrorResponse(error);
@@ -192,22 +216,29 @@ export function createUploadCompletePostHandler(
       });
     }
 
+    let object = { storageKey: ticket.pathname, url: stored.url, bytes };
+    if (clean !== bytes) {
+      try {
+        const copy = await dependencies.storeObject(cleanPathname, clean, mimeType);
+        object = { storageKey: cleanPathname, url: copy.url, bytes: clean };
+      } catch (error) {
+        /// 副本没存上就登记原图：不能因为这一步让商家传不了图
+        console.error("[upload/blob/complete] clean copy not stored, keeping the original", {
+          name: error instanceof Error ? error.name : "UnknownError",
+        });
+      }
+    }
+
     try {
-      const asset = await dependencies.createOwnedMediaAsset({
-        userId,
-        storageKey: ticket.pathname,
-        url: stored.url,
-        mimeType,
-        bytes,
-      });
+      const asset = await dependencies.createOwnedMediaAsset({ userId, mimeType, ...object });
+      if (object.storageKey !== ticket.pathname) await discard();
       return assetResponse(asset);
     } catch (error) {
       /// 并发重放撞上 storageKey 唯一键：另一个请求已经登记成功，返回那一条，对象不能删。
-      const raced = await dependencies
-        .findExistingAsset({ userId, storageKey: ticket.pathname })
-        .catch(() => null);
+      const raced = await findRegistered();
       if (raced) return assetResponse(raced);
       await discard();
+      if (object.storageKey !== ticket.pathname) await discard(object.storageKey);
       console.error("[upload/blob/complete] asset persistence failed", {
         name: error instanceof Error ? error.name : "UnknownError",
       });

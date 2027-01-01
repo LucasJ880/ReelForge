@@ -10,6 +10,8 @@ import {
 } from "../src/components/platform/customer-route-state";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
+import { safeReturnPath } from "../src/lib/safe-return-path";
+import { count, createPageSource, renderCreatePage, tagOf } from "./helpers/create-page";
 
 /**
  * 1025 · B2 页面骨架与控件层：行情头 / WorkspacePage、选中态与空态、品牌、成片详情、
@@ -81,12 +83,14 @@ test("B2.1 一级区页面都用 WorkspacePage 开场，口号进副标题", () 
   assert.match(zh.brands.subtitle, /^存一次你的 Logo/);
   /// 创作页 2026-10-28 晚改成对话框优先（上线审核 §4，学 Runway 首页）：不再用行情头，
   /// 标题是一句轻问句，读数退成一行；「生成视频 / 产品图片」切换随产品图工作台 2026-11-16 删除
-  const studio = read("src/components/video-generation/streamlined-video-studio.tsx");
-  assert.doesNotMatch(studio, /<QuoteHeader\b/);
-  assert.match(studio, /<h1 id="create-hero-title" className="create-hero-title">\{copy\.heroTitle\}<\/h1>/);
-  assert.match(studio, /heroTitle: "今天想拍什么？"/);
-  assert.match(studio, /aria-label=\{copy\.readingsLabel\}\s+title=\{copy\.readingsScope\}/);
-  assert.doesNotMatch(studio, /CreateModeTabs|PRODUCT_IMAGE_STUDIO_ENTRY_ENABLED/);
+  const create = renderCreatePage("zh-CN", { returningUser: true });
+  assert.equal(count(create, "<h1"), 1);
+  assert.match(create, /<h1 id="create-hero-title" class="create-hero-title">今天想拍什么？<\/h1>/);
+  /// 2027-01-01：那一行读数挪到表单下面，只给出过成片的商家看；口径照旧写在悬停提示里
+  assert.match(tagOf(create, 'data-testid="create-readings"'), /^<dl aria-label="创作读数" title="统计口径：/);
+  assert.ok(create.indexOf('data-testid="create-readings"') > create.indexOf('data-testid="streamlined-generate-bar"'));
+  assert.ok(!renderCreatePage("zh-CN").includes('data-testid="create-readings"'));
+  assert.doesNotMatch(createPageSource(), /<QuoteHeader\b|CreateModeTabs|PRODUCT_IMAGE_STUDIO_ENTRY_ENABLED/);
 });
 
 test("B2.1 每个行情头都显式写出主行动与统计口径（新建批次、批次详情、成品库补齐口径）", () => {
@@ -194,8 +198,10 @@ test("B2.6 登录门：口号与首页同一定位（不再「赛出赢家」）
   const login = read("src/app/(auth)/login/page.tsx");
   assert.match(login, /<Button type="submit" disabled=\{loading\} className="w-full">/);
   assert.match(login, /href="\/register"/);
-  /// 登录后默认直达创作页（RF-009：不多一跳重定向）；新注册的人由注册页直接进 /app/welcome
-  assert.match(login, /: "\/app\/create";/);
+  /// 登录后默认直达创作页（RF-009：不多一跳重定向）；新注册的人由注册页直接进 /app/welcome。
+  /// 2027-01：去处改由 safeReturnPath 统一决定（地址栏的 from 只放行站内工作台），缺省仍是创作页
+  assert.match(login, /const from = safeReturnPath\(searchParams\.get\("from"\)\);/);
+  assert.equal(safeReturnPath(null), "/app/create");
 });
 
 test("B2.6 隐私 / 条款：正文没有运营待办与环境变量名，保留法务草案状态行", () => {

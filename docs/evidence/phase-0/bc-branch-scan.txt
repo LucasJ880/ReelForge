@@ -451,8 +451,8 @@ tests/unified-brand-packaging.test.ts:89:      userType: "personal",
 tests/unified-brand-packaging.test.ts:95:      userType: "personal",
 tests/editorial-source-compliance.test.ts:14:  "src/app/(personal)/design/page.tsx",
 src/lib/demo/ai-video-workflow-demo-data.ts:10: *        已发布在 /personal/videos）。
-src/lib/demo/ai-video-workflow-demo-data.ts:64:  "https://jke9jtodu89xlpcy.public.blob.vercel-storage.com/personal-demos/sunny-shutter-investor-demo-v21-2026-05-19T22-05-14-972Z.mp4";
-src/lib/demo/ai-video-workflow-demo-data.ts:66:  "https://jke9jtodu89xlpcy.public.blob.vercel-storage.com/personal-demos/sunny-shutter-investor-demo-v21-2026-05-19T21-59-54-113Z-poster.jpg";
+src/lib/demo/ai-video-workflow-demo-data.ts:64:  "https://redacted.invalid/stored-file";
+src/lib/demo/ai-video-workflow-demo-data.ts:66:  "https://redacted.invalid/stored-file";
 src/lib/demo/ai-video-workflow-demo-data.ts:147:  businessName: string;
 src/lib/demo/ai-video-workflow-demo-data.ts:168:  businessName: "Sunny Shutter",
 src/lib/demo/ai-video-workflow-demo-data.ts:878:      "5 段 image-storyboard-guided I2V + 真实品牌 end card 拼装的 30 秒主版本。Aivora V2.1 管线产出，已发布到 /personal/videos 用于客户与投资人演示。",

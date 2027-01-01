@@ -26,6 +26,7 @@ import {
   fetchPublicUrl,
   normalizePublicUrl,
 } from "@/lib/upload/public-url-fetch";
+import { withoutImageMetadata } from "@/lib/upload/strip-image-metadata";
 import { MAX_UPLOAD_BYTES, uploadsObjectPathname } from "@/lib/upload/upload-policy";
 
 /**
@@ -302,6 +303,8 @@ export async function uploadMachineAssetWithDeps(
       throw uploadError(415, "VALIDATION_FAILED", NOT_AN_IMAGE_MESSAGE, "fix_request");
     }
     const mimeType = detected;
+    /// 拍摄地点等元数据去掉再存。幂等比对用的是调用方发来的原始内容（requestHash），不受影响
+    bytes = await withoutImageMetadata(bytes);
 
     try {
       storage = deps.getStorageProvider();

@@ -17,10 +17,11 @@
 
 ```
 GET {AIVORA_API_URL}/api/videos?status=completed&limit=100
-Authorization: Bearer {CRON_SECRET}
+Authorization: Bearer {PARTNER_SYNC_TOKEN}
 ```
 
-`CRON_SECRET` 与我方 `/api/cron/*`、`/api/internal/*` 用的是同一个机器凭据，找我方要。
+`PARTNER_SYNC_TOKEN` 是只给青砚用的凭据，只能调本页这两个接口，找我方要。
+（2027 年 1 月之前给过的 `CRON_SECRET` 还能触发我方的定时任务，换成新的之后我方会把旧的作废。）
 
 | 参数 | 说明 |
 |---|---|
@@ -112,7 +113,7 @@ Authorization: Bearer {CRON_SECRET}
 
 ```
 POST {AIVORA_API_URL}/api/performance
-Authorization: Bearer {CRON_SECRET}
+Authorization: Bearer {PARTNER_SYNC_TOKEN}
 
 {
   "samples": [

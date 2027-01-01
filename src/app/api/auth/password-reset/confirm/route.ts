@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import type { PasswordResetConfirmErrorCode } from "@/i18n/password-reset-copy";
 import { confirmPasswordReset } from "@/lib/services/password-reset-service";
+import { clientIpFromHeaders } from "@/lib/services/tracked-link-service";
 import { readLimitedJson, resetFailure } from "../_shared";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ const failure = resetFailure<PasswordResetConfirmErrorCode>;
  * Body: { token: string, password: string }
  *
  * 返回：
- *   200 { ok: true }                               —— 密码已更新，令牌已用掉（只能用一次）
+ *   200 { ok: true }                               —— 密码已更新，令牌已用掉（只能用一次），别的设备退出登录
  *   400 { ok: false, code: "INVALID_OR_EXPIRED" }  —— 令牌不存在 / 已用 / 已过期 / 账号已停用
  *   400 { ok: false, code: "WEAK_PASSWORD" }       —— 不满足密码规则（8–128 位）
  *   400 { ok: false, code: "INVALID_INPUT" }
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   const parsed = confirmSchema.safeParse(read.body);
   if (!parsed.success) return failure("INVALID_INPUT", "请求参数不合法", 400);
 
-  const result = await confirmPasswordReset(parsed.data);
+  const result = await confirmPasswordReset({ ...parsed.data, ip: clientIpFromHeaders(req.headers) });
   if (!result.ok) {
     return result.reason === "weak_password"
       ? failure("WEAK_PASSWORD", "密码至少 8 位，最多 128 位", 400)

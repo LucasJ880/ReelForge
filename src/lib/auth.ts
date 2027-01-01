@@ -13,7 +13,10 @@ import {
   isReservedTestEmail,
   isTestAccountLoginAllowed,
 } from "@/lib/demo-account";
-
+import { findAccountByEmail } from "@/lib/services/account-lookup-service";
+import { loadSessionCutoff } from "@/lib/services/session-cutoff-service";
+import { SignInThrottledError, beginSignInAttempt } from "@/lib/services/sign-in-throttle-service";
+import { clientIpFromHeaders } from "@/lib/services/tracked-link-service";
 import {
   SESSION_IDLE_MAX_AGE_SECONDS,
   evaluateSessionClaims,
@@ -26,7 +29,10 @@ import {
  */
 export { SESSION_IDLE_MAX_AGE_SECONDS };
 
-/** 超过绝对上限、或不是本次发布签发的登录（session-policy）：NextAuth 据此作废会话。 */
+/// 一个随机口令的哈希，不属于任何账号：邮箱没注册时也照样核对一次，登录耗时就看不出账号存不存在
+const UNKNOWN_ACCOUNT_HASH = "$2b$12$PT7ZhjDZ8eLE4OR.wnsdpevp0colfAJVCeRIeWgKc1mDLfUFjYCZu";
+
+/** 超过绝对上限、不是本次发布签发、或在换密码之前的登录：NextAuth 据此作废会话。 */
 export class SessionInvalidatedError extends Error {
   constructor(message = "登录已失效") {
     super(message);
@@ -113,7 +119,7 @@ export const authOptions: NextAuthOptions = {
         email: { label: "邮箱", type: "email" },
         password: { label: "密码", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
         /// 演示账号：生产环境禁止登录（凭据曾泄露在客户端包里），见 demo-account.ts。
         /// 保留测试域名（*.test / *.invalid …）的账号：真实生产禁止登录。
@@ -122,28 +128,44 @@ export const authOptions: NextAuthOptions = {
         if (demoLoginBlocked && isDemoAccountEmail(credentials.email)) return null;
         if (testLoginBlocked && isReservedTestEmail(credentials.email)) return null;
 
-        const user = await db.adminUser.findUnique({
-          where: { email: credentials.email },
-        });
-        if (!user) return null;
-        if (demoLoginBlocked && isDemoAccountEmail(user.email)) return null;
-        if (testLoginBlocked && isReservedTestEmail(user.email)) return null;
+        try {
+          const attempt = await beginSignInAttempt({
+            email: credentials.email,
+            ip: clientIpFromHeaders(new Headers(req?.headers)),
+          });
+          const user = await findAccountByEmail(credentials.email, {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            userType: true,
+            hashedPassword: true,
+            disabledAt: true,
+          });
+          const valid = await bcrypt.compare(
+            credentials.password,
+            user?.hashedPassword ?? UNKNOWN_ACCOUNT_HASH,
+          );
+          /// 没这个账号、密码不对、已停用：同样返回 null（登录页统一提示），不暴露账号状态。
+          if (!user || !valid || user.disabledAt) return null;
+          if (demoLoginBlocked && isDemoAccountEmail(user.email)) return null;
+          if (testLoginBlocked && isReservedTestEmail(user.email)) return null;
 
-        const valid = await bcrypt.compare(
-          credentials.password,
-          user.hashedPassword,
-        );
-        if (!valid) return null;
-        /// 已停用：与密码错误同样返回 null（登录页统一提示），不额外暴露账号状态。
-        if (user.disabledAt) return null;
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          userType: normalizeUserTypeForRole(user.userType, user.role),
-        };
+          await attempt.succeeded();
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+            userType: normalizeUserTypeForRole(user.userType, user.role),
+          };
+        } catch (error) {
+          if (error instanceof SignInThrottledError) throw error;
+          /// NextAuth 把 message 原样放进回给浏览器的网址：库的报错留在日志里，
+          /// 登录页只收到错误码，说「服务暂时繁忙」而不是「密码错误」。
+          console.error("[auth] sign-in failed on our side", error);
+          throw new Error("UNAVAILABLE");
+        }
       },
     }),
   ],
@@ -188,11 +210,15 @@ export const authOptions: NextAuthOptions = {
           throw new SessionInvalidatedError();
         }
         let status: AccountStatus | null;
+        let cutoff: number | null;
         try {
-          status = await loadAccountStatus(
-            token.id as string,
-            trigger === "update" ? 0 : ACCOUNT_RECHECK_TTL_MS,
-          );
+          [status, cutoff] = await Promise.all([
+            loadAccountStatus(
+              token.id as string,
+              trigger === "update" ? 0 : ACCOUNT_RECHECK_TTL_MS,
+            ),
+            loadSessionCutoff(token.id as string),
+          ]);
         } catch (err) {
           /// 库抖动时不把所有在线用户踢下线；API 守卫还会再查一次。
           console.warn("[auth] account recheck failed, keeping session", err);
@@ -200,6 +226,10 @@ export const authOptions: NextAuthOptions = {
         }
         if (!status || status.disabled) {
           throw new AccountDisabledError();
+        }
+        /// 换密码之前的登录（别的设备、或拿到旧密码的人）不再算数
+        if (cutoff !== null && (token.loginAt as number) < cutoff) {
+          throw new SessionInvalidatedError();
         }
         token.role = status.role;
         token.userType = status.userType;

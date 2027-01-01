@@ -13,10 +13,13 @@ import { quotaNextStepsSentence } from "@/lib/quota-next-steps";
 import { QUOTA_PLAN_WORKSPACE_SELECT, quotaPlanFromWorkspace } from "@/lib/config/quota-tiers";
 import { db } from "@/lib/db";
 import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
+import { normalizeAccountEmail } from "./account-lookup-service";
 import {
   RateLimitExceededError,
   bumpRateLimit,
   dailyWindowKey,
+  hashVisitorKey,
+  hashVisitorNetwork,
   hourlyWindowKey,
 } from "./rate-limit-service";
 
@@ -230,6 +233,21 @@ export async function assertQuotaForSession(
 }
 
 /**
+ * 只看这个月剩下的够不够，不扣。直传签凭证时用：不够就别让商家白传一趟，也不让人写进超出额度的文件；
+ * 真正扣额度仍在登记那一步，按实际大小算。
+ */
+export async function assertQuotaRemainingForSession(
+  session: Session,
+  resource: UsageResource,
+  amount: number,
+): Promise<void> {
+  if (isQuotaExemptSession(session) || !isQuotaEnforced()) return;
+  const { meters } = await getUsageSummary(session.user.id);
+  const meter = meters.find((item) => item.resource === resource);
+  if (meter && amount > meter.remaining) throw new QuotaExceededError(meter);
+}
+
+/**
  * 没有会话的入口（机器令牌绑定的账号）按库里的身份扣额度：豁免与强制规则与
  * assertQuotaForSession 完全一样，只是 userType / role 由调用方从库里读出来传入。
  */
@@ -328,8 +346,8 @@ export async function assertQuotaBatchForSession(
       );
       return { consumed: true, periodKey };
     } catch (error) {
-      if (!isQuotaSerializationConflict(error) || attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
+      if (!isQuotaSerializationConflict(error) || attempt >= SERIALIZABLE_RETRIES) throw error;
+      await conflictPause(attempt);
     }
   }
 }
@@ -340,6 +358,12 @@ export class BatchQuotaAuthorizationError extends Error {
     this.name = "BatchQuotaAuthorizationError";
   }
 }
+
+/// 撞上并发事务就等一会儿再来。等多久是随机的：固定时间会让同时进来的请求下一轮又一起撞上
+/// （实测 30 个人同一瞬间点提交，固定等待、重试 3 次时最多 14 个被告知「额度暂时查不到」）。
+const SERIALIZABLE_RETRIES = 7;
+const conflictPause = (attempt: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, Math.random() * 20 * 2 ** attempt));
 
 function isQuotaSerializationConflict(error: unknown): boolean {
   return (
@@ -361,8 +385,8 @@ export async function runSerializableQuotaTransaction<T>(
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       });
     } catch (error) {
-      if (!isQuotaSerializationConflict(error) || attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
+      if (!isQuotaSerializationConflict(error) || attempt >= SERIALIZABLE_RETRIES) throw error;
+      await conflictPause(attempt);
     }
   }
 }
@@ -750,8 +774,8 @@ export async function compensateDirectDispatchQuota(
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
-      if (!isQuotaSerializationConflict(error) || attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
+      if (!isQuotaSerializationConflict(error) || attempt >= SERIALIZABLE_RETRIES) throw error;
+      await conflictPause(attempt);
     }
   }
 }
@@ -869,14 +893,14 @@ export async function authorizeBatchQuotaForSession(
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
-      if (!isQuotaSerializationConflict(error) || attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
+      if (!isQuotaSerializationConflict(error) || attempt >= SERIALIZABLE_RETRIES) throw error;
+      await conflictPause(attempt);
     }
   }
 }
 
 /**
- * 注册限流：IP 每小时 + 邮箱每天（成功注册前只计 IP）。
+ * 注册限流：访客网段每小时 + 邮箱每天。桶键只放单向哈希，库里不留原始 IP 与邮箱。
  */
 export async function assertRegisterRateLimit(params: {
   ip: string | null;
@@ -886,12 +910,13 @@ export async function assertRegisterRateLimit(params: {
     return;
   }
 
-  const ip = params.ip?.trim() || "unknown";
-  const email = params.email.trim().toLowerCase();
-
-  await bumpRateLimit(`register:ip:${ip}`, hourlyWindowKey(), REGISTER_RATE_LIMIT.perIpPerHour);
   await bumpRateLimit(
-    `register:email:${email}`,
+    `register:net:${hashVisitorNetwork(params.ip)}`,
+    hourlyWindowKey(),
+    REGISTER_RATE_LIMIT.perIpPerHour,
+  );
+  await bumpRateLimit(
+    `register:email-day:${hashVisitorKey(`register-email:${normalizeAccountEmail(params.email)}`)}`,
     dailyWindowKey(),
     REGISTER_RATE_LIMIT.perEmailPerDay,
   );

@@ -65,6 +65,7 @@ export const legacyPlatformRedirects = [
 const FFMPEG_STATIC_BINARY = "./node_modules/ffmpeg-static/ffmpeg";
 const CJK_FONT_FILES = [
   "./node_modules/@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf",
+  "./node_modules/@expo-google-fonts/noto-sans-sc/700Bold/NotoSansSC_700Bold.ttf",
   "./node_modules/@expo-google-fonts/noto-sans-sc/LICENSE_FONT",
   "./assets/fonts/NotoSansSC-Regular.*",
 ];
@@ -104,6 +105,39 @@ export const runtimeTracingExcludes: Record<string, string[]> = {
 };
 
 /**
+ * 全站的浏览器安全响应头。
+ *
+ * 脚本只认自己站上的；图片、视频、上传目标只要求 https，不写死主机名：成片在对象存储，更早的成片
+ * 还指着当时供应商的地址，写死会让旧片打不开。'unsafe-inline' 去不掉：Next 把页面数据写在内联脚本里，
+ * 要去掉得让 middleware 给每次请求发随机数。开发模式多放行 eval、ws 与本机 http（热更新、联调用的本机存储）。
+ */
+export function securityHeaders(dev: boolean): Array<{ key: string; value: string }> {
+  const local = dev ? " http: ws:" : "";
+  const contentSecurityPolicy = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: https:${local}`,
+    `media-src 'self' data: blob: https:${local}`,
+    `connect-src 'self' https:${local}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  return [
+    { key: "Content-Security-Policy", value: contentSecurityPolicy },
+    { key: "X-Frame-Options", value: "DENY" },
+    /// 开发服务器把 Next 自己的一个脚本（_clientMiddlewareManifest.js）标成 JSON，带上这条浏览器会拒收它
+    ...(dev ? [] : [{ key: "X-Content-Type-Options", value: "nosniff" }]),
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    /// 不带 includeSubDomains：同一个域名下别的子域是不是都有证书，这里不知道
+    { key: "Strict-Transport-Security", value: "max-age=63072000" },
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  ];
+}
+
+/**
  * 旧地址重定向：已删页面的旧书签一律落到还在的页面（/app、/app/create、/app/library…）。
  * /internal、/business、/personal 这些旧面都已删除，它们只作为「来源」出现在下面，不再是目的地。
  * /wizard/* 由 src/proxy.ts 直接返回 410 Gone（旧 wizard 已下线）。
@@ -124,6 +158,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["ffmpeg-static"],
   outputFileTracingIncludes: mediaRuntimeTracingIncludes,
   outputFileTracingExcludes: runtimeTracingExcludes,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
+  },
   async redirects() {
     return [
       ...legacyPlatformRedirects,

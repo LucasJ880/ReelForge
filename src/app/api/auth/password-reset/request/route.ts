@@ -10,7 +10,8 @@ import { readLimitedJson, resetFailure } from "../_shared";
 export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({
-  email: z.string().trim().toLowerCase().max(254).email("请输入有效的邮箱"),
+  /// 大小写原样交给 service：找账号不分大小写，计数按小写
+  email: z.string().trim().max(254).email("请输入有效的邮箱"),
   /// 邮件里先写哪种语言；不传就看语言 cookie
   locale: z.enum(LOCALES).optional(),
 });

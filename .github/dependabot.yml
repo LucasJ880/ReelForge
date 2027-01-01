@@ -1,0 +1,22 @@
+# 依赖更新：小版本和补丁攒成每周一个 PR；大版本不自动提，要有人专门做、专门验。
+# 有安全漏洞的不等这个节奏：GitHub 上打开 Dependabot security updates 之后会单独提（Settings → Code security）。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Toronto
+    open-pull-requests-limit: 3
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

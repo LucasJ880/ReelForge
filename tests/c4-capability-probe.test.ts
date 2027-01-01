@@ -485,5 +485,7 @@ test("cron：机器鉴权在先；同一轮先探 Shuyu 再探全部能力（复
   const all = route.indexOf("runCapabilityProbeCycle({ shuyu: result })");
   assert.ok(auth > 0 && shuyu > auth && all > shuyu, "顺序：鉴权 → Shuyu → 全能力");
   assert.match(route, /status: result\.ok \? 200 : 503/);
+  /// 每天的清理（没登记的上传、旧计数）搭这趟车；隐私政策里写明了这两项会自动删
+  assert.ok(route.indexOf("await runDailyCleanup()") > all);
   assert.match(route, /\.catch\(\(error: unknown\) =>/);
 });

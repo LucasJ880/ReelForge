@@ -6,7 +6,7 @@
  * SunnyShutter 走锁死 profile，其他客户传自己的 logo + 联系方式。
  */
 
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
@@ -37,6 +37,8 @@ import {
 import { isDouyinMatrixAccount } from "@/lib/brand/douyin-matrix-access";
 import { assertPaidActionRateLimit } from "@/lib/services/paid-action-rate-limit";
 import { rateLimitedResponse } from "@/lib/api-rate-limit";
+import { CUSTOMER_ERROR_COPY, type CustomerErrorTextCode } from "@/i18n/error-copy";
+import { getServerLocale } from "@/i18n/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -79,6 +81,19 @@ const packageSchema = z.object({
   isDefault: z.boolean().optional(),
 }).strict();
 
+/// 原始报错只进日志：里面会有文件路径、合成工具的输出，客户看了也不知道该做什么。
+async function customerFailure(code: CustomerErrorTextCode, status: number): Promise<NextResponse> {
+  return NextResponse.json({ code, error: CUSTOMER_ERROR_COPY[await getServerLocale()][code] }, { status });
+}
+
+/// 品牌包服务抛的是内部说法；商家自己能处理的几种换成对应的话，其余按「这边出了问题」说。
+const SAVE_FAILURE_CODES = new Map<string, CustomerErrorTextCode>([
+  ["owned image logo required", "ASSET_MISSING"],
+  ["owned end-card asset required", "ASSET_MISSING"],
+  ["brand package not found", "NOT_FOUND"],
+  ["Global brand packages are read-only", "FORBIDDEN"],
+]);
+
 /// 鉴权一律走 requireAuth（查库复核停用）：裸 getServerSession 只吃 jwt 回调的 5 分钟缓存，
 /// 停用账号在别的实例上还能继续写品牌包、跑 ffmpeg 渲染（A4 5.1）。
 export async function GET(): Promise<NextResponse> {
@@ -96,7 +111,7 @@ export async function PUT(request: Request): Promise<NextResponse> {
   const session = auth.session;
   const parsed = packageSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "invalid brand package" }, { status: 400 });
+    return customerFailure("VALIDATION_FAILED", 400);
   }
   try {
     const brandPackage = await upsertWorkspaceBrandPackageForUser({
@@ -105,10 +120,9 @@ export async function PUT(request: Request): Promise<NextResponse> {
     });
     return NextResponse.json({ brandPackage });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "brand package failed" },
-      { status: 400 },
-    );
+    console.error("[brand-packaging] save failed", error);
+    const code = error instanceof Error ? SAVE_FAILURE_CODES.get(error.message) : undefined;
+    return customerFailure(code ?? "INTERNAL_ERROR", 400);
   }
 }
 
@@ -317,8 +331,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     };
   }
 
+  let workDir: string | null = null;
   try {
-    const workDir = mkdtempSync(join(tmpdir(), "brand-pack-"));
+    await assertPaidActionRateLimit({ action: "brand-packaging", userId: session.user.id });
+    workDir = mkdtempSync(join(tmpdir(), "brand-pack-"));
     const sourcePath = await downloadTo(workDir, "source.mp4", sourceVideoUrl!, {
       maxBytes: MAX_SOURCE_VIDEO_BYTES,
       userSupplied: Boolean(body.sourceVideoUrl),
@@ -371,7 +387,8 @@ export async function POST(request: Request): Promise<NextResponse> {
         postProduction,
       },
       outputDir: workDir,
-      outputId: `brand-${Date.now().toString(36)}`,
+      /// 带上成片的编号：客户要求删数据时，旧版本也按文件夹找得到（account-privacy-service.ts 的 fileFolders）
+      outputId: `brand-${body.briefId ?? body.videoJobId ?? "link"}-${Date.now().toString(36)}`,
     });
 
     await persist(result.blobUrl);
@@ -382,16 +399,14 @@ export async function POST(request: Request): Promise<NextResponse> {
       warnings: result.warnings,
     });
   } catch (error) {
+    const limited = rateLimitedResponse(error);
+    if (limited) return limited;
     console.error("[brand-packaging] failed", error);
-    if (error instanceof MediaFetchError) {
-      return NextResponse.json({ error: error.message }, { status: 422 });
-    }
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message.slice(0, 300) : "brand packaging failed",
-      },
-      { status: 500 },
-    );
+    return error instanceof MediaFetchError
+      ? customerFailure("STORAGE_UNAVAILABLE", 422)
+      : customerFailure("INTERNAL_ERROR", 500);
+  } finally {
+    /// 实例会留着给下一次请求用：不删，几条片就把临时盘占满了
+    if (workDir) rmSync(workDir, { recursive: true, force: true });
   }
 }

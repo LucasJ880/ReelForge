@@ -24,7 +24,7 @@ import {
 } from "../src/lib/create/round-request";
 import { attemptFor, loadStoredAttempt, persistStoredAttempt } from "../src/lib/create/stored-attempt";
 
-type Step = { takes?: number; status?: number; body?: unknown; drop?: true };
+type Step = { takes?: number; status?: number; body?: unknown; drop?: true; silent?: true };
 type Method = "POST" | "GET" | "DELETE";
 type Call = { method: Method; url: string; key: string | null; body: string | null; at: number };
 
@@ -36,7 +36,10 @@ const SUBMISSION = {
 const CONTEXT = { prompt: "Muslin baby bibs", durationSec: 15, aspectRatio: "9:16", sourceAssets: [{ id: "a" }, { id: "b" }] };
 const RUN = { id: "run-1", status: "GENERATING" };
 
-/** steps：每次请求按方法取下一步；取完了 GET 一律回「还没有」。 */
+/// 没给时限的那几次：连接悄悄断了，真的浏览器就永远等下去
+const waitsForever: string[] = [];
+
+/** steps：每次请求按方法取下一步；取完了 GET 一律回「还没有」。`silent` = 连接悄悄断了，只有时限到了才知道。 */
 function network(steps: { POST: Step[]; GET?: Step[]; DELETE?: Step[] }) {
   const calls: Call[] = [];
   let clock = 1_000_000;
@@ -59,6 +62,10 @@ function network(steps: { POST: Step[]; GET?: Step[]; DELETE?: Step[] }) {
       const step = queues[method].shift() ?? (method === "GET" ? { body: { ok: true, resume: null } } : { drop: true });
       clock += step.takes ?? 100;
       if (step.drop) throw new TypeError("Failed to fetch");
+      if (step.silent) {
+        if (!init?.signal) waitsForever.push(`${method} ${url}`);
+        throw new DOMException("signal timed out", "TimeoutError");
+      }
       return new Response(typeof step.body === "string" ? step.body : JSON.stringify(step.body), { status: step.status ?? 200 });
     }) as typeof fetch,
   };
@@ -241,6 +248,35 @@ test("重画没收到答复：那一张已经换成新的就算开始了；还�
   const unheard = network({ POST: [{ drop: true }], GET: [{ body: { ok: true, run: before } }] });
   await assert.rejects(redrawFrame("run-1", "frame-2", {}, unheard.env), TypeError);
   assert.equal(unheard.posts().length, 1, "每重画一次就要画一张新的");
+});
+
+test("连接悄悄断了、浏览器还在傻等：每一次往来到点就当断了，接着去问结果", async (t) => {
+  const limits = t.mock.method(AbortSignal, "timeout");
+  const silent = { silent: true } as const;
+  const approved = { id: "run-1", status: "APPROVED", canCancel: false };
+  const ok = { body: { ok: true, run: approved } };
+
+  assert.deepEqual(await approveRound("run-1", "frame-2", network({ POST: [silent], GET: [silent, ok] }).env), approved);
+  const film = network({ POST: [silent, { body: { ok: true, redirectTo: "/app/library/o1" } }] });
+  assert.deepEqual(await requestFilm({ key: "k", body: "{}" }, film.env), { ok: true, redirectTo: "/app/library/o1" });
+  assert.deepEqual(film.posts().map((call) => call.key), ["k", "k"], "还是那一条片");
+
+  const redrawn = { id: "run-1", frames: [{ id: "frame-3" }] };
+  const redraw = network({ POST: [silent], GET: [{ body: { ok: true, run: redrawn } }] });
+  assert.deepEqual(await redrawFrame("run-1", "frame-2", {}, redraw.env), redrawn);
+  assert.equal(redraw.posts().length, 1, "每重画一次就要画一张新的");
+
+  await cancelRound("run-1", network({ POST: [silent, ok] }).env);
+  const written = { run: RUN, context: CONTEXT };
+  const waiting = network({ POST: [], GET: [silent, { body: { ok: true, resume: written } }] });
+  assert.deepEqual(await waitForRound(SUBMISSION.fingerprint, waiting.env.now() + SCRIPT_WAIT_MS, { signal: new AbortController().signal, skip: [] }, waiting.env), written);
+  const back = network({ POST: [], GET: [silent, { body: { ok: true, resume: written } }] });
+  assert.deepEqual(await findRoundToResume(null, new AbortController().signal, back.env), written);
+
+  assert.deepEqual(waitsForever, []);
+  /// 服务端自己最久：提交出片等供应商确认 90 秒，重画一张 120 秒。没到那时候不能当它断了
+  const given = limits.mock.calls.map((call) => call.arguments[0]);
+  assert.ok(Math.min(...given) >= 60_000 && given.includes(110_000) && given.includes(120_000), String(given));
 });
 
 test("放弃这一轮：没收到答复就再说一遍；已经结束的、不在了的也算停下了；明确没停成要抛出来", async () => {

@@ -31,9 +31,11 @@ export class CustomerFacingError extends Error {
   }
 }
 
-/** catch 到的任何东西 → 一句话。浏览器自己的网络错误（TypeError）说成「网络断了」。 */
+/** catch 到的任何东西 → 一句话。浏览器自己的网络错误（TypeError）和到点没答复（TimeoutError）说成「网络断了」。 */
 export function customerExceptionText(error: unknown, locale: Locale, fallback: string): string {
   if (error instanceof CustomerFacingError) return CUSTOMER_ERROR_COPY[locale][error.code];
-  if (error instanceof TypeError) return CUSTOMER_ERROR_COPY[locale].NETWORK_ERROR;
+  if (error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")) {
+    return CUSTOMER_ERROR_COPY[locale].NETWORK_ERROR;
+  }
   return fallback;
 }

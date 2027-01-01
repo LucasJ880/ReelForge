@@ -21,9 +21,13 @@ export const SCRIPT_MAY_APPEAR_MS = 5 * 60_000;
 const SCRIPT_POST_TIMEOUT_MS = 240_000;
 /// 提交出片最久要等供应商确认 90 秒
 const DISPATCH_WAIT_MS = 150_000;
+/// 比这 90 秒再宽一点还没答复，就当连接已经断了：同一把键再交一次，问出来的还是那一次的结果
+const DISPATCH_POST_TIMEOUT_MS = 110_000;
 const CHECK_EVERY_MS = 4_000;
-/// 锁屏之后有的连接再也等不来答复：到点就放弃这一次，下一次再问
-const READ_TIMEOUT_MS = 60_000;
+/// 锁屏之后有的连接再也等不来答复：到点就放弃这一次，再问一遍。别的往来服务端几秒就答完，都用这个数
+const ANSWER_TIMEOUT_MS = 60_000;
+/// 重画一张要等供应商收下，服务端自己的上限是 120 秒
+const REDRAW_TIMEOUT_MS = 120_000;
 /// 几秒内就断：多半根本没送到，不用等，直接再交一次
 const QUICK_DROP_MS = 5_000;
 const MAX_POSTS = 5;
@@ -63,13 +67,13 @@ export class RequestRefused extends Error {
   }
 }
 
-/** 调一个返回 `{ ok: true, run }` 的接口；没成抛 RequestRefused，网断了抛浏览器自己的 TypeError。 */
+/** 调一个返回 `{ ok: true, run }` 的接口；没成抛 RequestRefused，网断了或到点没答复抛浏览器自己的错误。 */
 async function callForRun<Run>(
   url: string,
   init: RequestInit,
   fetchFn: typeof fetch = browser.fetch,
 ): Promise<Run> {
-  const response = await fetchFn(url, init);
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS), ...init });
   const payload = (await response.json().catch(() => null)) as { ok?: boolean; run?: Run } | null;
   if (response.ok && payload?.ok && payload.run) return payload.run;
   throw new RequestRefused(response.status, payload as FailurePayload | null);
@@ -92,7 +96,7 @@ const sendJson = (method: "POST" | "PATCH", body: unknown): RequestInit => ({
 
 /** 看一眼这一轮现在怎么样。服务端每被问一次就把还没画完的画面往前推一步。 */
 export function readRound<Run>(runId: string): Promise<Run> {
-  return callForRun<Run>(roundUrl(runId), { cache: "no-store", signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+  return callForRun<Run>(roundUrl(runId), { cache: "no-store" });
 }
 
 /** 改一句台词。同一句再存一遍也一样，所以没收到答复时让商家再点一次就行。 */
@@ -112,7 +116,7 @@ export async function redrawFrame<Run extends { frames: ReadonlyArray<{ id: stri
 ): Promise<Run> {
   const url = `${roundUrl(runId)}/frames/${encodeURIComponent(frameId)}/regenerate`;
   try {
-    return await callForRun<Run>(url, sendJson("POST", wishes), env.fetch);
+    return await callForRun<Run>(url, { ...sendJson("POST", wishes), signal: AbortSignal.timeout(REDRAW_TIMEOUT_MS) }, env.fetch);
   } catch (error) {
     if (!outcomeUnknown(error)) throw error;
     await env.sleep(CHECK_EVERY_MS);
@@ -225,7 +229,7 @@ export async function waitForRound<Round extends { run: { id: string }; context:
     await env.online();
     signal.throwIfAborted();
     try {
-      const response = await env.fetch(STORYBOARDS_URL, { cache: "no-store" });
+      const response = await env.fetch(STORYBOARDS_URL, { cache: "no-store", signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS) });
       const payload = (await response.json()) as { resume?: Round | null };
       const round = response.ok ? payload.resume : null;
       if (round && !skip.includes(round.run.id) && isSameRound(fingerprint, round.context)) return round;
@@ -250,7 +254,10 @@ export async function findRoundToResume<Round>(
     if (wait > 0) await env.sleep(wait);
     signal.throwIfAborted();
     try {
-      const response = await env.fetch(runId ? `${STORYBOARDS_URL}?run=${encodeURIComponent(runId)}` : STORYBOARDS_URL, { cache: "no-store" });
+      const response = await env.fetch(runId ? `${STORYBOARDS_URL}?run=${encodeURIComponent(runId)}` : STORYBOARDS_URL, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+      });
       const payload = (await response.json()) as { ok?: boolean; resume?: Round | null };
       signal.throwIfAborted();
       if (response.ok && payload.ok) return payload.resume ?? null;
@@ -385,6 +392,7 @@ export async function requestFilm<Payload extends { ok: boolean }>(
         method: "POST",
         headers: { "content-type": "application/json", "Idempotency-Key": submission.key },
         body: submission.body,
+        signal: AbortSignal.timeout(DISPATCH_POST_TIMEOUT_MS),
       });
       const payload = (await response.json().catch(() => null)) as (Payload & FailurePayload) | null;
       const working = payload?.code === "REQUEST_IN_PROGRESS" && payload.reason !== "DISPATCH_INTERRUPTED";

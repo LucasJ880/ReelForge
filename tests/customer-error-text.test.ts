@@ -20,6 +20,8 @@ test("有细分原因就说细的", () => {
 
 test("网络断了不显示 Failed to fetch", () => {
   assert.match(customerExceptionText(new TypeError("Failed to fetch"), "en-US", "x"), /connection dropped/);
+  assert.match(customerExceptionText(new DOMException("signal timed out", "TimeoutError"), "en-US", "x"), /connection dropped/);
+  assert.equal(customerExceptionText(new DOMException("left the page", "AbortError"), "en-US", "x"), "x");
   assert.match(customerExceptionText(new CustomerFacingError("UPLOAD_STALLED"), "en-US", "x"), /got stuck/);
   assert.equal(customerExceptionText(new Error("内部错误"), "en-US", "Try again."), "Try again.");
 });

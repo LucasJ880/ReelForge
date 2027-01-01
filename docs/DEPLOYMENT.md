@@ -84,7 +84,8 @@ Vercel 项目首页 → Production Deployment 那一格 → **Instant Rollback**
 
 - **再合并到 `main` 也不会自动上线了。** 修好之后，在同一格点 **Manage**，选新的部署并确认（或运行 `vercel promote <新部署的网址>`），自动上线才恢复。
 - 旧部署带的是它当时的环境变量和定时任务，后来改的不算数。
-- 回到 2026-12-31 之前的版本时，品牌名超过 24 个字符、或行动指引超过 28 个字符的片子，旧版合成不了，会判失败、退回额度。换回新版之后，商家点「重试」就能做完。
+- 回到 2026-12-31 之前的版本时，品牌名超过 24 个字符、或行动指引超过 28 个字符的片子，旧版合成不了，会判失败（告警里写着 `POST_PRODUCTION_INVALID`）。别让商家重做一条：换回新版，额度一分钟内退回，商家在那条片子上点再试一次，不用重新出片就能做完。
+- 这段时间里合成的片子不带商家自己勾的 AI 标注（给抖音做的照带）。
 
 ## 7. 打包产物检查
 
@@ -111,5 +112,5 @@ npm run build && node scripts/check-function-packages.mjs
 |---|---|
 | 迁移报 `42501 must be owner of table` | 用了普通连接串。改用 `npm run db:migrate:deploy`；之前的失败记录先 `prisma migrate resolve --rolled-back <迁移名>` |
 | 迁移报 `P1002` 超时 | 锁泄漏在连接池里。迁移本身可重复执行时用 `npm run db:migrate:deploy:unlock`，不要去杀生产连接 |
-| 片子一直停在「生成中」 | `/api/health` 的 `scheduler`；带密钥再看 `oldestRunningMinutes`（在跑的里面最久的一条跑了多少分钟）；然后搜日志 `[cron/poll-videos]` |
+| 片子一直停在「生成中」 | `/api/health` 的 `scheduler`；带密钥再看 `oldestRunningMinutes`（在跑的里面最久的一条跑了多少分钟）；然后搜日志 `poll-videos`（每轮开始、结束各一行）、`[video]`（哪一条查不到进度）、`[stitch]`（出完了没合成好） |
 | 出片全部失败 | 带密钥看 `/api/health` 的供应商配置；搜日志 `[ops-alert]`（余额见底、价目表变了都会报）；供应商把型号下架也会这样（见 `.env.example` 的 `OPENING_FRAME_IMAGE_MODELS`） |

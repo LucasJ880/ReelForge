@@ -6,7 +6,6 @@ import { __setMediaAssetRepositoryForTests } from "../src/lib/services/media-ass
 import {
   __test__ as storyboardServiceTest,
   buildRegeneratedStoryboardFramePrompt,
-  buildStoryboardFramePlans,
   regenerateStoryboardFrame,
   StoryboardRequestError,
 } from "../src/lib/video-generation/storyboard-service";
@@ -76,8 +75,24 @@ function frameRow(overrides: Record<string, unknown> = {}): Record<string, unkno
 // 纯函数：提示词从 plan 重建
 // ---------------------------------------------------------------------------
 
+/// 库里一轮旧故事板第 2 帧存着的原文（15 秒、9:16、两张商品照）：建这一轮的代码 2026-11-17 下线了，旧的帧还能重做
+const STORED_FRAME = {
+  beat: "3–7s · faithful product reveal",
+  prompt: [
+    "Create ONE photorealistic commercial storyboard keyframe with GPT Image 2: a single continuous camera shot of one moment, full-bleed edge to edge.",
+    "THIS FRAME 2/4: 3–7s · faithful product reveal. Depict only this beat.",
+    `STORY CONTEXT (continuity only — do not depict the other beats in this image): ${STORY}`,
+    "FORMAT: 9:16. Add no text, subtitles, logos, watermark, split screen, or collage; a logo or lettering printed on the product itself stays exactly as in the product photos.",
+    "SINGLE SHOT LOCK: exactly one scene from one camera — never a grid, panels, collage, split screen, picture-in-picture, inset or magnifier circles, before/after halves, or several moments in one image.",
+    "REFERENCE ROLES: image 1 = real photo of the merchant's product — match it exactly; image 2 = real photo of the merchant's product — match it exactly; image 3 = previous approved storyboard keyframe — continuity only (same room, person, wardrobe, light); do not copy its composition.",
+    "PRODUCT IDENTITY LOCK: reproduce the uploaded product exactly—same shape, construction, material, color, proportions, packaging, hardware, and printed logo or label; do not invent or remove details.",
+    "CONTINUITY LOCK: keep the same room, camera language, lighting direction, person identity, wardrobe, and product identity across every frame; change only the story beat and simple action.",
+    "Use physically plausible hands, shadows, perspective, contact points, and product mechanics.",
+  ].join("\n"),
+};
+
 test("P05-A：重做提示词从 plan 重建——只有一行 REGENERATION、一条最新 USER DIRECTION，与建 run 的骨架一致", () => {
-  const [, plan] = buildStoryboardFramePlans({ prompt: STORY, durationSec: 15, aspectRatio: "9:16", productImageCount: 2 });
+  const plan = STORED_FRAME;
   const inputs = composeStoryboardFrameInputImages({
     productImages: PRODUCTS.slice(0, 2),
     priorFrames: [FRAMES[0]],

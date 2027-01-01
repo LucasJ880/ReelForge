@@ -39,11 +39,7 @@ import {
   type ClientLockProfileId,
 } from "@/lib/video-generation/client-lock-profiles";
 import { findUnsafeShutterPromptViolations } from "@/lib/video-generation/shutter-shot-policy";
-import {
-  storyboardGateIssues,
-  type Image2StoryboardArtifact,
-  type StoryboardFirstRunKind,
-} from "@/lib/video-generation/storyboard-lock";
+import { storyboardGateIssues } from "@/lib/video-generation/storyboard-lock";
 import { sunnyShutterEndCardMissingIssues } from "@/lib/video-generation/sunnyshutter-brand-pack";
 
 /**
@@ -94,14 +90,6 @@ export interface BuildQualityReviewArgs {
    * suicide-shot + Image2 storyboard-first gates. Other clients stay unaffected.
    */
   clientLockProfileId?: ClientLockProfileId | string | null;
-  productName?: string | null;
-  merchantEmail?: string | null;
-  /**
-   * Image2 storyboard artifact. Required (fail-closed) for SunnyShutter when
-   * prompts imply plot-lock or `storyboardRunKind` is shutter_*.
-   */
-  storyboard?: Image2StoryboardArtifact | null;
-  storyboardRunKind?: StoryboardFirstRunKind;
   /** 出方案时哪几步 AI 没用上、退回了兜底（2026-10-29）；每一步一条 warning。 */
   planningDegradations?: readonly PlanningDegradation[] | null;
 }
@@ -115,8 +103,6 @@ export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview 
   const clientLockProfileId = resolveClientLockProfile({
     clientLockProfileId: args.clientLockProfileId,
     brandName: brandPackaging.brandName,
-    productName: args.productName,
-    merchantEmail: args.merchantEmail,
   });
   const sunnyShutterLocks = usesSunnyShutterLocks(clientLockProfileId);
 
@@ -161,8 +147,6 @@ export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview 
   if (sunnyShutterLocks) {
     for (const issue of storyboardGateIssues({
       prompts: aiPrompts,
-      storyboard: args.storyboard,
-      runKind: args.storyboardRunKind,
       clientLockProfileId,
     })) {
       blockers.push({
@@ -285,39 +269,3 @@ export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview 
     canDispatch: blockers.length === 0,
   };
 }
-
-/// 公开：单 prompt 静态检查（UI 实时反馈使用）
-export function checkSeedancePromptStatic(
-  prompt: string,
-  opts?: {
-    clientLockProfileId?: ClientLockProfileId | string | null;
-    brandName?: string | null;
-  },
-): QualityIssue[] {
-  const issues: QualityIssue[] = [];
-  for (const rule of FORBIDDEN_SEEDANCE_PATTERNS) {
-    if (rule.re.test(prompt)) {
-      issues.push({
-        severity: "blocker",
-        code: rule.code,
-        message: rule.message,
-      });
-    }
-  }
-  const profile = resolveClientLockProfile({
-    clientLockProfileId: opts?.clientLockProfileId,
-    brandName: opts?.brandName,
-  });
-  if (usesSunnyShutterLocks(profile)) {
-    for (const violation of findUnsafeShutterPromptViolations(prompt)) {
-      issues.push({
-        severity: "blocker",
-        code: `shutter_${violation.code}`,
-        message: violation.message,
-      });
-    }
-  }
-  return issues;
-}
-
-export const __test__ = { FORBIDDEN_SEEDANCE_PATTERNS };

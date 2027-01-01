@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildVideoSegments, __test__ as promptIntel } from "../src/lib/video-generation/prompt-intelligence";
 import { planUnifiedSegments } from "../src/lib/video-generation/segment-planner-adapter";
-import { buildStoryboardFramePlans } from "../src/lib/video-generation/storyboard-service";
 import type { VisualReferenceAnalysis } from "../src/lib/video-generation/visual-reference-analysis";
 import type { CreativeBrief, InputClassification, UploadedAsset } from "../src/types/video-generation";
+import { oldStoryboardFrames } from "./helpers/old-storyboard-frames";
 
 /**
  * 2026-10-28 商品主体轮 P0：品牌跟着商品走。商品自己印的 logo / 标签必须照原样保留；提示词只禁「额外添加」的字和 logo。
@@ -120,11 +120,7 @@ test("真实门店的招牌照旧：只写在 REAL LOCATION 行，负面带「�
 });
 
 test("故事板出帧：只禁额外添加的字和 logo，商品印字写进身份锁", () => {
-  const plans = buildStoryboardFramePlans({
-    prompt: "保温杯放在晨光里的书桌上，杯身的字清清楚楚",
-    durationSec: 15,
-    aspectRatio: "9:16",
-  });
+  const plans = oldStoryboardFrames({ prompt: "保温杯放在晨光里的书桌上，杯身的字清清楚楚" });
   assert.ok(plans.length > 0);
   for (const frame of plans) {
     assert.doesNotMatch(frame.prompt, /No text, subtitles, logos/);

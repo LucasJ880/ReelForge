@@ -4,9 +4,9 @@ import test from "node:test";
 import { photoRoom, type PhotoSlot } from "../src/components/video-generation/use-product-photos";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
 import { nextCreateStep } from "../src/lib/create/next-step";
-import { buildStoryboardFramePlans } from "../src/lib/video-generation/storyboard-service";
 import { customerVisibleFramePrompt } from "../src/lib/video-generation/storyboard-prompt-display";
 import { count, openingFrame, renderActionBar, renderCreatePage, renderStoryboardPanel } from "./helpers/create-page";
+import { oldStoryboardFrames } from "./helpers/old-storyboard-frames";
 
 /**
  * 创作页对话框优先（2026-10-28 晚，上线审核 §3–§4，学 Runway / LibTV 工作台首屏）：
@@ -105,12 +105,7 @@ test("查看提示词：原文照给，只去掉供应商模型名", async () =>
     "Create ONE photorealistic commercial storyboard keyframe: a single shot.",
   );
   assert.equal(customerVisibleFramePrompt("Redraw it in GPT-Image-2.1 style"), "Redraw it in the image model style");
-  const [frame] = buildStoryboardFramePlans({
-    prompt: "清晨地铁站，上班族拿出 NORDA 随行杯喝一口热咖啡。",
-    durationSec: 15,
-    aspectRatio: "9:16",
-    productImageCount: 2,
-  });
+  const [frame] = oldStoryboardFrames({ prompt: "清晨地铁站，上班族拿出 NORDA 随行杯喝一口热咖啡。", productImageCount: 2 });
   assert.match(frame!.prompt, /Image 2/, "发给出图模型的原文本身带模型名（守住这条测试的前提）");
   const shown = customerVisibleFramePrompt(frame!.prompt);
   assert.doesNotMatch(shown, /Image 2|GPT/);

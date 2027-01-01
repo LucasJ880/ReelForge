@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatShotCard, formatShotCardSequence, normalizeShotCards } from "../src/lib/video-generation/shot-cards";
 import {
   SEEDANCE_OPENING_FRAME_MARKER,
   groundSegmentPromptForSeedanceOpeningFrame,
@@ -10,52 +9,6 @@ import {
   STORYBOARD_STORY_CONTEXT_PREFIX,
   readStoryContextFromFramePrompt,
 } from "../src/lib/video-generation/storyboard-frame-inputs";
-
-test("首帧版给 Kling（开场帧排第 1 张、2500 字）：序号整体后移、商品限制跟着改；不带负面也装得下，卡和故事都保住保底", () => {
-  const out = groundSegmentPromptForSeedanceOpeningFrame(TEMPLATE, {
-    aspectRatio: "9:16",
-    story: STORY_EN,
-    beats: BEATS,
-    productPhotoCount: 3,
-    personCount: 1,
-    personRole: "character_sheet",
-    openingFrameFirst: true,
-    promptLimit: 2500,
-    totalDurationSec: 15,
-    fromSec: 0,
-    toSec: 15,
-    shotCards: watchCards(),
-  });
-  assert.ok(out.length <= 2500, `${out.length}`);
-  assert.match(out, /^REFERENCES: Image 1 is the opening frame: start exactly on it, then move\./mu);
-  assert.match(out, /Image 2 is a character sheet — keep these exact faces, hair and wardrobe/u);
-  assert.match(out, /Images 3-5 are real photos of the product — copy the product only/u);
-  assert.match(out, /printed marks of images 3-5 in every shot/u);
-  assert.match(out, /^SPEECH: one off-screen narrator only/mu, "2500 字一档用一句话的口播时间窗");
-  for (const shot of ["0-4s: ", "4-8s (hard cut): ", "8-11s (hard cut): ", "11-15s (hard cut to a new location): "]) {
-    const line = out.split("\n").find((candidate) => candidate.startsWith(shot));
-    assert.ok(line && /Action: /u.test(line) && /Ends on: /u.test(line), `${shot} 保住动作与尾态`);
-  }
-  assert.ok(out.includes('Spoken dialogue (voice only, exact wording, zh-CN, warm confident): "清晨五点半，看一眼就出发。钢壳加皮表带，经得起野外。"'));
-});
-
-test("Shuyu 首帧版 + 人物设定图：人物位写成设定图的职责，不写主播照", () => {
-  const out = groundSegmentPromptForSeedanceOpeningFrame(TEMPLATE, {
-    aspectRatio: "9:16",
-    story: STORY_EN,
-    beats: BEATS,
-    productPhotoCount: 2,
-    personCount: 1,
-    personRole: "character_sheet",
-    totalDurationSec: 15,
-    fromSec: 0,
-    toSec: 15,
-    shotCards: watchCards(),
-  });
-  assert.match(out, /Image 3 is a character sheet of the people and animals in the story/u);
-  assert.match(out, /Image 4 is the opening frame/u);
-  assert.doesNotMatch(out, /the presenter — /u);
-});
 
 /**
  * 2026-10-29 · 按 Kelin 团队的做法改提示词：全程英文；Shuyu（Seedance 2.5）单段只带开场帧 + 商品参考，
@@ -75,45 +28,13 @@ test("帧提示词读回英文故事：有 STORY CONTEXT 行取正文，没有�
   assert.equal(readStoryContextFromFramePrompt(null), null);
 });
 
-test("镜头卡补齐六项：光色字段收进卡、排在构图后声音前；旧卡没有光色照旧", () => {
-  const [card] = normalizeShotCards(
-    {
-      shots: [
-        {
-          startState: "man stands at the tent entrance, sleeve over the watch",
-          action: "he pulls his left sleeve up 12cm",
-          endState: "black dial visible at chest height",
-          location: "campsite",
-          voice: "voice_over",
-          lens: "35mm medium shot",
-          camera: "1.4m high beside the tent, slow 20cm push-in",
-          composition: "tent edge foreground, man midground, sunrise background",
-          light: "low warm sunrise backlight from camera right",
-          sound: "wind, distant birds",
-        },
-      ],
-    },
-    1,
-  )!;
-  assert.equal(card.light, "low warm sunrise backlight from camera right");
-  assert.match(formatShotCard(card), /Composition: [^.]+\. Light: low warm sunrise backlight from camera right\. Sound: /u);
-  assert.doesNotMatch(formatShotCard({ ...card, light: undefined }), /Light:/u);
-});
-
-function watchCards(): Array<string | null> {
-  const cards = normalizeShotCards(
-    {
-      shots: [
-        { startState: "man at the tent entrance, watch under his left sleeve", action: "he pulls the sleeve up 12cm with his right hand", endState: "left wrist raised, black dial visible", location: "campsite", voice: "voice_over", lens: "35mm medium shot", camera: "1.4m high beside the tent, slow 20cm push-in", composition: "tent edge foreground, man midground, sunrise behind", light: "low warm sunrise backlight", sound: "wind, sleeve rustle" },
-        { action: "he turns the wrist 25 degrees toward the sun", endState: "steel case catches a brief reflection", location: "campsite", voice: "voice_over", lens: "85mm close-up", camera: "wrist height, locked off", composition: "watch fills midground", light: "low warm sunrise backlight", sound: "soft wind" },
-        { action: "his thumb smooths the leather strap down 3cm", endState: "strap lies flat, case visible", location: "campsite", voice: "voice_over", lens: "100mm macro", camera: "wrist height, slow 10cm push-in", composition: "strap and case fill the frame", light: "low warm sunrise backlight", sound: "leather rub" },
-        { startState: "he wears the backpack and faces the trail", action: "he takes three steps forward along the trail", endState: "walking away, watch visible on the swinging wrist", location: "forest trail", voice: "voice_over", lens: "50mm medium full shot", camera: "1.2m high behind him, slow 30cm pan right", composition: "trail leads into the trees", light: "low warm sunrise backlight", sound: "footsteps on gravel" },
-      ],
-    },
-    4,
-  )!;
-  return formatShotCardSequence(cards);
-}
+/// 一轮旧故事板四帧上存着的镜头卡原文（写卡的代码 2026-11-17 下线）
+const WATCH_CARDS = [
+  "Starts on: man at the tent entrance, watch under his left sleeve. Action: he pulls the sleeve up 12cm with his right hand. Ends on: left wrist raised, black dial visible. Voice: off-screen narrator only. Shot: 35mm medium shot. Camera: 1.4m high beside the tent, slow 20cm push-in. Composition: tent edge foreground, man midground, sunrise behind. Light: low warm sunrise backlight. Sound: wind, sleeve rustle.",
+  "Starts on: left wrist raised, black dial visible. Action: he turns the wrist 25 degrees toward the sun. Ends on: steel case catches a brief reflection. Voice: off-screen narrator only. Shot: 85mm close-up. Camera: wrist height, locked off. Composition: watch fills midground. Light: low warm sunrise backlight. Sound: soft wind.",
+  "Starts on: steel case catches a brief reflection. Action: his thumb smooths the leather strap down 3cm. Ends on: strap lies flat, case visible. Voice: off-screen narrator only. Shot: 100mm macro. Camera: wrist height, slow 10cm push-in. Composition: strap and case fill the frame. Light: low warm sunrise backlight. Sound: leather rub.",
+  "New location: forest trail. Starts on: he wears the backpack and faces the trail. Action: he takes three steps forward along the trail. Ends on: walking away, watch visible on the swinging wrist. Voice: off-screen narrator only. Shot: 50mm medium full shot. Camera: 1.2m high behind him, slow 30cm pan right. Composition: trail leads into the trees. Light: low warm sunrise backlight. Sound: footsteps on gravel.",
+];
 
 const TEMPLATE = [
   "PRODUCT (must exactly match the reference images): minimalist field watch, round brushed steel case, matte black dial, dark brown stitched leather strap.",
@@ -141,7 +62,7 @@ function grounded(overrides: Partial<Parameters<typeof groundSegmentPromptForSee
     fromSec: 0,
     toSec: 15,
     negativePrompt: "blurry, distorted product, extra fingers",
-    shotCards: watchCards(),
+    shotCards: WATCH_CARDS,
     ...overrides,
   });
 }
@@ -177,7 +98,7 @@ test("Shuyu 首帧版：七段结构、只认开场帧、按秒时间线；除�
     fromSec: 0,
     toSec: 15,
     negativePrompt: "blurry, distorted product, extra fingers",
-    shotCards: watchCards(),
+    shotCards: WATCH_CARDS,
   });
   assert.ok(out.length < keyframeVersion.length, `首帧版 ${out.length} 字应短于逐帧版 ${keyframeVersion.length} 字`);
   assert.ok(out.length <= 3600, `首帧版 ${out.length} 字`);
@@ -197,7 +118,7 @@ test("Shuyu 首帧版：有主播照时开场帧排在主播后面；改写过�
     totalDurationSec: 15,
     fromSec: 0,
     toSec: 15,
-    shotCards: watchCards(),
+    shotCards: WATCH_CARDS,
   };
   assert.equal(groundSegmentPromptForSeedanceOpeningFrame(once, input), once);
   assert.equal(groundSegmentPromptInStoryboard(once, input), once);
@@ -217,7 +138,7 @@ test("Shuyu 首帧版：没有镜头卡的镜头退回节奏句；超长台词�
     fromSec: 0,
     toSec: 15,
     negativePrompt: "x".repeat(600),
-    shotCards: watchCards(),
+    shotCards: WATCH_CARDS,
   });
   assert.ok(out.includes(longLine));
   assert.ok(out.length + "\nNegative constraints: ".length + 600 <= 5000, `${out.length}`);

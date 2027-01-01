@@ -10,7 +10,7 @@ import {
   storyboardBeatLabel,
 } from "../src/lib/video-generation/storyboard-beats";
 import { __test__ as promptIntelTest } from "../src/lib/video-generation/prompt-intelligence";
-import { buildStoryboardFramePlans } from "../src/lib/video-generation/storyboard-service";
+import { oldStoryboardFrames } from "./helpers/old-storyboard-frames";
 
 /**
  * 1025 真机验收：单条视频照通用 UGC 配方拍成了客厅口播，商家写的场景与已确认的故事板帧都没进提示词；
@@ -65,7 +65,7 @@ test("超长商家描述被截到预算内，整段提示词不超供应商 5000
 });
 
 test("出帧提示词：先写这一帧、故事只作连续性背景、单镜头硬约束", () => {
-  const [first] = buildStoryboardFramePlans({ prompt: STORY, durationSec: 15, aspectRatio: "9:16" });
+  const [first] = oldStoryboardFrames({ prompt: STORY });
   const lines = first.prompt.split("\n");
   assert.match(lines[0], /single continuous camera shot/);
   assert.match(lines[1], /^THIS FRAME 1\/4: /);

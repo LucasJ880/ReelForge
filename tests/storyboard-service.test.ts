@@ -3,29 +3,18 @@ import test, { type TestContext } from "node:test";
 
 import { db } from "../src/lib/db";
 import { setRetryWriteDelaysForTests } from "../src/lib/services/retry-write";
-import { parseStoryboardArtifact } from "../src/lib/video-generation/storyboard-lock";
 import {
   __test__ as storyboardServiceTest,
-  buildStoryboardFramePlans,
+  buildRegeneratedStoryboardFramePrompt,
   canRegenerateStoryboardFrame,
   reconcileStoryboardRun,
   storyboardFrameCountForDuration,
   storyboardRunView,
 } from "../src/lib/video-generation/storyboard-service";
+import { oldStoryboardFrames } from "./helpers/old-storyboard-frames";
 
-test("a 15 second video plans four ordered Shuyu Image 2 frames", () => {
+test("old storyboards of up to 15 seconds have four frames", () => {
   assert.equal(storyboardFrameCountForDuration(15), 4);
-  const plans = buildStoryboardFramePlans({
-    prompt: "Show how the real product solves the customer's problem",
-    durationSec: 15,
-    aspectRatio: "9:16",
-  });
-  assert.equal(plans.length, 4);
-  assert.deepEqual(plans.map((frame) => frame.ordinal), [0, 1, 2, 3]);
-  assert.ok(plans.every((frame) => /PRODUCT IDENTITY LOCK/.test(frame.prompt)));
-});
-
-test("short batch clips still receive four continuity-lock frames", () => {
   assert.equal(storyboardFrameCountForDuration(5), 4);
   assert.equal(storyboardFrameCountForDuration(10), 4);
 });
@@ -495,21 +484,6 @@ test("when persistence keeps failing after acknowledgement, the task id survives
   );
 });
 
-test("canonical parser accepts a Shuyu Image 2 storyboard", () => {
-  const parsed = parseStoryboardArtifact({
-    source: "shuyu_image2",
-    model: "gpt-image-2",
-    purpose: "single-video-storyboard",
-    frames: Array.from({ length: 4 }, (_, order) => ({
-      id: `frame-${order}`,
-      order,
-      imageUrl: `https://assets.example.test/frame-${order}.png`,
-    })),
-  });
-  assert.equal(parsed.source, "shuyu_image2");
-  assert.equal(parsed.frames.length, 4);
-});
-
 test("manual storyboard waits for approval while auto policy approves", () => {
   const frames = Array.from({ length: 4 }, (_, ordinal) => ({
     id: `frame-${ordinal}`,
@@ -609,6 +583,7 @@ import {
   requireApprovedStoryboardVideoInputsForBrief,
   StoryboardRequestError,
 } from "../src/lib/video-generation/storyboard-service";
+import { STORYBOARD_BEATS_LONG } from "../src/lib/video-generation/storyboard-beats";
 
 const CREATE_INPUT = {
   userId: "owner-1",
@@ -919,11 +894,9 @@ test("P02-B：REFERENCE ROLES 序号与入参顺序一致；applyStoryboardRefer
   assert.equal(next.split("\n").filter((l) => l.startsWith("REFERENCE ROLES:")).length, 1);
 });
 
-test("P02-B：buildStoryboardFramePlans 每帧带 REFERENCE ROLES，首帧有主播图时带 PRESENTER LOCK；纯文字起稿首帧不写", () => {
-  const plans = buildStoryboardFramePlans({
+test("P02-B：分帧故事板每帧带 REFERENCE ROLES，首帧有主播图时带 PRESENTER LOCK；纯文字起稿首帧不写", () => {
+  const plans = oldStoryboardFrames({
     prompt: "Show the shade lowering over a sunny window",
-    durationSec: 15,
-    aspectRatio: "9:16",
     productImageCount: 2,
     personImageCount: 1,
   });
@@ -942,7 +915,7 @@ test("P02-B：buildStoryboardFramePlans 每帧带 REFERENCE ROLES，首帧有主
   assert.ok(lines[rolesAt + 1] === STORYBOARD_PRESENTER_LOCK && lines[rolesAt + 2].startsWith("PRODUCT IDENTITY LOCK:"));
 
   // 纯文字起稿：首帧没有任何参考图 → 不写 REFERENCE ROLES；后续帧只有前帧一张 → 只标前帧
-  const textOnly = buildStoryboardFramePlans({ prompt: "story", durationSec: 15, aspectRatio: "9:16" });
+  const textOnly = oldStoryboardFrames({ prompt: "story" });
   assert.doesNotMatch(textOnly[0].prompt, /REFERENCE ROLES|PRESENTER LOCK/);
   for (const plan of textOnly.slice(1)) {
     assert.match(plan.prompt, /^REFERENCE ROLES: image 1 = previous approved storyboard keyframe[^.]*\.$/m);
@@ -950,23 +923,22 @@ test("P02-B：buildStoryboardFramePlans 每帧带 REFERENCE ROLES，首帧有主
   }
 });
 
-test("P02-B：出帧提示词 5000 字预算——4000 字故事 + 9 张实拍 + 主播图 + 重做 3 次，每帧仍 ≤ 5000；锁行不被裁", () => {
+test("P02-B：出帧提示词 5000 字预算——4000 字故事 + 9 张实拍 + 主播图，重做的每一帧仍 ≤ 5000；锁行不被裁", () => {
   const story = "很".repeat(4000);
-  const plans = buildStoryboardFramePlans({
-    prompt: story, durationSec: 30, aspectRatio: "9:16", productImageCount: 9, personImageCount: 1,
-  });
   const nine = Array.from({ length: 9 }, (_, i) => `https://assets.example.test/many-${i}.jpg`);
-  for (const [ordinal, plan] of plans.entries()) {
-    const storyLine = plan.prompt.split("\n").find((line) => line.startsWith(STORYBOARD_STORY_CONTEXT_PREFIX))!;
-    assert.ok(storyLine.length - STORYBOARD_STORY_CONTEXT_PREFIX.length < story.length, "故事被截到预算内");
-    assert.ok(storyLine.length - STORYBOARD_STORY_CONTEXT_PREFIX.length > 1000, "预算仍给故事留了实在的空间");
-    const regenerated = `${plan.prompt}${`\n${STORYBOARD_REGENERATION_LINE}`.repeat(3)}`;
+  for (const [ordinal, beat] of STORYBOARD_BEATS_LONG.entries()) {
     const composed = composeStoryboardFrameInputImages({
       productImages: nine,
       personImages: [PRESENTER],
       priorFrames: ordinal > 0 ? [FRAMES[0]] : [],
       isFirstFrame: ordinal === 0,
     });
+    const regenerated = buildRegeneratedStoryboardFramePrompt({
+      story, durationSec: 30, aspectRatio: "9:16", ordinal, beat, inputs: composed,
+    });
+    const storyLine = regenerated.split("\n").find((line) => line.startsWith(STORYBOARD_STORY_CONTEXT_PREFIX))!;
+    assert.ok(storyLine.length - STORYBOARD_STORY_CONTEXT_PREFIX.length < story.length, "故事被截到预算内");
+    assert.ok(storyLine.length - STORYBOARD_STORY_CONTEXT_PREFIX.length > 1000, "预算仍给故事留了实在的空间");
     const submitted = applyStoryboardReferenceRoles(regenerated, composed);
     assert.ok(
       submitted.length <= STORYBOARD_FRAME_PROMPT_LIMIT,
@@ -1040,9 +1012,7 @@ function runWith(overrides: Record<string, unknown>): Record<string, unknown> {
 }
 
 test("P02-B：第 0 帧提交 = 实拍 + 主播图（按 personAssetIds 列解析），REFERENCE ROLES 与之对齐、无需回写；主播解析发生在抢占之前", async (t) => {
-  const [plan] = buildStoryboardFramePlans({
-    prompt: "story", durationSec: 15, aspectRatio: "9:16", productImageCount: 2, personImageCount: 1,
-  });
+  const [plan] = oldStoryboardFrames({ prompt: "story", productImageCount: 2, personImageCount: 1 });
   const h = inputsHarness(t, { ...submissionHarnessFrame(), prompt: plan.prompt, storyboardRun: runWith({}) }, [
     { id: "person-1", url: PRESENTER },
   ]);
@@ -1065,9 +1035,7 @@ test("P02-B：第 0 帧提交 = 实拍 + 主播图（按 personAssetIds 列解�
 });
 
 test("P02-B：重做第 0 帧（attempt 2）同样带主播图——首帧判据是 ordinal，不是「有没有前帧」", async (t) => {
-  const [plan] = buildStoryboardFramePlans({
-    prompt: "story", durationSec: 15, aspectRatio: "9:16", productImageCount: 2, personImageCount: 1,
-  });
+  const [plan] = oldStoryboardFrames({ prompt: "story", productImageCount: 2, personImageCount: 1 });
   const h = inputsHarness(t, {
     ...submissionHarnessFrame(), attempt: 2, prompt: `${plan.prompt}\n${STORYBOARD_REGENERATION_LINE}`, storyboardRun: runWith({}),
   }, [{ id: "person-1", url: PRESENTER }]);
@@ -1078,9 +1046,7 @@ test("P02-B：重做第 0 帧（attempt 2）同样带主播图——首帧判据
 });
 
 test("P02-B：第 0 帧 PROCESSING 时提交第 1 帧（流水线）——不带主播图、不占前帧位、不查主播素材、回写对齐后的提示词", async (t) => {
-  const plans = buildStoryboardFramePlans({
-    prompt: "story", durationSec: 15, aspectRatio: "9:16", productImageCount: 2, personImageCount: 1,
-  });
+  const plans = oldStoryboardFrames({ prompt: "story", productImageCount: 2, personImageCount: 1 });
   const h = inputsHarness(t, {
     ...submissionHarnessFrame(), ordinal: 1, prompt: plans[1].prompt,
     storyboardRun: runWith({
@@ -1101,9 +1067,7 @@ test("P02-B：第 0 帧 PROCESSING 时提交第 1 帧（流水线）——不带
 });
 
 test("P02-B：第 3 帧提交 = 实拍 + 最近 1 张前帧放最后；不带主播图、不查主播素材", async (t) => {
-  const plans = buildStoryboardFramePlans({
-    prompt: "story", durationSec: 15, aspectRatio: "9:16", productImageCount: 5, personImageCount: 1,
-  });
+  const plans = oldStoryboardFrames({ prompt: "story", productImageCount: 5, personImageCount: 1 });
   const h = inputsHarness(t, {
     ...submissionHarnessFrame(), ordinal: 2, prompt: plans[2].prompt,
     storyboardRun: runWith({
@@ -1124,9 +1088,7 @@ test("P02-B：第 3 帧提交 = 实拍 + 最近 1 张前帧放最后；不带主
 });
 
 test("P02-B：前帧全部失败的第 1 帧——只喂实拍（不当首帧、不带主播）；重试快照补 inputImagesMax=6（P02-B2）", async (t) => {
-  const plans = buildStoryboardFramePlans({
-    prompt: "story", durationSec: 15, aspectRatio: "9:16", productImageCount: 1, personImageCount: 1,
-  });
+  const plans = oldStoryboardFrames({ prompt: "story", productImageCount: 1, personImageCount: 1 });
   const h = inputsHarness(t, {
     ...submissionHarnessFrame(), ordinal: 1, prompt: plans[1].prompt,
     planId: "plan-2k", modelSnapshot: "gpt-image-2", resolutionSnapshot: "2K", pointsSnapshot: 48,

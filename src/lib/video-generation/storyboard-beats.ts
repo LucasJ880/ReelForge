@@ -76,8 +76,7 @@ export function storyboardBeatLabel(beat: string, locale: Locale): string {
 /** 已按故事板改写过的段提示词带这个标记：重试 / 重复派发不再二次改写。 */
 export const STORYBOARD_GROUNDING_MARKER = "APPROVED STORYBOARD (recreate these keyframes in order):";
 
-/// 镜头卡（shot-cards.ts）里「谁说话」的固定写法：派发时按原句识别本段的口播方式，所以只在这里定一份
-///（本模块客户端也引用，shot-cards.ts 从这里取，不能反过来）。
+/// 镜头卡（存在旧故事板的帧提示词里）「谁说话」的固定写法：按原句识别本段的口播方式。
 export type ShotCardVoice = "on_camera" | "voice_over" | "none";
 export const SHOT_CARD_VOICE_PHRASES: Record<ShotCardVoice, string> = {
   on_camera: "the presenter says it on camera",
@@ -191,7 +190,7 @@ export function groundSegmentPromptInStoryboard(
     toSec: number;
     /// 该段的负面提示词：provider 会以 NEGATIVE_CONSTRAINTS_SEPARATOR 拼在正向提示词后面一起发，预算据此扣除
     negativePrompt?: string | null;
-    /// 与 beats 对齐的镜头卡正文（shot-cards.ts，从帧提示词读回）。全空 / 省略 = 旧格式，逐字节不变。
+    /// 与 beats 对齐的镜头卡正文（从帧提示词读回）。全空 / 省略 = 旧格式，逐字节不变。
     shotCards?: ReadonlyArray<string | null>;
   },
 ): string {
@@ -340,14 +339,7 @@ function seedanceKeyConstraintsLine(productSpan: { from: number; to: number } | 
  */
 export function groundSegmentPromptForSeedanceOpeningFrame(
   original: string,
-  input: Parameters<typeof groundSegmentPromptInStoryboard>[1] & {
-    /// 人物位放的是什么：商家传的主播照（缺省）或从开场帧出的人物设定图（character-sheet.ts）
-    personRole?: "presenter" | "character_sheet";
-    /// 开场帧排第 1 张（Kling 这类把第一张图当首帧的模型）：参考图顺序 = 开场帧 → 人物 → 实拍 → 切片。缺省 false（Shuyu 线上约定）
-    openingFrameFirst?: boolean;
-    /// 整段上限（含负面尾巴）；缺省 5000（Shuyu）。Kling 官方接口 2500
-    promptLimit?: number;
-  },
+  input: Parameters<typeof groundSegmentPromptInStoryboard>[1],
 ): string {
   if (
     original.includes(STORYBOARD_GROUNDING_MARKER) ||
@@ -361,52 +353,32 @@ export function groundSegmentPromptForSeedanceOpeningFrame(
   const photos = input.productPhotoCount;
   const anchors = input.anchorCount ?? 0;
   const persons = input.personCount ?? 0;
-  /// 2500 字一档（Kling）用短句写参考职责与口播时间窗，把字数让给镜头卡
-  const compact = (input.promptLimit ?? VIDEO_PROMPT_LIMIT) < 4000;
   /// 各组在参考图里的起始序号（1 起）
-  const first = input.openingFrameFirst === true;
-  const openingImage = first ? 1 : photos + anchors + persons + 1;
-  const personFrom = first ? 2 : photos + anchors + 1;
-  const photoFrom = first ? 2 + persons : 1;
-  const anchorFrom = photoFrom + photos;
-  const roles: Array<{ at: number; text: string }> = [];
+  const openingImage = photos + anchors + persons + 1;
+  const personFrom = photos + anchors + 1;
+  const anchorFrom = photos + 1;
+  const roles: string[] = [];
   if (photos > 0) {
-    const span = capitalize(imageSpan(photoFrom, photoFrom + photos - 1));
-    roles.push({
-      at: photoFrom,
-      text: compact
-        ? `${span} ${photos === 1 ? "a real photo" : "real photos"} of the product — copy the product only, not ${photos === 1 ? "its" : "their"} background or props.`
-        : `${span} ${photos === 1 ? "a real photo" : "real photos"} of the product — copy only the product itself (shape, proportions, colors, printed marks), never ${photos === 1 ? "its" : "their"} background, hands, props, price tags or watermarks.`,
-    });
+    const span = capitalize(imageSpan(1, photos));
+    roles.push(
+      `${span} ${photos === 1 ? "a real photo" : "real photos"} of the product — copy only the product itself (shape, proportions, colors, printed marks), never ${photos === 1 ? "its" : "their"} background, hands, props, price tags or watermarks.`,
+    );
   }
   if (anchors > 0) {
-    roles.push({
-      at: anchorFrom,
-      text: `${capitalize(imageSpan(anchorFrom, anchorFrom + anchors - 1))} ${anchors === 1 ? "a cut-out view" : "cut-out views"} of the same product — match it exactly.`,
-    });
+    roles.push(
+      `${capitalize(imageSpan(anchorFrom, anchorFrom + anchors - 1))} ${anchors === 1 ? "a cut-out view" : "cut-out views"} of the same product — match it exactly.`,
+    );
   }
   if (persons > 0) {
     const span = capitalize(imageSpan(personFrom, personFrom + persons - 1));
-    roles.push({
-      at: personFrom,
-      text:
-        input.personRole === "character_sheet"
-          ? compact
-            ? `${span} a character sheet — keep these exact faces, hair and wardrobe; ignore its grey background.`
-            : `${span} a character sheet of the people and animals in the story (front, three-quarter, side and close-up views) — keep these exact faces, hair, build and wardrobe in every shot; ignore its grey background.`
-          : `${span} the presenter — the on-camera person is this exact person (same face, hair, skin tone and build).`,
-    });
+    roles.push(`${span} the presenter — the on-camera person is this exact person (same face, hair, skin tone and build).`);
   }
-  roles.push({
-    at: openingImage,
-    text: compact
-      ? `Image ${openingImage} is the opening frame: start exactly on it, then move.`
-      : `Image ${openingImage} is the opening frame: the video starts exactly on it (same people, place, wardrobe, light and framing), then the action moves forward.`,
-  });
-  roles.sort((left, right) => left.at - right.at);
-  const productSpan = photos + anchors > 0 ? { from: Math.min(photoFrom, anchorFrom), to: photoFrom + photos + anchors - 1 } : null;
+  roles.push(
+    `Image ${openingImage} is the opening frame: the video starts exactly on it (same people, place, wardrobe, light and framing), then the action moves forward.`,
+  );
+  const productSpan = photos + anchors > 0 ? { from: 1, to: photos + anchors } : null;
   const formatLine = `FORMAT: ${input.aspectRatio}, ${segmentSec}s, one photorealistic live-action commercial: natural skin and materials, real reflections, liquids and contact shadows, one consistent grade, slow and steady motivated camera moves.`;
-  const references = `REFERENCES: ${roles.map((role) => role.text).join(" ")}`;
+  const references = `REFERENCES: ${roles.join(" ")}`;
   const lines = original.split("\n").map((line) => line.trim());
   const productLines = lines.filter((line) => /^(?:PRODUCT(?: \(|:)|CHARACTER \(must match the presenter reference photo)/u.test(line));
   /// 模板的「Do not render subtitles…」与 KEY CONSTRAINTS 说的是同一件事，不重复写（Kelin：不写互相重复的要求）
@@ -436,15 +408,15 @@ export function groundSegmentPromptForSeedanceOpeningFrame(
     ),
     "",
     ...soundLines,
-    ...(hasDialogue ? [compact && voice ? klingSpeechLine(segmentSec, voice) : speechTimingLine(segmentSec, voice)] : []),
+    ...(hasDialogue ? [speechTimingLine(segmentSec, voice)] : []),
     seedanceKeyConstraintsLine(productSpan),
     ...extras,
   ].join("\n");
 
   const negative = input.negativePrompt?.trim() ?? "";
   const negativeTail = negative ? `${NEGATIVE_CONSTRAINTS_SEPARATOR}${negative}` : "";
-  const budget = (input.promptLimit ?? VIDEO_PROMPT_LIMIT) - VIDEO_PROMPT_SAFETY - negativeTail.length;
-  /// 超预算（Kling 2500 字，或产品行 / 台词 / 负面特别长）分级缩：故事缩到保底 → 卡缩到保底 → 故事删光 → 卡再缩；台词一个字不动
+  const budget = VIDEO_PROMPT_LIMIT - VIDEO_PROMPT_SAFETY - negativeTail.length;
+  /// 超预算（产品行 / 台词 / 负面特别长）分级缩：故事缩到保底 → 卡缩到保底 → 故事删光 → 卡再缩；台词一个字不动
   let storyText = truncateStoryText(input.story.replace(/\s+/gu, " ").trim(), SEEDANCE_STORY_MAX_CHARS);
   let cardLimit = SEEDANCE_SHOT_CARD_MAX_CHARS;
   const over = () => assemble(storyText, cardLimit, []).length > budget;
@@ -463,7 +435,7 @@ export function groundSegmentPromptForSeedanceOpeningFrame(
   return assemble(storyText, cardLimit, extras);
 }
 
-/// 与 shot-cards.ts 的 SHOT_CARD_MAX_CHARS 同值（本模块客户端也引用，不能 import 那个服务端模块）。
+/// 一张卡最多写进视频提示词多少字（当年一张卡写出来就不超过这个长度）。
 const SHOT_CARD_SEGMENT_MAX_CHARS = 640;
 /// 预算挤到这个长度以下的卡整张不写（半句镜头卡比没有更误导）。
 const SHOT_CARD_MIN_CHARS = 60;
@@ -519,14 +491,14 @@ function hardCutLabel(shot: StoryboardSegmentShot, order: number): string {
   return shot.newLocation ? " (hard cut to a new location)" : " (hard cut)";
 }
 
-/// 镜头卡模式在镜头表前写一次：关键帧是每一镜的起点，不是要复刻的静帧（Kling 只有 2500 字，不逐镜重复）。
+/// 镜头卡模式在镜头表前写一次：关键帧是每一镜的起点，不是要复刻的静帧。
 const KEYFRAME_MOTION_LINE = "Each shot opens on its keyframe and then moves; never hold a keyframe still.";
 
 /// 镜头卡正文按「. 字段名: 」切成字段（10-28 的旧卡开头是不带字段名的焦段，按 Shot 处理）。
 const SHOT_CARD_FIELD_LABELS = ["New location", "Starts on", "Action", "Ends on", "Voice", "Shot", "Camera", "Composition", "Light", "Sound"];
 const SHOT_CARD_FIELD_BOUNDARY = new RegExp(`\\. (?=(?:${SHOT_CARD_FIELD_LABELS.join("|")}): )`, "u");
 /// 视频提示词里放不下整张卡时的取舍顺序：关键帧已经画出了首态，所以动作与尾态排在首态前面；
-/// 「谁说话」不逐镜写（段里的 SPEECH TIMING / SPEECH 一句已经写清）。
+/// 「谁说话」不逐镜写（段里的 SPEECH TIMING 一句已经写清）。
 const VIDEO_CARD_FIELD_PRIORITY = ["New location", "Action", "Ends on", "Starts on", "Camera", "Shot", "Light", "Composition", "Sound"];
 
 function shotCardFieldLabel(field: string): string {
@@ -568,7 +540,7 @@ function cardShotBody(shot: StoryboardSegmentShot, keyframe: string, cardLimit: 
 
 /**
  * 卡模式的预算先按「— 节奏句.」量镜头行（cardLimit = 0），真正写卡时这段换成「. 」：
- * 每张卡多出「节奏句 + 2」个字，还给卡，否则 Kling 上平白空着一两百字、卡却被截。
+ * 每张卡多出「节奏句 + 2」个字，还给卡，否则平白空着一两百字、卡却被截。
  */
 function cardSlotSlack(shots: readonly StoryboardSegmentShot[]): number {
   return shots.reduce((sum, shot) => (shot.card ? sum + shot.beat.length + 2 : sum), 0);
@@ -621,11 +593,6 @@ function speakerClause(voice: SegmentVoice | null): string {
 function speechTimingLine(segmentSec: number, voice: SegmentVoice | null = null): string {
   const end = Math.max(1, segmentSec - 1);
   return `SPEECH TIMING: ${speakerClause(voice)}; start the spoken line after the first half second and finish the complete line by ${end}s; never cut off mid-word, never repeat it, no second voice.`;
-}
-
-/** Kling 版（2500 字）只留一句：谁说、何时说完。 */
-function klingSpeechLine(segmentSec: number, voice: SegmentVoice): string {
-  return `SPEECH: ${speakerClause(voice)}; finish the whole line by ${Math.max(1, segmentSec - 1)}s and never repeat it.`;
 }
 
 function clipText(text: string, max: number): string {

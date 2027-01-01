@@ -7,15 +7,12 @@ import { db } from "../src/lib/db";
 import {
   __test__ as storyboardServiceTest,
   cancelStoryboardRun,
-  cancelStoryboardRunsForVideoJobs,
   composeSingleVideoReferenceGroups,
-  composeSingleVideoReferenceImages,
   createStoryboardRun,
   findResumableStoryboardRunForUser,
   pollPendingStoryboardRuns,
   regenerateStoryboardFrame,
   requireApprovedStoryboardVideoInputsForBrief,
-  requireApprovedStoryboardVideoReferencesForBrief,
   storyboardRunView,
   StoryboardRequestError,
 } from "../src/lib/video-generation/storyboard-service";
@@ -246,47 +243,6 @@ test("读写之间被确认：CAS 落空后按最新状态给人话；仍可取�
     harness(st, { runRows: [run(), run()], casCount: 0 });
     await rejectsWithCode(cancelStoryboardRun("run-1", "owner-1"), "STATE_CHANGED");
   });
-});
-
-test("cancelStoryboardRunsForVideoJobs 只取消挂在这些任务上的生成中故事板", async (t) => {
-  const findManyArgs: Array<Record<string, unknown>> = [];
-  patch(t, db.storyboardRun as unknown as Record<string, unknown>, {
-    findMany: async (args: Record<string, unknown>) => {
-      findManyArgs.push(args);
-      return [
-        { id: "run-a", userId: "owner-1", idempotencyKey: "batch-storyboard:job-a:r0" },
-        { id: "run-b", userId: "owner-1", idempotencyKey: "batch-storyboard:job-b:r0" },
-      ];
-    },
-  });
-  const runWrites: Write[] = [];
-  patch(t, db as unknown as Record<string, unknown>, {
-    $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn({
-        storyboardRun: {
-          updateMany: async (args: Write) => {
-            runWrites.push(args);
-            // run-b 已被并发取消 / 推进：CAS 落空，不计数。
-            return { count: args.where.id === "run-a" ? 1 : 0 };
-          },
-        },
-        storyboardFrame: { updateMany: async () => ({ count: 0 }) },
-      }),
-  });
-
-  assert.equal(await cancelStoryboardRunsForVideoJobs([]), 0);
-  assert.equal(findManyArgs.length, 0, "an empty job list never queries");
-
-  const cancelled = await cancelStoryboardRunsForVideoJobs(["job-a", "job-b", "job-a"]);
-  assert.equal(cancelled, 1);
-  const where = findManyArgs[0].where as Record<string, unknown>;
-  assert.deepEqual(where.videoJobId, { in: ["job-a", "job-b"] });
-  assert.deepEqual(where.status, { in: ["GENERATING", "AWAITING_APPROVAL", "APPROVED"] });
-  assert.equal(runWrites.length, 2);
-  assert.equal(runWrites[0].data.idempotencyKey, "cancelled:run-a:batch-storyboard:job-a:r0");
-  assert.equal(runWrites[0].data.videoJobId, null, "the batch job is unbound so a retry can attach a fresh run");
-  assert.equal(runWrites[0].where.videoJobId, undefined, "the batch path cancels runs that are bound to jobs");
-  assert.match(String(runWrites[0].data.errorMessage), /批量任务已取消/);
 });
 
 test("已取消的 run：advanceRun 不迁移状态、不提交排队帧", async (t) => {
@@ -567,23 +523,23 @@ test("故事板创建：同键回放不计数，新建才计数；超限在建 r
 test("单条视频参考图：实拍在前、故事板帧在后，去重并截断，帧不被挤掉", () => {
   const frames = ["https://a.test/f0.png", "https://a.test/f1.png", "https://a.test/f2.png", "https://a.test/f3.png"];
   assert.deepEqual(
-    composeSingleVideoReferenceImages({
+    composeSingleVideoReferenceGroups({
       productImageUrls: ["https://a.test/p0.jpg", "https://a.test/p1.jpg", "https://a.test/p0.jpg"],
       storyboardFrameUrls: frames,
-    }),
+    }).references,
     ["https://a.test/p0.jpg", "https://a.test/p1.jpg", ...frames],
   );
   const many = Array.from({ length: 9 }, (_, index) => `https://a.test/p${index}.jpg`);
-  const composed = composeSingleVideoReferenceImages({ productImageUrls: many, storyboardFrameUrls: frames });
+  const composed = composeSingleVideoReferenceGroups({ productImageUrls: many, storyboardFrameUrls: frames }).references;
   assert.equal(composed.length, 8);
   assert.deepEqual(composed.slice(0, 4), many.slice(0, 4), "real photos lead");
   assert.deepEqual(composed.slice(4), frames, "every storyboard frame still fits");
   assert.deepEqual(
-    composeSingleVideoReferenceImages({ productImageUrls: [], storyboardFrameUrls: frames }),
+    composeSingleVideoReferenceGroups({ productImageUrls: [], storyboardFrameUrls: frames }).references,
     frames,
   );
   assert.deepEqual(
-    composeSingleVideoReferenceImages({ productImageUrls: many, storyboardFrameUrls: frames, limit: 4 }),
+    composeSingleVideoReferenceGroups({ productImageUrls: many, storyboardFrameUrls: frames, limit: 4 }).references,
     [many[0], ...frames.slice(0, 3)],
     "even under a tight cap at least one real photo leads",
   );
@@ -623,14 +579,17 @@ test("P02-F(s)：单条视频参考图按角色分组——实拍 → 切片 →
   const tight = composeSingleVideoReferenceGroups({ productImageUrls: photos, personUrls: [presenter], storyboardFrameUrls: fiveFrames });
   assert.deepEqual(tight.references, [photos[0], photos[1], presenter, ...fiveFrames]);
 
-  // 没有切片与主播：与分组前的 composeSingleVideoReferenceImages 逐张一致
+  // 没有切片与主播：帧之外的位置都给实拍（至少 1 张）
   const many = Array.from({ length: 9 }, (_, index) => `https://a.test/p${index}.jpg`);
-  for (const limit of [undefined, 4, 6]) {
-    const legacy = composeSingleVideoReferenceImages({ productImageUrls: many, storyboardFrameUrls: frames, limit });
+  for (const [limit, expected] of [
+    [undefined, [...many.slice(0, 4), ...frames]],
+    [4, [many[0], ...frames.slice(0, 3)]],
+    [6, [...many.slice(0, 2), ...frames]],
+  ] as const) {
     const grouped = composeSingleVideoReferenceGroups({ productImageUrls: many, storyboardFrameUrls: frames, limit });
-    assert.deepEqual(grouped.references, legacy);
+    assert.deepEqual(grouped.references, expected);
     assert.equal(grouped.anchorCount + grouped.personCount, 0);
-    assert.equal(grouped.productPhotoCount + grouped.frameCount, legacy.length);
+    assert.equal(grouped.productPhotoCount + grouped.frameCount, expected.length);
   }
 
   // 帧数 ≥ 上限：帧之外仍保 1 格给实拍，队尾的帧被截掉，frameCount 按截断后数
@@ -729,7 +688,7 @@ test("派发取参考图：已确认故事板 + 这轮故事板的源图（商�
         ),
       }),
   });
-  assert.deepEqual(await requireApprovedStoryboardVideoReferencesForBrief("brief-1"), [
+  assert.deepEqual((await requireApprovedStoryboardVideoInputsForBrief("brief-1")).references, [
     "https://a.test/real-1.jpg",
     "https://a.test/frame-0.png",
     "https://a.test/frame-1.png",

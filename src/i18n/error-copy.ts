@@ -152,27 +152,27 @@ const enUS: ErrorCopy = {
 /// 魁北克法语：! ? ; 前面不空格，冒号前用不断行空格。上线前要请魁北克母语者过一遍
 const frCA: ErrorCopy = {
   AUTH_REQUIRED: "Votre session est terminée. Connectez-vous de nouveau, puis réessayez.",
-  FORBIDDEN: "Ce compte ne permet pas de faire ça.",
-  VALIDATION_FAILED: "Il manque quelque chose ou une information n'est pas valide. Vérifiez vos entrées, puis réessayez.",
+  FORBIDDEN: "Ce compte ne permet pas cette action.",
+  VALIDATION_FAILED: "Il manque quelque chose, ou une information n'est pas valide. Vérifiez ce que vous avez entré, puis réessayez.",
   NOT_FOUND: "Ce contenu est introuvable. Actualisez la page.",
   RESOURCE_NOT_FOUND: "Ce contenu est introuvable. Actualisez la page.",
-  INVALID_STATE: "Ça vient de changer. Actualisez la page pour voir où c'en est.",
-  STATE_CHANGED: "Ça vient de changer. Réessayez.",
+  INVALID_STATE: "Quelque chose vient de changer. Actualisez la page pour voir où en sont les choses.",
+  STATE_CHANGED: "Quelque chose vient de changer. Réessayez.",
   REQUEST_IN_PROGRESS: "C'est déjà en cours. Pas besoin d'appuyer de nouveau.",
   IDEMPOTENCY_KEY_REQUIRED: "Cette page n'est plus à jour. Actualisez-la, puis réessayez.",
   IDEMPOTENCY_CONFLICT: "Cette demande ne correspond pas à la précédente. Actualisez la page, puis réessayez.",
   RATE_LIMITED: "Ça fait beaucoup de demandes en peu de temps. Attendez un peu, puis réessayez.",
   QUOTA_EXCEEDED: "Vous avez utilisé toutes vos vidéos du mois.",
   QUOTA_CHECK_UNAVAILABLE: "Impossible de vérifier combien de vidéos il vous reste; rien n'a donc été lancé. Réessayez dans un instant.",
-  STORAGE_UNAVAILABLE: "Le stockage de fichiers n'est pas disponible pour l'instant. Réessayez bientôt.",
-  SERVICE_UNAVAILABLE: "Nous sommes très occupés en ce moment. Ça ne compte pas dans vos vidéos du mois. Réessayez dans quelques minutes.",
-  UNAVAILABLE: "Nous sommes très occupés en ce moment. Réessayez dans quelques minutes.",
+  STORAGE_UNAVAILABLE: "Le stockage de fichiers n'est pas disponible pour l'instant. Réessayez dans un moment.",
+  SERVICE_UNAVAILABLE: "Le service est très sollicité en ce moment. Ça ne compte pas dans vos vidéos du mois. Réessayez dans quelques minutes.",
+  UNAVAILABLE: "Le service est très sollicité en ce moment. Réessayez dans quelques minutes.",
   INTERNAL_ERROR: "Un problème est survenu de notre côté. Réessayez, et écrivez-nous si ça continue.",
   ASSET_MISSING: "Une de vos photos n'est plus utilisable. Remplacez-la.",
   DIRECTOR_SCRIPT_FAILED:
     "Le réalisateur IA n'a pas pu terminer le scénario cette fois-ci. Ça ne compte pas dans vos vidéos du mois. Réessayez; si ça continue, attendez quelques minutes.",
   STORYBOARD_NOT_APPROVED: "Choisissez d'abord votre image d'ouverture.",
-  STORYBOARD_INCOMPLETE: "Votre image d'ouverture n'est pas encore prête. Un instant.",
+  STORYBOARD_INCOMPLETE: "Votre image d'ouverture n'est pas encore prête. Patientez un instant.",
   STORYBOARD_LIMIT_REACHED:
     "Vous avez utilisé tous vos scénarios du mois. Le compte repart à zéro le mois prochain; écrivez-nous s'il vous en faut plus d'ici là.",
   FRAME_FAILED: "Cette image n'a pas pu être créée. Vous pouvez la refaire.",
@@ -184,9 +184,9 @@ const frCA: ErrorCopy = {
   NETWORK_ERROR: "La connexion a été interrompue. Vérifiez votre accès Internet, puis réessayez.",
   UPLOAD_FAILED: "Le fichier n'a pas été téléversé. Vérifiez votre accès Internet, puis réessayez.",
   UPLOAD_STALLED: "Le téléversement est bloqué. Vérifiez votre accès Internet, puis réessayez.",
-  FILE_TOO_LARGE: "Ce fichier est trop gros. Essayez une version plus légère.",
-  FILE_TYPE_NOT_SUPPORTED: "Ce format ne fonctionne pas ici. Choisissez une photo JPG, PNG ou WebP.",
-  DEMO_BLOCKED: "Le compte de démonstration sert à regarder seulement. Créez votre propre compte pour faire ça.",
+  FILE_TOO_LARGE: "Ce fichier est trop volumineux. Essayez une version plus légère.",
+  FILE_TYPE_NOT_SUPPORTED: "Ce format n'est pas pris en charge. Choisissez une photo JPG, PNG ou WebP.",
+  DEMO_BLOCKED: "Le compte de démonstration permet seulement de regarder. Créez votre propre compte pour aller plus loin.",
   SIGN_IN_THROTTLED:
     "Trop d'essais. Attendez 15\u00a0minutes, ou choisissez un nouveau mot de passe avec «\u00a0Mot de passe oublié?\u00a0» pour vous connecter tout de suite.",
   LINE_TEXT_INVALID: "Une réplique ne peut pas être vide ni contenir de guillemets droits ou de saut de ligne.",
@@ -202,14 +202,14 @@ const frCA: ErrorCopy = {
     "Cette image prenait trop de temps; nous avons arrêté cet essai. Ça ne compte pas dans vos vidéos du mois. Vous pouvez la refaire.",
   FRAME_CHECKING: "Nous vérifions encore où en est cette image. Rien à faire\u00a0: la page se met à jour toute seule.",
   FRAME_REGENERATION_LIMIT:
-    "Cette image a déjà été refaite 3\u00a0fois, et une fois de plus aide rarement. Prenez une photo plus nette ou une description plus précise, puis commencez un nouveau scénario.",
+    "Cette image a déjà été refaite 3\u00a0fois, et un essai de plus aide rarement. Prenez une photo plus nette ou une description plus précise, puis commencez un nouveau scénario.",
   BILLING_STATE_UNCONFIRMED:
     "Cette image n'a pas pu être créée et ne peut pas être refaite seule. Prenez l'autre, ou commencez un nouveau scénario. Ça ne compte pas dans vos vidéos du mois.",
   SUBMISSION_ACK_UNKNOWN:
     "Nous vérifions encore si cette vidéo a été lancée. Elle ne comptera pas deux fois dans vos vidéos du mois. Ne l'envoyez pas de nouveau; écrivez-nous si c'est urgent.",
   PROVIDER_ERROR: "Cette vidéo n'a pas pu être créée. Elle ne comptera pas dans vos vidéos du mois. Réessayez.",
   PROVIDER_TIMEOUT: "Cette vidéo prenait trop de temps; nous avons arrêté cet essai. Elle ne comptera pas dans vos vidéos du mois. Réessayez.",
-  QUALITY_BLOCKED: "Il manque un peu de détails dans votre description. Ajoutez-les, puis envoyez de nouveau.",
+  QUALITY_BLOCKED: "Il manque quelques détails dans votre description. Ajoutez-les, puis envoyez-la de nouveau.",
   EARLIER_ATTEMPT_UNCHECKED:
     "Impossible de vérifier votre essai précédent pour l'instant; nous n'en avons donc pas lancé un autre. Ce nouvel essai ne compte pas dans vos vidéos du mois. Réessayez dans quelques minutes.",
   RESTITCH_FAILED:
@@ -217,7 +217,7 @@ const frCA: ErrorCopy = {
   STORYBOARD_ALREADY_USED:
     "Ce scénario a déjà servi à une vidéo, que vous trouverez dans votre bibliothèque. Pour en faire une autre, commencez un nouveau scénario.",
   DISPATCH_INTERRUPTED:
-    "Votre vidéo n'a pas été lancée. Si elle a déjà été comptée dans vos vidéos du mois, ce sera annulé tout seul d'ici 20\u00a0minutes; appuyez alors de nouveau sur le bouton.",
+    "Votre vidéo n'a pas été lancée. Si elle a déjà été comptée dans vos vidéos du mois, ce sera corrigé automatiquement d'ici 20\u00a0minutes; appuyez alors de nouveau sur le bouton.",
   FILM_NOT_ACCEPTED:
     "Votre vidéo n'a pas pu être lancée; elle ne comptera pas dans vos vidéos du mois. Elle est dans votre bibliothèque\u00a0: ouvrez-la dans quelques minutes pour réessayer.",
   SCRIPT_RESTART_NEEDED:
@@ -227,10 +227,10 @@ const frCA: ErrorCopy = {
   FILE_HEIC:
     "C'est une photo HEIC d'iPhone, que nous ne pouvons pas lire. Faites-en une capture d'écran et téléversez-la, ou exportez la photo en JPG. Pour photographier en JPG dorénavant\u00a0: Réglages, Appareil photo, Formats, Le plus compatible.",
   UPLOAD_QUOTA_EXCEEDED:
-    "Vous avez utilisé tout votre espace de téléversement du mois. Vous pouvez continuer avec les photos déjà ici; écrivez-nous s'il vous en faut plus.",
+    "Vous avez utilisé tout votre espace de téléversement du mois. Vous pouvez continuer avec les photos déjà téléversées; écrivez-nous s'il vous en faut plus.",
   REDO_NOT_AVAILABLE:
     "Cette vidéo ne peut plus être refaite, mais vous pouvez toujours la regarder et la télécharger. Pour une nouvelle version, faites-en une autre avec les mêmes photos.",
-  REDO_NOTE_TOO_LONG: "Ce que vous avez écrit est trop long. Raccourcissez-le, puis réessayez.",
+  REDO_NOTE_TOO_LONG: "Votre texte est trop long. Raccourcissez-le, puis réessayez.",
 };
 
 export const CUSTOMER_ERROR_COPY: Record<Locale, ErrorCopy> = { "zh-CN": zhCN, "en-US": enUS, "fr-CA": frCA };

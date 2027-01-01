@@ -147,7 +147,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "2. Décrivez votre vidéo",
-            body: "Dites ce que c'est, qui s'en sert, où, et la seule chose à retenir. Quelques phrases suffisent\u00a0: «\u00a0Bavoirs en mousseline pour bébé, paquet de trois. Avec le bavoir, la purée tombe dessus et le chandail reste propre.\u00a0» Vous ne savez pas par où commencer? «\u00a0L'écrire pour moi\u00a0» rédige une première version à partir de vos photos. Dès qu'il y a du texte, le même bouton devient «\u00a0Améliorer mon texte\u00a0».",
+            body: "Dites ce que c'est, qui s'en sert, où, et la seule chose à retenir. Quelques phrases suffisent\u00a0: «\u00a0Bavoirs en mousseline pour bébé, paquet de trois. Avec le bavoir, la purée tombe dessus et le chandail reste propre.\u00a0» Vous ne savez pas par où commencer? «\u00a0Rédiger pour moi\u00a0» écrit une première version à partir de vos photos. Dès qu'il y a du texte, le même bouton devient «\u00a0Améliorer mon texte\u00a0».",
           },
           {
             heading: "3. Vérifiez la langue, la durée et le format",
@@ -268,7 +268,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Repartir d'une autre idée",
-            body: "Ce n'est pas la bonne scène, ou l'essentiel manque? Choisissez «\u00a0Abandonner ce scénario\u00a0». Vos photos et votre description restent. Précisez qui se sert du produit, où, et ce qu'il faut retenir, puis choisissez de nouveau «\u00a0Écrire le scénario\u00a0». Pour décider de chaque mot vous-même, remplissez «\u00a0Votre propre texte de narration\u00a0» dans «\u00a0Plus d'options\u00a0».",
+            body: "Ce n'est pas la bonne scène, ou l'essentiel manque? Choisissez «\u00a0Abandonner ce scénario\u00a0». Vos photos et votre description sont conservées. Précisez qui se sert du produit, où, et ce qu'il faut retenir, puis choisissez de nouveau «\u00a0Écrire le scénario\u00a0». Pour décider de chaque mot vous-même, remplissez «\u00a0Votre propre texte de narration\u00a0» dans «\u00a0Plus d'options\u00a0».",
           },
           {
             heading: "Y revenir plus tard",
@@ -388,7 +388,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "右上角 Logo",
-            body: "创作页「更多设置」里打开「全程在右上角挂上 Logo」，成片右上角会一直挂着一个透明的白色图形角标，不抢画面。每条单独开，默认不带。",
+            body: "创作页「更多设置」里打开「全程在右上角挂上 Logo」，成片右上角会一直挂着你的 Logo：文字和线条的变成白色，整块颜色的徽章保留原色。每条单独开，默认不带。",
           },
           {
             heading: "片尾落款",
@@ -417,7 +417,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Corner logo",
-            body: "On the Create page, open “More options” and turn on “Keep your logo in the top-right corner”. It stays there for the whole video as a see-through white mark. It's off to start with, and you decide for each video.",
+            body: "On the Create page, open “More options” and turn on “Keep your logo in the top-right corner”. It stays there for the whole video. Lettering and line logos turn white; coloured badges keep their colours. It's off to start with, and you decide for each video.",
           },
           {
             heading: "End card",
@@ -442,11 +442,11 @@ const ARTICLES: readonly ArticleSource[] = [
         sections: [
           {
             heading: "Enregistrer votre marque une seule fois",
-            body: "Dans la page Marque, choisissez «\u00a0Nouvelle trousse de marque\u00a0». Ajoutez le nom de votre marque, votre logo et une courte phrase sous «\u00a0Que faire ensuite\u00a0», puis cochez «\u00a0Utiliser cette trousse par défaut\u00a0». Un logo en PNG à fond transparent convient le mieux; des traits foncés sur fond blanc fonctionnent aussi.",
+            body: "Dans la page Marque, choisissez «\u00a0Nouvelle trousse de marque\u00a0». Ajoutez le nom de votre marque, votre logo et une phrase de fin, puis cochez «\u00a0Utiliser cette trousse par défaut\u00a0». Un logo en PNG à fond transparent donne le meilleur résultat; un dessin foncé sur fond blanc fonctionne aussi.",
           },
           {
             heading: "Le logo en coin",
-            body: "Dans la page Créer, ouvrez «\u00a0Plus d'options\u00a0» et activez «\u00a0Garder votre logo dans le coin supérieur droit\u00a0». Il y reste pendant toute la vidéo, en blanc transparent. L'option est désactivée au départ, et vous décidez pour chaque vidéo.",
+            body: "Dans la page Créer, ouvrez «\u00a0Plus d'options\u00a0» et activez «\u00a0Afficher votre logo dans le coin supérieur droit\u00a0». Il y reste pendant toute la vidéo. Les lettres et les dessins au trait deviennent blancs; un écusson en couleur garde ses couleurs. L'option est désactivée au départ, et vous décidez pour chaque vidéo.",
           },
           {
             heading: "La carte de fin",
@@ -487,7 +487,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "换字幕或片尾落款",
-            body: "「换字幕 / 片尾落款」里可以开关字幕、换样式和位置，加上或去掉片尾落款，再点「更新成片」，一般不到一分钟。只重新合成、不重新拍，不扣额度；没成功会自动回到旧成片。配音和配乐是随片子一起拍出来的，这里不能单独换。",
+            body: "「换字幕 / 片尾落款」里可以开关字幕、换样式和位置，加上或去掉右上角 Logo 和片尾落款，再点「更新成片」，一般不到一分钟。只重新合成、不重新拍，不扣额度；没成功会自动回到旧成片。配音和配乐是随片子一起拍出来的，这里不能单独换。",
           },
           {
             heading: "画面不满意：整条重拍",
@@ -520,7 +520,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Change the captions or the end card",
-            body: "Under “Change captions or end card”, turn the captions on or off, change their style and position, and add or remove the end card. Then choose “Update the video”; it usually takes under a minute. Nothing is filmed again, and it doesn't count as another video. The voice and the music are made together with the picture, so they can't be changed here.",
+            body: "Under “Change captions or end card”, turn the captions on or off, change their style and position, and add or remove the corner logo or the end card. Then choose “Update the video”; it usually takes under a minute. Nothing is filmed again, and it doesn't count as another video. The voice and the music are made together with the picture, so they can't be changed here.",
           },
           {
             heading: "The picture isn't right: film it again",
@@ -553,7 +553,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Changer les sous-titres ou la carte de fin",
-            body: "Sous «\u00a0Changer les sous-titres ou la carte de fin\u00a0», affichez ou masquez les sous-titres, changez leur style et leur position, ajoutez ou retirez la carte de fin. Choisissez ensuite «\u00a0Mettre la vidéo à jour\u00a0»; ça prend habituellement moins d'une minute. Les images ne changent pas, et ça ne compte pas comme une vidéo de plus. La voix et la musique sont créées en même temps que l'image; on ne peut donc pas les changer ici.",
+            body: "Sous «\u00a0Changer les sous-titres ou la carte de fin\u00a0», affichez ou masquez les sous-titres, changez leur style et leur position, ajoutez ou retirez le logo en coin ou la carte de fin. Choisissez ensuite «\u00a0Mettre la vidéo à jour\u00a0»; ça prend habituellement moins d'une minute. Les images ne changent pas, et ça ne compte pas comme une vidéo de plus. La voix et la musique sont créées en même temps que l'image; on ne peut donc pas les changer ici.",
           },
           {
             heading: "L'image ne convient pas\u00a0: refaire la vidéo",
@@ -755,7 +755,7 @@ const ARTICLES: readonly ArticleSource[] = [
           },
           {
             heading: "Indiquer les vraies dimensions",
-            body: "Dans «\u00a0Plus d'options\u00a0», remplissez «\u00a0Dimensions du produit\u00a0», par exemple «\u00a0environ 8\u00a0cm de large, tient dans une main\u00a0». Le produit garde ainsi plus facilement la même taille d'un plan à l'autre.",
+            body: "Dans «\u00a0Plus d'options\u00a0», remplissez «\u00a0Dimensions du produit\u00a0», par exemple «\u00a0environ 8\u00a0cm de large, tient dans la main\u00a0». Le produit garde ainsi plus facilement la même taille d'un plan à l'autre.",
           },
           {
             heading: "Les garder pour la prochaine fois",

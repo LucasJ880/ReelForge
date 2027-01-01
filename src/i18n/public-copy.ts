@@ -231,7 +231,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "Ce que nous recueillons",
         body: paragraphs(
           "- Votre compte\u00a0: votre courriel, votre nom si vous le donnez, votre mot de passe sous une forme brouillée que personne ne peut lire, votre langue, vos choix de courriels et la date à laquelle vous avez accepté les conditions.",
-          "- Votre commerce\u00a0: nom, secteur, ville, site web, logo, produits et texte de votre page de demandes.",
+          "- Votre commerce\u00a0: nom, secteur, ville, site Web, logo, produits et texte de votre page de demandes.",
           "- Ce que vous téléversez et créez\u00a0: photos, fichiers vidéo et audio, descriptions, scénarios, images d'ouverture, vidéos terminées, évaluations et commentaires. Des personnes peuvent apparaître sur ces photos et dans ces vidéos. Nous retirons les données de localisation des photos au moment du téléversement; les vidéos peuvent encore en contenir.",
           "- Votre utilisation du service\u00a0: les vidéos créées, leur nombre par mois et des journaux techniques, qui peuvent contenir votre adresse IP.",
           "- Les demandes et les candidatures\u00a0: le nom, le téléphone, le courriel, le message et les autres réponses laissés sur la page de demandes d'un commerce ou dans notre formulaire de projet pilote. Sur la page d'un commerce, c'est ce commerce qui recueille ces renseignements; nous les conservons et les lui transmettons, et il peut en garder une copie. Ils sont gardés jusqu'à ce que vous demandiez leur suppression.",
@@ -262,13 +262,13 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "Combien de temps nous les gardons",
         body: paragraphs(
           "Nous ne supprimons pas automatiquement votre compte, vos fichiers, vos scénarios ni vos vidéos. Ils sont gardés jusqu'à ce que vous nous demandiez de les supprimer. Retirer un élément dans l'application le masque, mais ne l'efface pas.",
-          "Deux choses seulement sont supprimées d'elles-mêmes\u00a0: les fichiers dont le téléversement n'a jamais été terminé, environ un jour plus tard, et les compteurs qui servent à prévenir les abus, quand ils n'ont pas changé depuis 31 jours.",
+          "Deux choses seulement sont supprimées d'elles-mêmes\u00a0: les fichiers dont le téléversement n'a jamais été terminé, environ un jour plus tard, et les compteurs qui servent à prévenir les abus, quand ils n'ont pas changé depuis 31\u00a0jours.",
           "Quand nous supprimons un compte, nous gardons les dates, l'utilisation et le coût des vidéos, ainsi que la trace des conditions acceptées, sans votre nom, votre courriel ni votre contenu. Des copies restent un peu plus longtemps dans les sauvegardes et les journaux techniques, jusqu'à ce qu'elles soient remplacées.",
         ),
       },
       security: {
         title: "Comment les fichiers sont protégés",
-        body: "La connexion au site est chiffrée. Les photos et les vidéos terminées sont conservées à de longues adresses web aléatoires. Toute personne qui a l'adresse exacte peut ouvrir le fichier tant qu'il n'est pas supprimé\u00a0: partagez ces adresses avec prudence.",
+        body: "La connexion au site est chiffrée. Les photos et les vidéos terminées sont conservées à de longues adresses Web aléatoires. Toute personne qui a l'adresse exacte peut ouvrir le fichier tant qu'il n'est pas supprimé\u00a0: partagez ces adresses avec prudence.",
       },
       rights: {
         title: "Vos droits",
@@ -279,7 +279,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- à en recevoir une copie",
           "- à les faire supprimer",
           "- que nous cessions de les utiliser, en retirant votre consentement",
-          "Écrivez à {contact}. Nous vérifions que la demande vient bien de vous et nous répondons dans un délai de 30 jours. Si nous devons garder un renseignement pour des raisons juridiques ou de sécurité, nous vous disons lequel et pourquoi.",
+          "Écrivez à {contact}. Nous vérifions que la demande vient bien de vous et nous répondons dans un délai de 30\u00a0jours. Si nous devons garder un renseignement pour des raisons juridiques ou de sécurité, nous vous disons lequel et pourquoi.",
           "Si vous apparaissez sur une photo ou dans une vidéo créée avec Aivora sans avoir donné votre accord, écrivez-nous aussi.",
         ),
       },

@@ -64,8 +64,9 @@ test("字幕样式分档由 wordTimestampsAvailable 控制：默认仍只列两�
   assert.equal(captionStyleSelectValue("word_by_word"), "word_by_word");
   assert.equal(captionStyleSelectValue("karaoke"), "word_by_word");
   assert.equal(captionStyleSelectValue("plain"), "plain");
+  // 法语通读后「逐词」写 Mot par mot：Mot à mot 是「一字不差」的意思
   assert.ok(
-    CAPTION_STYLE_OPTIONS.every((option) => !/逐词强调|跟读高亮|Word by word|Mot à mot|Karaok[eé]/i.test(Object.values(option.name).join(" "))),
+    CAPTION_STYLE_OPTIONS.every((option) => !/逐词强调|跟读高亮|Word by word|Mot par mot|Karaok[eé]/i.test(Object.values(option.name).join(" "))),
     "默认档不许诺逐词高亮",
   );
 

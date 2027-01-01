@@ -7,6 +7,7 @@ import { CallButton } from "@/components/leads/call-button";
 import { LeadCaptureForm } from "@/components/leads/lead-capture-form";
 import { LOCALE_LABELS, LOCALE_TAG, PUBLISHED_LOCALES, isLocale, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
+import { getPlatformCopy } from "@/i18n/platform-copy";
 import { localizedPath } from "@/i18n/public-address";
 import { getServerLocale } from "@/i18n/server";
 import { getPublicLeadPage as loadPublicLeadPage, type PublicLeadPage } from "@/lib/services/lead-service";
@@ -39,7 +40,7 @@ function single(value: string | string[] | undefined, max = 100): string | null 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const page = await getPublicLeadPage(slug);
-  if (!page) return { title: "Not found", robots: { index: false } };
+  if (!page) return { title: getPlatformCopy(await getServerLocale()).notFound.meta, robots: { index: false } };
   const copy = getGrowthCopy(await resolveLocale(page, await searchParams)).leadPage;
   return {
     title: [page.businessName, page.config.headline ?? copy.metaTitle].filter(Boolean).join(" · "),

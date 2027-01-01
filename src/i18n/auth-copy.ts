@@ -129,9 +129,9 @@ const COPY: Record<Locale, AuthCopy> = {
       "Pour protéger votre compte, nous vous déconnectons après 12\u00a0heures d'inactivité, au bout de 7\u00a0jours et à chaque mise à jour d'Aivora.",
     sessionExpired:
       "Votre session est terminée\u00a0: 12\u00a0heures d'inactivité, 7\u00a0jours depuis la connexion ou une mise à jour d'Aivora. Connectez-vous pour reprendre où vous étiez.",
-    passwordResetDone: "Votre mot de passe est changé. Connectez-vous avec le nouveau.",
+    passwordResetDone: "Votre mot de passe a été changé. Connectez-vous avec le nouveau.",
     invalidCredentials: "Le courriel ou le mot de passe est incorrect.",
-    noAccount: "Nouveau sur Aivora?",
+    noAccount: "Pas encore de compte?",
     createAccount: "Créer un compte",
 
     registerTitle: "Créez votre compte Aivora",
@@ -139,11 +139,11 @@ const COPY: Record<Locale, AuthCopy> = {
     newPasswordPlaceholder: "Au moins 8\u00a0caractères",
     create: "Créer mon compte",
     creating: "Création du compte…",
-    registerFailed: "Le compte n'a pas été créé. Réessayez.",
+    registerFailed: "Votre compte n'a pas pu être créé. Réessayez.",
     autoLoginFailed: "Votre compte est créé, mais la connexion n'a pas fonctionné. Utilisez le lien «\u00a0Se connecter\u00a0» ci-dessous.",
     hasAccount: "Vous avez déjà un compte?",
     loginNow: "Se connecter",
-    randomnessNote: "Les vidéos sont générées par IA et certains détails peuvent être mal rendus. Regardez chacune avant de la publier.",
+    randomnessNote: "Les vidéos sont générées par IA; certains détails peuvent être mal rendus. Regardez chaque vidéo avant de la publier.",
   },
   "zh-CN": {
     loginTab: "登录 · Aivora",

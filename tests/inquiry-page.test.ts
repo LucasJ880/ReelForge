@@ -37,8 +37,9 @@ const languageLinks = (html: string) =>
 test("语言：客人在这一页选的 → 商家设的 → 全站那一套（这里是英文）；网址里的假语言不认", async (t) => {
   const page = merchantPage(t, { businessName: "Atelier Argile", locale: "fr-CA" });
   assert.equal(pageLang(await page.html()), "fr-CA");
-  assert.match(await page.html(), /Demandez une visite ou un prix/);
-  assert.equal(await page.title(), "Atelier Argile · Rendez-vous et soumission");
+  // 法语通读后换的说法：魁北克商家报价叫 soumission；rendez-vous 放最后，手机上不会从连字符处断成两行
+  assert.match(await page.html(), /Demandez une soumission ou un rendez-vous/);
+  assert.equal(await page.title(), "Atelier Argile · Rendez-vous et soumissions");
   assert.equal(pageLang(await page.html({ lang: "zh-CN" })), "zh-Hans");
   assert.equal(pageLang(await page.html({ lang: "en-US" })), "en-CA");
   assert.equal(await page.title({ lang: "en-US" }), "Atelier Argile · Bookings and quotes");

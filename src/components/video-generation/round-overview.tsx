@@ -38,7 +38,7 @@ const COPY: Record<Locale, OverviewCopy> = {
     done: "terminé",
     photos: { one: "{n}\u00a0photo", other: "{n}\u00a0photos" },
     photo: "Photo du produit",
-    locked: "Votre scénario a été écrit à partir de ceci. Pour changer quelque chose, choisissez «\u00a0Abandonner ce scénario\u00a0» plus bas. Vos photos et votre description restent.",
+    locked: "Votre scénario a été écrit à partir de ces éléments. Pour changer quelque chose, choisissez «\u00a0Abandonner ce scénario\u00a0» plus bas. Vos photos et votre description seront conservées.",
   },
 };
 

@@ -97,7 +97,7 @@ const COPY: Record<Locale, ScriptCopy> = {
     cancel: "Annuler",
     fits: "Bonne longueur pour ce plan.",
     tight: "Un peu long pour ce plan; la réplique semblera précipitée.",
-    tooLong: "Trop long pour ce plan. Raccourcissez un peu.",
+    tooLong: "Trop long pour ce plan. Raccourcissez un peu la réplique.",
     tooLongBy: "Trop long pour ce plan\u00a0: {count}. Visez environ {limit}.",
     empty: "Une réplique ne peut pas être vide.",
     length: { word: { one: "{n}\u00a0mot", other: "{n}\u00a0mots" }, character: { one: "{n}\u00a0caractère", other: "{n}\u00a0caractères" } },

@@ -228,7 +228,7 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
     messages: {
       available: {
         "en-US": "Logo making is on: logos are drawn by AI.",
-        "fr-CA": "La création de logos fonctionne\u00a0: ils sont dessinés par IA.",
+        "fr-CA": "La création de logos fonctionne\u00a0: ils sont dessinés par l'IA.",
         "zh-CN": "Logo 生成正常：Logo 由 AI 出图。",
       },
       degraded: {
@@ -240,13 +240,13 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
         "en-US":
           "Logo making is paused. For now, you can upload a logo you already have on the Brand page. It resumes automatically; scripts, opening frames and videos aren't affected.",
         "fr-CA":
-          "La création de logos est en pause. En attendant, vous pouvez téléverser un logo existant à la page Marque. Elle reprendra toute seule; les scénarios, les images d'ouverture et les vidéos ne sont pas touchés.",
+          "La création de logos est en pause. En attendant, vous pouvez téléverser un logo existant dans la page Marque. Elle reprendra toute seule; les scénarios, les images d'ouverture et les vidéos ne sont pas touchés.",
         "zh-CN":
           "Logo 生成暂停：可以先在品牌页上传现有 Logo；已出的 Logo 都保留，恢复后自动启用。脚本、开场画面和视频不受影响。",
       },
       not_configured: {
         "en-US": "Logo making isn't set up yet. You can upload a logo you already have on the Brand page.",
-        "fr-CA": "La création de logos n'est pas encore configurée. Vous pouvez téléverser un logo existant à la page Marque.",
+        "fr-CA": "La création de logos n'est pas encore configurée. Vous pouvez téléverser un logo existant dans la page Marque.",
         "zh-CN": "Logo 生成未开通：可以在品牌页上传现有 Logo。",
       },
     },

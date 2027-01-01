@@ -42,7 +42,7 @@ export const CAPTION_STYLE_OPTIONS: readonly CaptionStyleOption[] = [
 
 export const TIMED_CAPTION_STYLE_OPTIONS: readonly CaptionStyleOption[] = [
   { value: "karaoke", name: { "en-US": "Karaoke highlight", "fr-CA": "Surlignage karaoké", "zh-CN": "跟读高亮" } },
-  { value: "word_by_word", name: { "en-US": "Word by word", "fr-CA": "Mot à mot", "zh-CN": "逐词强调" } },
+  { value: "word_by_word", name: { "en-US": "Word by word", "fr-CA": "Mot par mot", "zh-CN": "逐词强调" } },
   CLEAN,
 ];
 

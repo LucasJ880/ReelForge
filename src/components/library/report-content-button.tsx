@@ -65,7 +65,7 @@ const COPY: Record<Locale, {
     reasons: {
       QUALITY_FAILURE: "Problème grave dans la vidéo",
       UNSAFE_CONTENT: "Contenu dangereux",
-      IP_OR_BRAND: "Droit d'auteur ou marque",
+      IP_OR_BRAND: "Droit d'auteur ou marque d'autrui",
       PRIVACY: "Vie privée",
       MISLEADING: "Contenu trompeur",
       OTHER: "Autre chose",

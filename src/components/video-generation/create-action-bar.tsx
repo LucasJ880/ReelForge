@@ -103,7 +103,7 @@ const COPY: Record<Locale, ActionCopy> = {
     quotaHint: "Cette vidéo compte dans vos {limit}\u00a0vidéos du mois (utilisées jusqu'ici\u00a0: {used}). Si elle échoue ou si vous l'annulez, elle ne compte pas.",
     quotaUnknown: "Cette vidéo compte dans vos vidéos du mois. Si elle échoue ou si vous l'annulez, elle ne compte pas.",
     redrawCost: "Refaire une image ne compte pas dans vos vidéos du mois.",
-    restartCost: "Recommencer ne compte pas dans vos vidéos du mois. Vos photos et votre description restent.",
+    restartCost: "Recommencer ne compte pas dans vos vidéos du mois. Vos photos et votre description sont conservées.",
     stagesLabel: "Progression du scénario",
     directorStages: ["Écrire le scénario (environ 1 à 3\u00a0min)", "Créer les images d'ouverture"],
     writing: {

@@ -249,14 +249,14 @@ const FR_COPY: StudioCopy = {
   scriptNotFound: "Nous n'avons pas retrouvé votre scénario. Ça ne compte pas dans vos vidéos du mois. Choisissez «\u00a0Écrire le scénario\u00a0» pour réessayer.",
   resumed: "Vous pouvez reprendre votre scénario.",
   redrawFailed: "La nouvelle image n'a pas été lancée. Celle que vous aviez est toujours là. Réessayez.",
-  filmFailed: "Votre vidéo n'a pas été lancée. Le scénario et les images sont toujours là. Appuyez de nouveau sur le bouton; vous n'aurez pas deux vidéos.",
+  filmFailed: "Votre vidéo n'a pas été lancée. Le scénario et les images sont toujours là. Appuyez de nouveau sur le bouton\u00a0: une seule vidéo sera créée.",
   discardTitle: "Abandonner ce scénario et ces images?",
-  discardBody: "Ce scénario s'arrête ici, et la création des images aussi. Votre description et vos photos restent. Ça ne compte pas dans vos vidéos du mois.",
+  discardBody: "Ce scénario s'arrête ici, et la création des images aussi. Votre description et vos photos sont conservées. Ça ne compte pas dans vos vidéos du mois.",
   discardConfirm: "Abandonner",
   discardStay: "Garder",
   discarded: "Scénario abandonné. Vos photos et votre description sont toujours là.",
   discardFailed: "Impossible d'arrêter ce scénario; il est toujours là, avec ses images. Réessayez.",
-  setAside: "Ce scénario est gardé dans votre bibliothèque. Ouvrez-le là pour continuer.",
+  setAside: "Ce scénario vous attend dans votre bibliothèque. Ouvrez-le pour continuer.",
 };
 
 const COPY: Record<Locale, StudioCopy> = { "en-US": EN_COPY, "fr-CA": FR_COPY, "zh-CN": ZH_COPY };

@@ -77,7 +77,7 @@ export const STATE_VOCAB = {
     available: entry("filled", "正常", "Operational", "En service"),
     degraded: entry("partial", "不稳定", "Unstable", "Instable"),
     unavailable: entry("fault", "暂停", "Paused", "En pause"),
-    not_configured: entry("void", "未开通", "Not set up", "Non configurée"),
+    not_configured: entry("void", "未开通", "Not set up", "Pas encore en service"),
   },
 } as const satisfies Record<string, Record<string, VocabEntry>>;
 

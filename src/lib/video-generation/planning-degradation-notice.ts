@@ -25,7 +25,7 @@ const NOTICES: Record<Locale, Record<PlanningStage, string>> = {
     consistency_bible: "Cette fois, l'IA n'a pas pu fixer l'allure de la personne, du lieu et du produit\u00a0: elle utilise une description générale, et les plans pourraient mal s'accorder.",
     segment_prompts: "Cette fois, l'IA n'a pas pu écrire le détail des plans\u00a0: un modèle standard est utilisé.",
     shot_cards: "Cette fois, l'IA n'a pas pu prévoir chaque image\u00a0: elles suivent un rythme standard, et les gestes pourraient ne pas s'enchaîner d'un plan à l'autre. Refaites celles qui ne vous plaisent pas avant d'approuver.",
-    story_english: "Cette fois, l'IA n'a pas pu traduire votre description pour l'outil vidéo\u00a0: vos mots sont utilisés tels quels, et la vidéo pourrait s'en éloigner un peu.",
+    story_english: "Cette fois, l'IA n'a pas pu traduire votre description pour le modèle vidéo\u00a0: vos mots sont utilisés tels quels, et la vidéo pourrait s'en éloigner un peu.",
     presenter_reference: "Cette fois, l'IA n'a pas pu ouvrir la photo de la personne choisie\u00a0: la première image a été faite sans elle, et la personne pourrait être différente.",
     frame_prompt: "Cette fois, l'IA n'a pas pu tenir compte de tout pour l'une des images\u00a0: les consignes étaient trop longues et ont été raccourcies, alors il peut manquer des détails. Refaites celles qui ne vous plaisent pas avant d'approuver.",
     director_script: "Cette fois, l'IA n'a pas pu terminer le scénario plan par plan\u00a0: la vidéo est faite image par image, et le rythme sera plus lent. Annulez et réessayez plus tard pour avoir la version rapide.",

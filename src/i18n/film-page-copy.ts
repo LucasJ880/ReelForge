@@ -216,9 +216,9 @@ const COPY: Record<Locale, FilmPageCopy> = {
       leaveWithEmail: "Vous pouvez fermer cette page. Nous vous enverrons un courriel quand la vidéo sera prête, ou si quelque chose ne va pas.",
       leave: "Vous pouvez fermer cette page. À votre prochaine visite, Aivora vous dira comment ça s'est passé, et la vidéo sera dans votre bibliothèque.",
       follow: {
-        progress_unreachable: "Le modèle vidéo ne répond pas pour l'instant. Votre vidéo est toujours en file, et nous vérifions de nouveau chaque minute.",
+        progress_unreachable: "Le modèle vidéo ne répond pas pour l'instant. Votre vidéo est toujours dans la file d'attente, et nous vérifions de nouveau chaque minute.",
         failure_unconfirmed:
-          "Le modèle vidéo signale un problème, et nous sommes en train de le confirmer. Ensuite, soit nous relançons cette vidéo, soit elle ne comptera plus dans vos vidéos du mois.",
+          "Le modèle vidéo signale un problème, et nous sommes en train de le confirmer. Ensuite, soit nous relancerons la création, soit cette vidéo ne comptera plus dans vos vidéos du mois.",
         restarted:
           "Le premier essai a échoué du côté du modèle vidéo. Nous avons relancé la création pour vous, et ça compte toujours comme une seule vidéo. Il faut habituellement encore de 10 à 20\u00a0minutes.",
       },

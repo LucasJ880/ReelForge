@@ -24,7 +24,7 @@ const NOTICE: Record<Locale, Record<"gone" | "busy", { title: string; body: stri
   "fr-CA": {
     gone: {
       title: "Ce lien n'est plus actif",
-      body: "Demandez-en un nouveau à l'entreprise qui vous l'a envoyé.",
+      body: "Demandez un nouveau lien à l'entreprise qui l'a partagé.",
     },
     busy: { title: "Impossible d'ouvrir ce lien pour le moment", body: "Réessayez dans une minute." },
   },

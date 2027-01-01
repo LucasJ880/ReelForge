@@ -47,7 +47,7 @@ const COPY: Record<Locale, DescriptionCopy> = {
     placeholder: "Exemple\u00a0: Bavoirs en mousseline pour bébé, paquet de trois. Au repas, tout finit sur le chandail; avec le bavoir, la purée tombe dessus et le chandail reste propre.",
     hint: "Quelques mots suffisent\u00a0: ce que c'est, qui s'en sert et pourquoi on l'aime. Ou laissez l'IA l'écrire à partir de vos photos.",
     missing: "Dites-en un peu plus\u00a0: quelques mots sur votre produit et sur les gens qui s'en servent.",
-    write: "L'écrire pour moi",
+    write: "Rédiger pour moi",
     polish: "Améliorer mon texte",
     writing: "Rédaction…",
   },

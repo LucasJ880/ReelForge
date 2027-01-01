@@ -5,10 +5,10 @@ export const frCA: Dictionary = {
     close: "Fermer",
   },
   brand: {
-    aiGenerateCta: "Créer un logo par IA",
+    aiGenerateCta: "Créer un logo avec l'IA",
   },
   logo: {
-    title: "Créer un logo par IA",
+    title: "Créer un logo avec l'IA",
     subtitle: "Parlez-nous un peu de votre entreprise, puis choisissez le logo que vous préférez.",
     form: {
       businessName: "Nom de l'entreprise",

@@ -483,7 +483,7 @@ const FR: OnboardingCopy = {
       save: "Enregistrer la trousse de marque",
       logoRequired: "Téléversez d'abord un logo.",
       ready: "La trousse de marque «\u00a0{name}\u00a0» est prête",
-      manage: "Modifier à la page Marque",
+      manage: "Modifier dans la page Marque",
     },
     video: {
       title: "Votre première vidéo",
@@ -519,7 +519,7 @@ const FR: OnboardingCopy = {
         electronics: ["Petits électroménagers", "Accessoires"],
         window_coverings: ["Toiles motorisées", "Stores", "Toiles alternées", "Rideaux sur mesure"],
         renovation: ["Cuisines", "Salles de bain", "Planchers", "Rénovation complète"],
-        cleaning: ["Ménage régulier", "Grand ménage", "Ménage de déménagement"],
+        cleaning: ["Ménage régulier", "Grand ménage", "Ménage après déménagement"],
         landscaping: ["Aménagement de jardins", "Entretien de pelouse", "Clôtures et allées"],
         handyman: ["Plomberie et électricité", "Pose de luminaires", "Assemblage de meubles"],
         moving: ["Déménagement local", "Déménagement longue distance", "Emballage"],

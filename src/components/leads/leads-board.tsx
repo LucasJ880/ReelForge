@@ -104,9 +104,10 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
               <li key={lead.id} className={cn("grid gap-x-4 gap-y-2 px-4 py-3.5", ROW_GRID)} aria-busy={busy || undefined}>
                 <div className="flex flex-col gap-0.5 font-mono text-data tabular-nums text-muted-foreground">
                   <LocalTime iso={lead.createdAt} locale={locale} />
+                  {/* 中间隔一个点：法语的钟点写「1 h 23」，直接接在状态词后面会读成「联系了 1 小时 23 分」 */}
                   {milestone ? (
                     <span className={milestone.status === "WON" ? "text-success" : undefined}>
-                      {growth.statuses[milestone.status]} <LocalTime iso={milestone.at} locale={locale} />
+                      {growth.statuses[milestone.status]} · <LocalTime iso={milestone.at} locale={locale} />
                     </span>
                   ) : null}
                 </div>

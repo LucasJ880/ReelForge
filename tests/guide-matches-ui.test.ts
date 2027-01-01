@@ -20,8 +20,9 @@ const CREATE_PAGE = ["streamlined-video-studio", "create-choices", "description-
   .map((name) => `src/components/video-generation/${name}.tsx`);
 const BRAND_PAGE = ["src/components/brand/brand-package-manager.tsx"];
 
+// 法语通读改了两处：「帮我写」不说写的是什么就听不懂，改成 Rédiger；Logo 是「显示」在角上（Afficher），Garder 会读成「留着」
 const CREATE_NAMES: ReadonlyArray<Record<Locale, string>> = [
-  { "zh-CN": "帮我写", "en-US": "Write it for me", "fr-CA": "L'écrire pour moi" },
+  { "zh-CN": "帮我写", "en-US": "Write it for me", "fr-CA": "Rédiger pour moi" },
   { "zh-CN": "帮我润色", "en-US": "Polish my words", "fr-CA": "Améliorer mon texte" },
   { "zh-CN": "台词语言", "en-US": "Spoken language", "fr-CA": "Langue de la narration" },
   { "zh-CN": "时长", "en-US": "Length", "fr-CA": "Durée" },
@@ -34,7 +35,7 @@ const CREATE_NAMES: ReadonlyArray<Record<Locale, string>> = [
   { "zh-CN": "换个开头", "en-US": "Change the opening", "fr-CA": "Changer l'ouverture" },
   { "zh-CN": "商品尺寸", "en-US": "Product size", "fr-CA": "Dimensions du produit" },
   { "zh-CN": "想让 AI 照着念的口播稿", "en-US": "Your own voiceover script", "fr-CA": "Votre propre texte de narration" },
-  { "zh-CN": "全程在右上角挂上 Logo", "en-US": "Keep your logo in the top-right corner", "fr-CA": "Garder votre logo dans le coin supérieur droit" },
+  { "zh-CN": "全程在右上角挂上 Logo", "en-US": "Keep your logo in the top-right corner", "fr-CA": "Afficher votre logo dans le coin supérieur droit" },
   { "zh-CN": "用这一张", "en-US": "Use this one", "fr-CA": "Utiliser celle-ci" },
   { "zh-CN": "重做这一帧", "en-US": "Redraw", "fr-CA": "Refaire" },
   { "zh-CN": "改台词", "en-US": "Edit line", "fr-CA": "Modifier" },

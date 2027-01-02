@@ -74,21 +74,22 @@ function DialogContent({
       <DialogOverlay />
       {/* 内容比屏幕高时在弹窗里面滚（页面本身锁住了）；标题和按钮那两条粘在上下沿，滚到哪都在。
           粘的位置从内容区算起，所以偏移写成负的留白（-top-6 / -bottom-6），才贴得到纸的边。
-          那两条是不透明的：scroll-pt / scroll-pb 让 Tab 到的那一格停在它们之间，手机上两颗按钮叠着，下面留得更多 */}
+          那两条是不透明的：scroll-pt / scroll-pb 让 Tab 到的那一格停在它们之间，手机上两颗按钮叠着，下面留得更多。
+          矮的窗口（squat：放大到 400%、横放的手机）里不粘：两条加起来就把窗口占满了，中间的字一行都露不出来 */}
       <DialogPrimitive.Popup
         ref={popup}
         data-slot="dialog-content"
         /// 手指点开的：光标先放在窗口本身，不进第一个输入框，键盘不会一打开就弹上来盖住半张表单
         initialFocus={initialFocus ?? ((openType) => (openType === "touch" ? popup.current : true))}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain scroll-pt-20 scroll-pb-24 max-sm:scroll-pb-40 rounded-(--radius-card) border border-border bg-popover p-6 text-body text-popover-foreground shadow-(--shadow-float) duration-fast outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain scroll-pt-20 scroll-pb-24 max-sm:scroll-pb-40 squat:scroll-py-4 rounded-(--radius-card) border border-border bg-popover p-6 text-body text-popover-foreground shadow-(--shadow-float) duration-fast outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none",
           sheet && SHEET_CLASS,
           className
         )}
         {...props}
       >
         {showCloseButton && (
-          <div className="sticky -top-5 z-20 -mt-5 -mr-5 -mb-4 flex h-0 justify-end sm:-top-4 sm:-mt-4 sm:-mr-4">
+          <div className="sticky -top-5 z-20 -mt-5 -mr-5 -mb-4 flex h-0 justify-end sm:-top-4 sm:-mt-4 sm:-mr-4 squat:static">
             <DialogPrimitive.Close
               data-slot="dialog-close"
               render={<Button variant="ghost" size="icon-sm" />}
@@ -108,7 +109,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("sticky -top-6 z-10 -mx-6 -mt-6 flex flex-col gap-2 bg-popover px-6 pt-6 pb-3", className)}
+      className={cn("sticky -top-6 z-10 -mx-6 -mt-6 flex flex-col gap-2 bg-popover px-6 pt-6 pb-3 squat:static", className)}
       {...props}
     />
   )
@@ -119,7 +120,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        "sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-popover p-6 sm:flex-row sm:justify-end",
+        "sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-popover p-6 sm:flex-row sm:justify-end squat:static",
         className
       )}
       {...props}

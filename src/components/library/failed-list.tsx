@@ -87,7 +87,8 @@ export function FailedNotice({ rows, account, locale, copy }: { rows: readonly F
           event.preventDefault();
           openSection();
         }}
-        className="rounded-(--radius-sm) text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        /// after：字只有一行高，上下各多出一截给手指点
+        className="relative rounded-(--radius-sm) text-accent underline underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {copy.see}
       </a>

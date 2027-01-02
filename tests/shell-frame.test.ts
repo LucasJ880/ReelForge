@@ -108,6 +108,12 @@ test("页面自己有贴底的条（data-page-bar）：底部那一排让位，�
     const pinned = bar.match(/"(?:fixed |sticky |bottom-\(--shell-tabs\) )[^"]*"/u)?.[0] ?? "";
     assert.match(pinned, /squat:static/u, `${file}：横着拿的手机、放大到 400% 时，固定的条会把正文挡掉一大半`);
   }
+  /// 弹窗也一样：320×256 的窗口里，粘住的标题加两颗叠着的按钮比窗口还高，中间的话一行都看不到
+  const dialog = read("src/components/ui/dialog.tsx");
+  const stuck = [...dialog.matchAll(/"sticky [^"]*"/gu)].map(([classes]) => classes);
+  assert.equal(stuck.length, 3, "关闭按钮、标题、底下的按钮");
+  for (const classes of stuck) assert.match(classes, /squat:static/u, classes);
+  assert.match(dialog, /max-sm:scroll-pb-40 squat:scroll-py-4 /);
   assert.match(css, /\.workspace:has\(\[data-page-bar\]\) \[data-shell-tabs\] \{\s*display: none;/);
   assert.match(css, /@media \(min-height: 31\.25rem\) \{\s*:root:has\(\.workspace \[data-page-bar\]\) \{\s*--shell-tabs: 0px;\s*scroll-padding-bottom: calc\(var\(--page-bar, 5rem\) \+ env\(safe-area-inset-bottom\) \+ 12px\);/);
 });

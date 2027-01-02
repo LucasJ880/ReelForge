@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/config";
 import { getGrowthCopy, selfReportedSourcesFor } from "@/i18n/growth-copy";
 import { PHONE_MAX_LENGTH } from "@/lib/leads/phone";
-import { Field, FormAlert, NativeSelect } from "./form-fields";
+import { Field, FormAlert } from "./form-fields";
+import { NativeSelect } from "@/components/ui/native-select";
 import { compact, sendJson } from "./leads-api";
 
 const EMPTY = { name: "", phone: "", email: "", serviceInterest: "", selfReportedSource: "", message: "" };

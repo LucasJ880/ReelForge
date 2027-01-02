@@ -1,9 +1,7 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
-/**
- * 询盘 / 试点表单的字段外壳：标签在上、控件在下、说明在后。
- * 原生 select 套下沉井材质（与 Input 同一套边框、焦点环、错误态）。
- */
+/** 表单的一栏：标签在上、控件在下、说明在后。 */
 export function Field({
   id,
   label,
@@ -29,18 +27,6 @@ export function Field({
       {hint ? <p className="text-meta text-muted-foreground">{hint}</p> : null}
       {problem ? <p id={`${id}-problem`} role="alert" className="text-pretty text-meta text-danger">{problem}</p> : null}
     </div>
-  );
-}
-
-export function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
-  return (
-    <select
-      className={cn(
-        "x-well h-(--control-height) w-full min-w-0 rounded-(--radius-md) border border-input px-3 text-body text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger",
-        className,
-      )}
-      {...props}
-    />
   );
 }
 
@@ -89,13 +75,7 @@ export function ConsentCheckbox({
 }) {
   return (
     <label htmlFor={id} className="flex items-start gap-3 text-meta leading-relaxed text-muted-foreground">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 size-4 shrink-0 accent-(--accent)"
-      />
+      <Checkbox id={id} checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>{children}</span>
     </label>
   );

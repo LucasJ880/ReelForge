@@ -5,7 +5,8 @@ import Image from "next/image";
 import { Check, ChevronRight, ImageIcon, Info, Loader2, Plus, RefreshCw, X } from "lucide-react";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { Button } from "@/components/ui/button";
-import { FIELD_CLASS, FieldNote } from "@/components/video-generation/create-fields";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldNote } from "@/components/video-generation/create-fields";
 import { bringIntoView, reveal } from "@/components/ui/reveal";
 import { ScriptCard } from "@/components/video-generation/script-card";
 import type { Locale } from "@/i18n/config";
@@ -356,7 +357,7 @@ export function StoryboardWorkflowPanel({
           <h2 id="storyboard-heading" className="text-subhead font-medium">{panelTitle(copy, { director: director !== null, choosing, approved })}</h2>
           <span
             className={cn(
-              "font-mono text-data tabular-nums",
+              "text-meta tabular-nums",
               approved ? "text-success" : ready < total ? "text-accent" : "text-foreground",
             )}
           >
@@ -651,7 +652,7 @@ function RedrawForm({
       <p className="text-body font-medium text-foreground">{title}</p>
       <div className="space-y-1.5">
         <label htmlFor={fieldId} className="block text-meta font-medium text-muted-foreground">{copy.redrawTitle}</label>
-        <textarea
+        <Textarea
           id={fieldId}
           autoFocus
           rows={2}
@@ -659,7 +660,7 @@ function RedrawForm({
           maxLength={STORYBOARD_FRAME_DIRECTION_MAX}
           placeholder={copy.redrawPlaceholder}
           aria-describedby={`${fieldId}-hint`}
-          className={cn(FIELD_CLASS, "h-auto min-h-16 resize-y py-2 leading-relaxed")}
+          className="min-h-16"
           onChange={(event) => setDirection(event.target.value)}
         />
         <FieldNote id={`${fieldId}-hint`}>{copy.redrawHint}</FieldNote>
@@ -720,7 +721,7 @@ function PromptDetails({ copy, frames }: { copy: PanelCopy; frames: StoryboardFr
       </summary>
       <p className="text-meta text-tertiary">{copy.promptHint}</p>
       {prompts.map((prompt) => (
-        <p key={prompt} lang="en" className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-(--radius-sm) bg-sunken p-2 font-mono text-micro leading-relaxed text-muted-foreground">
+        <p key={prompt} lang="en" className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-(--radius-sm) bg-sunken p-2 text-meta leading-relaxed text-muted-foreground">
           {prompt}
         </p>
       ))}

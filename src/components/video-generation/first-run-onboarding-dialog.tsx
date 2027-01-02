@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -57,7 +58,7 @@ export function FirstRunOnboardingDialog({
         <ol className="divide-y divide-border rounded-(--radius-card) border border-border bg-surface">
           {steps.map((step, index) => (
             <li key={step.title} className="flex items-start gap-3 px-4 py-3">
-              <span aria-hidden className="mt-0.5 shrink-0 font-mono text-data tabular-nums text-tertiary">{index + 1}</span>
+              <span aria-hidden className="mt-0.5 shrink-0 text-meta tabular-nums text-tertiary">{index + 1}</span>
               <span className="min-w-0">
                 <span className="block text-body font-medium text-foreground">{step.title}</span>
                 <span className="mt-0.5 block text-pretty text-meta text-muted-foreground">{step.body}</span>
@@ -68,12 +69,7 @@ export function FirstRunOnboardingDialog({
         {/* 贴住弹窗的下沿：`bottom-0` 只到内边距那条线，底下会露出一截正在滚的字 */}
         <div className="sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-popover px-6 py-3">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-meta text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={keepHints}
-              className="size-5 shrink-0 accent-primary"
-              onChange={(event) => onKeepHintsChange(event.target.checked)}
-            />
+            <Checkbox checked={keepHints} onChange={(event) => onKeepHintsChange(event.target.checked)} />
             {copy.keepHints}
           </label>
           <span className="ml-auto flex gap-2">

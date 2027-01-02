@@ -191,7 +191,7 @@ export async function ShowroomLanding({
           </section>
         </div>
 
-        <section id="pilot-apply" aria-labelledby="pilot-apply-title" className="gate-theme show-section show-apply">
+        <section id="pilot-apply" aria-labelledby="pilot-apply-title" className="show-section show-apply">
           <div>
             <h2 id="pilot-apply-title" className="show-section-title">
               {copy.applyTitle}

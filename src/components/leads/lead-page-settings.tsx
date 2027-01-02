@@ -10,7 +10,8 @@ import { StatusTick } from "@/components/exchange/status-tick";
 import { LOCALE_LABELS, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
 import { PHONE_MAX_LENGTH } from "@/lib/leads/phone";
-import { Field, FormAlert, NativeSelect } from "./form-fields";
+import { Field, FormAlert } from "./form-fields";
+import { NativeSelect } from "@/components/ui/native-select";
 import { sendJson } from "./leads-api";
 
 export type LeadPageDisplay = {
@@ -100,7 +101,7 @@ export function LeadPageSettings({
         <dd className="flex min-w-0 flex-wrap items-center gap-3">
           {pageUrl ? (
             <>
-              <span className="min-w-0 break-all font-mono text-data text-foreground">{pageUrl}</span>
+              <span className="min-w-0 break-all text-meta text-foreground">{pageUrl}</span>
               {enabled ? (
                 <a
                   href={pageUrl}

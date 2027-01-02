@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
@@ -126,7 +127,7 @@ export function LeadAdminPanel({ locale, active }: { locale: Locale; active: Lis
                   className="inline-flex items-center gap-2 rounded-(--radius-md) border border-border px-2.5 py-1 text-meta hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <StatusTick entity="leadPage" state={row.leadPageEnabled ? "on" : "off"} locale={locale} />
-                  <span className="font-mono text-data text-foreground">{row.publicSlug ?? "—"}</span>
+                  <span className="text-meta text-foreground">{row.publicSlug ?? "—"}</span>
                   <span className="text-muted-foreground">{row.ownerEmail}</span>
                   {!row.leadPageEnabled && row.requestedOn ? (
                     <span className="text-gold">{fillGrowth(copy.requestedOn, { date: row.requestedOn })}</span>
@@ -146,12 +147,10 @@ export function LeadAdminPanel({ locale, active }: { locale: Locale; active: Lis
             <span className="text-foreground">{target.name}</span> · {target.ownerEmail}
           </p>
           <label htmlFor="admin-enabled" className="flex items-center gap-3 text-body">
-            <input
+            <Checkbox
               id="admin-enabled"
-              type="checkbox"
               checked={enabled}
               onChange={(event) => setEnabled(event.target.checked)}
-              className="size-4 accent-(--accent)"
             />
             {copy.enabled}
           </label>
@@ -163,11 +162,11 @@ export function LeadAdminPanel({ locale, active }: { locale: Locale; active: Lis
                 onChange={(event) => setSlug(event.target.value.toLowerCase())}
                 maxLength={64}
                 autoComplete="off"
-                className="font-mono"
+                className=""
               />
             </Field>
             <Field id="admin-hosts" label={copy.allowedHosts} hint={copy.allowedHostsHint}>
-              <Textarea id="admin-hosts" value={hosts} onChange={(event) => setHosts(event.target.value)} className="min-h-20 font-mono" />
+              <Textarea id="admin-hosts" value={hosts} onChange={(event) => setHosts(event.target.value)} className="min-h-20" />
             </Field>
           </div>
           {notice ? <FormAlert tone={notice.tone}>{notice.text}</FormAlert> : null}

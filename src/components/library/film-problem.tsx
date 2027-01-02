@@ -19,7 +19,7 @@ function FilmContact({ videoId, contactEmail, locale }: { videoId: string; conta
         {copy.contact}
       </a>
       <span>
-        {copy.idLabel} <span className="select-all break-all font-mono">{videoId}</span>
+        {copy.idLabel} <span className="select-all break-all">{videoId}</span>
       </span>
     </p>
   );

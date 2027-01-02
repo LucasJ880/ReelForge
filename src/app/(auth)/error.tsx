@@ -1,7 +1,7 @@
 "use client";
 
-import { AuthRouteError } from "@/components/auth/auth-route-error";
+import { ErrorNotice } from "@/components/layout/error-notice";
 
-export default function ErrorBoundary({ error }: { error: Error & { digest?: string } }) {
-  return <AuthRouteError error={error} />;
+export default function AuthError({ error }: { error: Error & { digest?: string } }) {
+  return <ErrorNotice error={error} />;
 }

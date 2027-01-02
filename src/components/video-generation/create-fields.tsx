@@ -1,11 +1,10 @@
 "use client";
 
 import { useId, type ComponentProps, type ReactNode } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
-
-/** 创作页各处共用的输入样式：下沉的一格。手机上的高度和字号由 globals.css 统一给。 */
-export const FIELD_CLASS =
-  "h-(--control-height) w-full min-w-0 rounded-(--radius-md) x-well border-input px-3 text-body text-ellipsis text-foreground outline-none placeholder:text-tertiary focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
 
 export interface FieldOption {
   value: string;
@@ -48,7 +47,7 @@ export function FieldNote({
 /** 台词说不说得完：从容用普通说明，有点赶用提醒色，说不完用报错色。 */
 export const SPEECH_FIT_TONE = { ok: "hint", tight: "warning", too_long: "error" } as const;
 
-/** 带标签的原生下拉：键盘、读屏、手机的滚轮选择都是系统自带的。 */
+/** 带标签的下拉。 */
 export function SelectField({
   label,
   value,
@@ -74,13 +73,11 @@ export function SelectField({
   return (
     <div {...props} className={cn("min-w-0 space-y-1.5", className)}>
       <label htmlFor={id} className="block text-meta font-medium text-muted-foreground">{label}</label>
-      <select
+      <NativeSelect
         id={id}
         value={value}
         disabled={disabled}
         aria-describedby={hint ? hintId : undefined}
-        /// 右边留给系统自带的箭头，不再多垫一层
-        className={cn(FIELD_CLASS, "pr-1")}
         onChange={(event) => {
           if (event.target.value !== value) onChange(event.target.value);
         }}
@@ -94,7 +91,7 @@ export function SelectField({
             </optgroup>
           ),
         )}
-      </select>
+      </NativeSelect>
       {hint ? <FieldNote id={hintId}>{hint}</FieldNote> : null}
     </div>
   );
@@ -129,7 +126,7 @@ export function TextField({
   return (
     <div className="min-w-0 space-y-1.5">
       <label htmlFor={fieldId} className="block text-meta font-medium text-muted-foreground">{label}</label>
-      <input
+      <Input
         id={fieldId}
         type="text"
         value={value}
@@ -138,7 +135,6 @@ export function TextField({
         disabled={disabled}
         aria-invalid={Boolean(error)}
         aria-describedby={error || hint ? noteId : undefined}
-        className={FIELD_CLASS}
         onChange={(event) => onChange(event.target.value)}
       />
       {error ? <FieldNote id={noteId} tone="error">{error}</FieldNote> : hint ? <FieldNote id={noteId}>{hint}</FieldNote> : null}
@@ -177,13 +173,11 @@ export function ToggleField({
           {media}
           <span className="min-w-0">{label}</span>
         </span>
-        <input
+        <Checkbox
           id={id}
-          type="checkbox"
           checked={checked}
           disabled={disabled}
           aria-describedby={hint ? hintId : undefined}
-          className="size-5 shrink-0 accent-primary disabled:opacity-50"
           onChange={(event) => onChange(event.target.checked)}
         />
       </label>

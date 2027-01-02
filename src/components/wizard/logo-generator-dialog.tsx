@@ -165,7 +165,7 @@ export function LogoGeneratorDialog({
                     "rounded-(--radius-md) border px-3 py-1.5 text-xs transition-colors",
                     style === key
                       ? "border-primary bg-primary/10 text-foreground"
-                      : "border-white/10 text-muted-foreground hover:text-foreground hover:bg-white/5",
+                      : "border-border text-muted-foreground hover:bg-raised hover:text-foreground",
                   )}
                 >
                   {t(`logo.style.${key}`)}
@@ -222,7 +222,7 @@ export function LogoGeneratorDialog({
                       "relative aspect-square overflow-hidden rounded-(--radius-lg) border-2 transition-all",
                       picked
                         ? "border-primary ring-2 ring-primary/40"
-                        : "border-white/10 hover:border-white/30",
+                        : "border-border hover:border-border-bright",
                     )}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}

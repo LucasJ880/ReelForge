@@ -103,9 +103,9 @@ export default async function LeadPage({ params, searchParams }: PageProps) {
     /// 整页的 html lang 跟着访客的浏览器，这一页的语言由商家定：在这里写明，读屏才不会用英语念法文
     <div
       lang={LOCALE_TAG[locale].html}
-      className="gate-theme relative flex min-h-screen flex-col bg-background text-foreground"
+      className="relative flex min-h-screen flex-col bg-background text-foreground"
     >
-      <header className="x-pane relative z-10 flex h-14 items-center justify-between gap-3 border-b px-4 sm:px-8">
+      <header className="relative z-10 flex h-16 items-center justify-between gap-3 border-b px-4 sm:px-8">
         <span className="min-w-0 truncate font-heading text-subhead font-medium">{page.businessName ?? ""}</span>
         <LanguageLinks slug={page.slug} query={query} current={locale} label={copy.language} />
       </header>
@@ -161,7 +161,7 @@ export default async function LeadPage({ params, searchParams }: PageProps) {
         </div>
       </main>
 
-      <footer className="x-pane relative z-10 flex min-h-12 flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t px-4 py-2 text-meta text-muted-foreground">
+      <footer className="relative z-10 flex min-h-12 flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t px-4 py-2 text-meta text-muted-foreground">
         <span>{copy.poweredBy}</span>
         <Link href={localizedPath(locale, "/privacy")} prefetch={false} className="hover:text-foreground">
           {copy.privacy}

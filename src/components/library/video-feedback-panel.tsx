@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { feedbackNextSteps, type FeedbackNextStep } from "@/lib/library/feedback-next-steps";
 import {
   VIDEO_FEEDBACK_NOTE_MAX,
@@ -181,14 +182,14 @@ export function VideoFeedbackPanel({
           </fieldset>
           <label className="flex flex-col gap-1.5 text-meta text-muted-foreground">
             <span>{copy.noteLabel}</span>
-            <textarea
+            <Textarea
               value={note}
               onChange={(event) => setNote(event.target.value)}
               maxLength={VIDEO_FEEDBACK_NOTE_MAX}
               rows={2}
               placeholder={copy.notePlaceholder}
               disabled={busy}
-              className="w-full rounded-(--radius-sm) border border-border bg-secondary p-2.5 text-body text-foreground placeholder:text-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-h-16"
             />
           </label>
           {downDirty ? (

@@ -62,9 +62,8 @@ npm run db:migrate:deploy   # 迁移唯一正路：owner 角色直连生产库�
 
 - `'use client'` 文件**不得引用服务端 service 的模块级值**——会把 OpenAI SDK 打进客户端
   bundle，整页 500。有 `client-bundle-safety` 回归测试守着，别绕过它。
-- 新界面按 `DESIGN.md` 顶部「现行规矩速览」：纯黑场 + 冷调蓝灰面板、蓝紫主按钮白字、只来自数据的信号色、
-  `WorkspacePage` / `QuoteHeader` / `StatusTick`（`src/components/exchange/`）、圆角 6/8/12（卡片 20）、
-  数字 tabular-nums、不做毛玻璃。读数只放能驱动行动的数字，没有就不放；`.x-wall` 是现行的卡片网格（名字是旧的），`.x-beam` 只表示「生成中」。
+- 新界面按 `DESIGN.md`（一页）：暖白底、白纸卡片、墨色主按钮，颜色只说状态；先用现成的零件（`Input`、`Button busy`、`Tag`、`StatusTick`、
+  `WorkspacePage`、`RouteLoading`、`ErrorNotice`）；读数只放能驱动行动的数字，没有就不放。
 
 ## 三、交付门：先验证，再说完成
 

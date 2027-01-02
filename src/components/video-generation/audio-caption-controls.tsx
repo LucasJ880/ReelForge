@@ -2,12 +2,12 @@
 
 import { useId } from "react";
 import { Captions } from "lucide-react";
-import { FIELD_CLASS, FieldNote, SelectField, SPEECH_FIT_TONE, ToggleField } from "@/components/video-generation/create-fields";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldNote, SelectField, SPEECH_FIT_TONE, ToggleField } from "@/components/video-generation/create-fields";
 import type { Locale } from "@/i18n/config";
 import { plural, type PluralForms } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
 import type { CreateOptions } from "@/lib/create/create-draft";
-import { cn } from "@/lib/utils";
 import {
   SPOKEN_LANGUAGE_PROFILES,
   spokenLength,
@@ -221,7 +221,7 @@ function ScriptField({
   return (
     <section className="space-y-1.5" data-testid="director-script-input">
       <label htmlFor={id} className="block text-meta font-medium text-muted-foreground">{copy.script}</label>
-      <textarea
+      <Textarea
         id={id}
         value={script}
         maxLength={2000}
@@ -229,7 +229,7 @@ function ScriptField({
         disabled={disabled}
         placeholder={copy.scriptPlaceholder}
         aria-describedby={script.trim() ? hintId : undefined}
-        className={cn(FIELD_CLASS, "h-auto min-h-20 resize-y py-2 leading-relaxed")}
+        className="min-h-20"
         onChange={(event) => onChange({ voiceoverScript: event.target.value })}
       />
       {script.trim() ? (

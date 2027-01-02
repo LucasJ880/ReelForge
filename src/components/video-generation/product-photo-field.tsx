@@ -148,7 +148,7 @@ export function ProductPhotoField({
     <div id={PHOTOS_ID} role="group" aria-labelledby="create-photos-title" data-testid="streamlined-product-assets" className="scroll-mt-24 space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="create-photos-title" className="text-meta font-medium text-muted-foreground">{copy.title}</h2>
-        <p className="shrink-0 font-mono text-data tabular-nums text-tertiary">
+        <p className="shrink-0 text-meta tabular-nums text-tertiary">
           {interpolate(copy.count, { count: shown.length, max: MAX_PRODUCT_IMAGES })}
         </p>
       </div>
@@ -299,7 +299,7 @@ function PhotoTile({
           className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-foreground"
         >
           <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
-          <span className="font-mono text-data tabular-nums">{formatNumber(locale, slot.progress / 100, { style: "percent" })}</span>
+          <span className="text-meta tabular-nums">{formatNumber(locale, slot.progress / 100, { style: "percent" })}</span>
         </span>
       ) : null}
       {/* 手指按得准的是整个 44px，看得见的只有里面那一小块 */}

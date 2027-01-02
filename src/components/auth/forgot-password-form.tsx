@@ -124,7 +124,7 @@ export function ForgotPasswordForm({
             {copy.unavailableBefore}
             <a
               href={`mailto:${contactEmail}`}
-              className="font-mono font-medium text-foreground underline underline-offset-4"
+              className="font-medium text-foreground underline underline-offset-4"
             >
               {contactEmail}
             </a>

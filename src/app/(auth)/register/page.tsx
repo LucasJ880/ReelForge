@@ -13,7 +13,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ConsentCheckbox, Field, FormAlert, NativeSelect } from "@/components/leads/form-fields";
+import { ConsentCheckbox, Field, FormAlert } from "@/components/leads/form-fields";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useTranslation } from "@/i18n/useTranslation";
 import { getAuthCopy } from "@/i18n/auth-copy";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";

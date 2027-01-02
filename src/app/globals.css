@@ -49,13 +49,7 @@
     color: var(--text-primary);
   }
 
-  /* 原生下拉的选项面板由浏览器自己画，不跟页面的深色背景走：select 是透明底、
-     字色继承浅色时，Windows 版 Chrome / Edge 和 Firefox 会画成白底浅字
-     （10-30 CEO 实测「创意模板是白底的，看不到」）。选项的底色与字色在这里钉死，全站原生下拉一起生效。 */
-  select {
-    color-scheme: dark;
-  }
-
+  /* 原生下拉的选项面板由浏览器自己画，系统开着深色时会画成深底：选项的底色和字色在这里定死 */
   select option,
   select optgroup {
     background-color: var(--popover);
@@ -68,33 +62,15 @@
 }
 
 @layer components {
-  /*
-   * ── 材质：三种，不发明第四种 ──
-   * pane：结构条（公开页的品牌条、询盘页的页头页脚）。比场更深的实底。
-   * panel：内容面（行情格、卡片、表格容器）。不透明 hull + 1px 接缝 + 顶缘冷光。
-   * well：下沉面（输入框、轨道、空档）。
-   */
-  .x-pane {
-    border: 0 solid var(--border);
-    background-color: var(--bg-deep);
-  }
-
-  .x-panel,
-  [data-slot="card"] {
+  /* 一张白纸：卡片、表格、表单 */
+  .x-panel {
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background-color: var(--surface);
     box-shadow: var(--shadow-card);
   }
 
-  .x-well {
-    border: 1px solid var(--border);
-    background-color: var(--surface-sunken);
-    box-shadow: var(--shadow-well);
-  }
-
-  /* 卡片网格：名字是 10-24「行情墙」留下的，样子 2026-10-28 学 LibTV 时已经换掉——不再是 1px 接缝拼格，
-     而是有间距的网格、每格自己一张中性卡。现行材质，可以继续用。角标 .x-frame 2026-11-10 删除（10-28 起就不画任何东西）。 */
+  /* 卡片网格：每格自己一张白纸 */
   .x-wall {
     display: grid;
     gap: var(--space-3);
@@ -105,9 +81,10 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background-color: var(--surface);
+    box-shadow: var(--shadow-card);
   }
 
-  /* 小标签：2026-10-28 起不再等宽大写，就是一行小字（LibTV 的界面字都是系统字） */
+  /* 小标签：一行小字 */
   .x-label {
     font-size: var(--font-size-meta);
     font-weight: 500;
@@ -115,13 +92,13 @@
     color: var(--text-tertiary);
   }
 
-  /* 页面大标题：2026-10-28 学 LibTV，实字重、正常字宽（不再大而轻） */
+  /* 页面标题，和首页的大标题同一个写法 */
   .x-display {
     font-family: var(--font-display-family);
     font-size: var(--font-size-section);
     font-weight: 600;
     line-height: 1.2;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     text-wrap: balance;
     line-break: strict;
     overflow-wrap: break-word;
@@ -143,20 +120,16 @@
     animation: x-enter var(--motion-slow) var(--ease-out);
   }
 
-  .desk-theme {
-    background-color: var(--bg);
-    color: var(--text-primary);
-    color-scheme: dark;
-    /* 壳层几何只在这里定一次（2026-10-28 学 LibTV）：侧栏顶部标识行与内容区顶栏同高。 */
-    --shell-bar: 3.5rem;
+  .x-late {
+    animation: x-fade var(--motion-base) var(--ease-out) 320ms both;
   }
 
-  /* 触控板回弹会让 sticky 顶栏跟着文档下坠、导轨原地不动：工作区里关掉根滚动的回弹 */
-  :root:has(.desk-theme) {
+  /* 触控板回弹会让 sticky 顶栏跟着文档下坠、侧栏原地不动：工作区里关掉根滚动的回弹 */
+  :root:has(.workspace) {
     overscroll-behavior-y: none;
   }
 
-  /* ?highlight=<id>：刚提交的那一条在成品库里描一圈信号青 */
+  /* ?highlight=<id>：刚提交的那一条在成品库里描一圈蓝 */
   [data-highlighted="true"] {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
@@ -205,7 +178,7 @@
   }
 
   /*
-   * 光束的行形态：列表/表格里「正在生成」的那一行（data-beam="row"）。左缘一道信号青、底边一条扫描线，
+   * 光束的行形态：列表/表格里「正在生成」的那一行（data-beam="row"）。左缘一道蓝、底边一条扫描线，
    * 光从左扫到右；行本身不加框，免得和接缝打架。
    */
   [data-beam="row"] {
@@ -227,11 +200,6 @@
       var(--accent-line);
     background-size: 28% 100%, 100% 100%;
     animation: x-scan 2.4s linear infinite;
-  }
-
-  /* 斜纹：还没放 Logo 的占位格（欢迎页品牌那一步） */
-  .x-hatch {
-    background-image: repeating-linear-gradient(135deg, var(--border-bright) 0 1px, transparent 1px 4px);
   }
 
   @keyframes x-live {
@@ -272,15 +240,17 @@
   box-shadow: var(--shadow-float);
 }
 
-/* 唯一的入场动作：整页一次，从 4px 下方升起（不逐节重复，不做模糊） */
+/* 入场：整页一次，从 4px 下方升起，不逐节重复 */
 @keyframes x-enter {
   from {
     opacity: 0;
     transform: translateY(4px);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+}
+
+@keyframes x-fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -297,14 +267,9 @@
 }
 
 /* 手机和平板上全站一条尺寸规矩：按钮、下拉、输入框 44px 高，拇指点得准；
-   输入框字号 16px——iPhone 点进更小字号的输入框会自动把整页放大。
-   选择器要和 tokens.css 的密度块一样：打包后那一组合成一个 :is(…)，按其中最高的优先级算，只写 .desk-theme 压不过它。 */
+   输入框字号 16px——iPhone 点进更小字号的输入框会自动把整页放大。 */
 @media (max-width: 767px), (pointer: coarse) {
-  :root,
-  :root:has(.desk-theme),
-  .desk-theme,
-  :root:has(.gate-theme),
-  .gate-theme {
+  :root {
     --control-height: 2.75rem;
   }
 
@@ -318,15 +283,15 @@
 /*
  * 公开首页。第一屏：窗边的一张木桌（12 月到 3 月窗外有雪，其余月份是绿树），桌上的手机放着 Aivora 做的广告；
  * 旁边那面白墙上放一句话标题、一段说明和两颗按钮。首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
- * 往下是浅色画廊，片子和字分开放，字不压在片子上；最后的申请表和页脚是深色。
+ * 往下是浅色画廊，片子和字分开放，字不压在片子上；最后的申请表是墙上的一张白纸。
  */
 .showroom {
   /* 左右留白；--show-edge 让顶栏、首屏文字、各节和页脚对齐同一条左边线（内容最宽 1216px） */
   --gutter: clamp(16px, 5.5vw, 80px);
   --show-edge: max(var(--gutter), (100% - 1216px) / 2);
   position: relative;
-  background: var(--show-field);
-  color: var(--show-on-field);
+  background: var(--bg);
+  color: var(--text-primary);
   font-size: var(--show-text-body);
   line-height: 1.55;
 }
@@ -355,8 +320,8 @@
   isolation: isolate;
   min-height: 100svh;
   overflow: hidden;
-  background: var(--show-plaster);
-  color: var(--show-ink);
+  background: var(--bg);
+  color: var(--text-primary);
 }
 
 .showroom .show-hero {
@@ -457,7 +422,7 @@
 /* 哪些是 AI 生成的：排在首屏最后一行；停 / 放那颗按钮压在照片的右下角 */
 .show-reel-bar {
   padding: 0 var(--show-edge) 24px;
-  color: var(--show-ink-2);
+  color: var(--text-secondary);
   font-size: var(--show-text-chip);
   line-height: 1.4;
   text-wrap: balance;
@@ -516,7 +481,7 @@
     align-items: center;
     gap: 12px;
     padding: 0;
-    color: var(--show-ink);
+    color: var(--text-primary);
   }
 
   .showroom .show-reel-bar .show-button {
@@ -557,7 +522,7 @@
   font-size: var(--show-text-lead);
   line-height: 1.5;
   text-wrap: pretty;
-  color: var(--show-ink-2);
+  color: var(--text-secondary);
 }
 
 .show-hero-note {
@@ -582,7 +547,7 @@
   border: 1px solid var(--show-chip-line);
   border-radius: var(--radius-pill);
   background: var(--show-chip);
-  color: var(--show-ink);
+  color: var(--text-primary);
   font-size: var(--show-text-body);
   font-weight: 500;
   white-space: nowrap;
@@ -602,19 +567,19 @@
 
 .show-button[data-primary="true"] {
   border-color: transparent;
-  background: var(--show-primary);
-  box-shadow: var(--show-button-shadow);
-  color: var(--show-primary-ink);
+  background: var(--primary-fill);
+  box-shadow: var(--shadow-button);
+  color: var(--primary-foreground);
 }
 
 .show-button[data-primary="true"]:hover {
-  background: var(--show-primary-hover);
+  background: var(--primary-fill-hover);
 }
 
 .show-button:focus-visible,
 .show-home:focus-visible,
 .show-nav-link:focus-visible {
-  outline: 2px solid var(--show-ink);
+  outline: 2px solid var(--text-primary);
   outline-offset: 2px;
 }
 
@@ -630,7 +595,7 @@
   gap: 4px 16px;
   padding: 12px var(--show-edge) 32px;
   background: var(--show-veil);
-  color: var(--show-ink);
+  color: var(--text-primary);
 }
 
 .show-home {
@@ -654,7 +619,7 @@
   height: 36px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
-  color: var(--show-ink);
+  color: var(--text-primary);
   font-size: var(--show-text-ui);
   font-weight: 500;
   white-space: nowrap;
@@ -688,15 +653,15 @@
 
 .show-canvas {
   padding-bottom: clamp(64px, 8vw, 104px);
-  background: var(--show-canvas);
-  color: var(--show-ink);
+  background: var(--bg-light);
+  color: var(--text-primary);
 }
 
 .show-canvas p {
   max-width: 64ch;
   margin-top: 8px;
   text-wrap: pretty;
-  color: var(--show-ink-2);
+  color: var(--text-secondary);
 }
 
 .show-canvas .show-section-title + p {
@@ -708,8 +673,8 @@
   display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-show-card);
-  background: var(--show-field);
+  border-radius: var(--radius-card);
+  background: var(--stage);
 }
 
 .show-caption {
@@ -752,7 +717,7 @@
   gap: 32px 40px;
   margin-top: 64px;
   padding-top: 40px;
-  border-top: 1px solid var(--show-hairline);
+  border-top: 1px solid var(--border);
 }
 
 .show-example-head {
@@ -782,9 +747,9 @@
   grid-area: script;
   align-self: start;
   padding: 24px;
-  border: 1px solid var(--show-hairline);
-  border-radius: var(--radius-show-card);
-  background: var(--show-paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .show-script ol {
@@ -797,7 +762,7 @@
   grid-template-columns: 4.5em minmax(0, 1fr);
   gap: 2px 12px;
   padding-block: 12px;
-  border-top: 1px solid var(--show-hairline);
+  border-top: 1px solid var(--border);
   font-size: var(--show-text-ui);
 }
 
@@ -810,13 +775,13 @@
 }
 
 .show-script li p[data-spoken="true"] {
-  color: var(--show-ink);
+  color: var(--text-primary);
   font-size: var(--show-text-body);
   font-weight: 500;
 }
 
 .show-script-time {
-  color: var(--show-ink-2);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -837,19 +802,12 @@
   padding-bottom: clamp(64px, 8vw, 104px);
 }
 
-/* 表单跟页面正文一样大：字 16px（再小，iPhone 点进输入框会自动放大整页），框高 44px。
-   两个类连写：打包时 .gate-theme 那组选择器会合成一个 :is()，只写一个类压不过它。 */
-.gate-theme.show-apply {
-  --control-height: 44px;
-  --font-size-body: 16px;
-  --font-size-meta: 14px;
-}
 
 .show-apply ol {
   display: grid;
   gap: 12px;
   margin-block: 24px;
-  color: var(--show-on-field-2);
+  color: var(--text-secondary);
 }
 
 .show-apply li {
@@ -858,11 +816,11 @@
 }
 
 .show-apply li > span {
-  color: var(--show-on-field);
+  color: var(--text-primary);
 }
 
 .show-apply .show-lead {
-  color: var(--show-on-field-2);
+  color: var(--text-secondary);
 }
 
 .show-link {
@@ -878,8 +836,8 @@
   gap: 8px 32px;
   margin-inline: var(--show-edge);
   padding-block: 20px 32px;
-  border-top: 1px solid var(--show-on-field-line);
-  color: var(--show-on-field-2);
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
   font-size: var(--show-text-chip);
   text-wrap: pretty;
 }
@@ -894,7 +852,7 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  color: var(--show-on-field);
+  color: var(--text-primary);
 }
 
 .show-foot a:hover {
@@ -1004,115 +962,6 @@
   }
 }
 
-/*
- * 工作区页面（2026-10-28 学 LibTV 工作台，docs/reference/taste/liblib.tv.md）：
- * 一个页面标题 + 一句说明 + 内容；卡片是中性实底 + 发丝线 + 16px 圆角，悬停只抬一档底色，不加投影。
- */
-.studio-page {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--space-10);
-}
-
-.studio-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-8);
-}
-
-.studio-title {
-  font-family: var(--font-display-family);
-  font-size: var(--font-size-section);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-
-/* 创作页对话框上方的一句轻标题（学 Runway 首页：大而轻、字距略收，重量留给提示卡与画面） */
-.create-hero-title {
-  font-family: var(--font-display-family);
-  font-size: var(--font-size-section);
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-  color: var(--text-primary);
-}
-
-.studio-subtitle {
-  max-width: 64ch;
-  margin-top: var(--space-2);
-  font-size: var(--font-size-body);
-  line-height: var(--leading-body);
-  color: var(--text-secondary);
-}
-
-.studio-section-title {
-  font-size: var(--font-size-subhead);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.studio-card {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background-color: var(--surface);
-  transition:
-    border-color var(--motion-fast) var(--ease-out),
-    background-color var(--motion-fast) var(--ease-out);
-}
-
-a.studio-card:hover {
-  border-color: var(--border-strong);
-  background-color: var(--surface-raised);
-}
-
-.studio-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  background-color: var(--surface-raised);
-  font-size: var(--font-size-meta);
-  color: var(--text-secondary);
-}
-
-.studio-stat {
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-tile);
-  background-color: var(--surface);
-}
-
-.studio-cta {
-  display: inline-flex;
-  height: var(--control-height);
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-pill);
-  background-color: var(--text-primary);
-  font-size: var(--font-size-body);
-  font-weight: 600;
-  color: var(--bg);
-  transition: opacity var(--motion-fast) var(--ease-out);
-}
-
-.studio-cta:hover {
-  opacity: 0.9;
-}
-
-.studio-cta:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1130,7 +979,7 @@ a.studio-card:hover {
     animation: none;
   }
 
-  /* 减少动态：光束退成一圈静止的信号青细线 */
+  /* 减少动态：光束退成一圈静止的细线 */
   .x-beam::before {
     background: var(--accent-line);
   }

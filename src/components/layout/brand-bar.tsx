@@ -7,7 +7,7 @@ import { getPublicPageCopy } from "@/i18n/public-copy";
 /** 法务页和 404 页顶上那一条：点标识回首页，右边换语言。 */
 export function BrandBar({ locale, href }: { locale: Locale; href: string }) {
   return (
-    <header className="x-pane flex h-16 items-center justify-between border-b px-4 sm:px-8">
+    <header className="flex h-16 items-center justify-between px-4 sm:px-8">
       <Link
         href={href}
         aria-label={getPublicPageCopy(locale).home}

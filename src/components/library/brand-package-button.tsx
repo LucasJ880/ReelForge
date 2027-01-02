@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BadgeCheck, Download, Loader2, Stamp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/exchange/tag";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { getCustomerDownloadUrl } from "@/components/library/video-download-link";
 import type { Locale } from "@/i18n/config";
@@ -44,10 +44,10 @@ export function BrandPackageButton({
   if (brandedVideoUrl) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="success">
+        <Tag tone="done">
           <BadgeCheck aria-hidden />
           {copy.packaged}
-        </Badge>
+        </Tag>
         <Button
           render={<a href={getCustomerDownloadUrl(brandedVideoUrl)} download />}
           size="sm"

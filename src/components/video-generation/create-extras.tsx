@@ -96,7 +96,7 @@ export function RecentSources({ sources, locale }: { sources: readonly RecentSou
               <img src={source.thumbnailUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-(--radius-md) bg-(--brand-tile) object-cover" />
               <span className="min-w-0">
                 <span className="block truncate text-meta font-medium text-foreground">{source.title}</span>
-                <span className="block text-data tabular-nums text-tertiary">{plural(locale, source.imageCount, copy.recentImages)}</span>
+                <span className="block text-meta tabular-nums text-tertiary">{plural(locale, source.imageCount, copy.recentImages)}</span>
               </span>
             </Link>
           </li>
@@ -119,7 +119,7 @@ export function GuideStrip({ locale, onDismiss }: { locale: Locale; onDismiss: (
       <ol className="flex flex-col gap-x-5 gap-y-1 text-meta text-muted-foreground md:flex-row md:flex-wrap">
         {getPlatformCopy(locale).create.flowSteps.map((step, index) => (
           <li key={step.title} className="flex items-baseline gap-2">
-            <span aria-hidden className="font-mono text-data tabular-nums text-tertiary">{index + 1}</span>
+            <span aria-hidden className="text-meta tabular-nums text-tertiary">{index + 1}</span>
             {step.title}
           </li>
         ))}
@@ -175,7 +175,7 @@ export function CreateReadings({ readings, locale }: { readings: StudioReadings;
       {stats.map((stat) => (
         <div key={stat.label} className="flex items-baseline gap-1.5">
           <dt className="text-tertiary">{stat.label}</dt>
-          <dd className={cn("font-mono text-data tabular-nums", QUOTE_TONE_CLASS[stat.tone ?? "neutral"])}>{stat.value}</dd>
+          <dd className={cn("text-meta tabular-nums", QUOTE_TONE_CLASS[stat.tone ?? "neutral"])}>{stat.value}</dd>
         </div>
       ))}
     </dl>

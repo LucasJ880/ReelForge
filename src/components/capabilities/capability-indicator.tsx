@@ -34,7 +34,7 @@ export function CapabilityIndicator({
     >
       <TickGlyph tone={tone} className={tickToneClass(tone)} />
       <span>{capabilities.paused ? copy.capabilitiesPaused : copy.capabilitiesUnstable}</span>
-      <span className="font-mono tabular-nums text-foreground">{count}</span>
+      <span className="tabular-nums text-foreground">{count}</span>
     </Link>
   );
 }

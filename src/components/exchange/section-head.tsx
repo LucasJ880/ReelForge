@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /**
- * 区块抬头：标题 + 等宽计数 + 右侧一句说明与行动。不加眉题。
+ * 区块抬头：标题 + 计数 + 右侧一句说明与行动。不加眉题。
  * 说明与行动并成一组贴右（1025 · B2）：三个兄弟节点 justify-between 时，说明会被挤到中间。
  */
 export function SectionHead({
@@ -24,7 +24,7 @@ export function SectionHead({
         {count !== undefined ? (
           <span
             className={cn(
-              "font-mono text-data tabular-nums",
+              "text-meta tabular-nums",
               countTone === "live" && "text-accent",
               countTone === "fault" && "text-danger",
               countTone === "neutral" && "text-muted-foreground",

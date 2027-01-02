@@ -105,15 +105,15 @@ function Nav({
         aria-current={active ? "page" : undefined}
         className={cn(
           mobile
-            ? "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-micro font-medium"
-            : "relative flex h-9 shrink-0 items-center gap-3 rounded-(--radius-md) px-3 text-meta font-medium transition-colors pointer-coarse:h-11",
+            ? "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-meta font-medium"
+            : "relative flex h-9 shrink-0 items-center gap-3 rounded-(--radius-pill) px-3 text-body font-medium transition-colors duration-fast pointer-coarse:h-11",
           mobile
             ? active
               ? "text-foreground"
               : "text-muted-foreground"
             : active
               ? "bg-active text-foreground"
-              : "text-muted-foreground hover:bg-raised hover:text-foreground",
+              : "text-muted-foreground hover:bg-active/50 hover:text-foreground",
         )}
       >
         <span className="relative flex shrink-0">
@@ -121,7 +121,7 @@ function Nav({
           {mobile && badge && count > 0 ? (
             <span
               aria-label={`${badge.label} ${count}`}
-              className="absolute -right-2.5 -top-1.5 min-w-4 rounded-(--radius-sm) bg-danger-soft px-1 text-center font-mono text-micro leading-4 tabular-nums text-danger ring-2 ring-(--bg)"
+              className="absolute -right-3 -top-2 min-w-4 rounded-(--radius-pill) bg-danger px-1 text-center text-meta leading-4 tabular-nums text-primary-foreground ring-2 ring-sidebar"
             >
               {count > 99 ? "99+" : count}
             </span>
@@ -133,7 +133,7 @@ function Nav({
         {!mobile && badge && count > 0 ? (
           <span
             aria-label={`${badge.label} ${count}`}
-            className="ml-auto min-w-6 rounded-(--radius-sm) bg-danger-soft px-1.5 py-0.5 text-center font-mono text-data leading-4 tabular-nums text-danger"
+            className="ml-auto min-w-6 rounded-(--radius-pill) bg-danger-soft px-2 py-0.5 text-center text-meta leading-4 tabular-nums text-danger"
           >
             {count > 99 ? "99+" : count}
           </span>
@@ -154,7 +154,7 @@ function Nav({
           三处指向同一页，这一组不再重复列它，也不挂同名标题。移动端 tab 条不变。 */}
       {NAV_GROUPS.map((group) => (
         <div key={group.id} className="flex flex-col gap-0.5">
-          {group.id === "make" ? null : <span className="px-3 pb-1 text-data text-tertiary">{shell.navGroups[group.id]}</span>}
+          {group.id === "make" ? null : <span className="px-3 pb-1 text-meta text-tertiary">{shell.navGroups[group.id]}</span>}
           {group.items.filter((id) => id !== "create").map((id) => link(id))}
         </div>
       ))}
@@ -174,11 +174,11 @@ function AccountMenu({ email }: { email: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         data-testid="account-menu-trigger"
-        className={cn(TOPBAR_ICON_CLASS, "font-mono text-meta font-semibold text-foreground")}
+        className={cn(TOPBAR_ICON_CLASS, "text-meta font-semibold text-foreground")}
         aria-label={`${t("shell.platformShell.accountSignOut")} · ${email}`}
         title={email}
       >
-        <span className="flex size-8 items-center justify-center rounded-full border border-border-strong bg-active">
+        <span className="flex size-8 items-center justify-center rounded-full border border-border bg-surface">
           {email ? emailInitial(email) : <UserRound className="size-4" aria-hidden />}
         </span>
       </DropdownMenuTrigger>
@@ -186,7 +186,7 @@ function AccountMenu({ email }: { email: string }) {
         <DropdownMenuGroup>
           <DropdownMenuLabel className="space-y-0.5 px-2 py-1.5">
             <span className="block x-label">{copy.signedInAs}</span>
-            <span className="block truncate font-mono text-data normal-case text-foreground">{email}</span>
+            <span className="block truncate text-meta normal-case text-foreground">{email}</span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -250,11 +250,11 @@ export function PlatformShell({
   const badges = navBadges(pulse, locale);
 
   return (
-    <div className="desk-theme relative flex min-h-screen bg-background text-foreground">
+    <div className="workspace relative flex min-h-screen">
       {/* 按 Tab 才露面：不用先走完侧栏和顶栏那一串 */}
       <a
         href="#main-content"
-        className="sr-only rounded-(--radius-md) border border-border-strong bg-raised px-4 text-body font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-1.5 focus:z-50 focus:inline-flex focus:h-(--control-height) focus:items-center"
+        className="sr-only rounded-(--radius-pill) border border-border-strong bg-surface px-4 text-body font-medium text-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-1.5 focus:z-50 focus:inline-flex focus:h-(--control-height) focus:items-center"
       >
         {copy.skipToContent}
       </a>
@@ -262,7 +262,7 @@ export function PlatformShell({
           不再有行情条、状态栏时钟与编号键帽；单个数字键跳页也删了——正要打字、焦点不在输入框里时按个「2」，
           人就被带去别的页，写到一半的东西没了，语音输入也会误触发（2026-12）。 */}
       <aside className="sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r bg-sidebar md:flex">
-        <div className="flex h-(--shell-bar) shrink-0 items-center gap-2.5 px-5">
+        <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
           <Link href="/app/create" prefetch={false} className="flex min-w-0 items-center gap-2.5" aria-label={copy.home}>
             <Logo size={26} />
             <span className="truncate font-heading text-[14px] font-semibold tracking-[0.14em]">AIVORA</span>
@@ -275,8 +275,8 @@ export function PlatformShell({
             data-testid="sidebar-new-video"
             /// 它同时是「创作」页在侧栏里唯一的入口：在创作页时标成当前页
             aria-current={activePath(pathname, "/app/create") ? "page" : undefined}
-            /// 2026-10-28 晚学 Runway「New Chat」：侧栏入口是一行低调按钮（抬升底 + 蓝紫圆点图标），主按钮的电光蓝紫只留给页面里那一个
-            className="flex h-10 items-center gap-2.5 rounded-(--radius-md) border border-border bg-raised px-3 text-meta font-semibold text-foreground transition-colors duration-fast hover:border-border-strong hover:bg-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none aria-[current=page]:border-border-strong aria-[current=page]:bg-active"
+            /// 白底，不抢页面里那颗墨色的主按钮
+            className="flex h-10 items-center gap-2.5 rounded-(--radius-pill) border border-border bg-surface px-2.5 text-body font-medium text-foreground shadow-panel transition-colors duration-fast hover:border-border-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none aria-[current=page]:border-border-bright"
           >
             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden>
               <Plus className="size-3.5" />
@@ -288,12 +288,12 @@ export function PlatformShell({
         <footer className="mt-auto space-y-2.5 border-t px-5 py-4 text-meta">
           {/* 只有一个工作区：芯片只是标识，不画下拉箭头装作能切换。 */}
           <div data-testid="workspace-chip" className="flex min-w-0 items-center gap-2" title={workspaceName}>
-            <span className="rounded-(--radius-sm) bg-accent-soft px-1.5 font-mono text-micro leading-4 text-accent">{planName}</span>
+            <span className="rounded-(--radius-pill) bg-accent-soft px-2 text-meta leading-5 text-accent">{planName}</span>
             <span className="truncate text-foreground">{workspaceName}</span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-muted-foreground">{readingName("monthlyQuota", locale)}</span>
-            <span className={cn("font-mono tabular-nums", pulse.quota.limit > 0 && pulse.quota.used >= pulse.quota.limit ? "text-gold" : "text-foreground")}>
+            <span className={cn("tabular-nums", pulse.quota.limit > 0 && pulse.quota.used >= pulse.quota.limit ? "text-gold" : "text-foreground")}>
               {pulse.quota.used} / {pulse.quota.limit}
             </span>
           </div>
@@ -303,7 +303,7 @@ export function PlatformShell({
               {live ? copy.marketLive : queued ? copy.marketQueued : copy.marketIdle}
             </span>
             {live || queued ? (
-              <span className="font-mono tabular-nums text-foreground">{live ? pulse.generating : pulse.queued}</span>
+              <span className="tabular-nums text-foreground">{live ? pulse.generating : pulse.queued}</span>
             ) : null}
           </div>
           {/* C4：有 AI 能力暂停 / 不稳定时亮出来，点进去看哪些停了、系统改用什么 */}
@@ -312,7 +312,7 @@ export function PlatformShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-(--shell-bar) shrink-0 items-center gap-1 border-b bg-background px-3 md:gap-3 md:px-6">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-1 border-b bg-background px-3 md:gap-3 md:px-6">
           <Link href="/app/create" prefetch={false} className="-ml-2 flex size-11 shrink-0 items-center justify-center md:hidden" aria-label={copy.home}>
             <Logo size={28} />
           </Link>
@@ -326,7 +326,7 @@ export function PlatformShell({
               name="q"
               aria-label={t("shell.platformShell.search")}
               placeholder={t("shell.platformShell.search")}
-              className="h-11 w-full text-ellipsis rounded-full border border-border bg-raised pl-10 pr-2 text-body text-foreground md:pr-4 placeholder:text-tertiary focus-visible:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9"
+              className="h-11 w-full text-ellipsis rounded-full border border-border bg-surface pl-10 pr-2 text-body text-foreground md:pr-4 placeholder:text-tertiary focus-visible:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9"
             />
           </form>
           <div className="ml-auto flex shrink-0 items-center">
@@ -346,7 +346,7 @@ export function PlatformShell({
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-(--shell-bar) pb-16 outline-none md:pb-0">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-16 pb-16 outline-none md:pb-0">
           <div className="x-page x-enter min-h-full">{children}</div>
         </main>
       </div>

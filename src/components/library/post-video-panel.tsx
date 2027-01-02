@@ -34,7 +34,7 @@ export function PostVideoPanel({
       </div>
       {post ? (
         <div className="flex flex-col items-start gap-3">
-          <p lang={language} className="x-well w-full select-text whitespace-pre-wrap break-words rounded-(--radius-md) px-3 py-2.5 text-body" data-testid="post-text">
+          <p lang={language} className="bg-sunken w-full select-text whitespace-pre-wrap break-words rounded-(--radius-md) px-3 py-2.5 text-body" data-testid="post-text">
             {text}
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

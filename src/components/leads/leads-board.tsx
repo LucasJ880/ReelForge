@@ -11,7 +11,7 @@ import type { Locale } from "@/i18n/config";
 import { LEAD_STATUSES, fillGrowth, getGrowthCopy, labelFor, type LeadStatusKey } from "@/i18n/growth-copy";
 import { phoneHref } from "@/lib/leads/phone";
 import { cn } from "@/lib/utils";
-import { NativeSelect } from "./form-fields";
+import { NativeSelect } from "@/components/ui/native-select";
 import { leadMilestone } from "./lead-milestone";
 import { sendJson } from "./leads-api";
 import { PhoneText } from "./phone-text";
@@ -96,7 +96,7 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
             const busy = busyId === lead.id;
             return (
               <li key={lead.id} className={cn("grid gap-x-4 gap-y-2 px-4 py-3.5", ROW_GRID)} aria-busy={busy || undefined}>
-                <div className="flex flex-col gap-0.5 font-mono text-data tabular-nums text-muted-foreground">
+                <div className="flex flex-col gap-0.5 text-meta tabular-nums text-muted-foreground">
                   <LocalTime iso={lead.createdAt} locale={locale} />
                   {/* 中间隔一个点：法语的钟点写「1 h 23」，直接接在状态词后面会读成「联系了 1 小时 23 分」 */}
                   {milestone ? (
@@ -109,7 +109,7 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
                   <p className="truncate text-body font-medium">{lead.name}</p>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground">
                     {lead.phone ? (
-                      <a href={phoneHref(lead.phone)} className="inline-flex items-center gap-1 font-mono hover:text-foreground">
+                      <a href={phoneHref(lead.phone)} className="inline-flex items-center gap-1 hover:text-foreground">
                         <Phone className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
                         <PhoneText phone={lead.phone} />
                       </a>
@@ -146,7 +146,7 @@ export function LeadsBoard({ locale, leads }: { locale: Locale; leads: LeadRow[]
                 <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                   <StatusTick entity="lead" state={lead.status} locale={locale} />
                   {lead.verifiedAt ? (
-                    <span className="inline-flex items-center gap-1 font-mono text-data uppercase tracking-wide text-success">
+                    <span className="inline-flex items-center gap-1 text-meta text-success">
                       <BadgeCheck className="size-3.5" strokeWidth={1.5} aria-hidden />
                       {copy.verified}
                     </span>

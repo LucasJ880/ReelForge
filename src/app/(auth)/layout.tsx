@@ -27,7 +27,7 @@ export default async function AuthLayout({
   const copy = getAuthCopy(locale);
   const landing = getGrowthCopy(locale).landing;
   return (
-    <div className="gate-theme relative grid min-h-screen bg-background text-foreground lg:grid-cols-[minmax(0,1.15fr)_minmax(440px,0.85fr)]">
+    <div className="relative grid min-h-screen bg-background text-foreground lg:grid-cols-[minmax(0,1.15fr)_minmax(440px,0.85fr)]">
       {/* 注册表单比窗口长：往下填的时候左半屏留在原地 */}
       <div className="show-gate sticky top-0 hidden self-start lg:block">
         <section className="show-hero" aria-label={copy.tagline}>

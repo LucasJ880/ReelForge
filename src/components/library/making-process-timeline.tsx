@@ -177,7 +177,7 @@ export function MakingProcessTimeline({
               <span className="mt-0.5 shrink-0">{statusIcon(step.status)}</span>
               <div className="min-w-0 space-y-1">
                 <p className="font-medium">
-                  <span className="mr-1.5 font-mono text-meta text-muted-foreground">
+                  <span className="mr-1.5 text-meta text-muted-foreground">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   {copy.steps[step.key]}
@@ -195,7 +195,7 @@ export function MakingProcessTimeline({
                     iso={step.timestamp.toISOString()}
                     locale={locale}
                     variant="datetime"
-                    className="block font-mono text-meta tabular-nums text-muted-foreground"
+                    className="block text-meta tabular-nums text-muted-foreground"
                   />
                 ) : null}
               </div>

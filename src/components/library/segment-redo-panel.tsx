@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { filmContactHref, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -135,12 +136,12 @@ export function SegmentRedoPanel({
 
       <ul className="flex flex-col gap-2">
         {segments.map((segment) => (
-          <li key={segment.segmentIndex} className="x-well flex flex-col gap-2 rounded-(--radius-md) px-3 py-2">
+          <li key={segment.segmentIndex} className="bg-sunken flex flex-col gap-2 rounded-(--radius-md) px-3 py-2">
             <div className="flex items-center justify-between gap-3">
               <span className="text-body text-foreground">
                 {copy.segmentLabel.replace("{n}", String(segment.segmentIndex + 1))}
                 {segment.durationSec ? (
-                  <span className="ml-2 font-mono text-meta tabular-nums text-muted-foreground">
+                  <span className="ml-2 text-meta tabular-nums text-muted-foreground">
                     {copy.seconds.replace("{n}", String(segment.durationSec))}
                   </span>
                 ) : null}
@@ -196,17 +197,17 @@ export function SegmentRedoPanel({
               <form onSubmit={submit} className="flex flex-col gap-2">
                 <label className="text-meta font-medium text-muted-foreground">
                   {copy.noteLabel}
-                  <textarea
+                  <Textarea
                     autoFocus
                     value={note}
                     maxLength={noteMax}
                     rows={3}
                     disabled={disabled}
                     placeholder={copy.notePlaceholder}
-                    className="mt-2 w-full rounded-(--radius-md) x-well border-input px-3 py-2 text-body text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
+                    className="mt-2"
                     onChange={(event) => setNote(event.target.value)}
                   />
-                  <span className="mt-1 block text-right font-mono tabular-nums">
+                  <span className="mt-1 block text-right tabular-nums">
                     {note.length}/{noteMax}
                   </span>
                 </label>

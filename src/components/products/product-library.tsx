@@ -197,7 +197,7 @@ export function ProductLibrary({
                   )}
                   <div className="min-w-0 flex-1">
                     <h3 className="line-clamp-2 text-subhead font-medium text-foreground">{product.name}</h3>
-                    <p className="mt-0.5 text-data tabular-nums text-tertiary">
+                    <p className="mt-0.5 text-meta tabular-nums text-tertiary">
                       {product.images.length > 0
                         ? copy.imageCount.replace("{count}", String(product.images.length))
                         : copy.noImages}
@@ -275,7 +275,7 @@ export function ProductLibrary({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-meta font-medium text-foreground">{item.title}</span>
-                  <span className="block text-data tabular-nums text-tertiary">
+                  <span className="block text-meta tabular-nums text-tertiary">
                     {copy.imageCount.replace("{count}", String(item.imageCount))}
                   </span>
                 </span>

@@ -3,7 +3,7 @@ import type { Locale } from "./config";
 /** 出错页的文字单独一份：错误页跟着每个页面进浏览器包，不能把整份政策条款一起带进去。 */
 export const ERROR_PAGE_COPY: Record<
   Locale,
-  { title: string; body: string; code: string; reload: string; home: string }
+  { title: string; body: string; code: string; reload: string; home: string; library: string }
 > = {
   "en-US": {
     title: "Something went wrong.",
@@ -11,6 +11,7 @@ export const ERROR_PAGE_COPY: Record<
     code: "Error code: {code}",
     reload: "Reload the page",
     home: "Home",
+    library: "Go to your library",
   },
   "fr-CA": {
     title: "Un problème est survenu.",
@@ -18,6 +19,7 @@ export const ERROR_PAGE_COPY: Record<
     code: "Code d'erreur\u00a0: {code}",
     reload: "Actualiser la page",
     home: "Accueil",
+    library: "Aller à la bibliothèque",
   },
   "zh-CN": {
     title: "出了点问题。",
@@ -25,5 +27,6 @@ export const ERROR_PAGE_COPY: Record<
     code: "错误编号：{code}",
     reload: "刷新页面",
     home: "回首页",
+    library: "去成品库",
   },
 };

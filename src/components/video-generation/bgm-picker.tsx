@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { Locale } from "@/i18n/config";
 import { BGM_CATALOG, bgmTrackText, type BgmTrackId } from "@/lib/video-generation/bgm-catalog";
 
@@ -22,14 +23,12 @@ export function BgmPicker({
   onChange,
   disabled = false,
   locale,
-  selectClassName,
   id,
 }: {
   value: BgmTrackId;
   onChange: (next: BgmTrackId) => void;
   disabled?: boolean;
   locale: Locale;
-  selectClassName: string;
   id?: string;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -62,11 +61,11 @@ export function BgmPicker({
 
   return (
     <div className="space-y-2" data-testid="bgm-picker">
-      <select
+      <NativeSelect
         id={id}
         value={value}
         disabled={disabled}
-        className={selectClassName}
+        className="mt-2"
         onChange={(event) => onChange(event.target.value as BgmTrackId)}
       >
         {BGM_CATALOG.map((track) => (
@@ -74,7 +73,7 @@ export function BgmPicker({
             {bgmTrackText(track, locale).name}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       {mood || selected.previewUrl ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {mood ? <p className="min-w-0 flex-1 text-pretty text-meta font-normal text-tertiary">{mood}</p> : null}

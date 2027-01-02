@@ -168,29 +168,22 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 把命令输出贴出来。失败就说失败，不要用「应该没问题」代替证据。
 `next.config.ts`、合成或字体有改动时再跑一次 `npm run build`，看合成那个函数打包多大（上限 250 MB；`node scripts/check-function-packages.mjs` 会量，也查出图要用的库有没有漏带，见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)）。
 
-## 6. 界面：纯黑工作台 + 亮色首页（2026-11-10 对着代码核过，首页 2027-01-02 换过首屏）
+## 6. 界面：整站一个基调，窗边的木桌（2027-01-02 起；之前的纯黑工作台已退役）
 
-完整规矩见根目录 **`DESIGN.md`**；它叠着三段历史（10-24 Exchange、10-28 白天 LibTV、10-28 晚 Runway），
-**以顶部「现行规矩速览」为准**。逆向参考在 `docs/reference/taste/`。速记：
+完整规矩见根目录 **`DESIGN.md`**，一页。速记：
 
-- 工作区是纯黑场（`--bg #000`）+ 冷调蓝灰不透明面板（`.x-panel`，下沉面 `.x-well`，结构条 `.x-pane`），白 8% 发丝线，没有工程网格。
-  公开首页是亮的（窗边木桌，手机里放真广告 + 浅色画廊，token 以 `--show-*` 开头；换首屏的照片或片子看 `landing-media.ts`）。**不做毛玻璃、不铺光晕**，
-  有门禁测试守着（`backdrop-filter`、`#ff4d00`、glass/editorial 材质名一律禁止回流）。
-- 主行动是电光蓝紫实底白字（`--primary-fill`），一屏一个。颜色只来自数据与媒体：长春花蓝 `--accent`（实时/当前/链接/焦点）、
-  成片绿 `--success`、赢家金 `--gold`（赢家与需要你处理的数字）、失败玫红 `--danger`、AI 鸢尾紫 `--iris`（只做标注）。
-- 颜色/圆角/阴影字面量只住 `src/styles/tokens.css`；圆角：控件 6/8/12、卡片 20、主创作卡 24；数字一律 tabular-nums。
-- 字体：Archivo（标题与读数）+ Noto Sans SC（中文）/ Martian Mono（代码、时间、计数）。
-- 页面开场用 `WorkspacePage` / `QuoteHeader`（`src/components/exchange/`），创作页例外（对话框优先）。
-  读数只放能让人接着做点什么的真实数字（零就写零，不放示例数字）；没有就传空数组，不硬凑。口径写进 `scope`，悬停可见，不单占一行。
-  副标题一句话说清这页干什么，内部口径与规则解释不进页面正文。状态用 `StatusTick`（符号 + 颜色成对）。
-- 壳层是 240px 分组侧栏（顶部「新建视频」就是创作页入口，下面是资产（成品库、商品、品牌）/ 帮助，不再重复列「创作」）+ 细顶栏（搜索、帮助、头像），移动端底部 tab 条；行情条、生产带、状态栏已退役，`/wall` 行情大屏 2026-11-17 删除。
-  壳层数字来自同一个脉搏（`/api/exchange/pulse`），读数口径只从读数注册表取；状态词只从 `state-vocab` 取，「成交」只留给询盘。
+- 墙一样的暖白底（`--bg`）、白纸（`.x-panel`）、墨色的字；鲜艳的只有商品照片和片子。没有毛玻璃、没有发光、没有渐变底（门禁测试守着）。
+  首页的尺寸以 `--show-*` 开头；换首屏的照片或片子看 `landing-media.ts`。
+- 主按钮墨色实底白字、药丸形，一屏一个。别的颜色都在说事情：湖蓝 `text-accent` = 正在进行 / 当前 / 链接 / 焦点，绿 `--success` = 做好了，
+  赭石 `--gold` = 需要你处理，砖红 `--danger` = 没做成，李紫 `--iris` = AI 生成。
+- 颜色、圆角、影子、字号只写在 `src/styles/tokens.css`（字号五档 13 / 15 / 17 / 21 / 30）。一套字体：Archivo + Noto Sans SC，没有等宽字体、没有全大写，标题上面不加小字。
+- 现成的零件先用：`Input` / `Textarea` / `NativeSelect` / `Checkbox`（一个样子）、`Button busy`、`Tag`、`StatusTick`、`EmptyState`、`ConfirmDialog`、
+  加载页 `RouteLoading`、出错页 `ErrorNotice`（整页重新加载，不用 `reset()`：那只在原地重画，服务端那次失败还在）。
+- 工作区页面从 `WorkspacePage` 开始，创作页和成片详情例外。读数只放能让人接着做点什么的真实数字，没有就不放；口径只从读数注册表取，状态词只从 `state-vocab` 取，「成交」只留给询盘。
+- 壳层是 240px 侧栏（顶部「新建视频」就是创作页入口）+ 细顶栏，手机上是底部一排。壳层数字都来自 `/api/exchange/pulse`。
 - **对客户怎么称呼模型（2026-11-17 用户定）**：写明实际用的模型——出片是 Seedance 2.5，出开场画面是 GPT Image 2，写脚本是 AI 导演。
   不写「Shuyu」「合作方」「视频通道」这类说法（有门禁测试）；唯一的例外是隐私政策里披露数据处理方的那一段。客户页面上也不摆线路卡和模型清单。
-- 眉题/kicker 一律禁止；页面标题自己承重。
-- 文字用蓝色时用 `text-accent`；`text-primary` 在黑底上对比度只有 2.7:1，禁用（有门禁测试）。手机上能点的东西至少 44px、输入框 16px：`globals.css` 里一条全站规矩，组件里不用再写。
 - 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发」这类内部叫法。
-- 要用户再点一次确认的事用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`），按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。工作区正文 14px。
+- 要用户再点一次确认的事用 `ConfirmDialog`，按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。
 - 等结果的按钮用 `<Button busy>`，不用 `disabled`（键盘焦点会掉到页面开头）；错误写在出错的那一格下面，焦点跟过去（`reveal()`，`src/components/ui/reveal.ts`）；填过字的窗口，关之前先问一句。
-- `.x-wall` 名字是 10-24 的，样子早换了：现在是有间距的卡片网格，现行材质可以用。`.x-beam`（生成中的边框光束）只表示状态，`.x-hatch` 是还没放 Logo 的占位格上的斜纹，都不当装饰。`.x-frame` 已删。
-- 方向契约在 `src/app/layout.tsx` 的代码注释里（grep `aivora-abyss-exchange`），`<body>` 上有同名的 `data-design-contract`。
+- 手机上能点的东西至少 44px、输入框 16px：`globals.css` 里一条全站规矩，组件里不用再写。

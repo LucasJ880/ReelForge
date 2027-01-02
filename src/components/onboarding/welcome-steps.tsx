@@ -8,8 +8,9 @@ import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, FormAlert, NativeSelect } from "@/components/leads/form-fields";
-import { MonoTag } from "@/components/exchange/mono-tag";
+import { Field, FormAlert } from "@/components/leads/form-fields";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Tag } from "@/components/exchange/tag";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { uploadFilesToAssets } from "@/components/personal/upload-assets";
 import type { Locale } from "@/i18n/config";
@@ -125,7 +126,7 @@ export function WelcomeSteps({ state, locale }: { state: OnboardingState; locale
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : key)}
               >
-                <span className={cn("font-mono text-data tabular-nums", isOpen ? "text-accent" : "text-tertiary")}>
+                <span className={cn("text-meta tabular-nums", isOpen ? "text-accent" : "text-tertiary")}>
                   {pad(index + 1)}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -357,19 +358,19 @@ function BrandStep({
       </div>
       <figure className="min-w-0 space-y-2">
         <figcaption className="x-label">{t.preview}</figcaption>
-        <div className="x-well flex aspect-[9/16] w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-(--radius-md) px-4 text-center">
+        <div className="bg-sunken flex aspect-[9/16] w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-(--radius-md) px-4 text-center">
           {logo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={logo.url} alt="" className="max-h-16 max-w-[70%] object-contain" />
           ) : (
-            <span className="x-hatch size-14 rounded-(--radius-md)" aria-hidden />
+            <span className="size-14 rounded-(--radius-md) bg-active" aria-hidden />
           )}
           <p className="text-subhead font-medium text-balance">{brandName || "—"}</p>
           {cta ? <p className="rounded-(--radius-sm) border border-border-strong px-2 py-1 text-meta">{cta}</p> : null}
-          {contact ? <p className="font-mono text-data text-muted-foreground">{contact}</p> : null}
-          {website ? <p className="truncate font-mono text-micro text-tertiary">{website}</p> : null}
+          {contact ? <p className="text-meta text-muted-foreground">{contact}</p> : null}
+          {website ? <p className="truncate text-meta text-tertiary">{website}</p> : null}
         </div>
-        <p className="text-micro text-tertiary">{t.previewNote}</p>
+        <p className="text-meta text-tertiary">{t.previewNote}</p>
       </figure>
     </form>
   );
@@ -395,7 +396,7 @@ function VideoStep({
   return (
     <div className="space-y-5">
       <StepIntro body={t.body} />
-      <p className="font-mono text-data tabular-nums text-muted-foreground">
+      <p className="text-meta tabular-nums text-muted-foreground">
         {fill(t.quota, { used: state.quota.used, limit: state.quota.limit })}
       </p>
       {state.steps.video !== "todo" ? (
@@ -492,7 +493,7 @@ function LeadPageStep({
       <div className="min-w-0 space-y-5">
         <StepIntro body={t.body} />
         {state.leadPage.enabled && state.leadPage.publicSlug ? (
-          <p className="font-mono text-data text-foreground">/l/{state.leadPage.publicSlug}</p>
+          <p className="text-meta text-foreground">/l/{state.leadPage.publicSlug}</p>
         ) : null}
         {error ? <FormAlert tone="error">{error}</FormAlert> : null}
         <div className="flex flex-wrap items-center gap-3">
@@ -512,7 +513,7 @@ function LeadPageStep({
       </div>
       <figure className="min-w-0 space-y-2">
         <figcaption className="x-label">{t.preview}</figcaption>
-        <div className="x-well space-y-3 rounded-(--radius-md) p-4">
+        <div className="bg-sunken space-y-3 rounded-(--radius-md) p-4">
           <p className="text-meta text-muted-foreground">{draft.businessName || "—"}</p>
           <p className="text-subhead font-medium text-balance">{draft.headline}</p>
           {draft.intro ? <p className="text-meta text-muted-foreground">{draft.intro}</p> : null}
@@ -521,7 +522,7 @@ function LeadPageStep({
             <ul className="flex flex-wrap gap-1.5">
               {draft.services.map((service) => (
                 <li key={service}>
-                  <MonoTag className="normal-case">{service}</MonoTag>
+                  <Tag className="normal-case">{service}</Tag>
                 </li>
               ))}
             </ul>
@@ -533,13 +534,13 @@ function LeadPageStep({
             </p>
           ) : null}
           {draft.phone ? (
-            <p className="font-mono text-data">
+            <p className="text-meta">
               <span className="text-tertiary">{t.call} · </span>
               {draft.phone}
             </p>
           ) : null}
         </div>
-        <p className="text-micro text-tertiary">{t.previewNote}</p>
+        <p className="text-meta text-tertiary">{t.previewNote}</p>
       </figure>
     </div>
   );

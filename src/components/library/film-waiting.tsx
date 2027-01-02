@@ -70,10 +70,10 @@ export function FilmWaiting({
             <div className="min-w-0 flex-1">
               <Progress value={progress} locale={locale} aria-label={copy.progress.replace("{title}", title)} />
             </div>
-            <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{formatNumber(locale, progress / 100, { style: "percent" })}</span>
+            <span className="w-11 shrink-0 text-right text-meta tabular-nums text-accent">{formatNumber(locale, progress / 100, { style: "percent" })}</span>
           </div>
           {elapsedMinutes !== null && !longWait ? (
-            <p data-testid="library-waiting-elapsed" className="font-mono text-data tabular-nums text-tertiary">
+            <p data-testid="library-waiting-elapsed" className="text-meta tabular-nums text-tertiary">
               {elapsedMinutes > 0 ? copy.waitingElapsed.replace("{n}", String(elapsedMinutes)) : copy.waitingJustStarted}
             </p>
           ) : null}

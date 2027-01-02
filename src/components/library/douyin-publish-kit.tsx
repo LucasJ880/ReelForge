@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SectionHead } from "@/components/exchange/section-head";
 import { StatusTick } from "@/components/exchange/status-tick";
-import { MonoTag } from "@/components/exchange/mono-tag";
+import { Tag } from "@/components/exchange/tag";
 import { LocalTime } from "@/components/exchange/local-time";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { VideoDownloadLink } from "@/components/library/video-download-link";
@@ -342,7 +342,7 @@ export function DouyinPublishKit({
             aria-invalid={adLaw.hits.some((hit) => hit.field === "title") || undefined}
             onChange={(event) => updateDraft({ title: event.target.value })}
           />
-          <p className="self-end font-mono text-meta tabular-nums text-tertiary">
+          <p className="self-end text-meta tabular-nums text-tertiary">
             {Array.from(draft.title.trim()).length}/{DOUYIN_TITLE_MAX}
           </p>
           <AdLawPreview label={copy.adLawIn.title} text={draft.title} />
@@ -365,7 +365,7 @@ export function DouyinPublishKit({
             aria-invalid={adLaw.hits.some((hit) => hit.field === "body") || undefined}
             onChange={(event) => updateDraft({ body: event.target.value })}
           />
-          <p className="self-end font-mono text-meta tabular-nums text-tertiary">
+          <p className="self-end text-meta tabular-nums text-tertiary">
             {Array.from(draft.body.trim()).length}/{DOUYIN_BODY_MAX}
           </p>
           <AdLawPreview label={copy.adLawIn.body} text={draft.body} />
@@ -393,7 +393,7 @@ export function DouyinPublishKit({
           {hashtags.length > 0 ? (
             <p className="flex flex-wrap gap-1.5">
               {hashtags.map((tag, index) => (
-                <MonoTag key={`${tag}-${index}`}>#{tag}</MonoTag>
+                <Tag key={`${tag}-${index}`}>#{tag}</Tag>
               ))}
             </p>
           ) : null}
@@ -401,12 +401,12 @@ export function DouyinPublishKit({
         </div>
 
         {!adLaw.ok ? (
-          <div role="alert" data-testid="ad-law-block" className="x-well flex items-start gap-2 rounded-(--radius-md) border border-danger px-3 py-2">
+          <div role="alert" data-testid="ad-law-block" className="bg-sunken flex items-start gap-2 rounded-(--radius-md) border border-danger px-3 py-2">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
             <div className="min-w-0 space-y-1">
               <p className="text-body font-semibold text-danger">
                 {copy.adLawTitle}
-                <span className="ml-2 font-mono text-data tabular-nums">{adLaw.hits.length}</span>
+                <span className="ml-2 text-meta tabular-nums">{adLaw.hits.length}</span>
               </p>
               <p className="flex flex-wrap gap-1.5">
                 {adLaw.terms.map((term) => (
@@ -485,8 +485,8 @@ export function DouyinPublishKit({
             <figure className="flex min-w-0 flex-col gap-2">
               <figcaption className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
                 {copy.video}
-                <MonoTag>{copy.videoBadge}</MonoTag>
-                {draft.assets.endCard ? <MonoTag>{copy.videoEndCard}</MonoTag> : null}
+                <Tag>{copy.videoBadge}</Tag>
+                {draft.assets.endCard ? <Tag>{copy.videoEndCard}</Tag> : null}
               </figcaption>
               {draft.assets.videoUrl ? (
                 <video
@@ -528,7 +528,7 @@ export function DouyinPublishKit({
           </p>
         ) : null}
 
-        <p className="x-well flex items-start gap-2 rounded-(--radius-md) px-3 py-2" data-testid="ai-declaration-reminder">
+        <p className="bg-sunken flex items-start gap-2 rounded-(--radius-md) px-3 py-2" data-testid="ai-declaration-reminder">
           <Check className="mt-0.5 size-4 shrink-0 text-iris" aria-hidden />
           <span className="min-w-0">
             <span className="block text-body font-semibold text-foreground">{copy.aiDeclaration}</span>
@@ -550,11 +550,11 @@ export function DouyinPublishKit({
           </p>
         ) : null}
         {registration ? (
-          <dl className="x-well grid gap-x-6 gap-y-2 rounded-(--radius-md) px-3 py-2 text-meta sm:grid-cols-[auto_1fr]" data-testid="douyin-registration">
+          <dl className="bg-sunken grid gap-x-6 gap-y-2 rounded-(--radius-md) px-3 py-2 text-meta sm:grid-cols-[auto_1fr]" data-testid="douyin-registration">
             <dt className="text-tertiary">{copy.registered}</dt>
             <dd className="min-w-0 break-words font-semibold text-foreground">{registration.accountLabel ?? "—"}</dd>
             <dt className="text-tertiary">{copy.registeredAt}</dt>
-            <dd className="font-mono tabular-nums text-foreground">
+            <dd className="tabular-nums text-foreground">
               <LocalTime iso={registration.registeredAt} locale={locale} variant="date" />{" "}
               <LocalTime iso={registration.registeredAt} locale={locale} variant="time" />
             </dd>

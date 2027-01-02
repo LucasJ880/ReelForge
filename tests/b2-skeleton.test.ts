@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { workspaceNavTitle } from "../src/components/exchange/workspace-page";
-import {
-  CUSTOMER_ROUTE_FALLBACK_AREAS,
-  CUSTOMER_ROUTE_FALLBACKS,
-  CUSTOMER_ROUTE_WALL_CELLS,
-} from "../src/components/platform/customer-route-state";
 import { getAuthCopy } from "../src/i18n/auth-copy";
 import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
@@ -89,7 +84,7 @@ test("B2.1 一级区页面都用 WorkspacePage 开场，口号进副标题", () 
   /// 标题是一句轻问句，读数退成一行；「生成视频 / 产品图片」切换随产品图工作台 2026-11-16 删除
   const create = renderCreatePage("zh-CN", { returningUser: true });
   assert.equal(count(create, "<h1"), 1);
-  assert.match(create, /<h1 id="create-hero-title" class="create-hero-title">今天想拍什么？<\/h1>/);
+  assert.match(create, /<h1 id="create-title" class="x-display[^"]*">今天想拍什么？<\/h1>/);
   /// 2027-01-01：那一行读数挪到表单下面，只给出过成片的商家看；口径照旧写在悬停提示里
   assert.match(tagOf(create, 'data-testid="create-readings"'), /^<dl aria-label="创作读数" title="统计口径：/);
   assert.ok(create.indexOf('data-testid="create-readings"') > create.indexOf('data-testid="streamlined-generate-bar"'));
@@ -155,8 +150,8 @@ test("B2.4 品牌页：一枚实心主钮在页头、预览底色走 token、去
   }
   /// Logo 底下那一小块跟着 Logo 的深浅走，别处不各写各的
   assert.match(manager, /useLogoTile\(/);
-  assert.match(read("src/components/brand/use-logo-plate.ts"), /\? "bg-foreground" : "bg-\(--brand-tile\)"/);
-  assert.match(read("src/styles/tokens.css"), /--brand-tile: var\(--surface-raised\);/);
+  assert.match(read("src/components/brand/use-logo-plate.ts"), /\? "bg-surface" : "bg-\(--brand-tile\)"/);
+  assert.match(read("src/styles/tokens.css"), /--brand-tile: var\(--stage\);/);
   // AI Logo 提示不再说旧的「项目」
   assert.doesNotMatch(manager, /创建第一个项目|first project/);
 });
@@ -237,7 +232,6 @@ test("B2.7 404：双语、在品牌大厅里、回首页；工作区里的 404 �
   const panel = read("src/components/platform/not-found-panel.tsx");
   const inShell = read("src/app/(platform)/app/not-found.tsx");
   assert.match(page, /getPlatformCopy\(locale\)\.notFound/);
-  assert.match(page, /gate-theme/);
   assert.match(page, /<NotFoundPanel locale=\{locale\} \/>/);
   assert.match(inShell, /<NotFoundPanel locale=\{locale\} workspaceHref=\{null\} \/>/);
   assert.match(panel, /getPlatformCopy\(locale\)\.notFound/);
@@ -252,47 +246,3 @@ test("B2.7 404：双语、在品牌大厅里、回首页；工作区里的 404 �
 });
 
 /* ── B2.9 批次详情 ─────────────────────────────────────────────────── */
-
-/* ── 路由边界 ──────────────────────────────────────────────────────── */
-
-test("品牌、询盘有自己的加载 / 错误边界，壳层不再被冲掉", () => {
-  for (const route of ["brands", "leads"] as const) {
-    const dir = `src/app/(platform)/app/${route}`;
-    assert.ok(existsSync(`${dir}/loading.tsx`) && existsSync(`${dir}/error.tsx`), dir);
-    assert.match(read(`${dir}/loading.tsx`), new RegExp(`<CustomerRouteLoading route="${route}" />`));
-    const error = read(`${dir}/error.tsx`);
-    assert.match(error, /^"use client";/);
-    assert.match(error, new RegExp(`<CustomerRouteError \\{\\.\\.\\.props\\} route="${route}" />`));
-    assert.ok(CUSTOMER_ROUTE_FALLBACKS[route].startsWith("/app/"));
-    for (const locale of LOCALES) assert.ok(getPlatformCopy(locale).routeStates.areas[route], `${locale} ${route}`);
-  }
-});
-
-test("骨架按行情头结构画（无眉题短条、读数格数与页面一致）；错误页用失败记号、返回钮写明去处", () => {
-  const loading = read("src/components/platform/customer-route-loading.tsx");
-  assert.match(loading, /data-skeleton="quote-header"/);
-  assert.match(loading, /x-wall/);
-  assert.match(loading, /CUSTOMER_ROUTE_WALL_CELLS\[route\]/);
-  // 第一根骨架就是大标题，不再先画一条眉题短条
-  assert.match(loading, /data-skeleton="quote-header">\s*<div className="max-w-4xl space-y-3">\s*<Skeleton className="h-11/);
-  /// 2026-11-10：品牌、模板库页头不再放读数，骨架同步不画（否则加载完读数块消失，页面往上跳）
-  assert.equal(CUSTOMER_ROUTE_WALL_CELLS.brands, 0);
-  assert.match(loading, /\{cells > 0 \? \(/);
-  const error = read("src/components/platform/customer-route-error.tsx");
-  assert.match(error, /<TickGlyph tone="fault" \/>/);
-  assert.doesNotMatch(error, /AlertTriangle/);
-  assert.match(error, /copy\.backTo\.replace\("\{area\}", backArea\)/);
-  assert.equal(CUSTOMER_ROUTE_FALLBACK_AREAS.libraryDetail, "library");
-  /// 询盘出错时的「返回」以前去本周内容；那一页 2026-11-16 删了，改回创作页——不能再指向不存在的页面
-  assert.equal(CUSTOMER_ROUTE_FALLBACKS.leads, "/app/create");
-  assert.equal(CUSTOMER_ROUTE_FALLBACK_AREAS.leads, "create");
-  for (const target of Object.values(CUSTOMER_ROUTE_FALLBACKS)) {
-    assert.doesNotMatch(target, /\/app\/(plan|wins|racing|create\/images)/, target);
-  }
-  /// 「返回」按钮是拼出来的：三种语言都要拼得通（法语的页面名有阴有阳，所以写「la page …」，不用挑冠词）
-  const back = { "en-US": "Back to Library", "fr-CA": "Retour à la page Bibliothèque", "zh-CN": "返回成品库" };
-  for (const locale of LOCALES) {
-    const copy = getPlatformCopy(locale).routeStates;
-    assert.equal(copy.backTo.replace("{area}", copy.areas.library), back[locale]);
-  }
-});

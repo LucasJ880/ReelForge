@@ -65,10 +65,10 @@ export function QuoteHeader({
   return (
     <header className="space-y-6" data-quote-header>
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0 max-w-4xl space-y-3">
-          <h1 className="studio-title">{title}</h1>
+        <div className="min-w-0 max-w-4xl space-y-2">
+          <h1 className="x-display">{title}</h1>
           {meta ? <div className="text-meta text-muted-foreground">{meta}</div> : null}
-          {subtitle ? <p className="studio-subtitle text-pretty">{subtitle}</p> : null}
+          {subtitle ? <p className="max-w-[64ch] text-pretty text-muted-foreground">{subtitle}</p> : null}
         </div>
         {hasActions ? (
           <div data-slot="actions" className="flex shrink-0 flex-wrap items-center gap-2">
@@ -79,12 +79,12 @@ export function QuoteHeader({
       </div>
       {readings.length > 0 ? (
         <div title={typeof scope === "string" ? scope : undefined}>
-          <dl aria-label={readingsLabel} className="flex flex-wrap gap-2">
+          <dl aria-label={readingsLabel} className="flex flex-wrap gap-x-10 gap-y-3">
             {readings.map((stat) => (
               <div
                 key={stat.label}
                 title={typeof stat.caption === "string" ? stat.caption : undefined}
-                className="studio-stat relative flex min-w-36 max-w-full flex-col gap-1"
+                className="flex max-w-full flex-col"
               >
                 {/* 名字与口径在窄屏折行，不截断：390px 两列一格只有 ~170px，截断后「近 7 天」与口径都读不到（B2.1 读数与口径必填）。只有大数字保留单行。 */}
                 <dt className="flex items-start justify-between gap-3 text-meta text-tertiary">

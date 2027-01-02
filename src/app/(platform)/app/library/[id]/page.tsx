@@ -26,7 +26,7 @@ import { FilmWaiting } from "@/components/library/film-waiting";
 import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
 import { MakingProcessTimeline } from "@/components/library/making-process-timeline";
 import { LocalTime } from "@/components/exchange/local-time";
-import { MonoTag } from "@/components/exchange/mono-tag";
+import { Tag } from "@/components/exchange/tag";
 import { QuoteHeader } from "@/components/exchange/quote-header";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { ProcessingRefresher } from "@/components/library/processing-refresher";
@@ -171,9 +171,9 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <StatusTick entity="item" state={libraryRowState(item.status)} locale={locale} />
-            {item.isShowcase ? <MonoTag>{copy.showcaseBadge}</MonoTag> : null}
+            {item.isShowcase ? <Tag>{copy.showcaseBadge}</Tag> : null}
             {/* 时长 · 画幅 · 更新时间：不能让人接着做什么的数字不占数据卡，收成标题下的一行 */}
-            <span className="flex flex-wrap items-center gap-x-2 font-mono text-data tabular-nums text-tertiary" data-testid="library-detail-meta">
+            <span className="flex flex-wrap items-center gap-x-2 text-meta tabular-nums text-tertiary" data-testid="library-detail-meta">
               {item.durationSec ? <span>{copy.seconds.replace("{n}", String(item.durationSec))}</span> : null}
               {item.aspectRatio ? <span>{item.aspectRatio}</span> : null}
               <span>
@@ -194,7 +194,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
 
       <section id="film" aria-label={copy.view} className={cn("grid min-w-0 scroll-mt-24 gap-5", beside && "lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start")}>
         {/* 电脑上右边一列比成片长得多：成片停在原处，改字幕、写评价时一直看得见它 */}
-        <div className="x-panel flex min-w-0 justify-center p-3 sm:p-6 lg:sticky lg:top-[calc(var(--shell-bar)+1rem)]">
+        <div className="x-panel flex min-w-0 justify-center p-3 sm:p-6 lg:sticky lg:top-20">
           {item.videoUrl ? (
             <div className="flex min-w-0 max-w-full flex-col items-center gap-3">
               {/* 只重拼在途：旧成片照常可看，但要说清新的一版正在合成，并自己刷新——
@@ -348,7 +348,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             ) : null}
             {/* 授权配乐（CC BY）的署名跟着交付走，发布时照抄即可 */}
             {item.bgmAttribution ? (
-              <p className="x-well flex items-start gap-2 rounded-(--radius-md) px-3 py-2 text-meta text-muted-foreground" data-testid="bgm-attribution">
+              <p className="bg-sunken flex items-start gap-2 rounded-(--radius-md) px-3 py-2 text-meta text-muted-foreground" data-testid="bgm-attribution">
                 <Music className="mt-0.5 size-3.5 shrink-0 text-tertiary" aria-hidden />
                 <span className="min-w-0">
                   <span className="x-label mr-2">{copy.musicCredit}</span>

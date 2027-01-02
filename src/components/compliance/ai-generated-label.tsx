@@ -11,7 +11,7 @@ const COPY: Record<Locale, { badge: string; full: string }> = {
 };
 
 /**
- * AI 生成标识（合规必需）：等宽的鸢尾紫标签，叠在成片上也要可读。
+ * AI 生成标识（合规必需）：李紫色的小标签，叠在成片上也要看得清。
  * compact 只显示两个字母，读屏照样听到全文——写成看不见的文字而不是 aria-label：没有角色的 span 上的 aria-label 读屏不一定念。
  */
 export function AiGeneratedLabel({
@@ -26,11 +26,10 @@ export function AiGeneratedLabel({
     <span
       className={cn(
         /// relative：看不见的那几个字是绝对定位的，要留在标签里，不然会从横滑的列表里漏出去把整页撑宽
-        "relative inline-flex items-center gap-1.5 rounded-(--radius-sm) border border-iris/40 bg-sunken/90 px-1.5 py-0.5 font-mono text-micro font-medium uppercase tracking-wider text-iris",
+        "relative inline-flex items-center rounded-(--radius-pill) bg-surface/90 px-2 py-0.5 text-meta font-medium text-iris",
         className,
       )}
     >
-      <span className="size-1 rounded-(--radius-sm) bg-iris" aria-hidden />
       {compact ? (
         <>
           <span aria-hidden>{copy.badge}</span>

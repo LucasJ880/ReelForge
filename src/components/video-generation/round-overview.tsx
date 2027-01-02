@@ -66,7 +66,7 @@ export function WorkflowRail({ current, working, locale }: { current: number; wo
             <span
               aria-hidden
               className={cn(
-                "font-mono text-data tabular-nums",
+                "text-meta tabular-nums",
                 state === "done" ? "text-success" : state === "current" ? "text-accent" : "text-tertiary",
               )}
             >

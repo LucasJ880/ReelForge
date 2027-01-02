@@ -18,7 +18,6 @@ import "./globals.css";
 const SYSTEM_FONTS = {
   "--font-archivo": "system-ui",
   "--font-noto-sans-sc": "sans-serif",
-  "--font-martian-mono": "monospace",
 } as React.CSSProperties;
 
 /** 和服务端同一个顺序：地址里的语言 → 选过的 → 浏览器语言 → 英文。 */

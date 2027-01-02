@@ -98,7 +98,7 @@ test("两处选曲界面共用同一个组件，曲目从目录列出", () => {
 
 test("选曲组件：选中的曲目显示气质说明和试听；不加音乐与没有试听文件的曲目不出试听钮", () => {
   const render = (value: Parameters<typeof BgmPicker>[0]["value"], locale: Locale = "zh-CN") =>
-    renderToStaticMarkup(createElement(BgmPicker, { value, locale, selectClassName: "x", onChange: () => {} }));
+    renderToStaticMarkup(createElement(BgmPicker, { value, locale, onChange: () => {} }));
   const lofi = render("lofi-chill");
   assert.match(lofi, /电钢琴加慵懒鼓点，松弛、居家/);
   assert.match(lofi, /data-testid="bgm-preview"/);

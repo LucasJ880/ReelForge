@@ -8,8 +8,9 @@ import { EmptyState } from "@/components/exchange/empty-state";
 import { SectionHead } from "@/components/exchange/section-head";
 import { LogoGeneratorDialog } from "@/components/wizard/logo-generator-dialog";
 import { uploadFilesToAssets } from "@/components/personal/upload-assets";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/exchange/tag";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { reveal } from "@/components/ui/reveal";
 import { Textarea } from "@/components/ui/textarea";
@@ -545,8 +546,7 @@ export function BrandPackageManager({
           </div>
 
           <label className="mt-5 flex items-center gap-2 text-body">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={draft.isDefault}
               onChange={(event) => setDraft({ ...draft, isDefault: event.target.checked })}
             />
@@ -648,7 +648,7 @@ function PackageCards({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="truncate text-subhead font-medium">{item.name}</h3>
-                {item.isDefault ? <Badge variant="secondary">{defaultLabel}</Badge> : null}
+                {item.isDefault ? <Tag>{defaultLabel}</Tag> : null}
               </div>
               <p className="mt-1 truncate text-meta text-muted-foreground">{item.brandName}</p>
             </div>
@@ -696,7 +696,7 @@ function AssetPicker({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="x-well rounded-(--radius-md) p-3">
+    <div className="bg-sunken rounded-(--radius-md) p-3">
       <p className="text-meta font-medium">{label}</p>
       <div className="mt-3 flex min-w-0 items-center gap-3">
         <div className={cn("relative size-16 shrink-0 overflow-hidden rounded-(--radius-md) border border-border", tile)}>

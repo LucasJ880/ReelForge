@@ -16,7 +16,8 @@ import {
 } from "@/i18n/growth-copy";
 import { PHONE_MAX_LENGTH, isPlausiblePhone } from "@/lib/leads/phone";
 import { CallButton } from "./call-button";
-import { ConsentCheckbox, Field, FormAlert, HoneypotField, NativeSelect } from "./form-fields";
+import { ConsentCheckbox, Field, FormAlert, HoneypotField } from "./form-fields";
+import { NativeSelect } from "@/components/ui/native-select";
 import { compact, sendJson } from "./leads-api";
 
 const OTHER_SERVICE = "__other__";

@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import { Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FIELD_CLASS, FieldNote, SPEECH_FIT_TONE } from "@/components/video-generation/create-fields";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldNote, SPEECH_FIT_TONE } from "@/components/video-generation/create-fields";
 import { bringIntoView } from "@/components/ui/reveal";
 import type { Locale } from "@/i18n/config";
 import { plural, quoted, type PluralForms } from "@/i18n/format";
@@ -151,7 +152,7 @@ export function ScriptCard({
       <ol className="divide-y divide-border" data-testid="director-script-shots">
         {script.shots.map((shot) => (
           <li key={shot.index} className="gap-x-3 space-y-1 py-2.5 sm:grid sm:grid-cols-[4.75rem_minmax(0,1fr)] sm:space-y-0">
-            <span className="font-mono text-data tabular-nums text-muted-foreground">
+            <span className="text-meta tabular-nums text-muted-foreground">
               {interpolate(copy.time, { from: shot.fromSec, to: shot.toSec })}
             </span>
             <div className="min-w-0 space-y-1">
@@ -191,7 +192,7 @@ export function ScriptCard({
                   </div>
                 ),
               )}
-              <p className={cn("text-pretty text-muted-foreground", shot.note ? "text-meta" : "text-micro leading-relaxed")}>
+              <p className={cn("text-pretty text-muted-foreground", shot.note ? "text-meta" : "text-meta leading-relaxed")}>
                 {shot.note ?? shot.action}
               </p>
             </div>
@@ -247,7 +248,7 @@ function LineEditor({
       }}
     >
       <label htmlFor={LINE_EDIT_ID} className="sr-only">{interpolate(copy.field, { shot: edit.shot })}</label>
-      <textarea
+      <Textarea
         id={LINE_EDIT_ID}
         autoFocus
         rows={2}
@@ -255,7 +256,7 @@ function LineEditor({
         disabled={saving}
         aria-invalid={problem !== null}
         aria-describedby={`${LINE_EDIT_ID}-hint`}
-        className={cn(FIELD_CLASS, "field-sizing-content h-auto min-h-16 resize-none py-2 leading-relaxed")}
+        className="min-h-16"
         onChange={(event) => onEdit({ ...edit, text: typedSpokenLine(event.target.value) })}
         onKeyDown={(event) => {
           /// 一句台词没有第二行：回车就是保存（输入法正在选字时不算）

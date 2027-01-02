@@ -798,9 +798,9 @@ export function StreamlinedVideoStudio({
               : ""}
       </p>
 
-      <section aria-labelledby="create-hero-title" className="mx-auto w-full max-w-[52.5rem] space-y-4 md:pt-4">
+      <section aria-labelledby="create-title" className="mx-auto w-full max-w-[52.5rem] space-y-4 md:pt-4">
         <header className="text-center">
-          <h1 id="create-hero-title" className="create-hero-title">{copy.heroTitle}</h1>
+          <h1 id="create-title" className="x-display">{copy.heroTitle}</h1>
         </header>
 
         {run ? (

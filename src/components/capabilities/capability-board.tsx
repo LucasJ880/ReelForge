@@ -107,7 +107,7 @@ export function CapabilityBoard({ capabilities, locale }: { capabilities: Public
               <StatusTick entity="capability" state={item.status} locale={locale} className="mt-1" />
             </div>
             <p className="max-w-[62ch] text-body text-muted-foreground text-pretty">{item.message[locale]}</p>
-            <p className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-data tabular-nums text-tertiary">
+            <p className="flex flex-wrap gap-x-5 gap-y-1 text-meta tabular-nums text-tertiary">
               {/* 没检测过就只说「尚未检测」，不再接在「检测于」后面 */}
               {item.checkedAt ? (
                 <span>

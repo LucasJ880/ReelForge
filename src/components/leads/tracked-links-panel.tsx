@@ -8,7 +8,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import type { Locale } from "@/i18n/config";
 import { TRACKED_LINK_CHANNELS, fillGrowth, getGrowthCopy, labelFor, type TrackedLinkChannel } from "@/i18n/growth-copy";
-import { Field, FormAlert, NativeSelect } from "./form-fields";
+import { Field, FormAlert } from "./form-fields";
+import { NativeSelect } from "@/components/ui/native-select";
 import { sendJson } from "./leads-api";
 
 export type TrackedLinkRow = {
@@ -119,14 +120,14 @@ export function TrackedLinksPanel({
                     {link.label}
                     <span className="ml-2 text-meta font-normal text-muted-foreground">{labelFor(growth.channels, link.channel)}</span>
                   </p>
-                  <p className="truncate font-mono text-data text-muted-foreground" title={url}>
+                  <p className="truncate text-meta text-muted-foreground" title={url}>
                     {url}
                   </p>
                   <p className="text-meta text-tertiary">→ {link.destinationUrl ? hostOf(link.destinationUrl) : copy.linkToPage}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-right">
-                    <span className="block font-mono text-body tabular-nums">{link.clickCount}</span>
+                    <span className="block text-body tabular-nums">{link.clickCount}</span>
                     <span className="x-label">{copy.linkClicks}</span>
                   </span>
                   <Button size="sm" variant="outline" className="h-8" onClick={() => void copyLink(link)}>

@@ -42,23 +42,7 @@ const zh = {
     capabilitiesUnstable: "部分 AI 能力不稳定",
     capabilitiesLink: "查看能力状态",
   },
-  routeStates: {
-    loading: "正在加载{area}…",
-    errorTitle: "{area}暂时无法加载",
-    errorBody: "这边出了点问题，你的视频和设置都还在。请再试一次；一直不行就联系我们，附上错误编号。",
-    retry: "重试",
-    backTo: "返回{area}",
-    errorCode: "错误编号",
-    areas: {
-      create: "创作工作台",
-      library: "成品库",
-      libraryDetail: "成片详情",
-      brands: "品牌",
-      leads: "询盘",
-      status: "能力状态",
-      public: "公共页面",
-    },
-  },
+  loading: "正在打开…",
   create: {
     /// 单条创作只有这一套步骤：新手指引弹窗、页内提示、「当前步骤」都从这里取（1025 · B2.8）。
     flowSteps: [
@@ -334,7 +318,6 @@ const zh = {
     wallAffiliate: "我们的关联方",
   },
   notFound: {
-    code: "错误 404",
     title: "页面不存在",
     body: "链接可能已过期或输入有误。回到首页，我们会按你的账号把你带到对的地方。",
     shellBody: "这一页或这条成片找不到了：可能已经删除，或者链接不完整。你做好的片都在成品库里。",
@@ -398,23 +381,7 @@ const en: PlatformCopy = {
     capabilitiesUnstable: "Some AI features unstable",
     capabilitiesLink: "View service status",
   },
-  routeStates: {
-    loading: "Loading {area}…",
-    errorTitle: "This page is temporarily unavailable",
-    errorBody: "Something went wrong on our side; your videos and settings are still there. Try again, and contact us with the error code if it keeps happening.",
-    retry: "Try again",
-    backTo: "Back to {area}",
-    errorCode: "Error code",
-    areas: {
-      create: "Create",
-      library: "Library",
-      libraryDetail: "Your video",
-      brands: "Brand",
-      leads: "Inquiries",
-      status: "Service status",
-      public: "This page",
-    },
-  },
+  loading: "Opening…",
   create: {
     flowSteps: [
       { title: "Add product photos", body: "At least one: your video is made from your real photos. Front, side and a close-up work best, up to 9." },
@@ -677,7 +644,6 @@ const en: PlatformCopy = {
     wallAffiliate: "Our affiliate",
   },
   notFound: {
-    code: "Error 404",
     title: "Page not found",
     body: "The link may have expired or been mistyped. Head home and we'll take you to the right place for your account.",
     shellBody: "This page or video can't be found: it may have been deleted, or the link is incomplete. Your finished videos are all in the library.",
@@ -737,24 +703,7 @@ const fr: PlatformCopy = {
     capabilitiesUnstable: "Fonctions IA instables",
     capabilitiesLink: "Voir l'état des services",
   },
-  routeStates: {
-    loading: "Chargement\u00a0: {area}",
-    errorTitle: "Cette page ne s'affiche pas pour l'instant",
-    errorBody: "Un problème est survenu de notre côté; vos vidéos et vos réglages sont toujours là. Réessayez, et écrivez-nous avec le code d'erreur si ça continue.",
-    retry: "Réessayer",
-    backTo: "Retour à la page {area}",
-    /// 页面在它后面接冒号：法语冒号前要一个不断行空格
-    errorCode: "Code d'erreur\u00a0",
-    areas: {
-      create: "Créer",
-      library: "Bibliothèque",
-      libraryDetail: "Votre vidéo",
-      brands: "Marque",
-      leads: "Demandes",
-      status: "État des services",
-      public: "Cette page",
-    },
-  },
+  loading: "Ouverture…",
   create: {
     flowSteps: [
       { title: "Ajouter des photos du produit", body: "Au moins une\u00a0: la vidéo est créée à partir de vos vraies photos. De face, de côté et en gros plan, c'est l'idéal; 9\u00a0photos au maximum." },
@@ -1018,7 +967,6 @@ const fr: PlatformCopy = {
     wallAffiliate: "Entreprise affiliée à la nôtre",
   },
   notFound: {
-    code: "Erreur 404",
     title: "Page introuvable",
     body: "Le lien n'est peut-être plus valide, ou l'adresse contient une erreur. Revenez à l'accueil et nous vous mènerons au bon endroit pour votre compte.",
     shellBody: "Cette page ou cette vidéo est introuvable\u00a0: elle a peut-être été supprimée, ou le lien est incomplet. Toutes vos vidéos terminées sont dans la bibliothèque.",

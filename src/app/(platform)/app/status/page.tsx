@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  */
 /** 浏览器标签页的标题 */
 export async function generateMetadata() {
-  return { title: `${getPlatformCopy(await getServerLocale()).routeStates.areas.status} · Aivora` };
+  return { title: `${getPlatformCopy(await getServerLocale()).status.title} · Aivora` };
 }
 
 export default async function CapabilityStatusPage() {

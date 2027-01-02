@@ -15,7 +15,7 @@ import {
   loadNeedsAttention,
   loadProductionCounts,
 } from "@/lib/services/exchange-readings";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/exchange/tag";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { HoverPreviewVideo } from "@/components/library/hover-preview-video";
@@ -158,7 +158,7 @@ export default async function PlatformLibraryPage({
         <ProcessingRefresher intervalMs={20_000} />
       ) : null}
       {library.truncated ? (
-        <p className="-mt-6 font-mono text-data text-tertiary" data-testid="library-truncated">
+        <p className="-mt-6 text-meta text-tertiary" data-testid="library-truncated">
           {copy.truncated.replace("{n}", String(library.perSourceLimit))}
         </p>
       ) : null}
@@ -260,7 +260,7 @@ export default async function PlatformLibraryPage({
                       <span className="x-live" aria-hidden />
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-body font-medium" title={row.title}>{libraryGroupName(row)}</p>
-                        <p className="font-mono text-data tabular-nums text-muted-foreground">
+                        <p className="text-meta tabular-nums text-muted-foreground">
                           {film.waiting.steps[row.status === "assembling" ? "finishing" : "filming"]}
                           {row.elapsedMinutes ? ` · ${copy.waitingElapsed.replace("{n}", String(row.elapsedMinutes))}` : null}
                         </p>
@@ -268,7 +268,7 @@ export default async function PlatformLibraryPage({
                       <div className="hidden w-40 shrink-0 sm:block">
                         <Progress value={row.progress} locale={locale} aria-label={copy.progress.replace("{title}", libraryGroupName(row))} />
                       </div>
-                      <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{formatNumber(locale, row.progress / 100, { style: "percent" })}</span>
+                      <span className="w-11 shrink-0 text-right text-meta tabular-nums text-accent">{formatNumber(locale, row.progress / 100, { style: "percent" })}</span>
                       <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />
                     </Link>
                   </li>
@@ -297,7 +297,7 @@ export default async function PlatformLibraryPage({
                       <StatusTick entity="item" state={libraryRowState(row.status)} locale={locale} className="w-24 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-body font-medium" title={row.title}>{libraryGroupName(row)}</p>
-                        <p className="font-mono text-data tabular-nums text-muted-foreground">
+                        <p className="text-meta tabular-nums text-muted-foreground">
                           <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="relative" />
                         </p>
                       </div>
@@ -344,10 +344,10 @@ export default async function PlatformLibraryPage({
                             <span className="flex min-w-0 items-center gap-2">
                               <h3 className="line-clamp-2 text-body font-medium" title={newest?.title}>{group.name}</h3>
                               {group.isShowcase ? (
-                                <Badge variant="secondary" className="shrink-0" title={copy.showcaseHint}>{copy.showcaseBadge}</Badge>
+                                <Tag className="shrink-0" title={copy.showcaseHint}>{copy.showcaseBadge}</Tag>
                               ) : null}
                             </span>
-                            <span className="block font-mono text-data tabular-nums text-muted-foreground">
+                            <span className="block text-meta tabular-nums text-muted-foreground">
                               {plural(locale, group.rows.length, copy.groupCount)}
                               {" · "}
                               {copy.groupLatest}{" "}
@@ -385,7 +385,7 @@ export default async function PlatformLibraryPage({
                                     </div>
                                   )}
                                   {row.durationSec ? (
-                                    <span className="absolute right-1.5 top-1.5 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">{copy.seconds.replace("{n}", String(row.durationSec))}</span>
+                                    <span className="absolute right-1.5 top-1.5 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 text-meta tabular-nums">{copy.seconds.replace("{n}", String(row.durationSec))}</span>
                                   ) : null}
                                   <AiGeneratedLabel className="absolute bottom-1.5 left-1.5" compact />
                                 </div>
@@ -393,7 +393,7 @@ export default async function PlatformLibraryPage({
                                 <p className="mt-2 line-clamp-2 text-meta text-foreground" title={row.hook ?? row.title}>
                                   {row.hook ? quoteSpokenLine(row.hook) : row.aspectRatio ?? copy.aspectPending}
                                 </p>
-                                <p className="flex items-center gap-1.5 font-mono text-data tabular-nums text-muted-foreground">
+                                <p className="flex items-center gap-1.5 text-meta tabular-nums text-muted-foreground">
                                   <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="datetime" />
                                   {row.bgmAttribution ? (
                                     /* CC BY 配乐：署名随交付给客户（悬停 / 读屏拿到全文；详情页有完整一行可复制） */
@@ -457,7 +457,7 @@ export default async function PlatformLibraryPage({
                           <div className="relative aspect-[3/2] overflow-hidden bg-sunken">
                             <Image src={row.imageUrls[0]} alt="" fill unoptimized sizes="(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
                             {row.imageUrls.length > 1 ? (
-                              <span className="absolute right-2 top-2 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">
+                              <span className="absolute right-2 top-2 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 text-meta tabular-nums">
                                 {copy.carouselCount.replace("{n}", String(row.imageUrls.length))}
                               </span>
                             ) : null}
@@ -467,7 +467,7 @@ export default async function PlatformLibraryPage({
                       ) : null}
                       <div className="flex flex-1 flex-col gap-2 p-4">
                         <h3 className="min-w-0 text-body font-medium">{row.title}</h3>
-                        <p className="mt-auto font-mono text-data tabular-nums text-muted-foreground">
+                        <p className="mt-auto text-meta tabular-nums text-muted-foreground">
                           <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="date" />
                         </p>
                       </div>

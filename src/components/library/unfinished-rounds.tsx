@@ -54,7 +54,7 @@ function RoundList({ rounds, locale }: { rounds: readonly PendingStoryboardSumma
               <span className={round.status === "AWAITING_APPROVAL" ? "block text-pretty text-meta text-gold" : "block text-pretty text-meta text-muted-foreground"}>
                 {copy[round.status].replace("{ready}", String(round.readyFrames)).replace("{total}", String(round.totalFrames))}
               </span>
-              <LocalTime iso={round.updatedAt.toISOString()} locale={locale} variant="relative" className="block font-mono text-data tabular-nums text-tertiary" />
+              <LocalTime iso={round.updatedAt.toISOString()} locale={locale} variant="relative" className="block text-meta tabular-nums text-tertiary" />
             </span>
             <span className="hidden shrink-0 text-meta text-accent sm:block">{copy.action}</span>
             <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />

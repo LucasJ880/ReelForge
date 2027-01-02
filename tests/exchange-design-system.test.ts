@@ -1,66 +1,78 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 const read = (path: string) => readFile(path, "utf8");
 
-test("Aivora Exchange：交易大厅 token 与字体角色完整落地（2026-10 取代 Glass）", async () => {
-  const [tokens, layout] = await Promise.all([
-    read("src/styles/tokens.css"),
-    read("src/app/layout.tsx"),
-  ]);
-  for (const token of [
-    /// 2026-10-28 晚学 Runway 工作台深色模式：纯黑场 + 分层冷调蓝灰 + 白 8% 发丝线
-    "--bg: #000000",
-    "--surface: #131416",
-    "--border: rgb(255 255 255 / 0.08)",
-    "--text-primary: #ffffff",
-    "--text-secondary: #a1afc5",
-    // 信号色（实时 / 当前 / 链接）换成长春花蓝；成片绿、赢家金、失败玫红、AI 鸢尾紫不变
-    "--accent: #7497fc",
-    "--success: #2fe39b",
-    "--gold: #ffc542",
-    "--danger: #ff5577",
-    "--iris: #a08cff",
-    // 主行动是唯一的电光蓝紫实底，上面用白字
-    "--primary-fill: #2c22fa",
-    "--primary-foreground: #ffffff",
-  ]) assert.match(tokens, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  // 登录门与工作区共用同一大厅，密度块只收紧密度。
-  assert.match(
-    tokens,
-    /:root:has\(\.desk-theme\),\s*\n\.desk-theme,\s*\n:root:has\(\.gate-theme\),\s*\n\.gate-theme\s*{/,
-  );
-  assert.match(tokens, /--font-display-family:\s*var\(--font-archivo\),\s*var\(--font-noto-sans-sc\)/);
-  assert.match(tokens, /--font-mono-family:\s*var\(--font-martian-mono\)/);
-  assert.match(layout, /Archivo/);
-  assert.match(layout, /Noto_Sans_SC/);
-  assert.match(layout, /Martian_Mono/);
-  assert.match(layout, /data-design-contract="aivora-abyss-exchange"/);
+const sources = async (dir: string) => {
+  const files = (await readdir(dir, { recursive: true })).filter((name) => /\.tsx?$/.test(name)).map((name) => `${dir}/${name}`);
+  return Promise.all(files.map(async (path) => ({ path, text: await read(path) })));
+};
+
+const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+
+/** #rrggbb 两色的对比度（WCAG 2.2） */
+function contrast(one: string, two: string): number {
+  const luminance = (hex: string) =>
+    [1, 3, 5]
+      .map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
+      .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index]!, 0);
+  const [light, dark] = [luminance(one), luminance(two)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+test("配色：窗边的木桌（2027-01-02 起整站一个基调）。每种字色在它会出现的底上都够清楚", async () => {
+  const tokens = await read("src/styles/tokens.css");
+  const color = (name: string) => {
+    const value = tokens.match(new RegExp(`--${name}: (#[\\da-f]{6});`))?.[1];
+    assert.ok(value, `tokens.css 里没有 --${name}`);
+    return value;
+  };
+  assert.match(tokens, /color-scheme: light;/);
+  assert.equal(color("bg"), "#f5f3ee", "页面底色就是首屏照片里那面墙的颜色，换了要连照片一起看");
+
+  const papers = ["bg-deep", "bg", "bg-light", "surface", "surface-sunken", "surface-raised"];
+  for (const paper of papers) {
+    assert.ok(contrast(color("text-primary"), color(paper)) >= 12, `正文 on ${paper}`);
+    assert.ok(contrast(color("text-secondary"), color(paper)) >= 6, `次要文字 on ${paper}`);
+    assert.ok(contrast(color("text-tertiary"), color(paper)) >= 4.5, `第三档文字 on ${paper}`);
+    for (const signal of ["accent", "accent-strong", "success", "gold", "danger", "iris"]) {
+      assert.ok(contrast(color(signal), color(paper)) >= 4.5, `${signal} on ${paper}`);
+    }
+  }
+  assert.ok(contrast(color("text-primary"), color("surface-active")) >= 12);
+  assert.ok(contrast(color("text-secondary"), color("surface-active")) >= 6);
+  /// 输入框的边要看得出来在哪
+  for (const paper of ["bg", "surface"]) assert.ok(contrast(color("input"), color(paper)) >= 3, `输入框的边 on ${paper}`);
+  /// 实底按钮上都是白字
+  for (const fill of ["primary-fill", "primary-fill-hover", "danger", "accent"]) assert.ok(contrast("#ffffff", color(fill)) >= 4.5, fill);
 });
 
-test("工作区壳层（2026-10-28 学 LibTV）：240px 分组侧栏 + 细顶栏；不再有行情条、状态栏时钟与编号键帽", async () => {
-  const [shell, authLayout, globals] = await Promise.all([
-    read("src/components/platform/platform-shell.tsx"),
-    read("src/app/(auth)/layout.tsx"),
-    read("src/app/globals.css"),
-  ]);
-  assert.match(shell, /className="desk-theme/);
+test("全站一套字体：没有等宽字体、没有全大写、没有拉开的字距；数字在根上就等宽对齐", async () => {
+  const [layout, tokens, globals] = await Promise.all([read("src/app/layout.tsx"), read("src/styles/tokens.css"), read("src/app/globals.css")]);
+  assert.deepEqual([...layout.matchAll(/^const \w+ = (\w+)\(\{/gm)].map((match) => match[1]), ["Archivo", "Noto_Sans_SC"]);
+  assert.match(tokens, /--font-display-family: var\(--font-archivo\), var\(--font-noto-sans-sc\)/);
+  assert.match(globals, /html \{[^}]*font-variant-numeric: tabular-nums;/);
+  const offenders = (await sources("src")).filter((file) => /(?<![\w-])(?:font-mono|uppercase|tracking-(?!normal)[\w[]|text-(?:micro|data|label))(?![\w-])/.test(stripComments(file.text)));
+  assert.deepEqual(offenders.map((file) => file.path), []);
+});
+
+test("工作区壳层：240px 侧栏 + 细顶栏；没有行情条、时钟与编号键帽", async () => {
+  const [shell, globals] = await Promise.all([read("src/components/platform/platform-shell.tsx"), read("src/app/globals.css")]);
+  assert.match(shell, /className="workspace/);
   assert.match(shell, /<aside className="sticky top-0 z-20 hidden h-dvh w-60 [^"]*overflow-y-auto/);
-  assert.match(shell, /<header className="sticky top-0 z-30 flex h-\(--shell-bar\)/);
+  assert.match(shell, /<header className="sticky top-0 z-30 flex h-16 /);
   assert.match(shell, /data-testid="sidebar-new-video"/);
   assert.match(shell, /shell\.navGroups\[group\.id\]/);
   assert.match(shell, /className="x-page x-enter min-h-full"/);
   // 实时点只给「正在发生」：真在生成的视频条数决定状态（排队、暂停不算）
   assert.match(shell, /const live = pulse\.generating > 0/);
   assert.doesNotMatch(shell, /<Tape |ExchangeTape|function Clock|<kbd/);
-  assert.match(globals, /:root:has\(\.desk-theme\)\s*\{\s*overscroll-behavior-y:\s*none/);
-  assert.match(globals, /--shell-bar:\s*3\.5rem;/);
-  assert.match(globals, /\.x-live/);
-  // 不铺光晕，也没有毛玻璃
-  assert.doesNotMatch(globals, /radial-gradient/);
-  assert.doesNotMatch(globals, /backdrop-filter/);
-  assert.match(authLayout, /className="gate-theme/);
+  // 触控板回弹会把顶栏拉下来、侧栏留在原地
+  assert.match(globals, /:root:has\(\.workspace\) \{\s*overscroll-behavior-y: none;/);
+  // 不发光，也没有毛玻璃
+  assert.doesNotMatch(globals, /radial-gradient|backdrop-filter/);
 });
 
 test("工作区：导航计数与生产带都来自 owner-scoped 脉搏，顶栏结构保持精简", async () => {
@@ -84,14 +96,6 @@ test("工作区：导航计数与生产带都来自 owner-scoped 脉搏，顶栏
   assert.match(shell, /<DropdownMenuTrigger[\s\S]*?data-testid="account-menu-trigger"/);
   const trigger = shell.slice(shell.indexOf("<DropdownMenuTrigger"), shell.indexOf("</DropdownMenuTrigger>"));
   assert.doesNotMatch(trigger, /signOut/);
-});
-
-test("工作区数据展示：批次、任务、成品 ID 与时间字段使用 mono", async () => {
-  const sources = await Promise.all([
-    read("src/app/(platform)/app/library/page.tsx"),
-    read("src/app/(platform)/app/library/[id]/page.tsx"),
-  ]);
-  for (const source of sources) assert.match(source, /font-mono/);
 });
 
 test("工作区移动端：媒体网格与响应式表格均避免内容撑破 390px", async () => {

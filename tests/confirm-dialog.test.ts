@@ -9,7 +9,6 @@ import { getGrowthCopy } from "../src/i18n/growth-copy";
  * 2026-11-10 界面收尾：
  *  - 三处浏览器原生确认框（归档询盘、停用追踪链接、退出故事板）换成站内 ConfirmDialog；
  *  - 桌面侧栏不再把「创作」页列三遍（按钮 + 分组标题 + 导航项）；
- *  - 工作区正文 13 → 14px。
  */
 
 function sourceFiles(dir: string): string[] {
@@ -82,15 +81,12 @@ test("侧栏：创作页的入口只有顶部那颗「新建视频」，移动�
   const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
   assert.match(shell, /group\.items\.filter\(\(id\) => id !== "create"\)\.map\(\(id\) => link\(id\)\)/);
   assert.match(shell, /group\.id === "make" \? null : <span/);
-  assert.match(shell, /data-testid="sidebar-new-video"[\s\S]{0,200}aria-current=\{activePath\(pathname, "\/app\/create"\) \? "page" : undefined\}/);
-  assert.match(shell, /aria-\[current=page\]:bg-active/);
+  assert.match(shell, /data-testid="sidebar-new-video"[\s\S]{0,200}aria-current=\{activePath\(pathname, "\/app\/create"\) \? "page" : undefined\}[\s\S]{0,600}aria-\[current=page\]:/);
   assert.match(shell, /PLATFORM_PRIMARY_NAV\.map\(\(item\) => link\(item\.id\)\)/, "移动端仍然列出全部入口");
 });
 
-test("工作区正文 14px，说明文字仍是 12px", () => {
+test("字号只有一份五档：说明 13、正文 15、小标题 17、区块标题 21、页面标题 30", () => {
   const tokens = readFileSync("src/styles/tokens.css", "utf8");
-  const desk = tokens.slice(tokens.indexOf(":root:has(.desk-theme),"));
-  assert.match(desk, /--font-size-meta: 12px;/);
-  assert.match(desk, /--font-size-body: 14px;/);
-  assert.doesNotMatch(desk.slice(0, 800), /--font-size-body: 13px;/);
+  const sizes = [...tokens.matchAll(/--font-size-([a-z]+): (\d+)px;/gu)].map((match) => [match[1], Number(match[2])]);
+  assert.deepEqual(sizes, [["meta", 13], ["body", 15], ["subhead", 17], ["title", 21], ["section", 30]]);
 });

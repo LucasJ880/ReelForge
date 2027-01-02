@@ -59,14 +59,11 @@ test("服务端渲染的日期都走 LocalTime（服务端只传 ISO），生产
   assert.match(localTime, /useSyncExternalStore\(\s*subscribe,[\s\S]*?\(\) => null,\s*\)/, "服务端快照为占位，避免水合不一致");
 });
 
-test("壳层几何（2026-10-28 学 LibTV）：侧栏整屏高、内部可滚；顶栏高 = --shell-bar；止住回弹", () => {
-  const globals = readFileSync("src/app/globals.css", "utf8");
-  assert.match(globals, /--shell-bar: 3\.5rem;/);
-  assert.match(globals, /:root:has\(\.desk-theme\) \{\s*overscroll-behavior-y: none;/);
+test("壳层几何：侧栏整屏高、内部可滚；顶栏粘在顶上", () => {
   const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
-  assert.match(shell, /<header className="sticky top-0 z-30 flex h-\(--shell-bar\)/);
+  assert.match(shell, /<header className="sticky top-0 z-30 flex h-16 /);
   assert.match(shell, /<aside className="sticky top-0 [^"]*h-dvh w-60 [^"]*overflow-y-auto overscroll-contain/);
-  assert.doesNotMatch(shell, /top-20|bottom-7|md:ml-56|--shell-status|--shell-tape/);
+  assert.doesNotMatch(shell, /top-20|bottom-7|md:ml-56|--shell-/);
 });
 
 test("头像打开账户菜单（邮箱、语言、隐私 / 条款、退出登录），不再一点就退出", () => {

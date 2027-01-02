@@ -74,13 +74,13 @@ export function SignoffPreview({
         style={{ containerType: "inline-size" }}
         aria-hidden="true"
       >
-        <p className="absolute inset-x-3 top-[38%] text-center text-data text-tertiary">{copy.scene}</p>
+        <p className="absolute inset-x-3 top-[38%] text-center text-meta text-tertiary">{copy.scene}</p>
         {drawn ? (
           <>
             {logoUrl ? (
               <div
                 /// 成片里 Logo 底下垫的就是这块：多半是白的，白色的透明底 Logo 垫深色
-                className={cn("absolute -translate-x-1/2", logoPlate === "dark" ? "bg-(--overlay)" : "bg-foreground")}
+                className={cn("absolute -translate-x-1/2", logoPlate === "dark" ? "bg-(--overlay)" : "bg-surface")}
                 style={{ left: centre, bottom: fromBottom(logo.bottomY), padding: cqw(logo.pad) }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,7 +107,7 @@ export function SignoffPreview({
           </>
         ) : null}
       </div>
-      <p className="text-pretty text-data text-tertiary">{drawn ? (brandTooLong ?? actionTooLong ?? copy.hint) : copy.empty}</p>
+      <p className="text-pretty text-meta text-tertiary">{drawn ? (brandTooLong ?? actionTooLong ?? copy.hint) : copy.empty}</p>
     </figure>
   );
 }

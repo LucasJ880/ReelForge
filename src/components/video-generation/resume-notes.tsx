@@ -92,7 +92,7 @@ const COPY: Record<Locale, ResumeCopy> = {
 
 function Note({ children, actions, testId }: { children: ReactNode; actions: ReactNode; testId: string }) {
   return (
-    <div role="status" data-testid={testId} className="x-well flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-(--radius-md) py-1 pl-3 pr-1 text-meta">
+    <div role="status" data-testid={testId} className="bg-sunken flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-(--radius-md) py-1 pl-3 pr-1 text-meta">
       <p className="min-w-0 flex-1 basis-56 py-1 text-pretty text-muted-foreground">{children}</p>
       <div className="flex shrink-0 flex-wrap items-center gap-1">{actions}</div>
     </div>

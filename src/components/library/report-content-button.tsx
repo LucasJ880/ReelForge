@@ -5,9 +5,10 @@ import { Flag, Loader2 } from "lucide-react";
 import { useContactEmail } from "@/components/providers/contact-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/config";
 import { useTranslation } from "@/i18n/useTranslation";
-import { cn } from "@/lib/utils";
 
 const REASONS = ["QUALITY_FAILURE", "UNSAFE_CONTENT", "IP_OR_BRAND", "PRIVACY", "MISLEADING", "OTHER"] as const;
 
@@ -78,8 +79,6 @@ const COPY: Record<Locale, {
   },
 };
 
-const FIELD_CLASS = "w-full rounded-(--radius-sm) border border-border bg-secondary px-3 text-body";
-
 export function ReportContentButton({ briefId }: { briefId: string }) {
   const { locale } = useTranslation();
   const copy = COPY[locale];
@@ -114,15 +113,15 @@ export function ReportContentButton({ briefId }: { briefId: string }) {
         <form action={(data) => void submit(data)} className="space-y-4">
           <label className="block space-y-2 text-body">
             <span>{copy.reason}</span>
-            <select name="reason" required defaultValue="QUALITY_FAILURE" className={cn(FIELD_CLASS, "h-(--control-height)")}>
+            <NativeSelect name="reason" required defaultValue="QUALITY_FAILURE">
               {REASONS.map((reason) => (
                 <option key={reason} value={reason}>{copy.reasons[reason]}</option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className="block space-y-2 text-body">
             <span>{copy.details}</span>
-            <textarea name="details" maxLength={2000} rows={4} className={cn(FIELD_CLASS, "py-3")} />
+            <Textarea name="details" maxLength={2000} rows={4} />
           </label>
           {message ? <p role="status" className="text-meta text-muted-foreground">{message}</p> : null}
           <Button type="submit" busy={busy}>

@@ -2,10 +2,10 @@
 
 import { Loader2, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FIELD_CLASS, FieldNote } from "@/components/video-generation/create-fields";
+import { Textarea } from "@/components/ui/textarea";
+import { FieldNote } from "@/components/video-generation/create-fields";
 import type { Locale } from "@/i18n/config";
 import { formatNumber } from "@/i18n/format";
-import { cn } from "@/lib/utils";
 import { DIRECTOR_DESCRIPTION_MAX } from "@/lib/video-generation/director-line-policy";
 
 /** 大按钮差描述时把焦点带到这里 */
@@ -94,7 +94,7 @@ export function DescriptionField({
           {drafting ? copy.writing : value.trim() ? copy.polish : copy.write}
         </Button>
       </div>
-      <textarea
+      <Textarea
         id={DESCRIPTION_ID}
         value={value}
         maxLength={DIRECTOR_DESCRIPTION_MAX}
@@ -104,10 +104,10 @@ export function DescriptionField({
         aria-describedby={missing || !value ? noteId : undefined}
         placeholder={copy.placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(FIELD_CLASS, "field-sizing-content h-auto max-h-80 min-h-28 resize-none py-2 leading-relaxed")}
+        className="max-h-80 min-h-28"
       />
       {value.length >= COUNT_FROM ? (
-        <p className="font-mono text-data tabular-nums text-tertiary">
+        <p className="text-meta tabular-nums text-tertiary">
           {formatNumber(locale, value.length)} / {formatNumber(locale, DIRECTOR_DESCRIPTION_MAX)}
         </p>
       ) : null}

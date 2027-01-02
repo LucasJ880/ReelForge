@@ -35,7 +35,7 @@ export function QuotaNextSteps({
           <Mail aria-hidden />
           <span className="min-w-0">
             {copy.contact}{" "}
-            <span className="font-mono text-data wrap-anywhere text-muted-foreground">{email}</span>
+            <span className="text-meta wrap-anywhere text-muted-foreground">{email}</span>
           </span>
         </Button>
       ) : null}

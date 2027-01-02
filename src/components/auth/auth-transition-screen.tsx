@@ -14,7 +14,7 @@ export function AuthTransitionScreen({
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className="gate-theme fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-background px-6 text-foreground"
+      className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-background px-6 text-foreground"
     >
       <div className="flex max-w-sm flex-col items-center gap-5 text-center">
         <Logo size={56} />

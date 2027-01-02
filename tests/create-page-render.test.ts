@@ -199,7 +199,7 @@ test("能打字的格子都跟着全站的尺寸规矩走（手机上 16px、44p
   for (const field of [...fields, tagOf(panel, 'id="create-line-edit"')]) {
     assert.match(field, /(?:^|[" ])text-body[" ]/, field.slice(0, 120));
     /// 2027-01-01 真浏览器里量到描述框只换了 1px 边框色
-    assert.match(field, /focus-visible:ring-2 focus-visible:ring-ring\/30/, field.slice(0, 120));
+    assert.match(field, /focus-visible:outline-2 [^"]*focus-visible:outline-ring/, field.slice(0, 120));
   }
 });
 

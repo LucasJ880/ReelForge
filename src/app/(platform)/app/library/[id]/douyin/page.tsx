@@ -83,7 +83,7 @@ export default async function DouyinPublishKitPage({ params }: { params: Promise
       />
 
       <section className="grid min-w-0 gap-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        <div className="x-panel flex min-w-0 justify-center p-4 lg:sticky lg:top-[calc(var(--shell-bar)+1rem)]">
+        <div className="x-panel flex min-w-0 justify-center p-4 lg:sticky lg:top-20">
           <video
             controls
             playsInline

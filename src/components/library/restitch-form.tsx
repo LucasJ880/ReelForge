@@ -5,6 +5,9 @@ import { Captions, Loader2, Music2, Stamp } from "lucide-react";
 import { LogoThumb } from "@/components/brand/logo-thumb";
 import { UnshownText } from "@/components/brand/unshown-text";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import {
   CAPTION_STYLE_OPTIONS,
@@ -58,9 +61,6 @@ export type SignoffCopy = {
 };
 
 const DEFAULT_BGM_VOLUME = 0.2;
-
-const SELECT_CLASS =
-  "mt-2 h-(--control-height) w-full rounded-(--radius-md) x-well border-input px-3 text-body text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50";
 
 const LABELS: Record<Locale, {
   captions: string;
@@ -260,21 +260,19 @@ export function RestitchForm({
 
       <label className="flex min-h-(--control-height) cursor-pointer items-center justify-between gap-4 text-body text-foreground">
         {labels.captions}
-        <input
-          type="checkbox"
+        <Checkbox
           checked={captionsEnabled}
           disabled={locked}
-          className="size-4 accent-primary"
           onChange={(event) => setCaptionsEnabled(event.target.checked)}
         />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-meta font-medium text-muted-foreground">
           {labels.style}
-          <select
+          <NativeSelect
             value={captionStyleSelectValue(captionStyle)}
             disabled={locked || !captionsEnabled}
-            className={SELECT_CLASS}
+            className="mt-2"
             onChange={(event) => setCaptionStyle(event.target.value as CaptionStyle)}
           >
             {CAPTION_STYLE_OPTIONS.map((option) => (
@@ -282,20 +280,20 @@ export function RestitchForm({
                 {option.name[locale]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="text-meta font-medium text-muted-foreground">
           {labels.position}
-          <select
+          <NativeSelect
             value={captionPosition}
             disabled={locked || !captionsEnabled}
-            className={SELECT_CLASS}
+            className="mt-2"
             onChange={(event) => setCaptionPosition(event.target.value as CaptionPosition)}
           >
             <option value="bottom">{labels.positions.bottom}</option>
             <option value="center">{labels.positions.center}</option>
             <option value="top">{labels.positions.top}</option>
-          </select>
+          </NativeSelect>
         </label>
       </div>
 
@@ -316,7 +314,6 @@ export function RestitchForm({
             value={bgmTrackId}
             disabled={locked}
             locale={locale}
-            selectClassName={SELECT_CLASS}
             onChange={(next) => {
               setBgmTrackId(next);
               /// 原来没配乐的成片音量存的是 0：选了曲子却停在 0% 等于没加。给一个听得见又不抢口播的起始音量
@@ -327,7 +324,7 @@ export function RestitchForm({
         <label className="block text-meta font-medium text-muted-foreground">
           <span className="flex justify-between">
             <span>{labels.volume}</span>
-            <span className="font-mono tabular-nums">{formatNumber(locale, bgmVolume, { style: "percent" })}</span>
+            <span className="tabular-nums">{formatNumber(locale, bgmVolume, { style: "percent" })}</span>
           </span>
           <input
             type="range"
@@ -352,11 +349,9 @@ export function RestitchForm({
             <LogoThumb url={signoffSuggestion?.logoUrl ?? ""} />
             {labels.cornerLogo}
           </span>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={cornerLogo}
             disabled={locked}
-            className="size-4 shrink-0 accent-primary"
             onChange={(event) => setCornerLogo(event.target.checked)}
           />
         </label>
@@ -369,11 +364,9 @@ export function RestitchForm({
             <Stamp className="size-4 text-muted-foreground" aria-hidden />
             {signoffCopy.title}
           </span>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={signoffEnabled}
             disabled={locked}
-            className="size-4 accent-primary"
             onChange={(event) => setSignoffEnabled(event.target.checked)}
           />
         </label>
@@ -382,14 +375,14 @@ export function RestitchForm({
           <>
             <label className="block text-meta font-medium text-muted-foreground">
               {signoffCopy.brandLabel}
-              <input
+              <Input
                 type="text"
                 value={signoffBrand}
                 disabled={locked}
                 placeholder={signoffCopy.brandPlaceholder}
                 aria-invalid={brandProblem !== null}
                 aria-describedby={brandProblem ? "restitch-signoff-brand-problem" : undefined}
-                className={SELECT_CLASS}
+                className="mt-2"
                 onChange={(event) => setSignoffBrand(event.target.value)}
               />
               <UnshownText text={signoffBrand} locale={locale} />
@@ -399,14 +392,14 @@ export function RestitchForm({
             </label>
             <label className="block text-meta font-medium text-muted-foreground">
               {signoffCopy.ctaLabel}
-              <input
+              <Input
                 type="text"
                 value={signoffCta}
                 disabled={locked}
                 placeholder={signoffCopy.ctaPlaceholder}
                 aria-invalid={ctaProblem !== null}
                 aria-describedby={ctaProblem ? "restitch-signoff-cta-problem" : undefined}
-                className={SELECT_CLASS}
+                className="mt-2"
                 onChange={(event) => setSignoffCta(event.target.value)}
               />
               <UnshownText text={signoffCta} locale={locale} />
@@ -424,11 +417,9 @@ export function RestitchForm({
                     <span className="block">{signoffCopy.logoHint}</span>
                   </span>
                 </span>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={signoffLogo}
                   disabled={locked}
-                  className="mt-1 size-4 shrink-0 accent-primary"
                   onChange={(event) => setSignoffLogo(event.target.checked)}
                 />
               </label>

@@ -13,20 +13,14 @@ function walk(directory: string): string[] {
   });
 }
 
-test("approved theme topology: 全站单一深海交易大厅，工作区与登录门只收密度", () => {
+test("全站只有一套 token：没有按页面另开的配色或字号", () => {
   const tokens = readFileSync("src/styles/tokens.css", "utf8");
-  const root = tokens.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-  const desk = tokens.match(
-    /:root:has\(\.desk-theme\),\s*\n\.desk-theme,\s*\n:root:has\(\.gate-theme\),\s*\n\.gate-theme\s*\{([\s\S]*?)\n\}/,
-  )?.[1] ?? "";
-  // 2026-10-28 晚：场换成 Runway 工作台式纯黑 + 分层冷调蓝灰（LibTV 中性近黑退役），信号色语义不变。
-  assert.match(root, /--bg:\s*#000000/i);
-  assert.match(root, /color-scheme:\s*dark/);
-  // 密度块不得再声明颜色——颜色全站统一，只允许密度差异。
-  assert.ok(desk.length > 0);
-  assert.doesNotMatch(desk, /--bg:|--surface:|--accent:/);
-  assert.match(desk, /--control-height/);
-  assert.doesNotMatch(tokens, /color-scheme:\s*light/);
+  const blocks = [...tokens.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/^([^\s{}][^{}]*)\{/gm)].map((match) => match[1]!.trim());
+  assert.deepEqual(blocks, [":root", "@theme inline"]);
+  assert.match(tokens, /color-scheme: light;/);
+  assert.doesNotMatch(tokens, /color-scheme:\s*dark/);
+  const retired = walk("src").filter((file) => /\.(?:css|tsx?)$/.test(file) && /\b(?:desk|gate)-theme\b/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(retired, []);
 });
 
 test("手机和平板的尺寸规矩只写一处：控件 44px 高，输入框字号 16px（再小 iPhone 会把整页放大）", () => {
@@ -35,8 +29,7 @@ test("手机和平板的尺寸规矩只写一处：控件 44px 高，输入框�
   );
   assert.ok(rule, "globals.css 里没有这条规矩");
   const selectors = (list: string) => list.split(/,\s*\n\s*/).map((item) => item.trim());
-  /// 密度块（36px）打包后合成一个 :is(…)，优先级按其中最高的算：这里少写一条就压不过它（2027-01-01 真浏览器里量到，原来的 40px 一直没生效）
-  assert.deepEqual(selectors(rule[1]!), [":root", ":root:has(.desk-theme)", ".desk-theme", ":root:has(.gate-theme)", ".gate-theme"]);
+  assert.deepEqual(selectors(rule[1]!), [":root"]);
   assert.deepEqual(selectors(rule[2]!), ["input", "textarea", "select"]);
   const ownRules = walk("src").filter((file) => /\.tsx?$/.test(file) && /\[--(?:control-height|font-size-body):/.test(readFileSync(file, "utf8")));
   assert.deepEqual(ownRules, []);
@@ -73,7 +66,7 @@ test("literal DOM colors stay in the single token source", () => {
   assert.deepEqual(offenders, []);
 });
 
-test("按钮底色不当文字色：电光蓝紫在黑底上对比只有 2.7:1，链接、图标、读数用 text-accent", () => {
+test("主按钮的底色不当文字色：链接和当前项是湖蓝 text-accent，普通的字是 text-foreground", () => {
   const offenders = walk("src")
     .filter((file) => file.endsWith(".tsx"))
     .filter((file) => /(?<![\w-])(?:[\w-]+:)*text-primary(?![\w-])/.test(readFileSync(file, "utf8")));
@@ -83,14 +76,10 @@ test("按钮底色不当文字色：电光蓝紫在黑底上对比只有 2.7:1�
 test("font and motion roles are tokenized and motion is capped at 300ms", () => {
   const tokens = readFileSync("src/styles/tokens.css", "utf8");
   const layout = readFileSync("src/app/layout.tsx", "utf8");
-  for (const token of ["--font-body-family", "--font-display-family", "--font-mono-family", "--motion-fast", "--motion-base", "--ease-out"]) {
+  for (const token of ["--font-body-family", "--font-display-family", "--motion-fast", "--motion-base", "--ease-out"]) {
     assert.match(tokens, new RegExp(token));
   }
-  // 交易大厅字体：Archivo（可变字宽，拉丁标题与读数）+ Noto Sans SC（中文）+ Martian Mono（代码、时间、计数）。
-  for (const font of ["Archivo", "Noto_Sans_SC", "Martian_Mono"]) {
-    assert.match(layout, new RegExp(font));
-  }
-  assert.doesNotMatch(layout, /Schibsted_Grotesk|JetBrains_Mono|Instrument_Serif|Space_Grotesk\b|\bInter\b/);
+  for (const font of ["Archivo", "Noto_Sans_SC"]) assert.match(layout, new RegExp(font));
   for (const fallback of ["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"]) {
     assert.match(tokens, new RegExp(fallback));
   }

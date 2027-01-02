@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { CapabilityBoard, orderCapabilities } from "../src/components/capabilities/capability-board";
 import { CapabilityIndicator } from "../src/components/capabilities/capability-indicator";
-import { CUSTOMER_ROUTE_FALLBACKS, CUSTOMER_ROUTE_WALL_CELLS } from "../src/components/platform/customer-route-state";
 import { LOCALES } from "../src/i18n/config";
 import {
   CAPABILITY_KEYS,
@@ -204,14 +203,10 @@ test("状态页：六项能力各一格；看图那一格照常显示、但没�
 
 test("状态页：行情头读数（零就写零）+ 每个能力一格（StatusTick 记号与颜色成对、一句人话、影响哪些功能）", () => {
   assert.ok(existsSync("src/app/(platform)/app/status/page.tsx"));
-  assert.match(read("src/app/(platform)/app/status/loading.tsx"), /<CustomerRouteLoading route="status" \/>/);
-  assert.match(read("src/app/(platform)/app/status/error.tsx"), /<CustomerRouteError \{\.\.\.props\} route="status" \/>/);
-  assert.equal(CUSTOMER_ROUTE_FALLBACKS.status, "/app/create");
-  assert.equal(CUSTOMER_ROUTE_WALL_CELLS.status, 4);
 
   const html = renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: PRODUCTION_1025, locale: "zh-CN" }));
   assert.match(html, /data-testid="capability-board"/);
-  assert.match(html, /<h1 class="studio-title">能力状态<\/h1>/);
+  assert.match(html, /<h1 class="x-display">能力状态<\/h1>/);
   assert.match(html, /x-wall/);
   // 读数墙四格：正常 / 不稳定 / 暂停 / 未开通（状态词从词典取）
   /// 读数：「正常」永远在，其余是零就不占格（2026-11-17）

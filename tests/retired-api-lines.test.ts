@@ -307,14 +307,11 @@ test("没有活代码还链到那四页或请求它们的接口；旧网址由 n
   assert.doesNotMatch(config, /destination: "\/app\/(plan|wins|racing|create\/images)"/, "不能再有转向已删页面的跳转");
 });
 
-test("成品库里以前做好的图文帖照旧摆着，但不再链到已删的本周内容；询盘出错时的返回钮改回创作页", () => {
+test("成品库里以前做好的图文帖照旧摆着，但不再链到已删的本周内容", () => {
   const library = read("src/app/(platform)/app/library/page.tsx");
   assert.match(library, /readyPostRows\.map/);
   assert.match(library, /row\.source !== "post" \|\| row\.status === "ready"/);
   assert.match(read("src/app/(platform)/app/library/[id]/page.tsx"), /if \(id\.startsWith\("post-"\)\) redirect\("\/app\/library"\);/);
-  const routeState = read("src/components/platform/customer-route-state.ts");
-  assert.match(routeState, /leads: "\/app\/create"/);
-  assert.doesNotMatch(routeState, /"createImages"|"racing"|"plan"|"wins"/);
 });
 
 test("产品图 / 图文配图的出图与轮询代码整套删了（2026-11-16 收尾）；表留着，以前出好的图文帖成品库照样摆", () => {

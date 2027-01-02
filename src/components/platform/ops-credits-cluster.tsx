@@ -85,7 +85,7 @@ export function OpsCreditsCluster({ locale }: { locale: Locale }) {
         }}
         aria-expanded={open}
         aria-label={copy.name}
-        className="flex h-9 items-center gap-1.5 rounded-(--radius-sm) border border-border bg-accent-soft px-3 font-mono text-meta tabular-nums text-foreground"
+        className="flex h-9 items-center gap-1.5 rounded-(--radius-sm) border border-border bg-accent-soft px-3 text-meta tabular-nums text-foreground"
       >
         {points}
         <span className="text-muted-foreground">{copy.unit}</span>
@@ -96,13 +96,13 @@ export function OpsCreditsCluster({ locale }: { locale: Locale }) {
             <>
               <div className="flex items-center justify-between text-meta">
                 <span className="text-muted-foreground">{copy.spentToday}</span>
-                <span className="font-mono tabular-nums">{formatNumber(locale, state.data.todaySpentPoints)} {copy.unit}</span>
+                <span className="tabular-nums">{formatNumber(locale, state.data.todaySpentPoints)} {copy.unit}</span>
               </div>
               <div className="flex items-center justify-between border-t border-border pt-2 text-meta">
                 <span className="text-muted-foreground">
                   {state.data.videoPlan.model} · {state.data.videoPlan.resolution}
                 </span>
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {formatNumber(locale, state.data.videoPlan.salePoints)} {copy.perVideo}
                 </span>
               </div>

@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { AuthHeading, AuthNotice, AuthSwitch } from "@/components/auth/auth-parts";
+import { AuthHeading, AuthNotice, AuthSwitch, SIGN_IN_DRAFT } from "@/components/auth/auth-parts";
 import { Field } from "@/components/leads/form-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { reveal } from "@/components/ui/reveal";
+import { useKeptDraft } from "@/components/ui/use-kept-draft";
 import { getAuthCopy } from "@/i18n/auth-copy";
 import { getPasswordResetCopy, type PasswordResetRequestErrorCode } from "@/i18n/password-reset-copy";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -19,10 +20,13 @@ type Phase = "form" | "sent" | "unavailable";
  */
 export function ForgotPasswordForm({
   contactEmail,
+  contactNote: affiliate,
   expiresInMinutes,
   mailReady,
 }: {
   contactEmail: string;
+  /** 联系邮箱还挂在关联公司域名上时，旁边说明这是谁的邮箱；换成自己域名之后是 null */
+  contactNote: string | null;
   expiresInMinutes: number;
   mailReady: boolean;
 }) {
@@ -34,6 +38,7 @@ export function ForgotPasswordForm({
   const [limited, setLimited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState<Phase>(mailReady ? "form" : "unavailable");
+  const forgetDraft = useKeptDraft(SIGN_IN_DRAFT, { email }, (saved) => setEmail(saved.email ?? ""));
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -47,7 +52,10 @@ export function ForgotPasswordForm({
         body: JSON.stringify({ email, locale }),
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; code?: string; delivery?: string } | null;
-      if (response.ok && data?.ok) return setPhase(data.delivery === "unavailable" ? "unavailable" : "sent");
+      if (response.ok && data?.ok) {
+        forgetDraft();
+        return setPhase(data.delivery === "unavailable" ? "unavailable" : "sent");
+      }
       const code = data?.code && data.code in copy.errors ? (data.code as PasswordResetRequestErrorCode) : null;
       setProblem(code ? copy.errors[code] : copy.networkError);
       setLimited(code === "RATE_LIMITED");
@@ -87,7 +95,12 @@ export function ForgotPasswordForm({
             />
           </Field>
           {/* 被限速挡住的店主不能没有出路 */}
-          {limited ? <AuthNotice>{helpBefore}{mailTo}{helpAfter}</AuthNotice> : null}
+          {limited ? (
+            <AuthNotice>
+              {helpBefore}{mailTo}{helpAfter}
+              {affiliate ? <span className="mt-1 block text-meta text-muted-foreground">{affiliate}</span> : null}
+            </AuthNotice>
+          ) : null}
           <Button type="submit" busy={busy} className="w-full">
             {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
             {busy ? copy.submitting : copy.submit}
@@ -110,6 +123,7 @@ export function ForgotPasswordForm({
           {copy.unavailableBefore}
           {mailTo}
           {copy.unavailableAfter}
+          {affiliate ? <span className="mt-1 block text-meta text-muted-foreground">{affiliate}</span> : null}
         </AuthNotice>
       ) : null}
 

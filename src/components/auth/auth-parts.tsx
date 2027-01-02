@@ -32,3 +32,6 @@ export function AuthSwitch({ question, label, href }: { question?: string; label
     </div>
   );
 }
+
+/** 登录页和找回密码页共用一格邮箱：换语言整页重开之后放回去，在登录页打过的去找回密码也不用再打。只记邮箱，不记密码。 */
+export const SIGN_IN_DRAFT = "sign-in";

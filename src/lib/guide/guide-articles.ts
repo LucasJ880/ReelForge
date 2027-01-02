@@ -554,7 +554,7 @@ export const GUIDE_PAGE_COPY: Record<Locale, GuidePageCopy> = {
     status: "État des services",
   },
   "zh-CN": {
-    title: "指南",
+    title: "使用指南",
     groups: { making: "做视频", after: "做好之后", account: "账号和条数" },
     back: "全部问题",
     contact: "没找到答案？写信给我们：{email}",

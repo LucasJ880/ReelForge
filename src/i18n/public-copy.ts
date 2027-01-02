@@ -93,7 +93,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- Your business: shop name, industry, city, website, logo, products and the text of your inquiry page.",
           "- What you upload and make: photos, video and audio files, descriptions, scripts, opening frames, finished videos, and your ratings and comments. Photos and videos can show people. We remove the location from photos as you upload them. Photos uploaded before January 2027, photos we can't clean, and videos can still contain it.",
           "- How you use the service: the videos you made, how many you made each month, and technical logs that can include your IP address.",
-          "- Inquiries, applications and requests: the name, phone number, email, message and other answers left on a business's inquiry page or our pilot application form, and what you write when you send us a request or report a video. On an inquiry page, the business is the one collecting them; we store them and pass them on to that business, which may keep its own copy. They are kept until you ask us to delete them.",
+          "- Inquiries, applications and requests: the name, phone number, email, message and other answers left on a business's inquiry page or the form for working with our team, and what you write when you send us a request or report a video. On an inquiry page, the business is the one collecting them; we store them and pass them on to that business, which may keep its own copy. They are kept until you ask us to delete them.",
           "- Visits to a business's tracked link: the date and time, the site you came from, your type of browser and whether the visit looked automated. We do not keep your IP address; we turn it into a one-way code so that the same visit is not counted twice.",
         ),
       },
@@ -203,7 +203,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       plans: {
         title: "Plans, limits and availability",
         body: paragraphs(
-          "Your plan says how many videos you can make each month. A video that fails, or that you cancel, does not count. The number, and any pilot fee, are stated on the page or in your agreement with us. There is no online payment today.",
+          "Your plan says how many videos you can make each month. A video that fails, or that you cancel, does not count. The number, and any fee for working with our team, are stated on the page or in your agreement with us. There is no online payment today.",
           "The AI models we use can change or be busy. We may queue or pause a video to keep the service safe and reliable.",
         ),
       },
@@ -429,7 +429,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- 你的生意：店名、行业、城市、网站、Logo、商品，以及询盘页上写的内容。",
           "- 你上传和做出来的东西：照片、视频和音频文件、描述、脚本、开场画面、成片，以及你给成片的评价和留言。照片和视频里可能有人。照片上传时，我们会去掉里面的位置信息。2027 年 1 月以前传的照片、个别处理不了的照片，还有视频里，可能还有。",
           "- 使用情况：做了哪些视频、用了多少额度，以及技术日志，里面可能有你的 IP 地址。",
-          "- 询盘、申请和请求：在商家询盘页或试点申请表里留下的称呼、电话、邮箱、留言和其他回答，以及你向我们提出请求、举报视频时写的内容。询盘页上的信息由那家商家收集，我们代为保存并转给商家，商家自己也可能留一份。这些信息会一直保存到你申请删除为止。",
+          "- 询盘、申请和请求：在商家询盘页或「一起试 30 天」的申请表里留下的称呼、电话、邮箱、留言和其他回答，以及你向我们提出请求、举报视频时写的内容。询盘页上的信息由那家商家收集，我们代为保存并转给商家，商家自己也可能留一份。这些信息会一直保存到你申请删除为止。",
           "- 打开商家的追踪链接：打开的时间、从哪个网站过来、浏览器类型、是不是机器访问。我们不保存你的 IP 地址，只把它变成一个还原不了的代码，免得同一次访问算两遍。",
         ),
       },
@@ -537,7 +537,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       plans: {
         title: "额度、套餐与可用性",
         body: paragraphs(
-          "没做成的视频和你取消的视频，额度会退回你的账号。能做多少条、试点要不要收费，以页面上写的或你和我们签的协议为准。目前没有在线支付。",
+          "没做成的视频和你取消的视频不算条数。每月能做多少条、一起试 30 天要不要收费，以页面上写的或你和我们签的协议为准。目前没有在线支付。",
           "我们用的 AI 模型可能更换，也可能很忙。为了让服务安全可靠，我们可以让视频排队或暂停。",
         ),
       },

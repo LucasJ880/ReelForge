@@ -40,7 +40,14 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           <LanguageSwitcher variant="inline" />
         </header>
         <main className="flex flex-1 items-start justify-center px-4 pb-10 pt-6 sm:px-8 gate:items-center gate:pt-0">
-          <div className="x-sheet w-full max-w-md space-y-6">{children}</div>
+          <div className="x-sheet w-full max-w-md space-y-6">
+            {/* 表单都要脚本才画得出来：没开脚本的人不能只看到「正在打开」转个不停 */}
+            <noscript>
+              <p role="alert" className="text-pretty">{copy.noScript}</p>
+              <style>{'[data-route-state="loading"] { display: none }'}</style>
+            </noscript>
+            {children}
+          </div>
         </main>
         <footer className="flex min-h-12 shrink-0 items-center justify-center gap-5 px-4 text-meta text-muted-foreground">
           <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-foreground">{copy.privacy}</Link>

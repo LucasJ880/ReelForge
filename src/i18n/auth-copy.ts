@@ -40,6 +40,8 @@ interface AuthCopy {
   loginNow: string;
   /** 换语言之后页面重开，别的字都放回去了，密码不存：请人再输一次 */
   passwordAgain: string;
+  /** 没开 JavaScript 的浏览器里，表单永远停在「正在打开」：这一句说明要怎么办 */
+  noScript: string;
   /** 英文、中文注册页上给法语读者的一行（法文写的，不翻译）：条款和隐私政策的法文版。法文页面不用 */
   frenchVersion: { lead: string; terms: string; privacy: string } | null;
 }
@@ -81,6 +83,7 @@ const COPY: Record<Locale, AuthCopy> = {
     hasAccount: "Already have an account?",
     loginNow: "Sign in",
     passwordAgain: "Enter your password again.",
+    noScript: "This page needs JavaScript. Turn it on in your browser, then reload the page.",
     frenchVersion: { lead: "En français\u00a0:", terms: "Conditions", privacy: "Confidentialité" },
   },
   "fr-CA": {
@@ -119,6 +122,7 @@ const COPY: Record<Locale, AuthCopy> = {
     hasAccount: "Vous avez déjà un compte?",
     loginNow: "Se connecter",
     passwordAgain: "Entrez votre mot de passe de nouveau.",
+    noScript: "Cette page a besoin de JavaScript. Activez-le dans votre navigateur, puis actualisez la page.",
     frenchVersion: null,
   },
   "zh-CN": {
@@ -156,6 +160,7 @@ const COPY: Record<Locale, AuthCopy> = {
     hasAccount: "已经有账号？",
     loginNow: "登录",
     passwordAgain: "密码要再输一次。",
+    noScript: "这一页要开着 JavaScript 才能用。在浏览器设置里打开它，再刷新一下。",
     frenchVersion: { lead: "En français\u00a0:", terms: "Conditions", privacy: "Confidentialité" },
   },
 };

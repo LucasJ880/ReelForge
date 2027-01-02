@@ -52,16 +52,17 @@ export async function ShowroomLanding({
   const affiliate = fallbackEmail ? contactAffiliateNote(fallbackEmail, locale) : null;
   const [writeBefore, writeAfter] = show.contactWrite.split("{email}");
 
+  /// 登录着来看申请表的人不用再注册：大按钮带他回去做视频，字和右上角那个一样
   const trial = (
-    <Link href="/register" className="show-button" data-primary="true">
-      {copy.trial}
+    <Link href={accountEmail ? "/app/create" : "/register"} className="show-button" data-primary="true">
+      {accountEmail ? copy.backToVideos : copy.trial}
     </Link>
   );
-  /// 主按钮在样片和例子后面再出现一次，旁边一句话说清不要钱
+  /// 主按钮在样片和例子后面再出现一次，旁边一句话说清不要钱（已经有账号的人不用再听）
   const trialAgain = (
     <p className="show-again">
       {trial}
-      <span>{fillGrowth(show.trialNote, free)}</span>
+      {accountEmail ? null : <span>{fillGrowth(show.trialNote, free)}</span>}
     </p>
   );
   const shot = (item: (typeof sample.shots)[number]) => (
@@ -138,11 +139,11 @@ export async function ShowroomLanding({
           <ul className="show-films">
             {LANDING_PROOF_VIDEOS.map(({ kind, film }) => (
               <li key={kind}>
-                <ShowFilm film={film} label={show.samples[kind].title} play={show.play} />
-                <h3 className="show-caption">
+                <div className="show-frame">
+                  <ShowFilm film={film} label={show.samples[kind].title} play={show.play} />
                   <AiGeneratedLabel compact />
-                  {show.samples[kind].title}
-                </h3>
+                </div>
+                <h3 className="show-caption">{show.samples[kind].title}</h3>
                 <p>{show.samples[kind].body}</p>
               </li>
             ))}

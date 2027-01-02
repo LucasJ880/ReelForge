@@ -143,7 +143,8 @@ export function LeadCaptureForm({
   }
 
   return (
-    <form onSubmit={submit} aria-label={copy.label} className="relative min-w-0 space-y-4" noValidate>
+    /// method="dialog"：脚本还没到就按了发送，浏览器自己什么都不做；不写的话它会把这一页重新打开，填好的字全没了
+    <form method="dialog" onSubmit={submit} aria-label={copy.label} className="relative min-w-0 space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="lead-name" label={copy.name} problem={problemOf("name")}>
           <Input

@@ -164,6 +164,8 @@ interface GrowthCopy {
     language: string;
     /** 地址不对或商家停用了这一页：看到的人是商家的客人，不是我们的用户 */
     gone: { title: string; body: string };
+    /** 这一页出了故障：同样是对商家的客人说话，给一颗真的会重新打开页面的按钮，不留我们的地址 */
+    broken: { title: string; body: string; reload: string };
   };
   leadForm: {
     label: string;
@@ -206,6 +208,9 @@ interface GrowthCopy {
       actions: string;
     };
     selfReported: string;
+    /** 同一位客人几天内又填了一次表：时间前面的那个词，和压在他上一次说的话上面的小标 */
+    wroteAgain: string;
+    wroteBefore: string;
     verified: string;
     markVerified: string;
     unmarkVerified: string;
@@ -433,6 +438,7 @@ const ZH: GrowthCopy = {
     privacy: "隐私政策",
     language: "语言",
     gone: { title: "这个页面打不开了", body: "请直接联系给你链接的商家。" },
+    broken: { title: "这个页面暂时打不开。", body: "过一分钟刷新一下，或者直接联系商家。", reload: "刷新页面" },
   },
   leadForm: {
     label: "预约表单",
@@ -476,6 +482,8 @@ const ZH: GrowthCopy = {
       actions: "操作",
     },
     selfReported: "客人说：{source}",
+    wroteAgain: "又来留言",
+    wroteBefore: "上一次",
     verified: "已核实",
     markVerified: "核实为真实询盘",
     unmarkVerified: "取消核实",
@@ -619,7 +627,7 @@ const ZH: GrowthCopy = {
 
 const EN: GrowthCopy = {
   landing: {
-    metaTitle: "Aivora | Video ads from your product photos",
+    metaTitle: "Aivora · Video ads from your product photos",
     metaDescription:
       "Turn a few product photos into a 15- or 30-second video ad. You approve the script and pick the opening frame first. Designed and developed in Canada.",
     home: "Aivora home",
@@ -661,7 +669,7 @@ const EN: GrowthCopy = {
           typed: "Reversible fleece blanket. Smooth as velvet on one side, sherpa on the other.",
           body: "Aivora can also write this for you, from the photos.",
         },
-        script: { title: "The script, 2 to 5 minutes later", body: "Shot by shot, with every line that will be spoken. You can rewrite any line. None of this uses up a video." },
+        script: { title: "The script, a few minutes later", body: "Shot by shot, with every line that will be spoken. You can rewrite any line. None of this uses up a video." },
         frame: { title: "The opening frame", body: "You pick one of two, and the video starts on it. You can have them redrawn." },
         film: {
           title: "The video, 10 to 15 minutes later",
@@ -729,7 +737,7 @@ const EN: GrowthCopy = {
     },
   },
   pilotForm: {
-    label: "Ask for a call about the 30-day pilot",
+    label: "Ask for a call about working with our team for 30 days",
     name: "Your name (optional)",
     company: "Name of your shop",
     industry: "What you sell (optional)",
@@ -772,6 +780,7 @@ const EN: GrowthCopy = {
     privacy: "Privacy",
     language: "Language",
     gone: { title: "This page isn't available", body: "Please contact the business that gave you the link." },
+    broken: { title: "This page isn't working right now.", body: "Reload it in a minute, or contact the business directly.", reload: "Reload the page" },
   },
   leadForm: {
     label: "Booking form",
@@ -815,6 +824,8 @@ const EN: GrowthCopy = {
       actions: "Actions",
     },
     selfReported: "They said: {source}",
+    wroteAgain: "Wrote again",
+    wroteBefore: "Earlier",
     verified: "Verified",
     markVerified: "Mark as verified",
     unmarkVerified: "Mark as not verified",
@@ -959,7 +970,7 @@ const EN: GrowthCopy = {
 /** 法文（魁北克）。除管理员面板外每一条都必须有，漏一条编译就报错；面板只有我们自己看，显示英文。 */
 const FR: Omit<GrowthCopy, "admin"> = {
   landing: {
-    metaTitle: "Aivora | Des publicités vidéo à partir de vos photos",
+    metaTitle: "Aivora · Des publicités vidéo à partir de vos photos",
     metaDescription:
       "Transformez quelques photos en publicité vidéo de 15 ou 30\u00a0secondes. Vous approuvez d'abord le scénario et l'image d'ouverture. Conçu et développé au Canada.",
     home: "Accueil Aivora",
@@ -977,7 +988,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
       nav: { label: "Sur cette page", samples: "Exemples", how: "Fonctionnement", apply: "Après l'essai" },
       heroTitle: "Transformez vos photos de\u00a0produits en publicité\u00a0vidéo",
       heroLead:
-        "Ajoutez quelques photos et approuvez le scénario. Vous recevez une pub de 15 ou 30\u00a0secondes avec musique, sous-titres et voix en français, en anglais ou en mandarin.",
+        "Ajoutez quelques photos et approuvez le scénario. Vous recevez une pub de 15 ou 30\u00a0secondes pour Instagram, Facebook ou TikTok, avec musique, sous-titres et voix en français, en anglais ou en mandarin.",
       heroNote: "3\u00a0vidéos par mois, sans carte de crédit. Conçu\u00a0et\u00a0développé\u00a0au\u00a0Canada.",
       ctaSamples: "Voir des exemples",
       heroAlt: "Une table de bois clair près d'une grande fenêtre, en lumière naturelle. Une couverture gris-vert pliée est posée à côté d'une petite photo du produit et d'un téléphone, debout dans un socle en chêne, qui diffuse la publicité vidéo de la couverture.",
@@ -987,7 +998,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
         "Des publicités de 15\u00a0secondes pour les rideaux de SunnyShutter, présentées ici sans son ni sous-titres; la vôtre aura une voix, de la musique et des sous-titres. Nous utilisons aujourd'hui un modèle d'IA plus récent. SunnyShutter est une entreprise qui nous est affiliée\u00a0: ce n'est donc pas un avis indépendant.",
       samples: {
         problem: { title: "Le soleil du matin", body: "On part du problème, puis on montre la solution." },
-        before_after: { title: "De la clarté à la noirceur", body: "Un avant-après dans la même pièce." },
+        before_after: { title: "De la clarté au noir", body: "Un avant-après dans la même pièce." },
         result: { title: "Le résultat d'abord", body: "La pièce terminée, puis le tissu de près." },
       },
       play: "Lire",
@@ -1006,7 +1017,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
           title: "Le scénario, quelques minutes plus tard",
           body: "Plan par plan, avec chaque réplique. Vous pouvez corriger chacune. Cette étape ne compte pas comme une vidéo.",
         },
-        frame: { title: "L'image d'ouverture", body: "Vous en choisissez une parmi deux\u00a0: la vidéo commence sur celle-là. Vous pouvez les faire refaire." },
+        frame: { title: "L'image d'ouverture", body: "Vous en choisissez une parmi deux\u00a0: la vidéo part de là." },
         film: {
           title: "La vidéo, de 10 à 15\u00a0minutes plus tard",
           body: "Parfois, il faut plus d'une demi-heure; vous pouvez fermer la page. Vous téléchargez le fichier et le publiez vous-même\u00a0: Aivora n'a pas accès à vos comptes.",
@@ -1116,6 +1127,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
     privacy: "Confidentialité",
     language: "Langue",
     gone: { title: "Cette page n'est pas disponible", body: "Communiquez avec l'entreprise qui vous a donné le lien." },
+    broken: { title: "Cette page ne fonctionne pas pour l'instant.", body: "Actualisez-la dans une minute, ou communiquez directement avec l'entreprise.", reload: "Actualiser la page" },
   },
   leadForm: {
     label: "Formulaire de rendez-vous",
@@ -1160,6 +1172,8 @@ const FR: Omit<GrowthCopy, "admin"> = {
       actions: "Actions",
     },
     selfReported: "D'après le client\u00a0: {source}",
+    wroteAgain: "A réécrit",
+    wroteBefore: "Avant",
     verified: "Vérifiée",
     markVerified: "Marquer comme vérifiée",
     unmarkVerified: "Retirer la vérification",

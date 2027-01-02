@@ -36,8 +36,13 @@ const FIELD_OF: Record<string, ProblemField | undefined> = {
 /// 换语言会整页重开：填到一半的字先记在这个标签页里，重开之后还在；发出去了就清掉
 const DRAFT_KEY = "aivora:pilot-draft";
 
+/** 浏览器禁了网站数据时，光是去取存储就会抛错；首页画到一半问这一句，不接住就是整页报错。 */
 export function pilotDraftExists(): boolean {
-  return typeof window !== "undefined" && window.sessionStorage.getItem(DRAFT_KEY) !== null;
+  try {
+    return window.sessionStorage.getItem(DRAFT_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function readDraft(): Partial<FormState> {
@@ -77,8 +82,12 @@ export function PilotApplicationForm({
 
   useEffect(() => {
     const untouched = Object.entries(form).every(([key, value]) => value === (key === "email" ? (accountEmail ?? "") : ""));
-    if (untouched || state === "done") window.sessionStorage.removeItem(DRAFT_KEY);
-    else window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(form));
+    try {
+      if (untouched || state === "done") window.sessionStorage.removeItem(DRAFT_KEY);
+      else window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(form));
+    } catch {
+      /* 存不了（禁了网站数据、存满了）就不记，表照填 */
+    }
   }, [form, state, accountEmail]);
 
   const set = (key: keyof FormState) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {

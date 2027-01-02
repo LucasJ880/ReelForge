@@ -5,12 +5,13 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { AuthHeading, AuthNotice, AuthSwitch } from "@/components/auth/auth-parts";
+import { AuthHeading, AuthNotice, AuthSwitch, SIGN_IN_DRAFT } from "@/components/auth/auth-parts";
 import { Field } from "@/components/leads/form-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordField } from "@/components/ui/password-field";
 import { reveal } from "@/components/ui/reveal";
+import { useKeptDraft } from "@/components/ui/use-kept-draft";
 import { useTranslation } from "@/i18n/useTranslation";
 import { getAuthCopy } from "@/i18n/auth-copy";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
@@ -31,6 +32,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const forgetDraft = useKeptDraft(SIGN_IN_DRAFT, { email }, (saved) => setEmail(saved.email ?? ""));
 
   /// 没登上：话写在密码那一格下面，光标回到那一格，打过的字都留着
   function fail(message: string) {
@@ -47,6 +49,7 @@ export default function LoginPage() {
       const result = await signIn("credentials", { email, password, redirect: false });
       /// 试错太多、服务繁忙带着自己的错误码；其余都是邮箱或密码不对
       if (!result || result.error) return fail(customerErrorText({ code: result?.error }, locale, copy.invalidCredentials));
+      forgetDraft();
       /// 链接里的 #锚点不进 from（浏览器不把它发给服务器），但跟着跳转留在了这一页的地址上：带回去。
       /// 按钮一直转到换页为止，不会被点第二次
       router.replace(from.includes("#") ? from : `${from}${window.location.hash}`);

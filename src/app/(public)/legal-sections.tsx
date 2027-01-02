@@ -90,7 +90,7 @@ export function LegalPage({
         <h2 id="legal-summary" className="text-subhead font-semibold">
           {copy.summaryTitle}
         </h2>
-        <ul className="mt-3 list-disc space-y-2 pl-5 marker:text-muted-foreground">
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-pretty marker:text-muted-foreground">
           {copy.summary.map((item) => (
             <li key={item}>{withLinks(item, contact)}</li>
           ))}
@@ -105,7 +105,7 @@ export function LegalPage({
               typeof block === "string" ? (
                 <p key={index}>{withLinks(block, contact)}</p>
               ) : (
-                <ul key={index} className="list-disc space-y-2 pl-5 marker:text-muted-foreground">
+                <ul key={index} className="list-disc space-y-2 pl-5 text-pretty marker:text-muted-foreground">
                   {block.map((item) => (
                     <li key={item}>{withLinks(item, contact)}</li>
                   ))}

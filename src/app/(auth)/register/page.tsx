@@ -32,6 +32,7 @@ const FIELD_OF: Partial<Record<RegisterErrorCode, FieldId>> = {
 };
 
 const LEGAL_LINK = "inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4";
+const FRENCH_LINK = "inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground";
 
 /**
  * 注册 = 首页「免费做 3 条」的入口。三格加一个勾：邮箱、密码、店名，同意条款。
@@ -139,8 +140,8 @@ export default function RegisterPage() {
           />
         </Field>
 
-        {/* 链接放在勾选那一行的外面：点链接不会顺手把勾打上，每个链接手机上都点得准 */}
-        <div>
+        {/* 链接放在勾选那一行的外面：点链接不会顺手把勾打上，每个链接手机上都点得准。下面留 24px 才是按钮 */}
+        <div className="pb-2">
           <label htmlFor="accept-terms" className="flex min-h-11 cursor-pointer items-center gap-3 text-pretty">
             <Checkbox
               id="accept-terms"
@@ -156,19 +157,19 @@ export default function RegisterPage() {
               {problemAt("accept-terms")}
             </p>
           ) : null}
-          <p className="flex flex-wrap gap-x-5 pl-8 text-meta">
+          <p className="flex flex-wrap items-center gap-x-5 pl-8 text-meta">
             <Link href="/terms" target="_blank" className={LEGAL_LINK}>{reg.termsLink}</Link>
             <Link href="/privacy" target="_blank" className={LEGAL_LINK}>{reg.privacyLink}</Link>
+            {/* 法语读者在英文、中文页面上也找得到法文的条款：接在同一行后面，颜色淡一档 */}
+            {copy.frenchVersion ? (
+              <span lang="fr-CA" className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                {copy.frenchVersion.lead}
+                <Link href={localizedPath("fr-CA", "/terms")} target="_blank" className={FRENCH_LINK}>{copy.frenchVersion.terms}</Link>
+                <span aria-hidden>·</span>
+                <Link href={localizedPath("fr-CA", "/privacy")} target="_blank" className={FRENCH_LINK}>{copy.frenchVersion.privacy}</Link>
+              </span>
+            ) : null}
           </p>
-          {/* 法语读者在英文、中文页面上也找得到法文的条款 */}
-          {copy.frenchVersion ? (
-            <p lang="fr-CA" className="flex flex-wrap items-center gap-x-2 pl-8 text-meta text-muted-foreground">
-              {copy.frenchVersion.lead}
-              <Link href={localizedPath("fr-CA", "/terms")} target="_blank" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">{copy.frenchVersion.terms}</Link>
-              <span aria-hidden>·</span>
-              <Link href={localizedPath("fr-CA", "/privacy")} target="_blank" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">{copy.frenchVersion.privacy}</Link>
-            </p>
-          ) : null}
         </div>
 
         {problem && !problem.field ? <FormAlert tone="error">{problem.text}</FormAlert> : null}

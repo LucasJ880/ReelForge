@@ -10,6 +10,7 @@ import {
   productProfileCreateSchema,
   productProfilePatchSchema,
   productProfilePrompt,
+  productVideos,
   shelveProducts,
   type ShelfProduct,
 } from "../src/lib/contracts/product-profile";
@@ -218,18 +219,35 @@ test("货架：最后用过的在前；拍过几条数的是成品库里算在�
     shelfProduct({ id: "edited", updatedAt: "2026-12-20T00:00:00.000Z", images: [{ assetId: "b1", url: "u", mimeType: "image/png", width: null, height: null }] }),
     shelfProduct({ id: "never", updatedAt: "2026-11-01T00:00:00.000Z", images: [] }),
   ];
-  const shelved = shelveProducts(products, [
-    { productId: "old", at: new Date("2026-12-24T00:00:00.000Z") },
-    { productId: "old", at: new Date("2026-12-30T00:00:00.000Z") },
-    { productId: "archived-long-ago", at: new Date("2027-01-01T00:00:00.000Z") },
+  const row = (productId: string, day: string, status: string, videoUrl: string | null = null) => ({
+    product: { id: productId },
+    isShowcase: false,
+    madeAt: new Date(`${day}T00:00:00.000Z`),
+    status,
+    source: "order" as const,
+    videoUrl,
+    redoInFlight: false,
+    restitchInFlight: false,
+  });
+  const filmed = productVideos([
+    row("old", "2026-12-24", "ready", "https://files.test/a.mp4"),
+    row("old", "2026-12-30", "generating"),
+    /// 没做成的、取消了的不数进「几条视频」，但刚试过的那件照样排在前面
+    row("old", "2026-12-31", "failed"),
+    row("never", "2027-01-01", "cancelled"),
+    row("archived-long-ago", "2027-01-01", "ready", "https://files.test/b.mp4"),
+    { ...row("old", "2027-01-02", "ready", "https://files.test/sample.mp4"), isShowcase: true },
+    { ...row("old", "2027-01-02", "ready", "https://files.test/c.mp4"), product: null },
   ]);
+  assert.deepEqual(filmed.map((video) => video.counted), [true, true, false, false, true]);
+  const shelved = shelveProducts(products, filmed);
   assert.deepEqual(shelved.map((product) => [product.id, product.videoCount, product.lastUsedAt.slice(0, 10)]), [
-    ["old", 2, "2026-12-30"],
+    ["never", 0, "2027-01-01"],
+    ["old", 2, "2026-12-31"],
     ["edited", 0, "2026-12-20"],
-    ["never", 0, "2026-11-01"],
   ]);
   const service = readFileSync("src/lib/services/product-profile-service.ts", "utf8");
-  assert.match(service, /const \{ rows \} = await loadLibraryWall\(userId, \{ locale \}\);\s+return rows\.flatMap\(\(row\) => \(row\.product && !row\.isShowcase \? \[\{ productId: row\.product\.id, at: row\.madeAt \}\]/);
+  assert.match(service, /shelveProducts\(products, productVideos\(wall\.rows\)\)/);
   /// 成品库按商品筛，认的也是这个 id
   assert.match(readFileSync("src/lib/library/library-view.ts", "utf8"), /return row\.product\?\.id \?\? libraryCardName\(row\);/);
 });

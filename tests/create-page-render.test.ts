@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { usedUpText } from "../src/components/video-generation/create-notices";
+import { scriptKeepsUntil, usedUpText } from "../src/components/video-generation/create-notices";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
 import { plural } from "../src/i18n/format";
@@ -285,7 +285,7 @@ test("这个月的条数用完了：一进来就在最上面说哪天有新的�
   const texts: Record<Locale, RegExp> = {
     "en-US": /You’ve used your 3 videos for this month\. On February 1 you get 3 more\. Your finished videos stay in your library\./,
     "fr-CA": /Vous avez utilisé vos 3\u00a0vidéos du mois\. Le 1 février, vous en aurez 3 de plus\./,
-    "zh-CN": /这个月的 3 条用完了，2月1日 会有新的 3 条。/,
+    "zh-CN": /这个月的 3 条用完了，2月1日会有新的 3 条。/,
   };
   for (const locale of LOCALES) {
     const sentence = usedUpText(USED_UP, locale);
@@ -299,8 +299,87 @@ test("这个月的条数用完了：一进来就在最上面说哪天有新的�
     assert.doesNotMatch(bar, /id="create-make-video"/, locale);
     assert.ok(textOf(bar).includes(textOf(sentence)), locale);
     assert.doesNotMatch(bar, /data-testid="cost-line"/, "不再说「用掉 1 条」");
+    /// 脚本开着时手机底部那排导航是收起来的：这一条上留一条去成品库的路
+    assert.match(tagOf(bar, 'data-testid="make-bar-used-up"') + bar.slice(bar.indexOf('data-testid="make-bar-used-up"')), /<a [^>]*href="\/app\/library"/, locale);
   }
-  assert.match(textOf(renderCreatePage("en-US", { usedUp: USED_UP })), /You can get a script ready now\. It is kept for 14 days\./);
+  assert.match(textOf(renderMakeBar({ locale: "en-US", usedUp: usedUpText(USED_UP, "en-US") })), /stay in your library\. Open your library$/);
+  /// 还没挑画面时就说：不先叫她去挑一张，挑完才说这个月没有了
+  const choosing = renderMakeBar({ locale: "en-US", usedUp: usedUpText(USED_UP, "en-US"), step: { kind: "look", what: "choose" }, chosenUrl: null });
+  assert.doesNotMatch(choosing, /id="create-make-video"/);
+  assert.match(textOf(choosing), /^Opening frames: 2 of 2 ready You’ve used your 3 videos for this month\..*Open your library$/);
+  assert.doesNotMatch(renderMakeBar({ locale: "en-US" }), /href="\/app\/library"/);
+});
+
+test("劝她「现在先把脚本备好」只在备了留得到那天的时候：脚本留 14 天，新的条数两周以内来才说；脚本也用完了不说", () => {
+  const day = 86_400_000;
+  const newOn = (days: number) => new Date(Date.now() + days * day).toISOString();
+  const prepare: Record<Locale, RegExp> = {
+    "en-US": /You can get a script ready now\. It is kept for 14 days\./,
+    "fr-CA": /Vous pouvez préparer un scénario dès maintenant\. Il est gardé 14[\u00a0 ]jours\./,
+    "zh-CN": /现在可以先把脚本备好，它会留 14 天。/,
+  };
+  for (const locale of LOCALES) {
+    assert.match(textOf(renderCreatePage(locale, { usedUp: { ...USED_UP, newOn: newOn(3) } })), prepare[locale], locale);
+    /// 月初用完：备了也留不到下个月 1 日，还白用掉一份脚本
+    assert.doesNotMatch(textOf(renderCreatePage(locale, { usedUp: { ...USED_UP, newOn: newOn(20) } })), prepare[locale], locale);
+    assert.doesNotMatch(textOf(renderCreatePage(locale, { usedUp: { ...USED_UP, newOn: newOn(3) }, scripts: { left: 0, limit: 10 } })), prepare[locale], locale);
+  }
+  assert.equal(scriptKeepsUntil("2027-02-01T00:00:00.000Z", Date.parse("2027-01-18T00:00:00.000Z")), true);
+  assert.equal(scriptKeepsUntil("2027-02-01T00:00:00.000Z", Date.parse("2027-01-17T23:59:59.000Z")), false);
+});
+
+test("脚本那张纸：台词不是界面这种语言时说一句；最后一句太长时指到片尾落款；法语不说「Touchez」", () => {
+  const two = { ...SCRIPT, shots: [SCRIPT.shots[0]!, { ...SCRIPT.shots[1]!, line: "主页下单。", lines: [{ line: 0, text: "主页下单。", seconds: 2 }] }] };
+  const lines = (drafts: Record<string, string>) => ({ drafts, notes: {}, type: () => undefined, commit: async () => true, revert: () => undefined });
+  const long = "周六到市集来找我，或者随时上网下单，都可以的";
+  const last = renderScriptStep({ director: two }, { locale: "en-US", round: { lines: lines({ "2-0": long }) } });
+  assert.match(textOf(last), /Too long for this shot\. It isn’t saved yet\. Where to buy fits better on the end card below\./);
+  assert.match(last, /<span data-testid="line-end-card">Where to buy fits better on the <a href="#finishing-end-card"[^>]*>end card<\/a> below\.<\/span>/);
+  assert.match(last, /<div id="finishing-end-card"/, "链接指得到东西");
+  /// 前面的镜头太长不说这一句；最后一句只是有点赶也不说
+  assert.doesNotMatch(renderScriptStep({ director: two }, { round: { lines: lines({ "1-0": long }) } }), /line-end-card/);
+  assert.doesNotMatch(renderScriptStep({ director: two }, { round: { lines: lines({ "2-0": "主页下单吧。" }) } }), /line-end-card/);
+  assert.match(textOf(renderScriptStep({ director: two }, { locale: "fr-CA", round: { lines: lines({ "2-0": long }) } })), /L’endroit où acheter a mieux sa place sur la carte de fin ?, plus bas\./);
+  assert.match(textOf(renderScriptStep({ director: two }, { locale: "zh-CN", round: { lines: lines({ "2-0": long }) } })), /去哪里买，写在下面的 ?片尾落款 ?上更合适。/);
+
+  const said = (locale: Locale, spokenLanguage: "en-CA" | "fr-CA" | "zh-CN") =>
+    /data-testid="script-language">([^<]*)</.exec(renderScriptStep({ director: { ...SCRIPT, spokenLanguage } }, { locale }))?.[1] ?? null;
+  assert.equal(said("fr-CA", "en-CA"), "Les répliques sont en anglais, comme la narration.");
+  assert.equal(said("en-US", "zh-CN"), "The lines are in Mandarin, like the voice-over.");
+  assert.equal(said("zh-CN", "fr-CA"), "台词是法语的，念出来也是法语。");
+  for (const [locale, spoken] of [["en-US", "en-CA"], ["fr-CA", "fr-CA"], ["zh-CN", "zh-CN"]] as const) assert.equal(said(locale, spoken), null, locale);
+
+  const french = textOf(renderScriptStep({}, { locale: "fr-CA" }));
+  assert.match(french, /Chaque réplique se modifie sur place\. Elle est dite à voix haute et affichée en sous-titre\./);
+  assert.doesNotMatch(french, /Touchez une réplique/);
+});
+
+test("第一步的几处小事：中文例子标加元；法语那句在 1093 宽的窗口里排得成一行；写脚本时退后的字还读得清；放进第一张照片焦点不掉", () => {
+  assert.match(renderCreatePage("zh-CN"), /placeholder="[^"]*衣服干干净净。18 加元。"/);
+  assert.doesNotMatch(renderCreatePage("zh-CN"), /39 元/);
+  /// 右边那颗按钮占掉一截，这一句超过 70 个字就折成两行，把描述框挤出第一屏
+  const note = /data-testid="cost-line"[^>]*>([^<]*)</.exec(renderWriteBar({ locale: "fr-CA" }))?.[1] ?? "";
+  assert.equal(note, "Ça ne compte pas dans vos vidéos du mois et prend de 1 à 3\u00a0minutes.");
+  assert.ok(note.length <= 70, String(note.length));
+  /// 六成的透明度下小字只有 2.96:1，那条隐私链接还点得动
+  const form = readFileSync("src/components/video-generation/step-form.tsx", "utf8");
+  assert.match(form, /locked && "opacity-80"/);
+  const photos = readFileSync("src/components/video-generation/product-photo-field.tsx", "utf8");
+  assert.match(photos, /addHadFocus\.current = event\.target\.id === ADD_PHOTOS_ID;/);
+  assert.match(photos, /if \(addHadFocus\.current && document\.activeElement === document\.body\) \(document\.getElementById\(ADD_PHOTOS_ID\) \?\? listRef\.current\)\?\.focus\(\{ preventScroll: true \}\);\s+\}, \[empty\]\);/);
+});
+
+test("条数和脚本都用完了：「写脚本」的位置上是脚本用完的那句话，不让人填完表才被拒绝；描述框里的 Ctrl/⌘+回车也写不动", () => {
+  for (const locale of LOCALES) {
+    const page = renderCreatePage(locale, { ...filled(), usedUp: USED_UP, scripts: { left: 0, limit: 10 } });
+    assert.doesNotMatch(page, /id="create-write-script"/, locale);
+    assert.doesNotMatch(page, /data-testid="scripts-left"/, "不说「还剩 0 份」");
+    const bar = textOf(page.slice(page.indexOf('data-testid="write-bar-no-scripts"') - 3).split("</p>")[0]!);
+    assert.equal(bar, textOf(usedUpText({ kind: "scripts", limit: 10, newOn: USED_UP.newOn }, locale)), locale);
+    assert.ok(textOf(page).includes(textOf(usedUpText(USED_UP, locale))), "最上面说的还是条数用完了");
+  }
+  const studio = readFileSync("src/components/video-generation/create-studio.tsx", "utf8");
+  assert.match(studio, /function act\(\) \{\s+\/\/\/[^\n]*\n\s+if \(run === null && noScripts\) return;/);
 });
 
 test("空白页上提一句有几份脚本在等，叫得出名字，点了接着做；带着照片进来的说一声带来了什么", () => {
@@ -316,7 +395,11 @@ test("空白页上提一句有几份脚本在等，叫得出名字，点了接�
   assert.match(many, /<a [^>]*href="\/app\/library#library-scripts"[^>]*>2 scripts are waiting<\/a>/);
   assert.match(many, /min-h-11/, "手机上够得着");
   /// 中文的冒号后面不带半个空格
-  assert.match(renderCreatePage("zh-CN", { waitingScripts: [{ id: "run-9", title: "陶杯" }] }), /有一份脚本在等你：<a /);
+  assert.match(renderCreatePage("zh-CN", { waitingScripts: [{ id: "run-9", title: "陶杯" }] }), /有一份脚本在等你：<span [^>]*>陶杯<\/span><a [^>]*>接着做<\/a>/);
+  /// 名字下面紧跟着一格同名的商品卡（那是另写一份）：接着做的是一颗真按钮，先被看见
+  const go = one.match(/<a [^>]*aria-label="Continue · Alder shelf"[^>]*>Continue<\/a>/)?.[0] ?? "";
+  assert.match(go, /rounded-\(--radius-pill\) border [^"]*border-border-strong bg-surface/, "全站那种描边按钮");
+  assert.match(renderCreatePage("fr-CA", { waitingScripts: [{ id: "run-9", title: "Tasse" }] }), />Continuer<\/a>/);
   const loaded = renderCreatePage("en-US", { ...filled(), loadedFrom: { kind: "film", newLanguage: true }, initial: { prompt: DESCRIPTION, photos: [PHOTO], options: { ...DEFAULT_CREATE_OPTIONS, spokenLanguage: "fr-CA" } } });
   assert.match(textOf(loaded), /1 photo, the description and the settings of that video are here\. Change what you like\. The new video will be spoken in French\./);
   /// 点名接着做一份脚本：先说正在打开，不闪一下空表单
@@ -399,11 +482,11 @@ test("这个月的脚本：快用完了在按钮下面说一声；用完了在�
   assert.match(textOf(renderWriteBar({ locale: "en-US", scripts: { left: 2, limit: 10 } })), /Scripts have their own limit: 10 a month\. You have 2 left\./);
   assert.match(textOf(renderWriteBar({ locale: "zh-CN", scripts: { left: 1, limit: 10 } })), /脚本另有上限：每月 10 份，还剩 1 份。/);
   const studio = readFileSync("src/components/video-generation/create-studio.tsx", "utf8");
-  assert.match(studio, /scripts && scripts\.left <= FEW_SCRIPTS_LEFT \? scripts : null/);
+  assert.match(studio, /scripts && scripts\.left <= FEW_SCRIPTS_LEFT \? \{ \.\.\.scripts, none: noScripts \?\? undefined \} : null/);
   const none = { kind: "scripts", limit: 10, newOn: "2027-02-01T00:00:00.000Z" } as const;
   for (const locale of LOCALES) {
     const sentence = textOf(usedUpText(none, locale));
-    const page = renderCreatePage(locale, { ...filled(), usedUp: none });
+    const page = renderCreatePage(locale, { ...filled(), usedUp: none, scripts: { left: 0, limit: 10 } });
     assert.match(page, /data-testid="used-up-notice"/);
     assert.equal(count(textOf(page), sentence), 2, `${locale}：最上面一次，按钮的位置上一次`);
     assert.doesNotMatch(page, /id="create-write-script"/, locale);
@@ -430,7 +513,11 @@ test("台词里打的表情符号当场拿掉（交给出片模型会被「念�
   assert.equal(studio.split("keepFocus(WRITE_BUTTON_ID);").length - 1, 2, "没找到、没写成两种都接住");
   assert.match(studio, /if \(document\.activeElement === document\.body\) document\.getElementById\(id\)\?\.focus\(\{ preventScroll: true \}\);/);
   /// 同一份脚本开在两个标签页：回到这一页时先看一眼最新的
-  assert.match(readFileSync("src/components/video-generation/use-storyboard-round.ts", "utf8"), /if \(document\.visibilityState === "visible"\) void readRound<StoryboardRunView>\(lookAgainId\)\.then\(onPolled/);
+  const round = readFileSync("src/components/video-generation/use-storyboard-round.ts", "utf8");
+  const lookAgain = round.slice(round.indexOf("const lookAgainId ="), round.indexOf("}, [lookAgainId]);"));
+  assert.match(lookAgain, /void readRound<StoryboardRunView>\(lookAgainId\)\.then\(\(next\) => \{\s+if \(!stopped\) onPolled\(next\);/);
+  /// 问的这会儿她存了一句：迟到的那份旧脚本不能盖上去
+  assert.match(lookAgain, /return \(\) => \{\s+stopped = true;\s+document\.removeEventListener\("visibilitychange", onVisible\);/);
 });
 
 /// 电脑上按钮一按，换上来的那一行把「取消」放在鼠标停着的地方：连点两下 = 开始、又取消，白用掉这个月的一份脚本

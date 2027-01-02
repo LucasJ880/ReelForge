@@ -361,6 +361,11 @@ function hourlySlots(t: TestContext) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
       return { count: counts.get(key) };
     },
+    updateMany: async (args: { where: { bucketKey: string; windowKey: string } }) => {
+      const key = `${args.where.bucketKey}|${args.where.windowKey}`;
+      if ((counts.get(key) ?? 0) > 0) counts.set(key, (counts.get(key) ?? 0) - 1);
+      return { count: 1 };
+    },
   });
   return counts;
 }
@@ -415,6 +420,34 @@ test("🔴 又来留言：一条询盘一小时最多一封——知道电话的
   assert.deepEqual([...slots.keys()].map((key) => key.split("|")[0]), ["lead-wrote-again:lead-1"], "按询盘记，不按访客记：换个网络也绕不过去");
   /// 过了这一个小时，真有新内容还会再发
   assert.deepEqual(await notifyLeadWroteAgain("lead-1", { env: CONFIGURED, fetchImpl, now: new Date(NOW.getTime() + 3_600_000) }), { sent: true });
+});
+
+test("🔴 又来留言：这一小时的那一封没发出去（发信服务拒收、断线）就把位置还回去，客人下一条留言照样发得出；别人发成的那一封不受牵连", async (t) => {
+  const row = leadRow({ notifiedAt: new Date("2026-10-24T00:00:00Z"), meta: { lastSubmission: FOLLOW_UP } });
+  let lookupFails = false;
+  patch(t, db.lead, {
+    findUnique: async () => {
+      if (lookupFails) throw new Error("db down");
+      return row;
+    },
+  });
+  ownerLocale(t, "en-US");
+  const slots = hourlySlots(t);
+  const again = (fetchImpl: typeof fetch) => notifyLeadWroteAgain("lead-1", { env: CONFIGURED, fetchImpl, now: NOW });
+  const delivered = recordingFetch({ ok: true, status: 200 });
+
+  assert.deepEqual(await again(recordingFetch({ ok: false, status: 500 }).fetchImpl), { sent: false, reason: "send_failed" });
+  assert.deepEqual(await again(async () => Promise.reject(new Error("socket hang up"))), { sent: false, reason: "send_failed" });
+  assert.deepEqual([...slots.values()], [0]);
+  assert.deepEqual(await again(delivered.fetchImpl), { sent: true });
+
+  /// 还没占到位置就出错的那一次，不能把上面发成的那一封的位置还掉
+  lookupFails = true;
+  assert.deepEqual(await again(delivered.fetchImpl), { sent: false, reason: "send_failed" });
+  lookupFails = false;
+  assert.deepEqual(await again(delivered.fetchImpl), { sent: false, reason: "too_soon" });
+  assert.deepEqual(await again(delivered.fetchImpl), { sent: false, reason: "too_soon" }, "被挡下的那一次也不还");
+  assert.equal(delivered.calls.length, 1);
 });
 
 test("又来留言：没有新内容（连点两下、只是重填了一遍）不发；账号停用的不发，也不去打扰创始人第二次", async (t) => {

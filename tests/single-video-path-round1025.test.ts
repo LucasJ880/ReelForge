@@ -165,6 +165,51 @@ test("?retry= 预填只按属主读原订单：产品照片（按原顺序、仅
   assert.equal(await loadCreateRetryPrefill("   ", "owner-1"), null);
 });
 
+/// 2027-01-02：抖音的片再做一条，「发到哪里」回到了通用竖屏，平台强制的「AI 生成」小字却当成商家自己开的带了过去；自己写的口播稿要重打
+test("?retry= 预填：发抖音的片还是发抖音，那边强制的「AI 生成」小字不算商家自己开的；自己写的口播稿带回来", async (t) => {
+  const snapshot = (aiLabel: boolean) => ({
+    audio: { voiceover: { enabled: false, voiceId: "native", language: "zh-CN", script: "" }, bgm: { trackId: "none", volume: 0 } },
+    captions: { enabled: true, style: "plain", language: "zh-CN", position: "bottom", exportSrt: false },
+    aiLabel,
+  });
+  const orderFor = (targetPlatform: string, aiLabel: boolean, visualReference?: unknown) => {
+    const order = retryOrder({ targetPlatform });
+    const brief = order.rounds[0]!.angles[0]!.videoBrief;
+    Object.assign(brief, { finalVideo: { postProduction: snapshot(aiLabel) } });
+    Object.assign(brief.storyboardRun, { visualReference });
+    return order;
+  };
+  let order = orderFor("douyin", true);
+  const selects: Array<Record<string, unknown>> = [];
+  patch(t, db.deliveryOrder as unknown as Record<string, unknown>, {
+    findFirst: async (args: { select: Record<string, unknown> }) => {
+      selects.push(args.select);
+      return order;
+    },
+  });
+  patch(t, db.mediaAsset as unknown as Record<string, unknown>, { findMany: async () => [] });
+  const finishing = async () => (await loadCreateRetryPrefill("order-1", "owner-1"))?.finishing;
+
+  assert.deepEqual({ platform: (await finishing())?.platform, aiLabel: (await finishing())?.aiLabel }, { platform: "douyin", aiLabel: false });
+  assert.equal(selects[0]!.targetPlatform, true);
+  assert.equal((await finishing())?.captionsEnabled, true, "别的几样照旧带来");
+  order = orderFor("tiktok", true);
+  assert.deepEqual({ platform: (await finishing())?.platform, aiLabel: (await finishing())?.aiLabel }, { platform: null, aiLabel: true }, "不是抖音的片上那行小字是他自己开的");
+  order = orderFor("tiktok", false);
+  assert.equal((await finishing())?.aiLabel, false);
+
+  assert.equal((await loadCreateRetryPrefill("order-1", "owner-1"))?.voiceoverScript, "", "没写过、或者旧记录：空着");
+  const written = await writeDirectorScriptForStoryboard(
+    { ...WRAPS_FR_INPUT, durationSec: 15, spokenLanguage: "fr-CA", jobId: "retry-own-lines" },
+    { complete: async () => wrapsFrenchDraft() },
+  );
+  assert.ok(written.ok);
+  order = orderFor("tiktok", false, { ...written.stored, merchantScript: "Ligne un.\nLigne deux." });
+  assert.equal((await loadCreateRetryPrefill("order-1", "owner-1"))?.voiceoverScript, "Ligne un.\nLigne deux.");
+  order = orderFor("tiktok", false, { merchantScript: "pas un scénario" });
+  assert.equal((await loadCreateRetryPrefill("order-1", "owner-1"))?.voiceoverScript, "");
+});
+
 test("?retry= 预填：故事板不属于本人时不带素材；历史订单只带方向", async (t) => {
   patch(t, db.deliveryOrder as unknown as Record<string, unknown>, {
     findFirst: async () =>
@@ -270,7 +315,9 @@ test("/app/create 读 ?retry= 并按属主预填；有预填时不做故事板�
   assert.match(studio, /if \(wanted && run === null\) \{/);
   /// 2027-01-02：那条片的风格和画面上加的那几样也带来（以前换成法语再做一条，风格回到自动、Logo 和落款都没了）
   assert.match(page, /styleTemplateId: directorStyle\(styleTemplate\)\?\.id \?\? retryPrefill\?\.styleTemplateId \?\? null,/);
-  assert.match(page, /\.\.\.retryPrefill\?\.finishing,\s+\};/);
+  /// 换了语言：抖音的版式、那边要求的「AI 生成」小字、上一种语言写的口播稿都不跟过去（盖在带来的那几样后面）
+  assert.match(page, /\.\.\.retryPrefill\?\.finishing,\s+\/\/\/[^\n]*\n\s+\.\.\.\(newLanguage \? \{ platform: null, aiLabel: false \} : null\),\s+\};/);
+  assert.match(page, /voiceoverScript: newLanguage \? "" : retryPrefill\?\.voiceoverScript \?\? machinePrefill\?\.voiceoverScript \?\? "",/);
   /// 带着 go=1 过来（成片页「换一种语言 / 换个开头」）：到了自己开始写，只一次，开始时把它从地址里拿掉
   assert.match(studio, /startsByItself\(\{ addressSaysGo, started: autoStarted\.current, last: last\.kind, wanted, canWrite: step\.kind === "write" \}\)/);
 });

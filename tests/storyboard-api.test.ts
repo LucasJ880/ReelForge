@@ -36,7 +36,7 @@ test("the storyboard collection route exposes an owner-scoped resume entry point
   // inside a bounded window, so stale runs cannot hijack a fresh visit.
   assert.match(service, /videoBriefId: null/);
   assert.match(service, /videoJobId: null/);
-  assert.match(service, /STORYBOARD_RESUME_WINDOW_MS/);
+  assert.match(service, /updatedAt: \{ gte: new Date\(Date\.now\(\) - UNFINISHED_KEPT_MS\) \},/);
 });
 
 test("video dispatch requires an approved storyboard before provider submission", async () => {

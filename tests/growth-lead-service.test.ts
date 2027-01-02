@@ -598,6 +598,7 @@ test("🔴 匿名公开提交撞上已有询盘（手录 / 已成交）：只补
     selfReportedSource: null,
     message: "订单取消，别再联系我",
     at: NOW.toISOString(),
+    changed: true,
   });
   assert.equal("status" in data, false, "the lead's status is never touched by a public submission");
 });
@@ -648,6 +649,19 @@ test("🔴 同一位客人又写来：说的不一样才算「又来留言」；
   /// 再改一次才算
   assert.equal((await submit({ ...changed, message: "周日下午两点" }, later(4))).wroteAgain, true);
   assert.equal((stored.meta as Record<string, unknown>).submissions, 6, "来过几次照数");
+
+  /// 同一样东西、留言那一格空着再发一遍：没说新的，不算，也不占掉这一小时的那一封信
+  assert.equal((await submit({ serviceInterest: "电动卷帘" }, later(5))).wroteAgain, false);
+  assert.equal(lastAt(), later(4).toISOString());
+  /// 写回最早登记的那一句（浏览器后退、自动填充）：商家上一次看到的是「周日下午两点」，这一次照样要摆出来
+  const original = { serviceInterest: "电动卷帘", message: "电话里说要 3 扇窗，周六上门量尺寸" };
+  assert.equal((await submit(original, later(6))).wroteAgain, true);
+  assert.deepEqual(leadFollowUp(stored as Parameters<typeof leadFollowUp>[0]), {
+    at: later(6).toISOString(),
+    message: "电话里说要 3 扇窗，周六上门量尺寸",
+    serviceInterest: "电动卷帘",
+    preferredTime: null,
+  });
 });
 
 test("询盘页读「又来留言」：读不懂的、没说话的、和原来一样的都当没有", () => {

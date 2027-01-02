@@ -95,7 +95,7 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 |---|---|
 | 等待体验（进度估算、预计时间、做好了和没做成都提示，人不在这一页时下次打开再提示；侧栏「成品库」旁边的小点） | `src/lib/video-generation/business-status.ts`、`src/components/exchange/use-ready-announcement.ts`、`src/components/platform/library-mark.ts` |
 | 点了之后页面要跟上（取消、重拍、更新、改设置） | 动作成功后用 `usePageRefresh`（`src/components/exchange/use-page-refresh.ts`），别直接调 `router.refresh()`。根布局里的 `StuckPageNudge`（`src/components/providers/`）每秒轻推一下：Next 16.2 自带的 React 会漏掉一次重画（facebook/react#35821），实测 60 次刷新有 9 次停在旧样子十几秒。**Next 升到 16.3 以上就把它删掉** |
-| 重拍之前写明这个月还能拍几次 | `loadFilmingLeft`（`unified-library-service.ts`）：重拍不算条数，但和新片共用一份拍摄总量 |
+| 重拍之前写明这个月还能做几次 | `loadTightFilmingAllowance`（`exchange-readings.ts`）：重拍不算条数，但和新片共用一份拍摄总量；剩下的比没用的条数还紧时才写，宽裕时不说 |
 | 登录失效后在原地重新登录（每次上线都会让所有人登录失效；弹一个只要填密码的窗，填过的字还在） | 接口回 401 就调 `reportSessionEnded()`（`src/components/platform/session-ended.ts`），窗口 `session-ended-dialog.tsx`；脉搏 `use-pulse.ts` 每 30 秒也会问一次 |
 | 成片评价（满意 / 不满意 + 原因） | `src/lib/contracts/video-feedback.ts`，表 `VideoFeedback`，`npm run report:feedback` |
 | 换个开头（同一商品换一种开场；单独一项 `openingAngle` 交给写手，不再写进描述。旧描述末尾带着的那句还认得出来，所以表里的句子不能改） | `src/lib/create/hook-angles.ts`，写手那边的要求 `DIRECTOR_OPENING_BRIEFS` |
@@ -138,6 +138,7 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | 流水线巡检（供应商成批失败、有片子跑了一小时没出来、定时任务停摆；片子比订的短一秒以上也告警，`stitch-service.ts` 的 `clip_too_short`；客户举报了视频没人处理也告警，处理办法 `docs/ops/content-reports.md`） | `ops-monitor-service.ts`；站外监控盯 `/api/health?check=scheduler`（轮询和合成 5 分钟内都跑过、也没有放弃掉的成片邮件才回 200），明细带 `Authorization: Bearer $CRON_SECRET` |
 | 发布这条视频（文案、话题、提醒打开平台的 AI 标签、系统分享） | `src/components/library/post-video-panel.tsx`、`src/lib/library/post-text.ts`（只从脚本里取字，不现编） |
 | 登录试密码限速（刚重置过密码的那个网络不受别处乱试的影响）、换密码后别的设备一分钟内退出、找回密码每个邮箱和网络一天 6 次（先前发出的链接不作废） | `sign-in-throttle-service.ts`、`session-cutoff-service.ts`、`password-reset-service.ts` |
+| 登录着的人又打开登录页、注册页：直接送回他要去的那一页（只送一次；10 秒里又被退回来就留下，让人重新登录）。登录、注册成功后是整页重新打开，账号上的语言马上生效 | `leaveSignInPage`（`src/middleware.ts`）、`(auth)/login`、`(auth)/register`；测试 `tests/sign-in-pages.test.ts` |
 | 登录后的接口答案不进任何缓存（`Cache-Control: private, no-store`） | `src/middleware.ts`；哪些地址过中间件有测试用 Next 自己的编译器核对 |
 | 页面上的小图（商家的照片、开场画面、成片封面按摆出来的宽度现缩，原图常有好几 MB；只收自己存储里的，缩不成就放原图；墙上的片子等鼠标移上来才取） | `src/components/ui/stored-picture.tsx`（摆这几类图一律用它，不直接写 `<img>`）、`next.config.ts` 的 `pictureSettings`、`hover-preview-video.tsx` |
 | 上传的照片去掉拍摄地点等信息；手机横着存、靠方向标记摆正的照片转成正的再存，别的不重新压缩 | `src/lib/upload/strip-image-metadata.ts` |

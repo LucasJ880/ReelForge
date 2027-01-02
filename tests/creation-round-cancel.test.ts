@@ -67,7 +67,7 @@ test("「先放着，做另一条」：那份脚本不取消，挑的画面和�
   assert.match(LEAVE, /round\.clear\(\);\s+form\.clear\(\);/);
   assert.match(LEAVE, /setAside\(runId \? \{ kept: runId \} : null\);/);
   assert.doesNotMatch(LEAVE, /cancelRound|discardRound|closeRound|saveScriptChoices/);
-  assert.match(STUDIO, /copy\.kept\} <NoteLink href=\{`\/app\/create\?resume=\$\{encodeURIComponent\(aside\.kept\)\}`\}>/);
+  assert.match(STUDIO, /interpolate\(copy\.kept, \{ days: UNFINISHED_KEPT_DAYS \}\)\} <NoteLink href=\{`\/app\/create\?resume=\$\{encodeURIComponent\(aside\.kept\)\}`\}>/);
 
   const kept = new Map<string, string>();
   const storage = {

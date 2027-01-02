@@ -85,6 +85,15 @@ test("存好的商品名：产地、配件、分量不当成类别；名字和�
   }
 });
 
+test("商品名和片子连文字都不是一种：不拿它当话题；店名的标签照留", () => {
+  /// 改之前：英语片的文案底下挂着 #万锦好厨具 #手工陶瓷马克杯，她每次都得手动删后一个
+  assert.deepEqual(post("en-CA", { brandName: "万锦好厨具", productName: "手工陶瓷马克杯" })?.hashtags, ["#万锦好厨具"]);
+  assert.deepEqual(post("fr-CA", { productName: "手工陶瓷马克杯" })?.hashtags, []);
+  assert.deepEqual(post("zh-CN", { brandName: "Maple & Clay Studio", productName: "Ceramic mug" })?.hashtags, ["#MapleClayStudio"]);
+  /// 中文名里夹着牌子的拉丁字母：还是中文名
+  assert.deepEqual(post("zh-CN", { productName: "iPhone 手机壳" })?.hashtags, ["#iPhone手机壳"]);
+});
+
 test("没存过商品：只有认得准描述在讲哪件东西才给话题", () => {
   assert.deepEqual(tagsFor("en-CA", "Handmade ceramic mug from a small Vancouver studio. Holds 350 ml."), ["#HandmadeCeramicMug", "#CeramicMug"]);
   assert.deepEqual(tagsFor("en-CA", "Dr. Brown's bottle warmer. For tired parents."), ["#DrBrownsBottleWarmer", "#BottleWarmer"]);

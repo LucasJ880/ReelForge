@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { legacyPlatformRedirects } from "../next.config";
+import { existsSync } from "node:fs";
+import nextConfig, { legacyPlatformRedirects } from "../next.config";
 
 const expected = new Map([
   ["/design", "/app/create"],
@@ -44,4 +45,17 @@ test("Phase1 动态详情 ID 原样透传", () => {
       { source: "/business/products/:id", destination: "/app/library/:id", permanent: true },
     ],
   );
+});
+
+test("旧的分享图地址（每种语言一张）转到冬天那张，不是永久的；转过去的文件确实在", async () => {
+  const redirects = (await nextConfig.redirects!()).filter((redirect) => redirect.source.startsWith("/og/"));
+  assert.deepEqual(redirects, [
+    { source: "/og/en-CA.jpg", destination: "/og/en-CA-winter.jpg", permanent: false },
+    { source: "/og/fr-CA.jpg", destination: "/og/fr-CA-winter.jpg", permanent: false },
+    { source: "/og/zh-Hans.jpg", destination: "/og/zh-Hans-winter.jpg", permanent: false },
+  ]);
+  for (const { source, destination } of redirects) {
+    assert.ok(existsSync(`public${destination}`), destination);
+    assert.equal(existsSync(`public${source}`), false, `${source}：文件还在的话，转向就多余了`);
+  }
 });

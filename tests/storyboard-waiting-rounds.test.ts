@@ -6,6 +6,7 @@ import {
   findStoryboardRunToResume,
   listPendingStoryboardsForUser,
 } from "../src/lib/video-generation/storyboard-service";
+import { approvedStoryboard } from "./helpers/film-dispatch";
 
 /**
  * 没走完的故事板留多久、怎么找回来（2026-12-31）：以前过 24 小时就再也找不到，同时有几轮时只认得最近的一轮。
@@ -61,7 +62,7 @@ function library(t: TestContext, rows: Row[]) {
 test("没拍的一轮留 14 天，画面没画成的也一样（脚本还在，重画就能接着做）；取消的、交去出片的不再提", async (t) => {
   library(t, [
     round("today", "AWAITING_APPROVAL", HOUR),
-    round("two-days", "APPROVED", 2 * DAY),
+    round("two-days", "APPROVED", 2 * DAY, { visualReference: { ...approvedStoryboard().visualReference, spokenLanguage: "fr-CA" }, durationSec: 30 }),
     round("thirteen-days", "GENERATING", 13 * DAY),
     round("fifteen-days", "AWAITING_APPROVAL", 15 * DAY),
     round("failed-yesterday", "FAILED", 25 * HOUR),
@@ -74,10 +75,13 @@ test("没拍的一轮留 14 天，画面没画成的也一样（脚本还在，�
   ]);
   const waiting = await listPendingStoryboardsForUser("owner-1");
   assert.deepEqual(waiting.map((item) => item.id), ["today", "failed-yesterday", "two-days", "thirteen-days"]);
+  /// 说哪种语言、多少秒：成品库那一行写着，也按它筛
+  assert.deepEqual(waiting.map((item) => [item.language, item.durationSec]), [[null, 15], [null, 15], ["fr-CA", 30], [null, 15]]);
   const { updatedAt, ...first } = waiting[0]!;
   assert.ok(updatedAt instanceof Date);
   assert.deepEqual(first, {
     id: "today", status: "AWAITING_APPROVAL", prompt: "Product today", photoUrl: "https://blob.example/today.jpg", readyFrames: 1, totalFrames: 2,
+    language: null, durationSec: 15,
   });
   assert.deepEqual((await listPendingStoryboardsForUser("owner-1", 2)).length, 2);
   assert.deepEqual(await listPendingStoryboardsForUser("nobody"), []);

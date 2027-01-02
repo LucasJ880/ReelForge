@@ -40,7 +40,7 @@ const CJK = /[㐀-鿿！-｠　-〿]/;
 test("B2.1 页头：标题、一句话、行动；主行动是必填插槽（可为 null），数字格撤掉了", () => {
   const header = read("src/components/exchange/page-header.tsx");
   assert.match(header, /primaryAction: React\.ReactNode \| null;/);
-  assert.match(header, /<h1 className="x-display">\{title\}<\/h1>/);
+  assert.match(header, /<h1 tabIndex=\{-1\} className="x-display outline-none">\{title\}<\/h1>/);
   assert.match(header, /max-w-\[64ch\] text-pretty/, "副标题限宽、不留孤字");
   // 没有数字格，也没有旧的自由插槽
   assert.doesNotMatch(header, /readings|scope|<dl|\bactions\?:|\bstats\?:|statsLabel/);

@@ -11,6 +11,12 @@ export const SESSION_IDLE_MAX_AGE_SECONDS = 12 * 60 * 60;
 /** NextAuth 会话 cookie：生产带 __Secure- 前缀，超过 4KB 会分片成 .0 / .1。 */
 export const SESSION_COOKIE_NAME = /^(__Secure-)?next-auth\.session-token(\.\d+)?$/;
 
+/**
+ * 冒烟按中文的字找控件，语言就钉在 cookie 上：没有这个 cookie 时，页面会用账号上记着的语言，
+ * 哪天有人拿英文浏览器登过这个 QA 账号，好好的站也会报红。名字和 src/i18n/config.ts 的 LOCALE_COOKIE 一样（有测试对着）。
+ */
+export const SMOKE_LOCALE_COOKIE = { name: "aivora_locale", value: "zh-CN" };
+
 /// 手机原图：Vercel 函数请求体上限 4.5MB，文件要明显超过它才测得出「一穿过函数就 413」。
 export const PHONE_PHOTO_WIDTH = 3024;
 export const PHONE_PHOTO_HEIGHT = 4032;

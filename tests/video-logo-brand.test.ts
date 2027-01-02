@@ -144,7 +144,7 @@ test("「AI 生成」那一句说明：还能选的时候用正文的字号（�
   const render = (aiLabel: "choose" | "carried") =>
     renderApp("en-US", createElement(Finishing, { value: VALUE, onChange: () => undefined, locale: "en-US", spokenLanguage: "en-CA", vertical: true, brands: BRANDS, shopName: "Shop", aiLabel }));
   const choose = render("choose");
-  assert.match(choose, /<span class="text-body">Small text in the top-left corner\./u);
+  assert.match(choose, /<span class="text-body">TikTok, Instagram and YouTube ask you to turn on their own AI setting/u);
   assert.equal(choose.split('<span class="text-body">').length, 2, "只有这一句");
   assert.match(choose, /text-meta text-muted-foreground">Each spoken line shows/u);
   assert.doesNotMatch(render("carried"), /<span class="text-body">/u);

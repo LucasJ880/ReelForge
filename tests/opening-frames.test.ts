@@ -143,10 +143,42 @@ test("键盘走到一张画面上看得见：圈画在外框上，离选中的�
 test("放大看：打开的是她点的那一张，每张上面写着第几张，手机上旁边那张露个边", () => {
   const source = readFileSync("src/components/video-generation/opening-frames.tsx", "utf8");
   assert.match(source, /onClick=\{\(\) => setComparing\(ordinal\)\}/);
-  assert.match(source, /if \(ordinal === comparing\) node\?\.scrollIntoView\(\{ inline: "center", block: "nearest" \}\);/);
-  assert.match(source, /total > 1 \? "basis-\[88%\]" : "basis-full"/);
+  /// 每次重画都换一个新函数的话，React 每次都再叫它一遍：她划到第 1 张，页面一更新又被拽回第 2 张
+  assert.match(source, /^const centre = \(node: HTMLElement \| null\) => node\?\.scrollIntoView\(\{ inline: "center", block: "nearest" \}\);$/m);
+  assert.match(source, /ref=\{ordinal === comparing \? centre : undefined\}/);
+  assert.doesNotMatch(source, /ref=\{\((?:node)?\) =>/, "ref 里不现写函数");
+  assert.match(source, /total > 1 \? "basis-\[80%\]" : "basis-full"/);
+  /// 图照自己的比例摆：不铺满一个深色的格子，上下不留黑边；窗口跟着图走，图最高到上下那几行还留在窗口里
+  const dialog = source.slice(source.indexOf('data-testid="compare-frames"'));
+  assert.match(dialog, /\{\.\.\.\(SHAPE\[run\.aspectRatio\] \?\? SHAPE\["1:1"\]\)\}/);
+  assert.match(dialog, /className="mx-auto h-auto max-h-\[calc\(100dvh-12\.5rem\)\] w-auto max-w-full rounded-\(--radius-lg\)"/);
+  /// 窗口定死一屏高时，里面多出十几像素，一打开就滚下去、切掉标题的上半截
+  assert.doesNotMatch(tagOf(source, 'data-testid="compare-frames"'), /\sh-\[/);
+  assert.doesNotMatch(dialog.slice(0, dialog.indexOf("</Dialog>")), /bg-stage|object-contain|\bfill\b/);
   assert.match(source, /interpolate\(copy\.optionOf, \{ n: ordinal \+ 1, total \}\)/);
   assert.match(source, /optionOf: "Opening frame \{n\} of \{total\}"/);
+});
+
+test("画好了、图却没取到：不再一直说「正在画」。说一句，给一颗「再试一次」，它不在「选它」那颗里面；看不见的图下面不摆「用这一张」", () => {
+  const source = readFileSync("src/components/video-generation/opening-frames.tsx", "utf8");
+  const tile = source.slice(source.indexOf("{picture && !shown ? ("), source.indexOf(") : picture ? ("));
+  assert.match(tile, /<ImageOff [^>]*\/>\s+<p>\{copy\.unloaded\}<\/p>\s+<Button/);
+  /// 和「选它」同一个 id：底下那条的「挑一张开场画面」找得到它
+  assert.match(tile, /id=\{framePickId\(ordinal\)\}\s+variant="outline"/);
+  assert.match(tile, /aria-label=\{`\$\{copy\.loadAgain\} · \$\{label\(ordinal\)\}`\}/);
+  assert.match(tile, /setUnloaded\(\(current\) => current\.filter\(\(url\) => url !== picture\)\);\s+reveal\(framePickId\(ordinal\), \{ focus: true, block: "nearest" \}\);/);
+  assert.doesNotMatch(tile, /data-pick/);
+  assert.match(source, /onFailed=\{\(\) => setUnloaded\(\(current\) => \[\.\.\.current, picture\]\)\}/);
+  assert.match(source, /\{choosing && shown \? \(/);
+  /// 图都取到的时候和以前一样
+  const html = render({});
+  assert.equal(count(html, 'data-testid="frame-unloaded"'), 0);
+  assert.equal(count(html, 'data-testid="opening-candidate-pick"'), 2);
+  for (const locale of ["en-US", "fr-CA", "zh-CN"] as const) assert.match(source.slice(source.indexOf(`"${locale}": {`)), /unloaded: "[^"]+[.。]",\n    loadAgain: "[^"]+",/);
+  /// 小图没取到先换原图；原图也没取到（或者本来就不是自己存储里的图）才算没取到
+  const stored = readFileSync("src/components/ui/stored-picture.tsx", "utf8");
+  assert.match(stored, /const original = failed === src \|\| !inOwnStore\(src\);/);
+  assert.match(stored, /onError=\{original \? onFailed : \(\) => setFailed\(src\)\}/);
 });
 
 test("画面的大小跟着窗口：宽屏上两张连同按钮都在最底下那一条上面；横的一张在上一张在下；图到了才淡进来", () => {
@@ -158,6 +190,9 @@ test("画面的大小跟着窗口：宽屏上两张连同按钮都在最底下�
   assert.match(tagOf(render({}), 'data-testid="frame-grid"'), /grid-cols-2/);
   const source = readFileSync("src/components/video-generation/opening-frames.tsx", "utf8");
   assert.match(source, /onLoad=\{\(\) => setArrived\(true\)\}/);
+  /// 图赶在页面接上之前就到了，那一声 onLoad 没人听见：接上时自己看一眼
+  assert.match(source, /if \(picture\?\.complete && picture\.naturalWidth > 0\) setArrived\(true\);/);
+  assert.match(source, /<span ref=\{look\} className="contents">/);
   assert.match(source, /transition-opacity duration-base[^"]*", arrived \? "opacity-100" : "opacity-0"/);
 });
 

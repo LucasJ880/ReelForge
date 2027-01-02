@@ -9,11 +9,11 @@ const ROOT = process.cwd();
 test("RF-009 login goes to the workspace in one step and stays busy until the page changes", async () => {
   const login = await readFile(path.join(ROOT, "src/app/(auth)/login/page.tsx"), "utf8");
 
-  assert.match(login, /router\.replace\(from\.includes\("#"\) \? from : `\$\{from\}\$\{window\.location\.hash\}`\)/, "the #anchor of the link she came by survives sign-in");
+  assert.match(login, /window\.location\.replace\(from\.includes\("#"\) \? from : `\$\{from\}\$\{window\.location\.hash\}`\)/, "the #anchor of the link she came by survives sign-in");
   assert.doesNotMatch(login, /router\.push\(from\);\s*router\.refresh\(\);/);
   assert.doesNotMatch(login, /router\.prefetch\(/);
   /// 以前盖一整屏「正在打开」；现在按钮自己转着，成功之后不复位，所以点不了第二次
-  const success = login.slice(login.indexOf("router.replace(from") - 500, login.indexOf("router.replace(from"));
+  const success = login.slice(login.indexOf("window.location.replace(from") - 500, login.indexOf("window.location.replace(from"));
   assert.doesNotMatch(success.slice(success.lastIndexOf("return fail(")), /setBusy\(false\)/);
   assert.match(login, /<Button type="submit" busy=\{busy\} className="w-full">[\s\S]{0,160}motion-reduce:animate-none/);
 });

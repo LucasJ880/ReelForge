@@ -88,6 +88,17 @@ test("入口组件：申请试点链到首页的申请表，叫法和首页那�
   );
 });
 
+test("联系邮箱还挂在关联公司的域名上：地址旁边就说它是谁的，不让人以为信交给了卖窗帘的；换成自己的域名那句就没了", async () => {
+  const steps = (email: string) => renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale: "en-US", contactEmail: email }));
+  assert.match(steps("lucas@sunnyshutter.ca"), /lucas@sunnyshutter\.ca<\/span>[\s\S]*<p [^>]*>SunnyShutter is our affiliate; your message reaches the Aivora team\.<\/p>/);
+  assert.doesNotMatch(steps("hello@aivora.example"), /SunnyShutter/);
+  /// 账号页：那句话跟着地址第一次出现的地方（邮箱那一行），不在最后一行才说
+  const account = await readFile("src/app/(platform)/app/account/page.tsx", "utf8");
+  const emailRow = account.slice(account.indexOf("<Row label={copy.email.label}>"), account.indexOf("<Row label={copy.videos.label}>"));
+  assert.match(emailRow, /\{withContact\(copy\.email\.change\)\}<\/p>[\s\S]*\{affiliate \? <p [^>]*>\{affiliate\}<\/p> : null\}/);
+  assert.equal(account.split("{affiliate}").length - 1, 1, "只说一次");
+});
+
 test("接线：邮箱只在服务端页面取、以 props 传下去；额度用完的每一处客户端界面都挂上入口", async () => {
   const read = (file: string) => readFile(file, "utf8");
   const [createPage, libraryDetail, notices, actions] = await Promise.all([

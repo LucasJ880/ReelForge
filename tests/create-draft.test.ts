@@ -5,7 +5,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  CREATE_DRAFT_MAX_AGE_MS,
   DEFAULT_CREATE_OPTIONS,
   clearCreateDraft,
   finishingOf,
@@ -18,6 +17,7 @@ import {
   type CreateDraftContent,
   type CreateOptions,
 } from "../src/lib/create/create-draft";
+import { UNFINISHED_KEPT_MS } from "../src/lib/create/unfinished-kept";
 import { deviceStorage } from "../src/lib/create/device-storage";
 
 function memoryStorage() {
@@ -113,9 +113,9 @@ test("照片还没传完页面就关了：文件带不回来，草稿里记着�
 test("放了两周以上的草稿不再接回来，下一次存的时候顺手清掉", () => {
   const storage = memoryStorage();
   saveCreateDraft(storage, "user-1", "blank", CONTENT, NOW);
-  assert.ok(loadCreateDraft(storage, "user-1", "blank", NOW + CREATE_DRAFT_MAX_AGE_MS));
-  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW + CREATE_DRAFT_MAX_AGE_MS + 1), null);
-  saveCreateDraft(storage, "user-1", "product:cup", CONTENT, NOW + CREATE_DRAFT_MAX_AGE_MS + 1);
+  assert.ok(loadCreateDraft(storage, "user-1", "blank", NOW + UNFINISHED_KEPT_MS));
+  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW + UNFINISHED_KEPT_MS + 1), null);
+  saveCreateDraft(storage, "user-1", "product:cup", CONTENT, NOW + UNFINISHED_KEPT_MS + 1);
   assert.deepEqual(Object.keys(JSON.parse(storage.map.get(draftsKey(storage))!)), ["product:cup"]);
 });
 
@@ -149,7 +149,7 @@ test("挑的开场画面和画面上加什么跟着那份脚本存：离开再�
   assert.deepEqual(loadScriptChoices(storage, "user-1", "run-1", NOW + 1), { pickedOrdinal: 1, finishing, savedAt: NOW });
   assert.equal(loadScriptChoices(storage, "user-1", "run-2", NOW + 1)?.finishing.cornerLogo, false);
   assert.equal(loadScriptChoices(storage, "user-2", "run-1", NOW + 1), null);
-  assert.equal(loadScriptChoices(storage, "user-1", "run-1", NOW + CREATE_DRAFT_MAX_AGE_MS + 1), null, "和脚本一样只留两周");
+  assert.equal(loadScriptChoices(storage, "user-1", "run-1", NOW + UNFINISHED_KEPT_MS + 1), null, "和脚本一样只留两周");
   saveScriptChoices(storage, "user-1", "run-1", null, NOW + 1);
   assert.equal(loadScriptChoices(storage, "user-1", "run-1", NOW + 1), null);
   assert.ok(loadScriptChoices(storage, "user-1", "run-2", NOW + 1));
@@ -203,4 +203,48 @@ test("这台设备不给存：一取就抛错、或者给的是 null，都换成
     clearCreateDraft(deviceStorage(), "owner", "blank");
     assert.equal(loadCreateDraft(deviceStorage(), "owner", "blank", NOW), null);
   }
+});
+
+/// 2027-01-20 之后和 takeOldDraft 一起删
+test("发布之前写到一半的草稿（旧的那一格）：接回来一次，旧的那一格不管接没接上都拿掉", () => {
+  const OLD_KEY = "aivora.create-draft.v1:user-1";
+  const old = (extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ origin: "blank", roundId: null, ...CONTENT, options: { ...CONTENT.options, exportSrt: true }, savedAt: NOW - 3_600_000, ...extra });
+  const open = (raw: string, origin: string, before?: (storage: ReturnType<typeof memoryStorage>) => void) => {
+    const storage = memoryStorage();
+    before?.(storage);
+    storage.setItem(OLD_KEY, raw);
+    const draft = loadCreateDraft(storage, "user-1", origin, NOW);
+    assert.equal(storage.map.has(OLD_KEY), false, `${origin}：旧的那一格拿掉`);
+    return { draft, storage };
+  };
+
+  const adopted = open(old(), "blank");
+  assert.equal(adopted.draft?.prompt, CONTENT.prompt);
+  assert.deepEqual(adopted.draft?.photos, CONTENT.photos);
+  assert.equal(adopted.draft?.options.voiceoverScript, CONTENT.options.voiceoverScript);
+  assert.equal(adopted.draft?.savedAt, NOW - 3_600_000, "还是从当时算两周");
+  assert.deepEqual(loadCreateDraft(adopted.storage, "user-1", "blank", NOW + 1), adopted.draft, "已经搬进新的那一格，刷新还在");
+  assert.equal(loadCreateDraft(adopted.storage, "user-1", "product:cup", NOW + 1), null);
+
+  /// 从哪个入口来的回哪个入口；机器任务之外的也可以回到空白页
+  assert.equal(open(old({ origin: "product:cup" }), "product:cup").draft?.prompt, CONTENT.prompt);
+  assert.equal(open(old({ origin: "product:cup" }), "blank").draft?.prompt, CONTENT.prompt);
+  assert.equal(open(old({ origin: "machine:task-1" }), "machine:task-1").draft?.prompt, CONTENT.prompt);
+  assert.equal(open(old({ origin: "machine:task-1" }), "blank").draft, null, "机器任务的那份不跑到空白页");
+  assert.equal(open(old(), "product:cup").draft, null, "空白页的那份不跑到商品页");
+
+  assert.equal(open(old({ roundId: "round-1" }), "blank").draft, null, "已经写成脚本的：脚本在成品库里等着，不再摆一份草稿");
+  assert.equal(open(old({ savedAt: NOW - UNFINISHED_KEPT_MS - 1 }), "blank").draft, null, "过了两周的不要");
+  assert.equal(open("{not json", "blank").draft, null);
+  assert.equal(open(JSON.stringify({ prompt: "no date, no entrance" }), "blank").draft, null);
+
+  /// 新的那一格里这个入口已经有一份：留新的
+  const kept = open(old(), "blank", (storage) => saveCreateDraft(storage, "user-1", "blank", { ...CONTENT, prompt: "Written after the release" }, NOW - 60_000));
+  assert.equal(kept.draft?.prompt, "Written after the release");
+  /// 别人的旧草稿不动、也不拿
+  const other = memoryStorage();
+  other.setItem("aivora.create-draft.v1:user-2", old());
+  assert.equal(loadCreateDraft(other, "user-1", "blank", NOW), null);
+  assert.ok(other.map.has("aivora.create-draft.v1:user-2"));
 });

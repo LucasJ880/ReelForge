@@ -12,6 +12,7 @@ import {
   PHONE_PHOTO_WIDTH,
   SESSION_COOKIE_NAME,
   SESSION_IDLE_MAX_AGE_SECONDS,
+  SMOKE_LOCALE_COOKIE,
   classifyUploadOutcome,
   loadSmokeSession,
   optionColorProblem,
@@ -312,7 +313,9 @@ test.describe("上一次部署签发的登录", () => {
 
 async function newSmokeContext(browser: Browser, testInfo: TestInfo): Promise<BrowserContext> {
   const { baseURL, locale, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = testInfo.project.use;
-  return browser.newContext({ baseURL, locale, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+  const context = await browser.newContext({ baseURL, locale, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+  await context.addCookies([{ ...SMOKE_LOCALE_COOKIE, url: baseURLOf(testInfo) }]);
+  return context;
 }
 
 function baseURLOf(testInfo: TestInfo): string {

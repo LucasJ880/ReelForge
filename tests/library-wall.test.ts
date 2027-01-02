@@ -204,6 +204,9 @@ test("没开拍的脚本：一张纸上一份一行，点哪一份回哪一份�
     status,
     readyFrames: 1,
     totalFrames: 2,
+    /// 同一件商品备了英语和法语两份；正在画的那一份脚本还没存下来，语言说不出
+    language: status === "GENERATING" ? null : id === "run-old" ? ("fr-CA" as const) : ("en-CA" as const),
+    durationSec: id === "run-old" ? 30 : 15,
     keptUntil: new Date(now.getTime() + days * 86_400_000 + 3_600_000),
   });
   const items = [script("run-pick", 13), script("run-draw", 1, "GENERATING"), script("run/odd id", 0, "APPROVED"), script("run-fail", 5, "FAILED"), script("run-old", 2)];
@@ -223,6 +226,20 @@ test("没开拍的脚本：一张纸上一份一行，点哪一份回哪一份�
     for (const text of [states.AWAITING_APPROVAL, states.APPROVED, states.FAILED, states.GENERATING.replace("{ready}", "1").replace("{total}", "2")]) assert.ok(html.includes(text), text);
     for (const text of [plural(locale, 13, copy.keptDays), plural(locale, 1, copy.keptDays), copy.keptToday]) assert.ok(html.includes(text), text);
     assert.doesNotMatch(html, /\{ready\}|\{total\}|\{n\}/);
+    /// 每一行写着语言、多长、还留几天，这一行不截（手机上以前只看得到「开场画面画…」）
+    const { languages } = getLibraryCopy(locale);
+    const seconds = (n: number) => getPlatformCopy(locale).library.seconds.replace("{n}", String(n));
+    assert.deepEqual(
+      [...html.matchAll(/<span class="([^"]*)" data-testid="script-facts">([^<]*)<\/span>/g)].map((match) => match[2]),
+      [
+        `${languages["en-CA"].name} · ${seconds(15)} · ${plural(locale, 13, copy.keptDays)}`,
+        `${seconds(15)} · ${plural(locale, 1, copy.keptDays)}`,
+        `${languages["en-CA"].name} · ${seconds(15)} · ${copy.keptToday}`,
+        `${languages["en-CA"].name} · ${seconds(15)} · ${plural(locale, 5, copy.keptDays)}`,
+        `${languages["fr-CA"].name} · ${seconds(30)} · ${plural(locale, 2, copy.keptDays)}`,
+      ],
+    );
+    assert.doesNotMatch(/<span class="([^"]*)" data-testid="script-facts">/.exec(html)![1], /truncate|nowrap/);
     const [shown, folded] = html.split("<details");
     assert.equal(shown.match(/\/app\/create\?resume=/g)?.length, 3);
     assert.equal(folded?.match(/\/app\/create\?resume=/g)?.length, 2);
@@ -387,7 +404,15 @@ test("接线：「全部看过了」先问一句、记在账号上；单条的�
   assert.match(page, /\.filter\(\(row\) => wallPlaces\(row\)\.cancelled\)/);
   /// 移除一份脚本：先问，再用创作页同一个取消，然后重读这一页；没成就在那一行说
   const remove = readFileSync("src/components/library/remove-script-button.tsx", "utf8");
-  assert.match(remove, /await cancelRound\(id\);\s*refreshPage\(\);/);
+  assert.match(remove, /await cancelRound\(id\);\s*removed\.current = true;\s*refreshPage\(\);/);
+  /// 这一行连同那颗 × 一起没了：焦点交给这一栏的标题，最后一份（整栏都没了）交给页面标题；没移除成，回到 × 上
+  assert.match(remove, /if \(!removed\.current\) return null;\s*return last \? document\.querySelector<HTMLElement>\("\[data-page-header\] h1"\) : document\.getElementById\(SCRIPTS_HEADING_ID\);/);
+  assert.match(readFileSync("src/components/exchange/page-header.tsx", "utf8"), /<h1 tabIndex=\{-1\}/, "页面标题接得住焦点");
+  assert.match(remove, /returnFocus=\{landing\}/);
+  assert.match(page, /<h2 id=\{SCRIPTS_HEADING_ID\} tabIndex=\{-1\}/);
+  const rows = readFileSync("src/components/library/in-progress.tsx", "utf8");
+  assert.match(rows, /<ScriptRows items=\{shown\} only=\{items\.length === 1\}/);
+  assert.match(rows, /<RemoveScriptButton id=\{item\.id\} name=\{item\.name\} last=\{only\}/);
   assert.match(remove, /<ConfirmDialog[\s\S]*?title=\{copy\.title\}[\s\S]*?confirmLabel=\{copy\.confirm\}/);
   assert.match(remove, /\{problem \? <p role="alert"/);
   /// 空的成品库：墙上一句话和一颗主按钮，不垫一张空纸

@@ -36,6 +36,9 @@ describe("数量、引号、并列按语言写", () => {
     assert.equal(quoted("en-US", "Soft"), "“Soft”");
     assert.equal(quoted("fr-CA", "Doux"), "«\u00a0Doux\u00a0»");
     assert.equal(quoted("zh-CN", "柔软"), "「柔软」");
+    /// 商品名自己带着 «»：里面那一对换成 “ ”，不写成两层一样的引号
+    assert.equal(quoted("fr-CA", "Tasse «\u00a0Mouton\u00a0» en grès"), "«\u00a0Tasse “Mouton” en grès\u00a0»");
+    assert.equal(quoted("fr-CA", "Tasse «Mouton» en grès"), "«\u00a0Tasse “Mouton” en grès\u00a0»");
   });
 
   it("并列", () => {

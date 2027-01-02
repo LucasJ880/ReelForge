@@ -60,7 +60,7 @@ test("换个开头再做一条：详情页四个入口带着 hook 回创作页�
   assert.match(page, /<MakeAnotherForm videoId=\{item\.id\}/);
   const form = readFileSync("src/components/library/make-another-form.tsx", "utf8");
   assert.match(form, /\{HOOK_ANGLES\.map\(\(angle\) => \(\s*<option key=\{angle\.id\} value=\{angle\.id\}>\{angle\[locale\]\.label\}<\/option>/);
-  assert.match(form, /makeAnotherHref\(videoId, \{ language: nextLanguage, hook: hook \|\| null, go: true \}\)/);
+  assert.match(form, /makeAnotherHref\(videoId, \{ language: nextLanguage, hook: hook \|\| null, go: videosLeft \}\)/);
   const create = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   /// 2027-01-01：开头不再塞进描述里，单独放进「换个开头」那一格交给写手；旧描述末尾带着的那句认出来挪过去，商家只看到自己的话
   assert.match(

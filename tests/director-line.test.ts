@@ -18,6 +18,7 @@ import {
   directorCaptionScript,
   directorOpeningCandidateCount,
   directorOpeningFrame,
+  directorScriptOwnLines,
   directorScriptStyleId,
   directorScriptSpeechWords,
   directorScriptView,
@@ -581,8 +582,10 @@ test("建故事板（导演线路）：只建开场画面（两张候选），�
   assert.match(String(seen[0]!.jobId), /^sb-[a-z0-9]{8,24}$/);
 
   assert.equal(created.length, 1);
-  /// 脚本原样存下，另外记两件事：开场画面有几张候选、这一轮是按哪种风格写的
-  assert.deepEqual(created[0]!.visualReference, { ...record, openingCandidates: 2, styleTemplateId: DIRECTOR_LINE_TEMPLATE_ID });
+  /// 脚本原样存下，另外记三件事：开场画面有几张候选、这一轮是按哪种风格写的、商家自己写的口播稿（这一轮没写）
+  assert.deepEqual(created[0]!.visualReference, { ...record, openingCandidates: 2, styleTemplateId: DIRECTOR_LINE_TEMPLATE_ID, merchantScript: null });
+  assert.equal(directorScriptOwnLines(created[0]!.visualReference), "");
+  assert.equal(directorScriptOwnLines(record), "", "旧记录没有这一项");
   assert.deepEqual(created[0]!.planningDegradations, []);
   const frames = (created[0]!.frames as { create: Array<Record<string, unknown>> }).create;
   assert.equal(frames.length, DIRECTOR_OPENING_CANDIDATES, "出两张开场画面给商家挑");
@@ -606,11 +609,15 @@ test("建故事板（导演线路）：只建开场画面（两张候选），�
   assert.equal(directorScriptStyleId(record), null, "旧记录没有风格 = 由写手定");
   assert.equal(directorScriptStyleId({ ...record, styleTemplateId: "commerce-food-sizzle" }), null, "下线的模板不带回去");
 
+  /// 商家自己写的口播稿原样记下：脚本里只有写手排过的版本
+  await assert.rejects(createStoryboardRun({ ...RUN_INPUT, idempotencyKey: "director-run-own-lines", voiceoverScript: "  三条一包。\n洗了不变硬。 " }), /stop after create/);
+  assert.equal(directorScriptOwnLines(created.pop()!.visualReference), "三条一包。\n洗了不变硬。");
+
   /// 没人挑的轮次（接口建的、自动批准）只出一张
   await assert.rejects(createStoryboardRun({ ...RUN_INPUT, idempotencyKey: "director-run-auto", approvalPolicy: "AUTO" }), /stop after create/);
   assert.equal(created.length, 2);
   assert.equal((created[1]!.frames as { create: unknown[] }).create.length, 1);
-  assert.deepEqual(created[1]!.visualReference, { ...record, openingCandidates: 1, styleTemplateId: null });
+  assert.deepEqual(created[1]!.visualReference, { ...record, openingCandidates: 1, styleTemplateId: null, merchantScript: null });
 });
 
 test("建故事板：写手没写成 → 明说、不建 run、不退回老的分帧故事板；下线的老模板根本不叫写手", async (t) => {

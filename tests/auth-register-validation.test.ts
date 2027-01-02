@@ -113,8 +113,8 @@ test("register page 契约：注册好自动登录，直接进创作页", async 
     "src/app/(auth)/register/page.tsx",
   );
   const content = fs.readFileSync(file, "utf8");
-  assert.match(content, /router\.replace\("\/app\/create"\)/, "lands on the create page, no welcome page in between");
-  assert.doesNotMatch(content, /router\.(?:push|replace)\("\/(?:business|personal|app\/welcome)"\)/);
+  assert.match(content, /window\.location\.replace\("\/app\/create"\)/, "lands on the create page, no welcome page in between");
+  assert.doesNotMatch(content, /(?:router\.(?:push|replace)|location\.(?:replace|assign))\("\/(?:business|personal|app\/welcome)"\)/);
   assert.match(content, /signIn\(/, "must auto-login via next-auth signIn");
 });
 

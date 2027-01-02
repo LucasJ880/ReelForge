@@ -23,6 +23,7 @@ import {
   douyinKitRenderSchema,
   douyinKitRequestSchema,
 } from "../src/lib/contracts/douyin-publish-kit";
+import { DOUYIN_KIT_COPY } from "../src/i18n/douyin-kit-copy";
 import { DouyinCopyError, generateDouyinCopy } from "../src/lib/services/douyin-copy-service";
 import { runFfmpeg } from "../src/lib/media/ffmpeg-bin";
 import {
@@ -106,10 +107,20 @@ test("[douyin-copy] LLM 失败 → 明确报错给用户，绝不回退到模板
   assert.equal((source.match(/return \{ copy:/g) ?? []).length, 1);
 });
 
-test("[douyin-kit] 契约：话题 3–5 个；整段文案；请求动作", () => {
+test("[douyin-kit] 契约：话题 1–5 个（AI 写的那一版要 3–5 个）；整段文案；请求动作", () => {
   assert.equal(cleanHashtag(" ##保温 杯 "), "保温杯");
   assert.equal(douyinCopySchema.safeParse(goodCopy).success, true);
-  assert.equal(douyinCopySchema.safeParse({ ...goodCopy, hashtags: ["a", "b"] }).success, false);
+  /// 改之前下限是 3：页面先填的那一版取自成片的台词，话题只有商品名（加上店名也才两个），一打开就是红字、导不出
+  assert.equal(douyinCopySchema.safeParse({ ...goodCopy, hashtags: ["手工陶瓷马克杯"] }).success, true);
+  assert.equal(douyinCopySchema.safeParse({ ...goodCopy, hashtags: [] }).success, false);
+  assert.equal(douyinCopySchema.safeParse({ ...goodCopy, hashtags: [" # "] }).success, false);
+  /// 提示词照旧向 AI 要 3–5 个；页面上的提示不再说 3 个，也不把台词那一版说成 AI 写的
+  assert.match(readFileSync("src/lib/services/douyin-copy-service.ts", "utf8"), /hashtags：\$\{WRITER_HASHTAG_MIN\}–\$\{DOUYIN_HASHTAG_MAX\} 个话题/);
+  assert.equal(DOUYIN_KIT_COPY.fieldHashtagsHint, "最多 {max} 个，用空格或逗号隔开，# 不用写");
+  assert.match(DOUYIN_KIT_COPY.copyHint, /照片子里说的话.*「重写一版」让 AI 写/u);
+  assert.doesNotMatch(DOUYIN_KIT_COPY.copyHint, /AI 先写/u);
+  /// 打开这一页不调模型
+  assert.doesNotMatch(readFileSync("src/app/(platform)/app/library/[id]/douyin/page.tsx", "utf8"), /generateDouyinCopy/);
   assert.equal(douyinCopySchema.safeParse({ ...goodCopy, hashtags: ["a", "b", "c", "d", "e", "f"] }).success, false);
   assert.equal(
     douyinCaptionText(douyinCopySchema.parse(goodCopy)),

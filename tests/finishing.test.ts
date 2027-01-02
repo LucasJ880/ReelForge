@@ -152,3 +152,24 @@ test("口播、字幕用哪种语言跟着选定的台词语言，不拿界面�
     /spokenLanguage: run\?\.director\?\.spokenLanguage \?\? form\.spokenLanguage,/,
   );
 });
+
+test("「AI 生成」小字的说明：先说平台自己的开关、成片页会告诉你在哪里，再说这个开关多加什么、开不开都行、之后改不了；缺省关着", () => {
+  const hints = {
+    "en-US": "TikTok, Instagram and YouTube ask you to turn on their own AI setting when you post; the video’s page shows you where. This switch also puts a small “AI-generated” line in the top-left corner of the picture. It’s optional, and it can’t be changed once the video is made.",
+    "fr-CA": "Au moment de publier, TikTok, Instagram et YouTube vous demandent d’activer leur propre mention IA; la page de la vidéo vous montre où. Cette option ajoute aussi une petite ligne «\u00a0Généré par IA\u00a0» en haut à gauche de l’image. Elle est facultative et ne se change plus une fois la vidéo créée.",
+    "zh-CN": "发的时候，TikTok、Instagram、YouTube 都会让你打开它们自己的 AI 标签，视频页上会告诉你在哪里开。打开这个开关，画面左上角还会多一行「AI 生成」小字。可开可不开，视频做好之后就改不了了。",
+  } as const;
+  for (const locale of LOCALES) assert.ok(textOf(render({ locale }).html).replaceAll("\u00a0", " ").includes(hints[locale].replaceAll("\u00a0", " ")), locale);
+  assert.doesNotMatch(tagOf(render().html, 'data-testid="finishing-ai-label"'), / checked=""/);
+});
+
+test("片子念的不是界面这种语言：结尾那句话下面说一句「照原样显示，用那种语言写」；同一种语言不说", () => {
+  const on = { ...VALUE, signoffEnabled: true, signoffBrand: "Kiln & Clay" };
+  const note = (over: Partial<Props>) => /<p id="finishing-closing-line-note"[^>]*>([^<]*)<\/p>/u.exec(render({ value: on, ...over }).html)?.[1] ?? null;
+  assert.equal(note({ locale: "fr-CA", spokenLanguage: "en-CA" }), "Cette phrase s’affiche telle quelle. Écrivez-la en anglais pour cette vidéo.");
+  assert.equal(note({ locale: "en-US", spokenLanguage: "fr-CA" }), "This line is shown as you write it. Write it in French for this video.");
+  assert.equal(note({ locale: "zh-CN", spokenLanguage: "en-CA" }), "这句话会照原样显示。这条视频说英语，这里也用英语写。");
+  for (const [locale, spokenLanguage] of [["en-US", "en-CA"], ["fr-CA", "fr-CA"], ["zh-CN", "zh-CN"]] as const) assert.equal(note({ locale, spokenLanguage }), null, locale);
+  /// 脚本里最后一句写不下「去哪里买」时指到这一块：它有 id，焦点接得住
+  assert.match(render().html, /<div id="finishing-end-card" tabindex="-1"/u);
+});

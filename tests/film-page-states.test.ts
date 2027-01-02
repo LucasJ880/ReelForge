@@ -15,6 +15,8 @@ import { filmContactHref, filmCreditText, filmProblemText, getFilmPageCopy } fro
 import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { FINISHING_COPY } from "@/components/finishing/finishing-copy";
+import { FilmFold } from "@/components/library/film-fold";
+import { FilmPlayer } from "@/components/library/film-player";
 import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
 import { FilmWaiting } from "@/components/library/film-waiting";
 import { MakingProcessTimeline } from "@/components/library/making-process-timeline";
@@ -325,7 +327,10 @@ test("再做一条：换语言、换开头并成一张小表单；写明这是�
     const copy = getLibraryCopy(locale);
     assert.match(copy.video.ways.anotherIntro, counted[locale], locale);
     assert.doesNotMatch(JSON.stringify(copy.video.ways), /translat|tradui|traduc|翻译/iu, locale);
-    const html = render(locale, React.createElement(MakeAnotherForm, { videoId: "order 1", language: "fr-CA", locale, copy: copy.video.ways, languages: copy.languages }));
+    const form = (videosLeft: boolean) => render(locale, React.createElement(MakeAnotherForm, { videoId: "order 1", language: "fr-CA", videosLeft, locale, copy: copy.video.ways, languages: copy.languages }));
+    const html = form(true);
+    /// 这个月的条数用完了：照样带着语言去创作页，但不自己开始写（写完、画完才看到「用完了」，白用一份脚本）
+    assert.match(form(false), new RegExp(`<a[^>]*href="/app/create\\?retry=order\\+1&lang=fr-CA"[^>]*>${copy.video.ways.write}</a>`, "u"));
     /// 三种语言都能选，先照这条片自己的语言；开头先是「AI 导演来定」
     const [language, opening] = [...html.matchAll(/<select[\s\S]*?<\/select>/gu)].map((match) => match[0]);
     assert.equal(language.match(/<option/gu)?.length, 3);
@@ -339,6 +344,9 @@ test("再做一条：换语言、换开头并成一张小表单；写明这是�
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   /// 能再做一条的片才有（样片、别人的片没有）
   assert.match(page, /\{canMakeAnother \? \(\s*<FilmFold id="another" title=\{text\.ways\.another\} note=\{text\.ways\.anotherCost\}>\s*<MakeAnotherForm videoId=\{item\.id\} language=\{item\.speech\.language\}/u);
+  /// 「用完了」和创作页是同一个判断
+  assert.match(page, /loadVideoQuota\(userId\)\.then\(\(quota\) => \(quota\.limit > 0 && quota\.used >= quota\.limit\) \|\| quota\.filmingUsedUp\)/u);
+  assert.match(page, /<MakeAnotherForm[^>]*videosLeft=\{!videosUsedUp\}/u);
 });
 
 test("制作过程：系统记得下的每一种情况，三种语言都有话说，不把内部代号露出来", () => {
@@ -600,7 +608,13 @@ test("折着的一栏只会自己打开，不会自己合上；只跟着在它�
   /// 改之前：`open` 直接交给 <details>，免费的改动一做完它变回 false，商家正看着的那一栏合上，页面跳了六百像素
   const fold = readFileSync("src/components/library/film-fold.tsx", "utf8");
   assert.match(fold, /useEffect\(\(\) => \{\s*if \(open && fold\.current\) fold\.current\.open = true;\s*\}, \[open\]\);/u);
-  assert.doesNotMatch(fold, /<details[^>]*\sopen=/u);
+  /// 属性只跟着第一次画出来时的值：之后 `open` 变回 false，React 不碰它
+  assert.match(fold, /const \[openAtFirst\] = useState\(open\);/u);
+  assert.match(fold, /<details ref=\{fold\} id=\{id\} open=\{openAtFirst \|\| undefined\}/u);
+  /// 里面有事正在发生的那一栏，服务端画出来就是开着的：不等脚本跑完再弹开，把下面的内容顶下去
+  const drawn = (open: boolean) => renderToStaticMarkup(React.createElement(FilmFold, { id: "again", title: "Film it again", open } as React.ComponentProps<typeof FilmFold>, "body"));
+  assert.match(drawn(true), /<details id="again" open=""/u);
+  assert.doesNotMatch(drawn(false), /<details[^>]*\sopen/u);
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   /// 重拍出来的新画面最后也要合成一遍：那是另一栏订的，「换字幕」那一栏不跟着打开，也不说「已开始」
   assert.match(page, /const changing = item\.restitchInFlight && !item\.redoInFlight;/u);
@@ -646,4 +660,17 @@ test("评价：满意 / 不满意和几个原因用全站同一个「选中」�
   assert.doesNotMatch(panel, /border-success|border-danger|variant=\{[^}]*"secondary"/u);
   assert.match(panel, /\{selected \? <Check aria-hidden \/> : null\}/u);
   assert.match(panel, /<ThumbsUp fill=\{choice === "up" \? "currentColor" : "none"\}/u);
+});
+
+test("「去看看」落在片子上；播放器叫这条片的名字；做于哪一刻的标签配一个光秃秃的钟点也读得通", () => {
+  const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  /// 改之前 #film 收不了焦点：点了链接，焦点掉到 <body>，Safari 和读屏从页面最上面重来
+  assert.match(page, /id="film"\s*tabIndex=\{-1\}/u);
+  /// 改之前按了播放，焦点在一个没有名字的 video 上
+  assert.match(page, /<FilmPlayer key=\{item\.videoUrl\}[^>]*title=\{heading\}/u);
+  const player = renderToStaticMarkup(React.createElement(FilmPlayer, { src: "https://blob.example/a.mp4", title: "Stoneware mug", playLabel: "Play", fallback: "" }));
+  assert.match(player, /<video[^>]*aria-label="Stoneware mug"/u);
+  /// 当天做的片只写钟点：« Créée le 3 h 07 » 不是法语
+  assert.equal(getLibraryCopy("fr-CA").video.details.made, "Création");
+  for (const locale of LOCALES) assert.doesNotMatch(getLibraryCopy(locale).video.details.made, /\b(?:le|on|at)$/u, locale);
 });

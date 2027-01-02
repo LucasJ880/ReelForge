@@ -39,6 +39,7 @@
 import { execFileSync } from "node:child_process";
 import { HOOK_ANGLE_IDS, type HookAngleId } from "@/lib/create/hook-angles";
 import { readBrandLogo } from "@/lib/media/brand-logo";
+import { cornerLogoGeometry } from "@/lib/video-generation/corner-logo";
 import { DIRECTOR_STYLES, directorStyle } from "@/lib/video-generation/director-line-policy";
 import { DIRECTOR_OPENING_BRIEFS, directorStyleBrief } from "@/lib/video-generation/director-style-briefs";
 import { normalizeSpokenLanguage, SPOKEN_LANGUAGE_PROFILES, SPOKEN_LANGUAGES } from "@/lib/video-generation/spoken-language";
@@ -50,7 +51,6 @@ import {
   buildFramePrompt,
   buildVideoPrompt,
   cornerLogoFilter,
-  cornerLogoGeometry,
   directorParts,
   directorRequestKey,
   directorSpokenLanguage,

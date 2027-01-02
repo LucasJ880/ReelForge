@@ -1,45 +1,29 @@
-import { cn } from "@/lib/utils";
-
 /**
- * 区块抬头：标题 + 等宽计数 + 右侧一句说明与行动。不加眉题。
- * 说明与行动并成一组贴右（1025 · B2）：三个兄弟节点 justify-between 时，说明会被挤到中间。
+ * 区块抬头：标题（可以带个数），一句说明写在标题下面，能按的放右边；放不下就另起一行。不加眉题。
  */
 export function SectionHead({
   title,
   count,
-  countTone = "neutral",
   hint,
   action,
 }: {
   title: React.ReactNode;
   count?: number;
-  countTone?: "neutral" | "live" | "fault";
   hint?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-border pb-2">
-      <h2 className="flex items-baseline gap-2.5 text-subhead font-medium">
-        {title}
-        {count !== undefined ? (
-          <span
-            className={cn(
-              "font-mono text-data tabular-nums",
-              countTone === "live" && "text-accent",
-              countTone === "fault" && "text-danger",
-              countTone === "neutral" && "text-muted-foreground",
-            )}
-          >
-            {count}
-          </span>
-        ) : null}
-      </h2>
-      {hint || action ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto sm:justify-end">
-          {hint ? <p className="min-w-0 text-meta text-muted-foreground sm:text-right">{hint}</p> : null}
-          {action}
-        </div>
-      ) : null}
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border pb-3">
+      <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
+        <h2 className="flex items-baseline gap-2.5 text-subhead font-medium">
+          {title}
+          {count !== undefined ? (
+            <span className="text-meta tabular-nums text-muted-foreground">{count}</span>
+          ) : null}
+        </h2>
+        {hint ? <p className="max-w-[64ch] text-pretty text-meta text-muted-foreground">{hint}</p> : null}
+      </div>
+      {action}
     </div>
   );
 }

@@ -223,7 +223,7 @@ export async function cancelUnifiedOrderForUser(
   let refundedBriefs = 0;
   for (const briefId of cancelledBriefIds) {
     try {
-      if ((await deps.refund(briefId, { now })) === "refunded") refundedBriefs += 1;
+      if ((await deps.refund(briefId, { now, cancelledAs: CUSTOMER_CANCELLED_CLASS })) === "refunded") refundedBriefs += 1;
     } catch (error) {
       console.warn(`[single-cancel] refund for brief ${briefId} deferred to sweep:`, (error as Error).message);
     }

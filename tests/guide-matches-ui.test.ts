@@ -1,137 +1,110 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { LOCALES, type Locale } from "@/i18n/config";
-import { getFilmEmailCopy, toEmailLocale } from "@/i18n/film-email-copy";
-import { getFilmPageCopy } from "@/i18n/film-page-copy";
 import { quoted } from "@/i18n/format";
 import { getPlatformCopy } from "@/i18n/platform-copy";
+import { QUOTA_LIMITS, STORYBOARD_ROUNDS_PER_MONTH, TRIAL_OPENING_FRAMES_PER_ACCOUNT_PER_DAY } from "@/lib/config/quota-tiers";
+import { contactAffiliateNote } from "@/lib/config/contact";
 import { HOOK_ANGLES } from "@/lib/create/hook-angles";
-import { guideArticle, guideArticles, type GuideSlug } from "@/lib/guide/guide-articles";
-import { DIRECTOR_STYLES, directorStyleText } from "@/lib/video-generation/director-line-policy";
+import { PRODUCT_IMAGES_USED } from "@/lib/create/product-photo";
+import { db } from "@/lib/db";
+import { GUIDE_GROUPS, GUIDE_PAGE_COPY, guideArticle, guideArticles, type GuideFacts } from "@/lib/guide/guide-articles";
+import { guideFacts } from "@/lib/guide/guide-facts";
+import { DIRECTOR_OPENING_CANDIDATES } from "@/lib/video-generation/director-line";
+import { DIRECTOR_STYLE_GROUPS } from "@/lib/video-generation/director-line-policy";
+import { STORYBOARD_FRAME_MAX_REGENERATIONS } from "@/lib/video-generation/storyboard-frame-inputs";
 
 /**
- * 使用指南里点名的按钮、栏目和等待时间要和界面逐字一致（指南文件头的约定），三种语言各查各的。
- * 界面改名时这里会先红：指南跟着改，别只改测试。
+ * 指南是一题一页的问答：答案在最前面，数字来自管它们的代码，点名的按钮和界面一个字不差，三种语言讲的是同一件事。
+ * 界面改名、规则改数时这里会先红：指南跟着改，别只改测试。
  */
 
-/// 创作页 2026-12-31 拆成了几块，文案写在各自的组件旁边、没有导出：在源码里找原文
-const CREATE_PAGE = ["streamlined-video-studio", "create-choices", "description-field", "more-options", "audio-caption-controls", "create-action-bar", "storyboard-workflow-panel", "script-card"]
-  .map((name) => `src/components/video-generation/${name}.tsx`);
-const BRAND_PAGE = ["src/components/brand/brand-package-manager.tsx"];
+/// 故意用哪条规则里都没有的数：句子里出现的只能是传进去的这些
+const ODD: GuideFacts = { videos: 71, scripts: 113, filming: 137, frames: 19, redraws: 23, framesPerDay: 47, photosUsed: 29, keepDays: 53 };
+const textOf = (locale: Locale, facts: GuideFacts = ODD) => guideArticles(locale, facts).map((article) => [article.question, article.answer, ...article.more].join("\n")).join("\n");
 
-// 法语通读改了两处：「帮我写」不说写的是什么就听不懂，改成 Rédiger；Logo 是「显示」在角上（Afficher），Garder 会读成「留着」
-const CREATE_NAMES: ReadonlyArray<Record<Locale, string>> = [
-  { "zh-CN": "帮我写", "en-US": "Write it for me", "fr-CA": "Rédiger pour moi" },
-  { "zh-CN": "帮我润色", "en-US": "Polish my words", "fr-CA": "Améliorer mon texte" },
-  { "zh-CN": "台词语言", "en-US": "Spoken language", "fr-CA": "Langue de la narration" },
-  { "zh-CN": "时长", "en-US": "Length", "fr-CA": "Durée" },
-  { "zh-CN": "画幅", "en-US": "Shape", "fr-CA": "Format" },
-  { "zh-CN": "发到哪里", "en-US": "Where you'll post it", "fr-CA": "Pour publier sur" },
-  { "zh-CN": "生成脚本", "en-US": "Write the script", "fr-CA": "Écrire le scénario" },
-  { "zh-CN": "更多设置", "en-US": "More options", "fr-CA": "Plus d'options" },
-  { "zh-CN": "创意模板", "en-US": "Creative template", "fr-CA": "Style de vidéo" },
-  { "zh-CN": "自动匹配", "en-US": "Auto match", "fr-CA": "Choix automatique" },
-  { "zh-CN": "换个开头", "en-US": "Change the opening", "fr-CA": "Changer l'ouverture" },
-  { "zh-CN": "商品尺寸", "en-US": "Product size", "fr-CA": "Dimensions du produit" },
-  { "zh-CN": "你自己的口播稿", "en-US": "Your own voiceover script", "fr-CA": "Votre propre texte de narration" },
-  { "zh-CN": "全程在右上角挂上 Logo", "en-US": "Keep your logo in the top-right corner", "fr-CA": "Afficher votre logo dans le coin supérieur droit" },
-  { "zh-CN": "用这一张", "en-US": "Use this one", "fr-CA": "Utiliser celle-ci" },
-  { "zh-CN": "重做这一帧", "en-US": "Redraw", "fr-CA": "Refaire" },
-  { "zh-CN": "改台词", "en-US": "Edit line", "fr-CA": "Modifier" },
-  { "zh-CN": "保存", "en-US": "Save", "fr-CA": "Enregistrer" },
-  { "zh-CN": "放弃这份脚本", "en-US": "Discard this script", "fr-CA": "Abandonner ce scénario" },
-  { "zh-CN": "先做另一条", "en-US": "Start another video", "fr-CA": "Commencer une autre vidéo" },
-  { "zh-CN": "用这一张，生成视频", "en-US": "Use this frame and make the video", "fr-CA": "Créer la vidéo avec cette image" },
+/// 新建视频页上那两颗按钮的名字（LOOK 词表），在各自的组件里
+const BUTTONS: ReadonlyArray<{ file: string; name: Record<Locale, string> }> = [
+  { file: "src/components/video-generation/write-bar.tsx", name: { "en-US": "Write the script", "fr-CA": "Écrire le scénario", "zh-CN": "写脚本" } },
+  { file: "src/components/video-generation/make-bar.tsx", name: { "en-US": "Make the video", "fr-CA": "Créer la vidéo", "zh-CN": "生成视频" } },
 ];
+/// 界面上写的出片时间，指南里说的是同一个
+const FILM_WAIT: Record<Locale, string> = { "en-US": "10 to 15 minutes", "fr-CA": "10 à 15\u00a0minutes", "zh-CN": "10 到 15 分钟" };
 
-const BRAND_NAMES: ReadonlyArray<Record<Locale, string>> = [
-  { "zh-CN": "默认用这个品牌包", "en-US": "Use this package by default", "fr-CA": "Utiliser cette trousse par défaut" },
-];
+test("数字不写死在句子里：每月几条、几份脚本、重画几次……都是传进来的；读的人是哪一档就是哪一档的数", async (t) => {
+  for (const locale of LOCALES) {
+    const limits = [guideArticle("limits", locale, ODD)!].map((article) => [article.answer, ...article.more].join(" ")).join();
+    for (const key of ["videos", "scripts", "filming", "frames", "redraws", "framesPerDay"] as const) assert.ok(limits.includes(String(ODD[key])), `${locale} limits: ${key}`);
+    const all = textOf(locale);
+    for (const key of ["photosUsed", "keepDays"] as const) assert.ok(all.includes(String(ODD[key])), `${locale}: ${key}`);
+    /// 不是试用账号就没有「一天几张」那半句
+    assert.ok(!textOf(locale, { ...ODD, framesPerDay: null }).includes(String(ODD.framesPerDay)), locale);
+    /// 换一组数，除了这些数别的一个字都不变：没有哪个数是抄在句子里的
+    const blank = (text: string, facts: GuideFacts) => Object.values(facts).reduce<string>((out, value) => out.replaceAll(String(value), "#"), text);
+    const other: GuideFacts = { videos: 73, scripts: 127, filming: 139, frames: 17, redraws: 31, framesPerDay: 43, photosUsed: 37, keepDays: 59 };
+    assert.equal(blank(textOf(locale, other), other), blank(all, ODD), locale);
+  }
 
-/// 界面上写的时间，指南里说的是同一个：写脚本、出片、更新成片各要多久
-const TIMES: Record<Locale, { script: string; film: string; update: string }> = {
-  "zh-CN": { script: "1–3 分钟", film: "一般 10–15 分钟出片，少数要半小时以上", update: "一般不到一分钟" },
-  "en-US": { script: "1 to 3 minutes", film: "Most videos take 10 to 15 minutes; a few take over half an hour", update: "under a minute" },
-  "fr-CA": {
-    script: "de 1 à 3\u00a0minutes",
-    film: "La plupart des vidéos prennent de 10 à 15\u00a0minutes; quelques-unes, plus d'une demi-heure",
-    update: "moins d'une minute",
-  },
-};
-
-const sourceOf = async (files: readonly string[]) =>
-  (await Promise.all(files.map((file) => readFile(file, "utf8")))).join("\n").replaceAll("\\u00a0", "\u00a0");
-
-/// 有几个名字在界面上后面还跟着「（可不填）」「（推荐）」，指南只写前半截
-const onScreen = (source: string, name: string) =>
-  [`"${name}"`, `"${name} (`, `"${name}（`].some((text) => source.includes(text));
-
-const textOf = (slug: GuideSlug, locale: Locale) => JSON.stringify(guideArticle(slug, locale));
+  const original = db.workspace.findUnique;
+  t.after(() => void Object.assign(db.workspace, { findUnique: original }));
+  Object.assign(db.workspace, { findUnique: async () => ({ planId: "starter", owner: { subscriptionTier: "trial" } }) });
+  assert.deepEqual(await guideFacts("owner-1"), {
+    videos: QUOTA_LIMITS.trial.VIDEO_DISPATCH,
+    scripts: STORYBOARD_ROUNDS_PER_MONTH.trial,
+    filming: QUOTA_LIMITS.trial.SEEDANCE_SEGMENT,
+    frames: DIRECTOR_OPENING_CANDIDATES,
+    redraws: STORYBOARD_FRAME_MAX_REGENERATIONS,
+    framesPerDay: TRIAL_OPENING_FRAMES_PER_ACCOUNT_PER_DAY,
+    photosUsed: PRODUCT_IMAGES_USED,
+    keepDays: 14,
+  });
+  Object.assign(db.workspace, { findUnique: async () => ({ planId: "studio", owner: { subscriptionTier: null } }) });
+  const studio = await guideFacts("owner-1");
+  assert.deepEqual([studio.videos, studio.scripts, studio.framesPerDay], [QUOTA_LIMITS.studio.VIDEO_DISPATCH, STORYBOARD_ROUNDS_PER_MONTH.studio, null]);
+});
 
 for (const locale of LOCALES) {
-  test(`指南点名的按钮与界面逐字一致（${locale}）`, async () => {
-    const platform = getPlatformCopy(locale);
-    const copy = platform.library;
-    const film = getFilmPageCopy(locale);
-    const emailLocale = toEmailLocale(locale);
-    assert.ok(emailLocale);
-
-    /// 带引号一起比：指南里加了引号的就是界面上的原文，差一个字也不行
-    const names: Partial<Record<GuideSlug, readonly string[]>> = {
-      library: [
-        copy.download, copy.downloadSubtitles, film.share.action, film.post.title,
-        copy.restitchTitle, copy.restitchSubmit, copy.redoWholePick, copy.redoSubmit,
-        copy.makeAnother, copy.hookAgain, copy.otherLanguage["en-CA"], copy.otherLanguage["fr-CA"],
-        copy.feedback.title, copy.feedback.up, copy.feedback.down,
-      ],
-      /// 写好没拍的脚本去哪里找：说的是成品库那一栏的名字
-      storyboard: [copy.pendingStoryboard.title],
-      brand: [platform.brands.newPackage, copy.signoff.title, copy.restitchTitle, copy.restitchSubmit],
-      billing: [film.problem.retry, copy.cancelFilm.action, film.post.title, getFilmEmailCopy(emailLocale).footer.turnOff],
-      "photo-tips": [platform.products.shoot],
-    };
-    for (const [slug, list] of Object.entries(names) as Array<[GuideSlug, readonly string[]]>) {
-      for (const name of list) assert.ok(textOf(slug, locale).includes(quoted(locale, name)), `${slug}：${name}`);
+  test(`答案在最前面、够短；点名的按钮、等待时间、风格和开头都和界面一致（${locale}）`, () => {
+    const articles = guideArticles(locale, ODD);
+    for (const article of articles) {
+      assert.ok(Array.from(article.answer).length <= 340, `${article.slug}：答案要两三行读完`);
+      assert.ok(article.more.length >= 3 && article.more.length <= 5, article.slug);
     }
-    for (const reason of ["product_mismatch", "unnatural_motion", "off_brief", "voice_caption"] as const) {
-      assert.ok(textOf("library", locale).includes(copy.feedback.reasons[reason]), reason);
+    const all = textOf(locale);
+    for (const { file, name } of BUTTONS) {
+      assert.ok(readFileSync(file, "utf8").replaceAll("\\u00a0", "\u00a0").includes(`"${name[locale]}"`), `页面上没有「${name[locale]}」`);
+      assert.ok(all.includes(quoted(locale, name[locale])), `指南里没有「${name[locale]}」`);
     }
-
-    const guide = guideArticles(locale).map((article) => JSON.stringify(article)).join("\n");
-    for (const [page, rows] of [[CREATE_PAGE, CREATE_NAMES], [BRAND_PAGE, BRAND_NAMES]] as const) {
-      const source = await sourceOf(page);
-      for (const row of rows) {
-        assert.ok(onScreen(source, row[locale]), `页面上没有「${row[locale]}」`);
-        assert.ok(guide.includes(quoted(locale, row[locale])), `指南里没有「${row[locale]}」`);
-      }
-    }
-  });
-
-  test(`指南里的等待时间与界面上写的是同一个口径（${locale}）`, async () => {
-    const { script, film, update } = TIMES[locale];
-    const copy = getPlatformCopy(locale).library;
-    assert.ok((await sourceOf(CREATE_PAGE)).includes(script));
-    assert.ok(copy.waitingGenerating.includes(film));
-    assert.ok(copy.restitchInFlight.includes(update));
-
-    assert.ok(textOf("quick-start", locale).includes(script));
-    for (const slug of ["quick-start", "billing"] as const) assert.ok(textOf(slug, locale).includes(film), slug);
-    for (const slug of ["brand", "library"] as const) assert.ok(textOf(slug, locale).includes(update), slug);
-  });
-
-  test(`创作页菜单里的每种开场、每种风格指南里都有（${locale}）`, () => {
-    for (const angle of HOOK_ANGLES) assert.ok(textOf("quick-start", locale).includes(angle[locale].label), angle.id);
-    for (const style of DIRECTOR_STYLES) assert.ok(textOf("templates", locale).includes(directorStyleText(style, locale).name), style.id);
+    assert.ok(getPlatformCopy(locale).library.waitingGenerating.includes(FILM_WAIT[locale]));
+    for (const slug of ["first-video", "waiting"] as const) assert.ok(JSON.stringify(guideArticle(slug, locale, ODD)).includes(FILM_WAIT[locale]), slug);
+    const style = JSON.stringify(guideArticle("style", locale, ODD));
+    for (const angle of HOOK_ANGLES) assert.ok(style.includes(angle[locale].label), angle.id);
+    for (const group of DIRECTOR_STYLE_GROUPS) assert.ok(style.includes(group.name[locale]), group.id);
+    /// 以前说「请先别关这一页」，现在写脚本时可以走开；内部叫法和「品牌包」不上指南
+    assert.doesNotMatch(all, /keep the page open|gardez la page ouverte|别关这一页|storyboard|dispatch|pipeline|Shuyu|brand kit|trousse|品牌包|故事板|额度|\bcredits?\b/iu);
+    assert.doesNotMatch(all, /!|！/u);
   });
 }
 
-test("三种语言的指南讲的是同一套内容：小节、步骤、提示一一对应", () => {
-  /// 各写各的，不逐句对译；但哪种语言少讲了一节，那种语言的客户就不知道有这个功能
-  const shape = (locale: Locale) =>
-    guideArticles(locale).map(({ slug, sections }) => ({
-      slug,
-      sections: sections.map(({ body, steps, tip }) => ({ body: Boolean(body), steps: steps?.length ?? 0, tip: Boolean(tip) })),
-    }));
+test("三种语言讲的是同一套：同样的题、同样的分组、同样的段数、同样能直接去的那一步", () => {
+  const shape = (locale: Locale) => guideArticles(locale, ODD).map(({ slug, group, more, action }) => ({ slug, group, more: more.length, href: action?.href ?? null }));
   for (const locale of LOCALES) assert.deepEqual(shape(locale), shape("en-US"), locale);
+  assert.deepEqual([...new Set(shape("en-US").map((article) => article.group))], [...GUIDE_GROUPS], "三组，照这个顺序");
+  assert.equal(guideArticle("billing", "en-US", ODD), null);
+});
+
+test("首页只有分三组的问题；每一页最后都能写信，邮箱还在关联公司域名上时旁边说明，再给一条去服务状态的路", () => {
+  const index = readFileSync("src/app/(platform)/app/guide/page.tsx", "utf8");
+  assert.doesNotMatch(index, /<img|Tag\b|minutes|cover/u, "不摆图、标签、阅读时长");
+  assert.match(index, /GUIDE_GROUPS\.map/u);
+  const contact = readFileSync("src/app/(platform)/app/guide/guide-contact.tsx", "utf8");
+  assert.match(contact, /contactAffiliateNote\(email, locale\)/u);
+  assert.match(contact, /href="\/app\/status"/u);
+  for (const page of [index, readFileSync("src/app/(platform)/app/guide/[slug]/page.tsx", "utf8")]) assert.match(page, /<GuideContact locale=\{locale\} \/>/u);
+  for (const locale of LOCALES) {
+    assert.ok(GUIDE_PAGE_COPY[locale].contact.includes("{email}"), locale);
+    assert.ok(contactAffiliateNote("lucas@sunnyshutter.ca", locale));
+    assert.equal(contactAffiliateNote("hello@aivora.ca", locale), null);
+  }
 });

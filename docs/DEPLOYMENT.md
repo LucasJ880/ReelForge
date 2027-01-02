@@ -6,7 +6,7 @@
 
 | 服务 | 用来做什么 | 缺了会怎样 |
 |---|---|---|
-| Vercel | 网站、定时任务、文件存储（Blob） | 全站不可用 |
+| Vercel | 网站、定时任务、文件存储（Blob）、把页面上的小图缩小 | 全站不可用；只是缩图不成，页面会放原图 |
 | Neon Postgres | 数据库 | 全站不可用 |
 | 出图 / 出片供应商（`SHUYU_API_KEY`） | 开场画面 GPT Image 2、出片 Seedance 2.5 | 创作页能打开，不能出片 |
 | OpenAI（`OPENAI_API_KEY`） | AI 导演写脚本、看商品图 | 写不了脚本，也就不能出片 |
@@ -54,7 +54,7 @@ curl -s -H "Authorization: Bearer $CRON_SECRET" https://<域名>/api/health
 2. 合并到 `main`，等 Vercel 部署完成。
 3. 打开 `/api/health`：`ok` 应为 `true`，`schema` 应为 `in_sync`（`behind` = 有迁移还没跑），`release` 应是刚合并的那个提交。
    几分钟后 `scheduler` 应为 `ok`（轮询与合成两个定时任务 5 分钟内都正常跑完过）。
-   站外的拨测服务请盯 `/api/health?check=scheduler`：定时任务停了就回 503，只看状态码即可。
+   站外的拨测服务请盯 `/api/health?check=scheduler`，只看状态码即可。回 503 有两种原因：定时任务停了，或者最近 24 小时里有成片邮件试到最后也没发出去（怎么分见第 8 节）。
    再带上 `Authorization: Bearer $CRON_SECRET` 打开 `/api/health/media`，也要是 `ok: true`（为什么见第 7 节）。
 4. GitHub Actions 的 `prod-smoke` 会自动对生产跑一遍（登录、上传、创作页能打开；不点生成、不花额度）。
 
@@ -86,6 +86,11 @@ Vercel 项目首页 → Production Deployment 那一格 → **Instant Rollback**
 - 旧部署带的是它当时的环境变量和定时任务，后来改的不算数。
 - 回到 2026-12-31 之前的版本时，品牌名超过 24 个字符、或行动指引超过 28 个字符的片子，旧版合成不了，会判失败（告警里写着 `POST_PRODUCTION_INVALID`）。别让商家重做一条：换回新版，额度一分钟内退回，商家在那条片子上点再试一次，不用重新出片就能做完。
 - 这段时间里合成的片子不带商家自己勾的 AI 标注（给抖音做的照带）。
+- 回到换成亮色新界面（2027-01-02）之前的版本时：
+  - **没放 Logo 的品牌，旧版看不见；商家在旧版的欢迎页保存一次生意信息，这个品牌就永久没了。** 已经有商家在新版存过品牌的话，宁可往前修，不要回滚；非回不可，就尽快把修好的版本推上去。
+  - 挑了第二个品牌的 Logo 的片子，由旧版合成会换成缺省品牌的 Logo。
+  - 重画没画成、退回原来那张的开场画面，在旧版里不能再重画。
+  - 从新版打开着的询盘页、申请表，提交会被旧版拒绝，客人刷新页面再填就好。
 
 ## 7. 打包产物检查
 
@@ -104,7 +109,11 @@ npm run build && node scripts/check-function-packages.mjs
 - **图片库的原生文件**：`sharp` 0.35 起接口文件名带版本号，Next 16.2 认不出来、漏带配套的原生库，靠 `imageRuntimeTracingIncludes` 写明。
   漏了的话，传照片、片尾落款、右上角 Logo、封面都打不开，而单测和构建一个都不会红。
 
+页面上的小图（商家的照片、开场画面、成片封面）由 Vercel 的图片服务按摆出来的宽度现缩，按缩了几张计费（[价目](https://vercel.com/docs/image-optimization/limits-and-pricing)，
+每 1,000 张几美分），缩好的留 31 天。它只收自己存储里的图：主机名在构建时从 `BLOB_READ_WRITE_TOKEN` 算出来，换了存储要重新部署。
+
 发布之后再看一次 `/api/health/media`：它在线上真画一张片尾、真合成一小段，`ok` 是 `true` 才算图片和合成都能用。
+再打开一次成品库：小图的地址应是 `/_next/image?…`、回 200。本机的构建没有存储地址，这一步只有线上才真跑；缩不成时页面会放原图，只是慢。
 
 ## 8. 常见故障
 
@@ -112,5 +121,6 @@ npm run build && node scripts/check-function-packages.mjs
 |---|---|
 | 迁移报 `42501 must be owner of table` | 用了普通连接串。改用 `npm run db:migrate:deploy`；之前的失败记录先 `prisma migrate resolve --rolled-back <迁移名>` |
 | 迁移报 `P1002` 超时 | 锁泄漏在连接池里。迁移本身可重复执行时用 `npm run db:migrate:deploy:unlock`，不要去杀生产连接 |
+| 站外监控报 503 | 打开 `/api/health?check=scheduler` 看正文：`scheduler` 是 `stale`，定时任务停了（Vercel 的 Cron Jobs 里看最近一次）；`scheduler` 是 `ok`，就是有成片邮件没发出去——日志搜 `[film-email] gave up`，再看 Resend 的状态和额度。之后有一封发成功、或满 24 小时，自己恢复 200 |
 | 片子一直停在「生成中」 | `/api/health` 的 `scheduler`；带密钥再看 `oldestRunningMinutes`（在跑的里面最久的一条跑了多少分钟）；然后搜日志 `poll-videos`（每轮开始、结束各一行）、`[video]`（哪一条查不到进度）、`[stitch]`（出完了没合成好） |
 | 出片全部失败 | 带密钥看 `/api/health` 的供应商配置；搜日志 `[ops-alert]`（余额见底、价目表变了都会报）；供应商把型号下架也会这样（见 `.env.example` 的 `OPENING_FRAME_IMAGE_MODELS`） |

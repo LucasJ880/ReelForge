@@ -175,6 +175,11 @@ test("webhook 配了却发不出去：同样改发邮件；发信自己坏了不
   const emailDown: OpsAlert = { kind: "capability_down", dedupeKey: "capability:email:unavailable", title: "邮件已暂停" };
   assert.deepEqual(await sendOpsAlert(emailDown, noWebhook.deps), { outcome: "logged" });
   assert.equal(mails.length, 1);
+  /// 成片邮件试到最后也没发出去：邮件服务正停着，这条同样不拿邮件报，留在错误日志里
+  const givenUp: OpsAlert = { kind: "film_email_given_up", dedupeKey: "film-email-given-up", title: "成片邮件发不出去" };
+  assert.deepEqual(await sendOpsAlert(givenUp, noWebhook.deps), { outcome: "logged" });
+  assert.equal(mails.length, 1);
+  assert.match(noWebhook.logs.at(-1) ?? "", /未配置 OPS_ALERT_WEBHOOK_URL.*film_email_given_up/u);
 
   const broken = harness({
     webhookUrl: () => null,
@@ -301,4 +306,9 @@ test("Shuyu 余额预警：还够不到 20 条 15 秒视频就提醒，按天一
   assert.equal(shuyuMinVideosThreshold({ OPS_ALERT_SHUYU_MIN_VIDEOS: "50" }), 50);
   assert.equal(shuyuMinVideosThreshold({ OPS_ALERT_SHUYU_MIN_VIDEOS: "0" }), 0);
   assert.equal(shuyuMinVideosThreshold({ OPS_ALERT_SHUYU_MIN_VIDEOS: "abc" }), 20);
+});
+
+test("能力告警照实说是哪一项：graphics 是生成 Logo 的，不是图文", () => {
+  const alert = capabilityTransitionAlert({ status: "available" }, { key: "graphics", status: "unavailable", reason: "quota" });
+  assert.equal(alert?.title, "Logo 生成已暂停");
 });

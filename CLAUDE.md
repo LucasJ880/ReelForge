@@ -8,8 +8,8 @@
 
 ## 1. 找代码：先查索引，别扫 repo
 
-约 530 个 src 文件、64 个 API route、29 个 npm scripts（2027-01-02 清理之后的实数：src 下 526 个文件 / 522 个 .ts·tsx，
-`src/app/api` 下 64 个 `route.ts`，package.json 29 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
+约 560 个 src 文件、67 个 API route、29 个 npm scripts（2027-01-02 实数：src 下 565 个文件 / 560 个 .ts·tsx，
+`src/app/api` 下 67 个 `route.ts`，package.json 29 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
 
 ```bash
 npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + 阅读顺序
@@ -87,58 +87,61 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | `VIDEO_EMAIL_NOTIFICATIONS=off` | 未配 = 发信配好就发 | 成片邮件的总闸，别的邮件照常 |
 | `AIVORA_CONTACT_EMAIL` | 未配 = 代码里的缺省邮箱 | 页面、邮件、隐私政策里写的联系邮箱（`src/lib/config/contact.ts`） |
 | `PARTNER_SYNC_TOKEN` | 未配 = 沿用 `CRON_SECRET` | 合作方调 `/api/videos`、`/api/performance` 的专用凭证（至少 16 位）；填了两把都认，对方换好之后再把 `CRON_SECRET` 换掉 |
-| `STORYBOARD_MONTHLY_LIMIT_TRIAL` / `_STARTER` / `_STUDIO`、`TRIAL_OPENING_FRAMES_PER_DAY` | 10 / 90 / 600；120 | 每个账号每月能开几轮脚本和开场画面；所有试用账号一天合起来能画几张（0 = 先停；用到四分之三、用完了各告警一次），其中每个账号最多 20 张。这一步不占成片额度，但花供应商的点数（`storyboard-limits.ts`） |
+| `STORYBOARD_MONTHLY_LIMIT_TRIAL` / `_STARTER` / `_STUDIO`、`TRIAL_OPENING_FRAMES_PER_DAY` | 10 / 90 / 600；120 | 每个账号每月能开几轮脚本和开场画面；所有试用账号一天合起来能画几张（0 = 先停；用到四分之三、用完了各告警一次），其中每个账号最多 20 张，供应商退了点数的那张不算。这一步不占成片额度，但花供应商的点数（`storyboard-limits.ts`） |
 | `UPLOAD_TICKET_RATE_LIMIT_PER_HOUR` 等每小时上限 | 见 `.env.example` | 每个账号每小时能点几次：要上传票据、AI 帮写描述、品牌封装、重拍、重新合成、抖音发布包 |
 | `STITCH_INPROCESS_MAX_CONCURRENT` | 2 | 同时合成几条：一条约吃 0.7 GB 内存，2 GB 的函数放不下第三条 |
 
 | 功能 | 从哪看起 |
 |---|---|
-| 等待体验（进度估算、预计时间、做好了和没做成都提示，人不在这一页时下次打开再提示） | `src/lib/video-generation/business-status.ts`、`src/components/exchange/use-ready-announcement.ts` |
+| 等待体验（进度估算、预计时间、做好了和没做成都提示，人不在这一页时下次打开再提示；侧栏「成品库」旁边的小点） | `src/lib/video-generation/business-status.ts`、`src/components/exchange/use-ready-announcement.ts`、`src/components/platform/library-mark.ts` |
 | 点了之后页面要跟上（取消、重拍、更新、改设置） | 动作成功后用 `usePageRefresh`（`src/components/exchange/use-page-refresh.ts`），别直接调 `router.refresh()`。根布局里的 `StuckPageNudge`（`src/components/providers/`）每秒轻推一下：Next 16.2 自带的 React 会漏掉一次重画（facebook/react#35821），实测 60 次刷新有 9 次停在旧样子十几秒。**Next 升到 16.3 以上就把它删掉** |
-| 重拍面板写明这个月还能做几条 | `loadTightFilmingAllowance`（`exchange-readings.ts`）：重拍和新片共用一份总量，剩下的不比没用的条数多时才写，宽裕时不说 |
-| 登录失效后自动回登录页 | `src/components/exchange/use-pulse.ts`（脉搏接口回 401 就整页跳转） |
+| 重拍之前写明这个月还能做几次 | `loadTightFilmingAllowance`（`exchange-readings.ts`）：重拍不算条数，但和新片共用一份拍摄总量；剩下的比没用的条数还紧时才写，宽裕时不说 |
+| 登录失效后在原地重新登录（每次上线都会让所有人登录失效；弹一个只要填密码的窗，填过的字还在） | 接口回 401 就调 `reportSessionEnded()`（`src/components/platform/session-ended.ts`），窗口 `session-ended-dialog.tsx`；脉搏 `use-pulse.ts` 每 30 秒也会问一次 |
 | 成片评价（满意 / 不满意 + 原因） | `src/lib/contracts/video-feedback.ts`，表 `VideoFeedback`，`npm run report:feedback` |
 | 换个开头（同一商品换一种开场；单独一项 `openingAngle` 交给写手，不再写进描述。旧描述末尾带着的那句还认得出来，所以表里的句子不能改） | `src/lib/create/hook-angles.ts`，写手那边的要求 `DIRECTOR_OPENING_BRIEFS` |
-| 用同样的素材再做一条 | 成片详情 → `/app/create?retry=<订单 id>` |
-| 片尾落款（品牌名 + 行动指引 + 可选 Logo；代码里叫 signoff） | `src/lib/video-generation/brand-signoff.ts`；存在后期快照的 `signoff` 键；Logo 由 `stitch-composer` 按成片主人取。最后一句台词说完才出现，卡片上来字幕就停。Logo 底板看像素挑：透明底又多半是白的垫深色，别的垫白的（`signoffLogoPlate`，页面上的小方块 `use-logo-plate.ts` 同一条）；片子不到 6 秒不带 |
-| 不满意之后的下一步（按原因指到重拼 / 重做一段 / 再做一条） | `src/lib/library/feedback-next-steps.ts`、`video-feedback-panel.tsx`；详情页锚点 `#captions-music` / `#segment-redo` |
-| 换成另一种官方语言再做一条（英语片给法语、法语片给英语、中文片两种都给；多用一条额度） | `src/lib/library/other-languages.ts` → `/app/create?retry=<订单 id>&lang=<en-CA 或 fr-CA>` |
-| 没开拍的脚本（成品库「还没开拍」那一组，点开接着做） | `src/components/library/unfinished-rounds.tsx` → `/app/create?resume=<故事板 id>` |
+| 再做一条（同样的照片和描述，可以换一种语言、换个开头；算新的一条） | 成片页 `src/components/library/make-another-form.tsx` → `/app/create?retry=<订单 id>`，可带 `&lang=<en-CA、fr-CA 或 zh-CN>`、`&hook=<开头 id>`、`&go=1`（一到就开始写脚本） |
+| 片尾落款（品牌名 + 行动指引 + 可选 Logo；代码里叫 signoff） | `src/lib/video-generation/brand-signoff.ts`；存在后期快照的 `signoff` 键；品牌名、Logo 由 `loadShopBrand`（`workspace-brand-package-service.ts`）按成片主人取，没有 Logo 也能存品牌；存过品牌的店，新片默认带落款。最后一句台词说完才出现，卡片上来字幕就停。Logo 底板看像素挑：透明底又多半是白的垫深色，别的垫白的（`signoffLogoPlate`，页面上的小方块 `use-logo-plate.ts` 同一条）；片子不到 6 秒不带 |
+| 不满意之后的下一步（按原因指到换字幕和 Logo / 重拍 / 再做一条） | `src/lib/library/feedback-next-steps.ts`、`video-feedback-panel.tsx`；成片页锚点 `#change` / `#again` / `#another` |
+| 成品库（搜索、按商品和语言筛、正在做的、没开拍的脚本、做好的按月排、没做成的折在最下面；筛选写在地址里） | `src/lib/library/library-view.ts`、`src/components/library/{library-toolbar,in-progress,finished-wall,failed-list}.tsx`；没开拍的点开是 `/app/create?resume=<故事板 id>` |
 | 抖音发布包、「已登记发布」读数 | 只在中文界面出现；英语、法语打开发布包的地址会回到成片页 |
-| 换个开头再做一条（详情页直达） | 成片详情 → `/app/create?retry=<订单 id>&hook=<开头 id>` |
 | 商品档案（侧栏「商品」：名字、卖点、尺寸、商品图存一次；独立新表 `ProductProfile`，没有外键，归档不删除） | 契约 `src/lib/contracts/product-profile.ts`，服务 `product-profile-service.ts`，页面 `/app/products`，接口 `/api/products`；创作页 `/app/create?product=<id>` |
 | 接着拍这些商品（空白创作页那一行：存好的商品在前，不够四格用最近拍过、还没存的补） | `loadCreateShortcutsOrNone`（`product-profile-service.ts`）、`listRecentCreateSources`（`create-retry-prefill-service.ts`） |
 | 商品尺寸（描述末尾补一行「商品实际大小：…」） | `src/lib/create/product-size.ts` |
-| 品牌页的片尾落款预览（与合成同一套版式） | `src/components/brand/signoff-preview.tsx` |
+| 开拍前先看：字幕、角标 Logo、片尾落款、「AI 生成」小字压在商家自己的画面上是什么样（创作页、成片页、品牌页同一个组件；位置、字号、断行读自合成器写的那几份 ASS，不另画一套） | `src/components/finishing/picture-preview.tsx`；开关和选项 `finishing.tsx`，选项的形状 `src/lib/create/finishing-value.ts` |
+| 账号页（店名、邮箱、这个月用了几条、界面语言、成片邮件开关、改密码、要自己的数据） | `/app/account`，`src/components/platform/account-rows.tsx`，接口 `/api/account/*` |
+| 地址里的编号先认格式（乱码、零字节按「没有这条」答，不进查询） | `isPathId`（`src/lib/api/path-id.ts`）；新加带编号的页面或接口都要过它（`tests/path-id-routes.test.ts`） |
 | 配乐曲库（8 首；7 首由 Runway 生成配乐接口一次性生成、随仓库带，出片不调接口。11-17 起只在成片详情「只重新合成」里给以前没有原生配乐的片用：导演线路的配乐随片子出，创作页不摆曲库） | 目录 `src/lib/video-generation/bgm-catalog.ts`，文件 `public/audio/bgm/`，选曲组件 `bgm-picker.tsx`；加曲子：放文件 + 目录加一行 |
 | 字幕（按脚本每句台词的时间；开了语音识别就按人声对齐。按整句断行，不在价格、单位、人名中间断；法语标点前后的空格照魁北克习惯；字体画不出来的字去掉，落款表单先写明会去掉哪些） | 断句、字宽、画不出来的字 `burned-text.ts`，位置 `platform-safe-zone.ts`（竖屏一律居中，避开 TikTok / Reels / Shorts 的按钮；抖音单独一套），对齐 `alignCuesToSpeech`（`audio-post-production.ts`）、`src/lib/providers/openai-transcription.ts`；日志搜 `[captions]` |
 | 上传卡住超时（直传存储一直没进展时中止并明说「上传卡住了」；存储客户端自己会不报错地重试十几分钟） | `src/lib/upload/stall-watchdog.ts`，接在 `uploadBlobWithProgress`（`blob-xhr.ts`）的直传那一步；日志搜 `[upload] direct upload stalled` |
 | 导演线路（Claude 写镜头脚本 → GPT Image 2 出故事板（11-17 起缺省走 Shuyu，`frames --provider openai` 可直连 OpenAI）→ Shuyu Seedance 2.5 · 720P 出片；不走创作台、不碰库） | skill `aivora-director`；`npm run director -- check\|frames\|select\|video\|review\|post\|status tmp/director/<任务名>`（`post` = 本地烧字幕 / 角标 Logo / 落款 / 切条，复用线上合成器，不花点数）；纯逻辑 `src/lib/video-generation/director-plan.ts`（scripts 下那份只是转出）；让模型写镜头脚本的「导演写手」在 `director-writer.ts`，`npm run director -- draft` 可试 |
 | 线上的导演线路（**11-17 起创作台唯一的出片方式**，和上一行用同一套规则、同一个提示词拼法：一份镜头脚本 → 一张开场帧 → 15 / 30 秒整条一次生成；字幕按每句台词的时间烧。要有商品实拍图；写手没写成就明说、让商家再点一次，不退回别的线路） | 判断（做不了的原因）与风格卡 `director-line-policy.ts`（客户端也用），写脚本 / 存脚本 / 参考图顺序 / 字幕时间 `director-line.ts`；脚本存在 `StoryboardRun.visualReference`（JSON，没加列），派发时抄进 `brief.directorPlan.directorLine`；接线在 `storyboard-service.ts`（`createStoryboardRun`、`expectedStoryboardFrameCount`）、`dispatch/route.ts`（没有脚本的旧故事板回 422）、`generation-supervisor.ts`（`buildPlan` 必须带脚本，不调模型）、`video-service.ts` 的 `dispatchVideoForBrief`、`stitch-composer.ts`；日志搜 `[director-line]` |
-| 开场画面两张里挑一张（11-17 起：新建的故事板同一份提示词出两张候选，商家选一张开拍；任一张画好就能选、不用等另一张，另一张失败也不算这一轮失败。确认时没选的那张退出当前帧、张数改回 1，之后和只出一张的轮次完全一样。接口建的自动批准轮次只出一张。一张约 48 点） | `DIRECTOR_OPENING_CANDIDATES`、`directorOpeningCandidateCount`（`director-line.ts`，张数存在脚本记录的 `openingCandidates` 里，没加列）；`storyboard-service.ts` 的 `expectedStoryboardFrameCount`、`advanceRun`、`approveOpeningCandidate`；面板 `storyboard-workflow-panel.tsx`（`opening-candidate`）；选中的可能是第 2 张（序号 1），别按序号 0 去找开场画面 |
-| 风格卡（创作页「创意模板」：21 种分五组——带货 / 种草 / 质感 / 剧情 / 场景，分类参照 Shuyu 创作台公开的预设清单；「自动匹配」= 由导演写手按商品定。每种 = 片种 + 一段交给写手的拍法要求，可以自己定开场；线上、新人向导（只摆 6 种）、命令行 `draft --style` 用同一张表。真机出过片的有电商快销、探厂、情绪种草，以及 11-18 用口水巾线上线下各出一条的痛点解决、开箱上手、真实测评、一天陪伴、质感特写；其余只试写过脚本） | `DIRECTOR_STYLES`（`director-line-policy.ts`）；加一种风格在这里加一行，再回 skill `aivora-director` 的「风格卡」表补一行 |
-| 右上角 Logo（创作页可选；文字和线条的图变白，整块颜色的徽章保留原色，全程挂着；图取自己默认品牌包的 Logo） | 快照里的 `cornerLogo` 开关；`stitch-composer.ts` 的 `resolveCornerLogoUrl`、`stitch-service.ts` 的 `overlayCornerLogo`；版式 `cornerLogoGeometry` / `cornerLogoFilter`（`director-plan.ts`，怎么画由 `cornerLogoMask` 看像素定）。角标和落款的图都先过 `src/lib/media/brand-logo.ts`：摆正、缩小，读不了的当作没有 Logo |
+| 开场画面两张里挑一张（11-17 起：新建的故事板同一份提示词出两张候选，商家选一张开拍；任一张画好就能选、不用等另一张，另一张失败也不算这一轮失败。确认时没选的那张退出当前帧、张数改回 1，之后和只出一张的轮次完全一样。接口建的自动批准轮次只出一张。一张约 48 点） | `DIRECTOR_OPENING_CANDIDATES`、`directorOpeningCandidateCount`（`director-line.ts`，张数存在脚本记录的 `openingCandidates` 里，没加列）；`storyboard-service.ts` 的 `expectedStoryboardFrameCount`、`advanceRun`、`approveOpeningCandidate`；面板 `src/components/video-generation/opening-frames.tsx`（`opening-candidate`）；选中的可能是第 2 张（序号 1），别按序号 0 去找开场画面 |
+| 风格卡（创作页「风格」：21 种分五组——带货 / 种草 / 质感 / 剧情 / 场景，分类参照 Shuyu 创作台公开的预设清单；「由 AI 导演定」= 由导演写手按商品定。每种 = 片种 + 一段交给写手的拍法要求，可以自己定开场；线上、命令行 `draft --style` 用同一张表。真机出过片的有电商快销、探厂、情绪种草，以及 11-18 用口水巾线上线下各出一条的痛点解决、开箱上手、真实测评、一天陪伴、质感特写；其余只试写过脚本） | `DIRECTOR_STYLES`（`director-line-policy.ts`）；加一种风格在这里加一行，再回 skill `aivora-director` 的「风格卡」表补一行 |
+| 右上角 Logo（创作页可选；文字和线条的图变白，整块颜色的徽章保留原色，全程挂着；图取自己默认品牌包的 Logo） | 快照里的 `cornerLogo` 开关；`stitch-composer.ts` 的 `resolveCornerLogoUrl`、`stitch-service.ts` 的 `overlayCornerLogo`；大小、位置 `cornerLogoGeometry` 和怎么画 `cornerLogoMask`（看像素定）在 `corner-logo.ts`（浏览器里的预览也用），滤镜 `cornerLogoFilter`（`director-plan.ts`）。角标和落款的图都先过 `src/lib/media/brand-logo.ts`：摆正、缩小；存的时候读不了、或者是动图，当场拒收（`LOGO_UNREADABLE`、`LOGO_ANIMATED`） |
 | 机器开拍（机器视频任务带 `autoStart: true`：系统自己建故事板（AUTO 批准、一张开场画面）并派发，按周限量，可签名回调，可取消；独立新表 `MachineVideoAutomation`，迁移 `20261130120000_machine_video_automation`） | 文档 `docs/machine-video-api.md`；驱动器与取消 `machine-video-automation-service.ts`，定时任务 `/api/cron/machine-video-auto`；派发核心从路由搬到 `video-dispatch-runner.ts` 的 `executeVideoDispatch`（创作台与机器开拍共用）；请求体 `machine-dispatch-request.ts`；回调签名 `src/lib/machine-video-callback.ts`；日志搜 `[machine-auto]` |
 | 机器上传素材（机器凭证把一张图片传进绑定账号的素材库：给链接由服务端下载，或 multipart 直接传（≤4.5MB）；只收图片，沿用大小 / 文件签名 / 上传额度检查；幂等登记在独立新表 `MachineAssetUpload`） | 契约 `src/lib/contracts/machine-asset-api.ts`，服务 `machine-asset-upload-service.ts`，防内网地址的下载器 `src/lib/upload/public-url-fetch.ts`，接口 `/api/machine/assets`，文档 `docs/machine-asset-api.md` |
 | 提交确认未知的对账（余额差判定 + 同键重投，开关见上表；提交前采样余额、超时的行记下当时发出去的套餐与点数；视频提交的确认上限 11-30 起是 90 秒，机器开拍驱动器至少留 150 秒才开始派发；机器任务开着对账时 `failed`+`SUBMISSION_ACK_UNKNOWN` 的回调先压到窗口过了才发） | 编排 `reconcileAckUnknownSubmissions`（`ack-reconcile-service.ts`）、纯规则 `ack-reconcile-policy.ts`、改任务行的几步 `claimAckUnknownForSameKeyResubmit` / `resubmitClaimedAckUnknownJob` / `rejectAckUnknownByBalanceVerdict`（`video-service.ts`，重建请求 `rebuildFirstDispatchSegmentOptions` 与首派共用 `firstDispatchSegmentOptions`）、采样 `provider-balance-sample-service.ts`；排查 `scripts/ops/inspect-machine-task.ts`；日志搜 `[ack-reconcile]`。坑：拿 `providerPlanId` 为空的旧行（11-30 之前失败的）不重投——拼不出同一份请求体 |
 | 只重新合成（换字幕 / BGM / 落款，不扣额度） | `src/lib/video-generation/restitch-patch.ts`、`stitch-service` 的 `prepareRestitch` / `commitRestitch` |
 | 界面语言（英 `en-US`、法 `fr-CA`、中 `zh-CN`；缺译文退英文） | `src/i18n/config.ts`（`LOCALES`、`pickLocale`；开放哪几种看 `PUBLISHED_LOCALES`，拿掉一种，切换按钮和自动识别里就没有它了）、`format.ts`（复数、引号、日期、列举）。判断语言写 `locale === "zh-CN"`，不写 `locale === "en-US"`：后一种会让法语用户看到中文 |
-| 账号的界面语言（邮件用哪种语言写就看它；一封信只写一种语言，没存过就用英文） | 表 `AccountSetting.locale`，接口 `PUT /api/account/locale`，`account-locale-service.ts`；注册、切语言、登录后第一次打开页面时记下 |
+| 账号的界面语言（邮件用哪种语言写就看它；一封信只写一种语言，没存过就用英文；换一台设备登录，界面跟着账号走） | 表 `AccountSetting.locale`，接口 `PUT /api/account/locale`，`account-locale-service.ts`；注册、切语言、登录后第一次打开页面时记下 |
 | 商家询盘页的语言（网址 `?lang=` → 店铺设置 → 访客浏览器） | `src/app/l/[slug]/page.tsx`、`src/i18n/growth-copy.ts`；改了同意那句话要跟着改 `LEAD_CONSENT_VERSION` |
 | 口播语言（和界面语言是两回事：`en-CA` / `fr-CA` / `zh-CN`，写脚本、出片、字幕、发布文案都跟着它走） | `src/lib/video-generation/spoken-language.ts`；普通话的出片提示词锁定不动（`keepsApprovedWording`，`director-plan.ts`，有逐字比对的测试） |
 | 客户看到的报错（服务端只回 `code` / `reason`，页面按自己的语言说话） | `src/i18n/error-copy.ts`、`src/lib/api/customer-error-text.ts`；加一个错误码要三种语言都写 |
-| 创作页：一颗大按钮告诉人下一步；写脚本时能取消；出片前能改台词；关掉页面 14 天内能接着做 | 下一步 `src/lib/create/next-step.ts`；取消 `DELETE /api/video-generation/storyboards`（带 `Idempotency-Key`）；改台词 `PATCH /api/video-generation/storyboards/[id]`（`{ lines }`）；接着做 `/app/create?resume=<故事板 id>` |
+| 创作页：三步一直写在标题下面（照片和描述 → 脚本和开场画面 → 生成视频），最多 6 张照片；一颗大按钮告诉人下一步；写脚本时能取消；出片前能改台词；关掉页面 14 天内能接着做 | `src/components/video-generation/create-studio.tsx`（`step-form`、`step-script`、`make-bar`）；下一步 `src/lib/create/next-step.ts`；取消 `DELETE /api/video-generation/storyboards`（带 `Idempotency-Key`）；改台词 `PATCH /api/video-generation/storyboards/[id]`（`{ lines }`）；接着做 `/app/create?resume=<故事板 id>` |
 | 连点两下只做一条、只扣一条 | 同一把 `Idempotency-Key` 的第二次请求并进第一次；提交供应商只有一个口子 `submitClaimedJob`（`video-service.ts`） |
 | 「没问到」不等于「没做成」（查不到状态不判失败；放弃的片子继续找 72 小时；重试前先问供应商，做完了就直接用，不再付一次） | `recordStatusLookupFailure`、`rescueAbandonedJobs`、`adoptProviderOutcome`（`video-service.ts`）、`video-watchdog.ts`；以前被误判的老片用 `scripts/ops/recheck-abandoned-films.ts` 列出来（只读） |
 | 提交到一半断了（进程被杀、数据库断线）：关键写库隔着重试撑过 16 秒；真丢了的 15 分钟后收尾、退额度、告警，同一份脚本可以再提交 | `src/lib/services/retry-write.ts`、`dispatch-request-sweep.ts`、`sweepLostSubmissions`（`sweep-service.ts`） |
 | 取消（从排队到成片合成好之前都能取消，额度马上退一次，素材都留着；成片出来以后只能停掉重拍或重新合成） | 判据 `src/lib/video-generation/film-cancel.ts`（按钮和接口共用），`single-video-cancel-service.ts` |
 | 合成断线自动再来（30 秒、4 分钟后各一次，共 3 次；都不行才算失败、退一次额度；供应商给的原片存一份到自己的存储） | `settleUnfinishedStitches`（`stitch-service.ts`）、`src/lib/media/clip-download.ts`、`clip-archive-service.ts`、`stitch-failure.ts` |
 | 片子没做成时给人看的话（原因 + 额度退没退 + 下一步） | `src/lib/library/film-failure.ts`（`retryBlocked` 要和「重试」接口的规则一致）、`src/i18n/film-page-copy.ts` |
-| 成片邮件（做好了 / 没做成；退订页 `/privacy/film-emails`） | `video-notification-service.ts`、`src/i18n/film-email-copy.ts`，定时任务 `/api/cron/video-notifications`；表 `VideoNotification`、`AccountSetting`；日志搜 `[film-email]` |
-| 流水线巡检（供应商成批失败、有片子跑了一小时没出来、定时任务停摆；片子比订的短一秒以上也告警，`stitch-service.ts` 的 `clip_too_short`；客户举报了视频没人处理也告警，处理办法 `docs/ops/content-reports.md`） | `ops-monitor-service.ts`；站外监控盯 `/api/health?check=scheduler`（轮询和合成 5 分钟内都跑过才回 200），明细带 `Authorization: Bearer $CRON_SECRET` |
+| 成片邮件（做好了 / 没做成；退订页 `/privacy/film-emails`；发不出去隔着重试约 16 小时，还不行就放弃并告警 `film_email_given_up`，这一条不走邮件） | `video-notification-service.ts`、`src/i18n/film-email-copy.ts`，定时任务 `/api/cron/video-notifications`；表 `VideoNotification`、`AccountSetting`；日志搜 `[film-email]` |
+| 流水线巡检（供应商成批失败、有片子跑了一小时没出来、定时任务停摆；片子比订的短一秒以上也告警，`stitch-service.ts` 的 `clip_too_short`；客户举报了视频没人处理也告警，处理办法 `docs/ops/content-reports.md`） | `ops-monitor-service.ts`；站外监控盯 `/api/health?check=scheduler`（轮询和合成 5 分钟内都跑过、也没有放弃掉的成片邮件才回 200），明细带 `Authorization: Bearer $CRON_SECRET` |
 | 发布这条视频（文案、话题、提醒打开平台的 AI 标签、系统分享） | `src/components/library/post-video-panel.tsx`、`src/lib/library/post-text.ts`（只从脚本里取字，不现编） |
-| 登录试密码限速、换密码后别的设备一分钟内退出 | `sign-in-throttle-service.ts`、`session-cutoff-service.ts` |
-| 上传的照片去掉拍摄地点等信息（不重新压缩） | `src/lib/upload/strip-image-metadata.ts` |
+| 登录试密码限速（刚重置过密码的那个网络不受别处乱试的影响）、换密码后别的设备一分钟内退出、找回密码每个邮箱和网络一天 6 次（先前发出的链接不作废） | `sign-in-throttle-service.ts`、`session-cutoff-service.ts`、`password-reset-service.ts` |
+| 登录着的人又打开登录页、注册页：直接送回他要去的那一页（只送一次；10 秒里又被退回来就留下，让人重新登录）。登录、注册成功后是整页重新打开，账号上的语言马上生效 | `leaveSignInPage`（`src/middleware.ts`）、`(auth)/login`、`(auth)/register`；测试 `tests/sign-in-pages.test.ts` |
+| 登录后的接口答案不进任何缓存（`Cache-Control: private, no-store`） | `src/middleware.ts`；哪些地址过中间件有测试用 Next 自己的编译器核对 |
+| 页面上的小图（商家的照片、开场画面、成片封面按摆出来的宽度现缩，原图常有好几 MB；只收自己存储里的，缩不成就放原图；墙上的片子等鼠标移上来才取） | `src/components/ui/stored-picture.tsx`（摆这几类图一律用它，不直接写 `<img>`）、`next.config.ts` 的 `pictureSettings`、`hover-preview-video.tsx` |
+| 上传的照片去掉拍摄地点等信息；手机横着存、靠方向标记摆正的照片转成正的再存，别的不重新压缩 | `src/lib/upload/strip-image-metadata.ts` |
 | 每天清理一次（没传完的上传、31 天没动的限流计数） | `daily-cleanup-service.ts`，跟着 `/api/cron/capability-probe` 跑 |
 | 客户要自己的数据 / 要删除账号 | `docs/ops/privacy-requests.md`，`npm run ops:export-account`、`npm run ops:erase-account` |
 
@@ -168,29 +171,24 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 把命令输出贴出来。失败就说失败，不要用「应该没问题」代替证据。
 `next.config.ts`、合成或字体有改动时再跑一次 `npm run build`，看合成那个函数打包多大（上限 250 MB；`node scripts/check-function-packages.mjs` 会量，也查出图要用的库有没有漏带，见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)）。
 
-## 6. 界面：纯黑工作台 + 亮色首页（2026-11-10 对着代码核过，首页 2027-01-02 换过首屏）
+## 6. 界面：整站一个基调，窗边的木桌（2027-01-02 起；之前的纯黑工作台已退役）
 
-完整规矩见根目录 **`DESIGN.md`**；它叠着三段历史（10-24 Exchange、10-28 白天 LibTV、10-28 晚 Runway），
-**以顶部「现行规矩速览」为准**。逆向参考在 `docs/reference/taste/`。速记：
+完整规矩见根目录 **`DESIGN.md`**，一页。速记：
 
-- 工作区是纯黑场（`--bg #000`）+ 冷调蓝灰不透明面板（`.x-panel`，下沉面 `.x-well`，结构条 `.x-pane`），白 8% 发丝线，没有工程网格。
-  公开首页是亮的（窗边木桌，手机里放真广告 + 浅色画廊，token 以 `--show-*` 开头；换首屏的照片或片子看 `landing-media.ts`）。**不做毛玻璃、不铺光晕**，
-  有门禁测试守着（`backdrop-filter`、`#ff4d00`、glass/editorial 材质名一律禁止回流）。
-- 主行动是电光蓝紫实底白字（`--primary-fill`），一屏一个。颜色只来自数据与媒体：长春花蓝 `--accent`（实时/当前/链接/焦点）、
-  成片绿 `--success`、赢家金 `--gold`（赢家与需要你处理的数字）、失败玫红 `--danger`、AI 鸢尾紫 `--iris`（只做标注）。
-- 颜色/圆角/阴影字面量只住 `src/styles/tokens.css`；圆角：控件 6/8/12、卡片 20、主创作卡 24；数字一律 tabular-nums。
-- 字体：Archivo（标题与读数）+ Noto Sans SC（中文）/ Martian Mono（代码、时间、计数）。
-- 页面开场用 `WorkspacePage` / `QuoteHeader`（`src/components/exchange/`），创作页例外（对话框优先）。
-  读数只放能让人接着做点什么的真实数字（零就写零，不放示例数字）；没有就传空数组，不硬凑。口径写进 `scope`，悬停可见，不单占一行。
-  副标题一句话说清这页干什么，内部口径与规则解释不进页面正文。状态用 `StatusTick`（符号 + 颜色成对）。
-- 壳层是 240px 分组侧栏（顶部「新建视频」就是创作页入口，下面是资产（成品库、商品、品牌）/ 帮助，不再重复列「创作」）+ 细顶栏（搜索、帮助、头像），移动端底部 tab 条；行情条、生产带、状态栏已退役，`/wall` 行情大屏 2026-11-17 删除。
-  壳层数字来自同一个脉搏（`/api/exchange/pulse`），读数口径只从读数注册表取；状态词只从 `state-vocab` 取，「成交」只留给询盘。
+- 墙一样的暖白底（`--bg`）、白纸（`.x-panel`）、墨色的字；鲜艳的只有商品照片和片子。没有毛玻璃、没有发光、没有渐变底（门禁测试守着）。
+  首页的尺寸以 `--show-*` 开头；换首屏的照片或片子看 `landing-media.ts`。
+- 主按钮墨色实底白字、药丸形，一屏一个。别的颜色都在说事情：湖蓝 `text-accent` = 正在进行 / 当前 / 链接 / 焦点，绿 `--success` = 做好了，
+  赭石 `--gold` = 需要你处理，砖红 `--danger` = 没做成，李紫 `--iris` = AI 生成。
+- 颜色、圆角、影子、字号只写在 `src/styles/tokens.css`（字号五档 13 / 15 / 17 / 21 / 30）。一套字体：Archivo + 设备自带的中文字体（不下载中文网页字体），没有等宽字体、没有全大写，标题上面不加小字。
+- 标识只用 `src/components/ui/logo.tsx`（一种颜色，跟着字走）。窗口宽窄只用 `globals.css` 里那七个变体（`desk` / `hand` / `beside` / `pair` / `squat` / `gate` / `cramped`，都按 rem 算：字调大的人早一点换成窄的那一套）。
+- 现成的零件先用：`Input` / `Textarea` / `NativeSelect` / `Checkbox`（一个样子）、`SelectPill`、`SwitchRow`、`Foldout`、`Button busy`、`Tag`、`StatusTick`、`EmptyState`、`ConfirmDialog`、
+  加载页 `RouteLoading`、出错页 `ErrorNotice`（整页重新加载，不用 `reset()`：那只在原地重画，服务端那次失败还在）。
+- 工作区页面从 `WorkspacePage` 开始（`src/components/exchange/page-header.tsx`，标题就是菜单上那个词），创作页和成片详情例外。不摆数字格；状态词只从 `state-vocab` 取，「成交」只留给询盘。
+- 电脑上（窗口宽 1024 起）只有 240px 的侧栏（顶部「新建视频」就是创作页入口），没有顶栏；手机和竖着的平板是顶上一行加底部一排。壳层数字都来自 `/api/exchange/pulse`。
 - **对客户怎么称呼模型（2026-11-17 用户定）**：写明实际用的模型——出片是 Seedance 2.5，出开场画面是 GPT Image 2，写脚本是 AI 导演。
   不写「Shuyu」「合作方」「视频通道」这类说法（有门禁测试）；唯一的例外是隐私政策里披露数据处理方的那一段。客户页面上也不摆线路卡和模型清单。
-- 眉题/kicker 一律禁止；页面标题自己承重。
-- 文字用蓝色时用 `text-accent`；`text-primary` 在黑底上对比度只有 2.7:1，禁用（有门禁测试）。手机上能点的东西至少 44px、输入框 16px：`globals.css` 里一条全站规矩，组件里不用再写。
 - 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发」这类内部叫法。
-- 要用户再点一次确认的事用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`），按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。工作区正文 14px。
+  英、法文案的撇号写弯的 ’（don’t、l’image，有测试）；烧进画面的字和交给模型的句子照旧用直的。
+- 要用户再点一次确认的事用 `ConfirmDialog`，按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。
 - 等结果的按钮用 `<Button busy>`，不用 `disabled`（键盘焦点会掉到页面开头）；错误写在出错的那一格下面，焦点跟过去（`reveal()`，`src/components/ui/reveal.ts`）；填过字的窗口，关之前先问一句。
-- `.x-wall` 名字是 10-24 的，样子早换了：现在是有间距的卡片网格，现行材质可以用。`.x-beam`（生成中的边框光束）只表示状态，`.x-hatch` 是还没放 Logo 的占位格上的斜纹，都不当装饰。`.x-frame` 已删。
-- 方向契约在 `src/app/layout.tsx` 的代码注释里（grep `aivora-abyss-exchange`），`<body>` 上有同名的 `data-design-contract`。
+- 手机上能点的东西至少 44px、输入框 16px：`globals.css` 里一条全站规矩，组件里不用再写。

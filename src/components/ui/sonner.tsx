@@ -2,11 +2,14 @@
 
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, OctagonXIcon } from "lucide-react"
+import { useTranslation } from "@/i18n/useTranslation"
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { t } = useTranslation()
   return (
     <Sonner
       theme="light"
+      containerAriaLabel={t("common.notifications")}
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />
@@ -17,6 +20,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
+          /// 组件自己写死了系统字体
+          fontFamily: "inherit",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",

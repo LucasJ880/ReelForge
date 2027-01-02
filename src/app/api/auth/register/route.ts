@@ -40,8 +40,8 @@ import { getServerLocale } from "@/i18n/server";
  * 信号是 subscriptionTier = "trial"（见 quota-tiers）。Workspace 仍建 starter：
  * planId 有外键，且存量账号与脚本建的账号都不经过这里，额度不变。
  *
- * C1（1025 整合轮）：首页「免费试做 3 条」的入口。加店名、行业、城市与条款同意（存同意时间与条款版本）；
- * 工作区以店名命名，行业 / 城市进生意档案，注册后进 /app/welcome 上手向导。
+ * 首页「免费试做 3 条」的入口：邮箱、密码、店名、同意条款（存同意时间与条款版本），工作区以店名命名。
+ * 行业和城市 2027-01-02 起注册页不再问（哪里都用不上），传了照样存进生意档案。
  * 错误一律带 code，前端按语言出文案（error 字段保留中文，兼容旧调用方）。
  */
 const registerSchema = z.object({
@@ -56,7 +56,7 @@ const registerSchema = z.object({
     .max(80, "昵称过长")
     .optional(),
   businessName: z.string().trim().min(1, "请填写店名").max(80, "店名过长"),
-  industry: z.enum(BUSINESS_INDUSTRIES, { message: "请选择行业" }),
+  industry: z.enum(BUSINESS_INDUSTRIES).optional(),
   city: z
     .string()
     .trim()
@@ -75,8 +75,6 @@ function registerErrorCode(path: PropertyKey | undefined): RegisterErrorCode {
       return "WEAK_PASSWORD";
     case "businessName":
       return "BUSINESS_REQUIRED";
-    case "industry":
-      return "INDUSTRY_REQUIRED";
     case "acceptTerms":
       return "TERMS_REQUIRED";
     default:
@@ -151,7 +149,7 @@ export async function POST(req: NextRequest) {
             name: businessName,
             planId: "starter",
             isDefault: true,
-            businessProfile: { industry, ...(city ? { city } : {}) },
+            businessProfile: { ...(industry ? { industry } : {}), ...(city ? { city } : {}) },
           },
         },
       },

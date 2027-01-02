@@ -59,7 +59,7 @@ export function useReadyAnnouncement({
       if (message) {
         (message.outcome === "ready" ? toast.success : toast.error)(message.text, {
           description: message.more,
-          duration: 20_000,
+          duration: 10_000,
           action: { label: message.action, onClick: () => onOpen(message.href) },
         });
       }

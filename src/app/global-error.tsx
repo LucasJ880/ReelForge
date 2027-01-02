@@ -17,8 +17,6 @@ import "./globals.css";
 /// 字体由根布局加载，这里没有：换成系统自带的，否则整条 font-family 作废
 const SYSTEM_FONTS = {
   "--font-archivo": "system-ui",
-  "--font-noto-sans-sc": "sans-serif",
-  "--font-martian-mono": "monospace",
 } as React.CSSProperties;
 
 /** 和服务端同一个顺序：地址里的语言 → 选过的 → 浏览器语言 → 英文。 */

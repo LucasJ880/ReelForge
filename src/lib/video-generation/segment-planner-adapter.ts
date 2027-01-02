@@ -18,6 +18,14 @@ export interface UnifiedSegmentSlot extends SegmentSlot {
   uploadedAssetId?: string | null;
 }
 
+/** 上传的片段在这条片里没有位置（排位置还按老的分段数，30 秒的片只有一个 AI 段）：明说，不悄悄丢掉。 */
+export class ClipNotPlacedError extends Error {
+  constructor(readonly uploadedAssetId: string) {
+    super(`uploaded clip ${uploadedAssetId} has no place in this film`);
+    this.name = "ClipNotPlacedError";
+  }
+}
+
 export interface PlanUnifiedSegmentsArgs {
   targetDurationSec: SupportedDurationSec;
   clipPlacement?: ClipPlacementPlan | null;
@@ -48,10 +56,9 @@ export function planUnifiedSegments(
   // 先处理 "replacesAISegment=true" — 用上传 clip 直接换掉某个 AI 段
   for (const d of decisions.filter((x) => x.replacesAISegment)) {
     const target = slots.find((s) => s.segmentIndex === d.targetSegmentOrder);
-    if (target) {
-      target.source = "uploaded";
-      target.uploadedAssetId = d.uploadedAssetId;
-    }
+    if (!target) throw new ClipNotPlacedError(d.uploadedAssetId);
+    target.source = "uploaded";
+    target.uploadedAssetId = d.uploadedAssetId;
   }
 
   // 再处理 "insert" — 在 targetSegmentOrder 位置插入新段（不改 segmentIndex 一致性，

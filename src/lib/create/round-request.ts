@@ -17,6 +17,8 @@ const DISPATCH_URL = "/api/video-generation/dispatch";
 export const SCRIPT_WAIT_MS = 210_000;
 /// 离开过又回来：提交了这么久还没出现，就不再等了
 export const SCRIPT_MAY_APPEAR_MS = 5 * 60_000;
+/// 刚提交的头十几秒，服务端可能还没来得及登记「正在写」：这之前不凭「没在写」下结论
+const SETTLED_AFTER_MS = 15_000;
 /// 手机网关会悄悄丢掉几分钟没动静的连接，浏览器还在傻等：到点就当断了，自己去问
 const SCRIPT_POST_TIMEOUT_MS = 240_000;
 /// 提交出片最久要等供应商确认 90 秒
@@ -26,6 +28,8 @@ const DISPATCH_POST_TIMEOUT_MS = 110_000;
 const CHECK_EVERY_MS = 4_000;
 /// 锁屏之后有的连接再也等不来答复：到点就放弃这一次，再问一遍。别的往来服务端几秒就答完，都用这个数
 const ANSWER_TIMEOUT_MS = 60_000;
+/// 选定开场画面只是往库里写一笔：等不到就早点当断了（再问之前会先看一眼那一轮，不会选两次）
+const APPROVE_TIMEOUT_MS = 20_000;
 /// 重画一张要等供应商收下，服务端自己的上限是 120 秒
 const REDRAW_TIMEOUT_MS = 120_000;
 /// 几秒内就断：多半根本没送到，不用等，直接再交一次
@@ -73,7 +77,7 @@ async function callForRun<Run>(
   init: RequestInit,
   fetchFn: typeof fetch = browser.fetch,
 ): Promise<Run> {
-  const response = await fetchFn(url, { signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS), ...init });
+  const response = await fetchFn(url, { ...init, signal: init.signal ?? AbortSignal.timeout(ANSWER_TIMEOUT_MS) });
   const payload = (await response.json().catch(() => null)) as { ok?: boolean; run?: Run } | null;
   if (response.ok && payload?.ok && payload.run) return payload.run;
   throw new RequestRefused(response.status, payload as FailurePayload | null);
@@ -160,19 +164,29 @@ export async function cancelSubmission(key: string, env: RequestEnvironment = br
 /**
  * 选定开场画面（只有一张的轮次 `frameId` 传 null）。
  * 没收到答复、或者服务端说「状态变了」，就先看一眼：其实已经选定了的，接着往下提交，不用商家再点一次。
+ * `onConnection`：没等到答复报 true（在歇一会儿、等网络回来之前就报），等到了报 false。开拍总是先过这一半，
+ * 断网时页面要在这里就说出来，不能让人对着一颗转个不停的按钮。
  */
 export async function approveRound<Run extends { status: string }>(
   runId: string,
   frameId: string | null,
   env: RequestEnvironment = browser,
+  onConnection?: (lost: boolean) => void,
 ): Promise<Run> {
   for (let post = 1; ; post += 1) {
     try {
-      return await callForRun<Run>(`${roundUrl(runId)}/approve`, sendJson("POST", frameId ? { frameId } : {}), env.fetch);
+      const run = await callForRun<Run>(
+        `${roundUrl(runId)}/approve`,
+        { ...sendJson("POST", frameId ? { frameId } : {}), signal: AbortSignal.timeout(APPROVE_TIMEOUT_MS) },
+        env.fetch,
+      );
+      onConnection?.(false);
+      return run;
     } catch (error) {
       const unanswered = outcomeUnknown(error);
       if (!unanswered && !(error instanceof RequestRefused && error.payload?.code === "INVALID_STATE")) throw error;
       if (unanswered) {
+        onConnection?.(true);
         await env.sleep(post * 2_000);
         await env.online();
       }
@@ -222,17 +236,51 @@ interface RoundSearch {
 export async function waitForRound<Round extends { run: { id: string }; context: RoundContext }>(
   fingerprint: string,
   until: number,
-  { signal, skip }: RoundSearch,
+  search: RoundSearch,
   env: RequestEnvironment = browser,
 ): Promise<Round | null> {
+  const found = await watchForRound<Round>(fingerprint, until, search, null, env);
+  return typeof found === "string" ? null : found;
+}
+
+/**
+ * 刷新之后接着等上次那一次提交：带着它的幂等键去问，服务端就说得出它还在不在写。
+ * 没有那一轮、也没在写，连着两次都这样，而且离提交已经过了一会儿 → "not_written"（没写成，不用干等到点）；
+ * 商家在别处取消了 → "cancelled"；到点还没有 → null。只看，从不替商家再交一次。
+ */
+export function waitForSubmittedRound<Round extends { run: { id: string }; context: RoundContext }>(
+  attempt: StoredAttempt,
+  search: RoundSearch,
+  env: RequestEnvironment = browser,
+): Promise<Round | "not_written" | "cancelled" | null> {
+  return watchForRound<Round>(attempt.fingerprint, attempt.startedAt + SCRIPT_WAIT_MS + SETTLED_AFTER_MS, search, attempt, env);
+}
+
+async function watchForRound<Round extends { run: { id: string }; context: RoundContext }>(
+  fingerprint: string,
+  until: number,
+  { signal, skip }: RoundSearch,
+  attempt: StoredAttempt | null,
+  env: RequestEnvironment,
+): Promise<Round | "not_written" | "cancelled" | null> {
+  let idle = 0;
   for (;;) {
     await env.online();
     signal.throwIfAborted();
     try {
-      const response = await env.fetch(STORYBOARDS_URL, { cache: "no-store", signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS) });
-      const payload = (await response.json()) as { resume?: Round | null };
+      const response = await env.fetch(STORYBOARDS_URL, {
+        cache: "no-store",
+        headers: attempt ? { "Idempotency-Key": attempt.key } : undefined,
+        signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+      });
+      const payload = (await response.json()) as { resume?: Round | null; writing?: boolean; cancelled?: boolean };
       const round = response.ok ? payload.resume : null;
       if (round && !skip.includes(round.run.id) && isSameRound(fingerprint, round.context)) return round;
+      if (attempt && response.ok) {
+        if (payload.cancelled) return "cancelled";
+        idle = payload.writing === false ? idle + 1 : 0;
+        if (idle >= 2 && env.now() >= attempt.startedAt + SETTLED_AFTER_MS) return "not_written";
+      }
     } catch {
       // 这一次没问到，下一次再问
     }

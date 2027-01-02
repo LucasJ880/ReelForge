@@ -17,6 +17,10 @@ test("explicit sunnyshutter ids resolve", () => {
   );
 });
 
+test("another client's explicit id does not get the SunnyShutter locks", () => {
+  assert.equal(resolveClientLockProfile({ clientLockProfileId: "acme-blinds" }), null);
+});
+
 test("brand name heuristics match SunnyShutter only", () => {
   assert.equal(
     resolveClientLockProfile({ brandName: "SUNNY Shutters" }),

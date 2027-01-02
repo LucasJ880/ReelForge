@@ -1,10 +1,10 @@
 import {
   FONT_LINE_HEIGHT_EM,
-  frenchSpacing,
   hasCjk,
   isMostlyCjk,
   layoutBurnedText,
   splitSpokenLine,
+  spokenText,
   wholeSpokenLine,
 } from "@/lib/video-generation/burned-text";
 import { captionMarginsFor } from "@/lib/video-generation/platform-safe-zone";
@@ -327,9 +327,9 @@ export function planCaptionCues(args: {
   /** 最后一句台词说完的时间；只能按字数摊的时候不知道 */
   speechEndMs: number | null;
 } {
-  const french = normalizeSpokenLanguage(args.language) === "fr-CA";
-  const script = french ? frenchSpacing(args.script) : args.script;
-  const chunks = french ? args.voiceoverChunks?.map(frenchSpacing) : args.voiceoverChunks;
+  const language = normalizeSpokenLanguage(args.language);
+  const script = spokenText(args.script, language);
+  const chunks = args.voiceoverChunks?.map((chunk) => spokenText(chunk, language));
   const captionSpanMs = Math.max(1, Math.round(args.captionSpanSec * 1_000));
 
   const signoffStartMs = args.signoffStartSec ? Math.min(captionSpanMs, Math.round(args.signoffStartSec * 1_000)) : null;

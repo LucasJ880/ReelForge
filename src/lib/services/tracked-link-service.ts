@@ -246,22 +246,30 @@ export async function handleTrackedLinkVisit(args: {
   now?: Date;
 }): Promise<TrackedLinkVisit> {
   if (!TRACKED_LINK_CODE_RE.test(args.code)) return { status: "not_found" };
-  const link = await db.trackedLink.findUnique({
-    where: { code: args.code },
-    select: {
-      id: true,
-      archivedAt: true,
-      destinationUrl: true,
-      workspace: {
-        select: {
-          publicSlug: true,
-          leadPageEnabled: true,
-          leadPageConfig: true,
-          owner: { select: { disabledAt: true } },
-        },
+  const select = {
+    id: true,
+    code: true,
+    archivedAt: true,
+    destinationUrl: true,
+    workspace: {
+      select: {
+        publicSlug: true,
+        leadPageEnabled: true,
+        leadPageConfig: true,
+        owner: { select: { disabledAt: true } },
       },
     },
-  });
+  } satisfies Prisma.TrackedLinkSelect;
+  /// 码分大小写。印在传单上的被人全敲成大写（或手机自动改了首字母）就找不到：这时不分大小写再找一次，
+  /// 恰好只有一条才认；有两条只差大小写的（八位码里几乎不会有）不猜。数据库那样比的时候，码里的下划线
+  /// 能当任意一个字，所以拿回来再对一遍，不把客人送到别家去
+  const typed = args.code.toLowerCase();
+  const link =
+    (await db.trackedLink.findUnique({ where: { code: args.code }, select })) ??
+    (await db.trackedLink
+      .findMany({ where: { code: { equals: args.code, mode: "insensitive" } }, take: 10, select })
+      .then((rows) => rows.filter((row) => row.code.toLowerCase() === typed))
+      .then((same) => (same.length === 1 ? same[0] : null)));
   /// 账号被停用：它的追踪链接与询盘页一起下线（恢复账号后自动重新生效，不改 leadPageEnabled）
   if (
     !link ||
@@ -274,7 +282,7 @@ export async function handleTrackedLinkVisit(args: {
   }
   const location =
     resolveSafeDestination(link.destinationUrl, allowedHostsFromConfig(link.workspace.leadPageConfig)) ??
-    leadPagePath(link.workspace.publicSlug, args.code);
+    leadPagePath(link.workspace.publicSlug, link.code);
 
   const { isBot, uaFamily } = classifyUserAgent(args.userAgent, args.method);
   const now = args.now ?? new Date();

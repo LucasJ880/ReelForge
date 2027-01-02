@@ -103,10 +103,14 @@ export interface PostProductionPlan {
    */
   signoff?: { enabled: boolean; brandName: string; cta?: string | null; logo?: boolean };
   /**
-   * 右上角 Logo（2026-11-17）：全程挂一个透明的图形角标。只是一个开关——用哪张图由服务端在合成时取成片主人
-   * 自己工作区的默认品牌包（和片尾落款的 Logo 同一个来源）。可选；旧快照没有 = 不带。
+   * 右上角 Logo（2026-11-17）：全程挂一个透明的图形角标。只是一个开关，用哪张图看下面的 logoAssetId。可选；旧快照没有 = 不带。
    */
   cornerLogo?: boolean;
+  /**
+   * 角上和片尾用的那张 Logo 的素材编号：商家下单时选的那个品牌的。合成时按成片主人去取（不是他的图就不带）。
+   * 没有这一项（旧快照、机器接口下的单）= 合成那一刻他默认的那个品牌的 Logo。
+   */
+  logoAssetId?: string;
   /**
    * 「AI 生成」角标（2026-12-31）：全程烧在画面左上角，用片子台词的语言写。可选；没有 = 不带
    *（发抖音的片按平台规定恒带，不看这个开关）。
@@ -210,7 +214,7 @@ export interface UnifiedVideoGenerationRequest {
   brandKit?: BrandKit | null;
   /// 可选：language hint，例如 "zh-CN" / "en-US"；默认走 platform 推断
   language?: string | null;
-  /// 风格卡 ID（director-line-policy.ts 的 DIRECTOR_STYLES）；null = 自动匹配。出片时不读：风格已经写进镜头脚本里
+  /// 风格卡 ID（director-line-policy.ts 的 DIRECTOR_STYLES）；null = 由写手定。出片时不读：风格已经写进镜头脚本里
   styleTemplateId?: string | null;
   /// Seedance 原生口播与授权背景音乐；缺省时均关闭。
   audio?: AudioSettings;
@@ -220,6 +224,8 @@ export interface UnifiedVideoGenerationRequest {
   signoff?: { enabled: boolean; brandName: string; cta?: string | null; logo?: boolean };
   /// 右上角 Logo：全程挂一个透明的图形角标（图取自己品牌里的 Logo）；缺省 / false = 不带
   cornerLogo?: boolean;
+  /// 角上和片尾用哪个品牌的 Logo（素材编号，必须是自己的图）；缺省 = 默认的那个品牌的
+  logoAssetId?: string;
   /// 「AI 生成」角标：全程烧在画面左上角；缺省 / false = 不带（发抖音恒带）
   aiLabel?: boolean;
 }

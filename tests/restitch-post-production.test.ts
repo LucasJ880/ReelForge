@@ -771,9 +771,10 @@ test("接线：路由先限流（action restitch，不补扣额度）再重拼�
 
   const page = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   /// 2027-01-01：新的一版在做的时候表单留在原处、锁住，不再整块消失；能不能改由成品库算好的 restitchDefaults 说了算
-  assert.match(page, /item\.restitchDefaults \? \(\s*<RestitchForm/);
-  assert.match(page, /updating=\{item\.restitchInFlight\}/);
-  const form = await readFile("src/components/library/restitch-form.tsx", "utf8");
+  /// 2027-01-02：表单换成和创作页同一套开关（change-form.tsx），折在「换字幕、Logo、落款」那一栏里；交出去的东西不变
+  assert.match(page, /canChange && item\.briefId && item\.videoUrl && item\.restitchDefaults \? \(\s*<FilmFold id="change"[^>]*open=\{changing\}>[\s\S]{0,400}<ChangeForm/);
+  assert.match(page, /updating=\{changing\}/);
+  const form = await readFile("src/components/library/change-form.tsx", "utf8");
   assert.match(form, /restitch: \{/);
   assert.doesNotMatch(form, /voiceover|voiceId/i, "表单不碰口播");
   assert.match(form, /tabular-nums/);

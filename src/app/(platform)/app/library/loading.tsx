@@ -1,5 +1,1 @@
-import { CustomerRouteLoading } from "@/components/platform/customer-route-loading";
-
-export default function Loading() {
-  return <CustomerRouteLoading route="library" />;
-}
+export { LibraryLoading as default } from "@/components/layout/route-loading";

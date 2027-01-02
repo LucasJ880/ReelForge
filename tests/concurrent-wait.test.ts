@@ -27,7 +27,8 @@ test("不在生成阶段（合成中 / 已成片 / 排队）或读不到数：�
 
 test("详情页：数字用壳层同一个「生成中」读数，只在这条正在生成时才查；文案每种语言都有", () => {
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(page, /item\.status === "generating" && !item\.isShowcase \? \(await loadProductionCounts\(session\.user\.id\)\)\.generating : null/);
+  assert.match(page, /item\.status === "generating" && !item\.isShowcase \? loadProductionCounts\(userId\)\.then\(\(counts\) => counts\.generating\) : null,/);
+  assert.match(page, /const concurrent = concurrentWaitCount\(\{ status: item\.status, generating \}\);/);
   assert.match(page, /<FilmWaiting[\s\S]*?concurrent=\{concurrent\}/);
   assert.match(readFileSync("src/components/library/film-waiting.tsx", "utf8"), /data-testid="library-waiting-concurrent"/);
   for (const locale of LOCALES) {
@@ -36,7 +37,7 @@ test("详情页：数字用壳层同一个「生成中」读数，只在这条�
   /// 不再声称「排队一条一条出」：对着真实任务和合作方的起止时间核过，几条是各做各的
   assert.doesNotMatch(getPlatformCopy("zh-CN").library.waitingConcurrent, /排队|一条一条/);
   assert.doesNotMatch(getPlatformCopy("en-US").library.waitingConcurrent, /one after another|queue/i);
-  assert.doesNotMatch(getPlatformCopy("fr-CA").library.waitingConcurrent, /l'une après l'autre|file d'attente/i);
+  assert.doesNotMatch(getPlatformCopy("fr-CA").library.waitingConcurrent, /l’une après l’autre|file d’attente/i);
   assert.match(getPlatformCopy("zh-CN").library.waitingConcurrent, /各做各的/);
-  assert.match(getPlatformCopy("zh-CN").library.waitingConcurrent, /不影响其它几条/);
+  assert.match(getPlatformCopy("zh-CN").library.waitingConcurrent, /不影响其他几条/);
 });

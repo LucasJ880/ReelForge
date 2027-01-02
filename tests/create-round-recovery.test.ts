@@ -3,6 +3,7 @@
  * 假的网络和时钟：一次 fetch 就是剧本里的下一步，睡觉只拨钟。
  */
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { CustomerFacingError } from "../src/lib/api/customer-error-text";
 import {
@@ -20,6 +21,7 @@ import {
   requestFilm,
   requestRound,
   waitForRound,
+  waitForSubmittedRound,
   type RequestEnvironment,
 } from "../src/lib/create/round-request";
 import { attemptFor, loadStoredAttempt, persistStoredAttempt } from "../src/lib/create/stored-attempt";
@@ -276,7 +278,10 @@ test("连接悄悄断了、浏览器还在傻等：每一次往来到点就当�
   assert.deepEqual(waitsForever, []);
   /// 服务端自己最久：提交出片等供应商确认 90 秒，重画一张 120 秒。没到那时候不能当它断了
   const given = limits.mock.calls.map((call) => call.arguments[0]);
-  assert.ok(Math.min(...given) >= 60_000 && given.includes(110_000) && given.includes(120_000), String(given));
+  /// 选定开场画面只是往库里写一笔，20 秒等不到就当断了；别的往来最少给 60 秒
+  const short = given.filter((limit) => limit < 60_000);
+  assert.ok(short.length > 0 && short.every((limit) => limit === 20_000), String(given));
+  assert.ok(given.includes(110_000) && given.includes(120_000), String(given));
 });
 
 test("放弃这一轮：没收到答复就再说一遍；已经结束的、不在了的也算停下了；明确没停成要抛出来", async () => {
@@ -434,4 +439,66 @@ test("幂等键跟着内容走：同样的内容接着用原来的键，改了�
   assert.equal(loadStoredAttempt(storage, "attempt:user-1"), null);
   persistStoredAttempt(storage, "attempt:user-1", null);
   assert.equal(store.size, 0);
+});
+
+/// 刷新之后等的是上一次提交：服务端说它没在写、也没有那一份，就不用干等五分钟
+test("刷新后接着等：带着那把键去问；没在写、也没有，连着两次而且过了头十几秒 → 没写成；别处取消了 → 取消；只看，从不再交一次", async () => {
+  const signal = new AbortController().signal;
+  const idle = { body: { ok: true, resume: null, writing: false, cancelled: false } };
+  const busy = { body: { ok: true, resume: null, writing: true, cancelled: false } };
+  const failed = network({ POST: [], GET: [busy, idle, busy, idle, idle] });
+  const attempt = { fingerprint: SUBMISSION.fingerprint, key: SUBMISSION.key, startedAt: failed.env.now() - 60_000 };
+  assert.equal(await waitForSubmittedRound(attempt, { signal, skip: [] }, failed.env), "not_written");
+  assert.equal(failed.calls.length, 5, "中间又说在写，就从头数：连着两次才算");
+  assert.ok(failed.calls.every((call) => call.method === "GET" && call.key === SUBMISSION.key));
+
+  /// 刚交上去的头十几秒，服务端可能还没登记：这时候的「没在写」不算数
+  const early = network({ POST: [], GET: [idle, idle, idle, { body: { ok: true, resume: { run: RUN, context: CONTEXT }, writing: false } }] });
+  const fresh = { ...attempt, startedAt: early.env.now() };
+  assert.deepEqual(await waitForSubmittedRound(fresh, { signal, skip: [] }, early.env), { run: RUN, context: CONTEXT });
+
+  const cancelled = network({ POST: [], GET: [{ body: { ok: true, resume: null, writing: false, cancelled: true } }] });
+  assert.equal(await waitForSubmittedRound(attempt, { signal, skip: [] }, cancelled.env), "cancelled");
+
+  /// 服务端不说在不在写（老答复、问不到）：照旧等到点，最久 210 秒多一点，不是五分钟
+  const silent = network({ POST: [] });
+  const old = { ...attempt, startedAt: silent.env.now() };
+  assert.equal(await waitForSubmittedRound(old, { signal, skip: [] }, silent.env), null);
+  assert.ok(silent.env.now() - old.startedAt < SCRIPT_WAIT_MS + 30_000);
+  assert.equal([...failed.calls, ...early.calls, ...cancelled.calls, ...silent.calls].some((call) => call.method === "POST"), false);
+});
+
+test("问上次那一次的接口：先看登记、再找那一轮；没带键就不多说", async () => {
+  const route = await readFile("src/app/api/video-generation/storyboards/route.ts", "utf8");
+  const get = route.slice(route.indexOf("export async function GET("), route.indexOf("function readIdempotencyKey("));
+  assert.ok(get.indexOf("storyboardWritingState(") > 0 && get.indexOf("storyboardWritingState(") < get.indexOf("findResumableStoryboardRunForUser("), "顺序反了会漏掉刚写完的那一份");
+  assert.match(get, /\.\.\.\(idempotencyKey \? \{ writing: submission === "writing", cancelled: submission === "cancelled" \} : \{\}\)/);
+  const writing = await readFile("src/components/video-generation/use-script-writing.ts", "utf8");
+  assert.match(writing, /if \(found === "not_written"\) throw new RequestRefused\(0, null\);/, "和平常没写成一样：说一句，这一次不再留着");
+  assert.match(writing, /if \(found === "cancelled"\) \{\s+keep\(null\);\s+watch\.cancel\(\);\s+return null;/);
+});
+
+/// 断着网按「生成视频」：先过的是选定画面这一半，以前它一声不吭地等网络回来
+test("选定画面时断了网：歇一会儿、等网络之前就说断了，等到答复再说通了；这一步最多等 20 秒就当断了", async () => {
+  const approved = { id: "run-1", status: "APPROVED" };
+  const said: Array<[boolean, number]> = [];
+  const lost = network({ POST: [{ drop: true }, { body: { ok: true, run: approved } }], GET: [{ body: { ok: true, run: { ...approved, status: "AWAITING_APPROVAL" } } }] });
+  const slept: number[] = [];
+  const sleep = lost.env.sleep;
+  lost.env.sleep = async (ms) => {
+    slept.push(said.length);
+    await sleep(ms);
+  };
+  assert.deepEqual(await approveRound("run-1", "frame-2", lost.env, (down) => said.push([down, lost.calls.length])), approved);
+  assert.deepEqual(said.map(([down]) => down), [true, false]);
+  assert.deepEqual(slept, [1], "先说断了，再歇");
+  const fine = network({ POST: [{ body: { ok: true, run: approved } }] });
+  const quiet: boolean[] = [];
+  await approveRound("run-1", "frame-2", fine.env, (down) => quiet.push(down));
+  assert.deepEqual(quiet, [false]);
+  const source = await readFile("src/lib/create/round-request.ts", "utf8");
+  assert.match(source, /const APPROVE_TIMEOUT_MS = 20_000;/);
+  assert.match(source, /signal: AbortSignal\.timeout\(APPROVE_TIMEOUT_MS\) \},/);
+  assert.equal(source.split("APPROVE_TIMEOUT_MS").length - 1, 2, "别的往来还是各自的上限");
+  assert.match(await readFile("src/components/video-generation/create-studio.tsx", "utf8"), /approveRound<StoryboardRunView>\(current\.id, frameId, undefined, order\.onConnection\)/);
 });

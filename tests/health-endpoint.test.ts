@@ -24,6 +24,7 @@ const SENSITIVE_KEYS = [
 ];
 
 const ALLOWED_FIELDS = new Set([
+  "filmEmailsGivenUp",
   "ok",
   "aiProvider",
   "storageProvider",
@@ -113,7 +114,7 @@ test("health endpoint：sanitizeDbError 不暴露 password=...", async () => {
 
 const SECRET = "health-test-secret";
 
-function callHealth(t: TestContext, query: string, options: { auth?: string; ages?: Record<string, number>; runningMin?: number } = {}) {
+function callHealth(t: TestContext, query: string, options: { auth?: string; ages?: Record<string, number>; runningMin?: number; mailsGivenUp?: number | Error; mailSentMin?: number } = {}) {
   const now = Date.now();
   const swap = (target: unknown, key: string, value: unknown) => {
     const model = target as Record<string, unknown>;
@@ -139,6 +140,19 @@ function callHealth(t: TestContext, query: string, options: { auth?: string; age
   swap(db.capabilityStatus, "findMany", async () =>
     Object.entries(options.ages ?? {}).map(([name, seconds]) => ({ key: `cron:${name}`, checkedAt: new Date(now - seconds * 1000) })),
   );
+  const sentAt = options.mailSentMin === undefined ? null : new Date(now - options.mailSentMin * 60_000);
+  swap(db.videoNotification, "findFirst", async ({ where }: { where: { state: string; sentAt: { gte: Date } } }) => {
+    assert.equal(where.state, "SENT");
+    assert.ok(Math.abs(now - where.sentAt.gte.getTime() - 24 * 3_600_000) < 5_000, "最近 24 小时");
+    return sentAt && { sentAt };
+  });
+  swap(db.videoNotification, "count", async ({ where }: { where: { state: string; claimedAt: { gte: Date } } }) => {
+    if (options.mailsGivenUp instanceof Error) throw options.mailsGivenUp;
+    assert.equal(where.state, "FAILED");
+    if (sentAt) assert.equal(where.claimedAt.gte, sentAt, "最后一封发出去的信之后");
+    else assert.ok(Math.abs(now - where.claimedAt.gte.getTime() - 24 * 3_600_000) < 5_000, "最近 24 小时");
+    return options.mailsGivenUp ?? 0;
+  });
   swap(db.videoJob, "findFirst", async () =>
     options.runningMin === undefined ? null : { id: "job-1", submittedAt: new Date(now - options.runningMin * 60_000) },
   );
@@ -177,4 +191,17 @@ test("health ?check=scheduler：两个任务 5 分钟内都跑完过才 200；�
   assert.equal(await status({ "poll-videos": 10, "stitch-dispatch": 900 }), 503);
   assert.equal(await status({ "poll-videos": 10 }), 503);
   assert.equal(await status({ "poll-videos": 900 }, ""), 200, "the plain check is about the site, not the jobs");
+});
+
+test("health ?check=scheduler：最近 24 小时有成片邮件试到最后也没发出去 → 503（邮件停了没法靠邮件说）；查不了不算停", async (t) => {
+  const healthy = { "poll-videos": 10, "stitch-dispatch": 10 };
+  const ask = (mailsGivenUp: number | Error, query = "?check=scheduler", auth?: string) => callHealth(t, query, { ages: healthy, mailsGivenUp, auth });
+  assert.equal((await ask(0)).status, 200);
+  assert.equal((await ask(3)).status, 503);
+  assert.equal((await ask(3, "")).status, 200, "the plain check is about the site");
+  assert.equal((await callHealth(t, "?check=scheduler", { ages: healthy, mailsGivenUp: 0, mailSentMin: 30 })).status, 200, "之后又发出去了一封：从那一封往后数");
+  assert.equal((await ask(new Error("connection reset"))).status, 200);
+  const trusted = await ask(3, "?check=scheduler", `Bearer ${SECRET}`);
+  assert.equal(((await trusted.json()) as { filmEmailsGivenUp: number }).filmEmailsGivenUp, 3);
+  assert.equal("filmEmailsGivenUp" in ((await (await ask(3)).json()) as object), false, "不带密钥只看状态码");
 });

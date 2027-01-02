@@ -113,8 +113,8 @@ test("C4 客户端组件不（直接或传递地）引服务端模块：OpenAI /
     "src/lib/capabilities/registry.ts",
     "src/components/capabilities/capability-indicator.tsx",
     "src/components/capabilities/use-capabilities.ts",
-    "src/components/capabilities/capability-board.tsx",
-    "src/components/video-generation/audio-caption-controls.tsx",
+    "src/components/video-generation/create-studio.tsx",
+    "src/components/finishing/finishing.tsx",
     "src/components/platform/platform-shell.tsx",
   ];
   const violations = entries
@@ -186,8 +186,8 @@ test("模型名在这张表里各只写一处：出图那个 2027-02-10 之前�
 });
 
 test("写作暂停：如实说现在写不了镜头脚本、故事板先生成不了，恢复后自动启用（2026-11-17 起没有模板退路）", () => {
-  assert.equal(CAPABILITY_COPY.text.messages.unavailable["zh-CN"], "AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。");
-  assert.match(CAPABILITY_COPY.text.messages.unavailable["en-US"], /resumes automatically/);
+  assert.equal(CAPABILITY_COPY.text.messages.unavailable["zh-CN"], "写脚本暂停：现在写不了，恢复后就能用。");
+  assert.match(CAPABILITY_COPY.text.messages.unavailable["en-US"], /come back on its own/);
   for (const status of ["degraded", "unavailable", "not_configured"] as const) {
     assert.doesNotMatch(CAPABILITY_COPY.text.messages[status]["zh-CN"], /模板/, `${status}：写不成没有模板退路，不许再这么说`);
   }
@@ -205,11 +205,11 @@ test("写作暂停：如实说现在写不了镜头脚本、故事板先生成�
       assert.doesNotMatch(message["en-US"], /stock|voiceover|link import|cutout|weekly|image post|product image/i, `${key}.${status}`);
     }
   }
-  assert.equal(CAPABILITY_COPY.image.label["zh-CN"], "开场画面出图（GPT Image 2）");
-  assert.equal(CAPABILITY_COPY.video.label["zh-CN"], "视频生成（Seedance 2.5）");
+  assert.equal(CAPABILITY_COPY.image.label["zh-CN"], "画开场画面（GPT Image 2）");
+  assert.equal(CAPABILITY_COPY.video.label["zh-CN"], "做视频（Seedance 2.5）");
   assert.equal(CAPABILITY_COPY.graphics.label["zh-CN"], "Logo");
   // 看图暂停：如实说故事板先生成不了，做好的成片不受影响
-  assert.match(CAPABILITY_COPY.vision.messages.unavailable["zh-CN"], /现在写不了.*已经做好的成片不受影响/);
+  assert.match(CAPABILITY_COPY.vision.messages.unavailable["zh-CN"], /脚本也写不了.*做好的视频不受影响/);
 });
 
 test("看图文案只写现在真在用的事：出方案时看商品图；成片画面质检已删（2026-11-16），不再承诺", () => {
@@ -222,9 +222,9 @@ test("看图文案只写现在真在用的事：出方案时看商品图；成�
     assert.doesNotMatch(zh, /质检|错字|水印/, status);
     assert.doesNotMatch(en, /frame check|burned-in|watermark/i, status);
     assert.match(zh, /商品图/, status);
-    assert.match(zh, /镜头脚本|写进每个镜头/, status);
+    assert.match(zh, /脚本/, status);
   }
-  assert.equal(CAPABILITY_COPY.vision.messages.available["zh-CN"], "AI 看图正常：写镜头脚本时会看你的商品图，把商品的样子写进每个镜头。");
+  assert.equal(CAPABILITY_COPY.vision.messages.available["zh-CN"], "看商品图正常：写脚本之前，AI 会先看你的照片。");
 });
 
 test("P03-K：视频「不稳定」不承诺备用线路（生产没有可切的套餐），也不承诺自动重试（开关缺省是关的），无论什么原因都说同一句", () => {
@@ -232,8 +232,8 @@ test("P03-K：视频「不稳定」不承诺备用线路（生产没有可切的
   assert.doesNotMatch(degraded["zh-CN"], /备用/);
   assert.doesNotMatch(degraded["en-US"], /backup/i);
   for (const text of Object.values(degraded)) assert.doesNotMatch(text, /自动重试|automatically|automatiquement/);
-  assert.match(degraded["zh-CN"], /没做成的不扣额度/);
-  assert.match(degraded["zh-CN"], /已完成的成片不受影响/);
+  assert.match(degraded["zh-CN"], /没做成的不算条数/);
+  assert.match(degraded["zh-CN"], /做好的视频不受影响/);
   for (const key of CAPABILITY_KEYS) {
     for (const status of CAPABILITY_STATUSES) {
       assert.doesNotMatch(CAPABILITY_COPY[key].messages[status]["zh-CN"], /备用线路|备用套餐/, `${key}.${status}`);

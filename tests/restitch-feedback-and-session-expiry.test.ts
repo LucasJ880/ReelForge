@@ -111,19 +111,25 @@ test("重新合成没成、已退回旧成片：页面要说一声；自己取�
 
 test("详情页：重新合成期间提示并自动刷新；成片地址一换播放器就重新加载", async () => {
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(detail, /\{item\.restitchInFlight \? \(\s*<div className="w-full max-w-sm" data-testid="reassembling-notice">\s*<ProcessingRefresher intervalMs=\{6_000\} \/>/);
-  assert.match(detail, /<video\s+key=\{item\.videoUrl\}/);
+  assert.match(detail, /item\.videoUrl && item\.restitchInFlight \? \(\s*<p role="status" [^>]*data-testid="reassembling-notice">/);
+  assert.match(detail, /<PageFollower [^>]*intervalMs=\{item\.restitchInFlight \? 6_000 : 15_000\} \/>/);
+  assert.match(detail, /<FilmPlayer key=\{item\.videoUrl\}/);
   /// 提示必须在播放器那一层的外面：那一层是 AI 角标（absolute，压在左上角）的定位基准，
   /// 提示放进去会把角标顶到提示的字上（2026-11-10 线上反馈：两行字叠在一起）。
   const player = detail.indexOf('data-testid="library-player"');
-  const playerEnd = detail.indexOf("</div>", detail.indexOf("<AiGeneratedLabel", player));
+  const playerEnd = detail.indexOf("</div>", player);
   const notice = detail.indexOf('data-testid="reassembling-notice"');
   assert.ok(player > 0 && notice > 0 && notice < player, "提示在播放器之前、之外");
   const playerLayer = detail.slice(player, playerEnd);
-  /// 2026-12-31：手机上播放器窄，角标收紧一点，还放不下就折成两行，不伸出画面
-  assert.match(playerLayer, /<video[\s\S]*<AiGeneratedLabel className="pointer-events-none absolute left-1 top-1 max-w-\[calc\(100%-0\.5rem\)\] [^"]*sm:left-3 sm:top-3" \/>/);
-  assert.match(playerLayer, /\splaysInline\s/, "iPhone 上就在页面里放，不跳全屏");
-  assert.doesNotMatch(playerLayer, /restitchInFlight|role="status"/, "播放器那一层只装视频和角标");
+  /// 2027-01-02：「AI 生成」不再压在画面上（下载下来的文件里没有那一枚，压着反倒叫人问），写在标题下面那一行
+  assert.doesNotMatch(playerLayer, /AiGeneratedLabel|restitchInFlight|role="status"/, "播放器那一层只装播放器");
+  assert.match(detail, /\{item\.videoUrl \? <AiGeneratedLabel className="bg-transparent p-0 font-normal" \/> : null\}/);
+  const film = await readFile("src/components/library/film-player.tsx", "utf8");
+  assert.match(film, /\splaysInline\s/, "iPhone 上就在页面里放，不跳全屏");
+  /// 第一次放之前是一张干净的封面和一颗播放钮；脚本没跑起来时还是带播放条的普通视频
+  assert.match(film, /const scripted = useSyncExternalStore\(noChanges, \(\) => true, \(\) => false\);/);
+  assert.match(film, /controls=\{!waiting\}/);
+  assert.match(film, /video\.current\?\.focus\(\{ preventScroll: true \}\);\s*void video\.current\?\.play\(\)/, "按了之后焦点留在片子上，键盘接着用播放条");
   assert.doesNotMatch(detail, /process\.env\.NODE_ENV/, "不留本地调试用的条件");
 });
 
@@ -133,16 +139,14 @@ test("登录失效后去登录页：带上原来的页面，并说明是失效�
     sessionExpiredLoginUrl("/app/library/abc", "?highlight=1"),
     "/login?from=%2Fapp%2Flibrary%2Fabc%3Fhighlight%3D1&reason=expired",
   );
-  assert.equal(sessionExpiredLoginUrl("//evil.example.com"), "/login?from=%2Fapp&reason=expired");
-  assert.equal(sessionExpiredLoginUrl("https://evil.example.com"), "/login?from=%2Fapp&reason=expired");
+  assert.equal(sessionExpiredLoginUrl("//evil.example.com"), "/login?from=%2Fapp%2Fcreate&reason=expired");
+  assert.equal(sessionExpiredLoginUrl("https://evil.example.com"), "/login?from=%2Fapp%2Fcreate&reason=expired");
 });
 
-test("壳层：脉搏接口回 401 就整页跳登录，只跳一次；入口层对失效会话的接口请求确实回 401", async () => {
+test("壳层：脉搏接口回 401 就在原地请人重新登录；入口层对失效会话的接口请求确实回 401", async () => {
   const hook = await readFile("src/components/exchange/use-pulse.ts", "utf8");
-  assert.match(
-    hook,
-    /if \(response\.status === 401\) \{[\s\S]{0,420}if \(!leaving\.current\) \{\s*leaving\.current = true;\s*window\.location\.assign\(sessionExpiredLoginUrl\(window\.location\.pathname, window\.location\.search\)\);/,
-  );
+  /// 不再整页送去登录页（表单里打到一半的字会丢）：壳层的 SessionEndedDialog 接这个信号，tests/shell-frame.test.ts 守它
+  assert.match(hook, /if \(response\.status === 401\) \{[\s\S]{0,260}reportSessionEnded\(\);\s*return;/);
   const middleware = await readFile("src/middleware.ts", "utf8");
   assert.match(middleware, /if \(pathname\.startsWith\("\/api\/"\)\) \{[\s\S]{0,360}\{ status: 401 \}/);
   const login = await readFile("src/app/(auth)/login/page.tsx", "utf8");

@@ -287,10 +287,11 @@ export interface InprocessStitchTickOptions {
   /** 其它调用正在合成的条数（STITCHING 且在一个函数寿命之内认领的） */
   countInflight?: (since: Date) => Promise<number>;
   findPendingCount?: () => Promise<number>;
-  claim?: (accept: (candidate: { targetDurationSec: number }) => boolean) => Promise<{
-    finalVideoId: string;
-    attemptToken: string;
-  } | null>;
+  /** 认领一条；"over_limit" = 认领之后发现已经满了，放回去了（见 runInprocessStitchTick） */
+  claim?: (
+    accept: (candidate: { targetDurationSec: number }) => boolean,
+    inflightSince: Date,
+  ) => Promise<{ finalVideoId: string; attemptToken: string } | "over_limit" | null>;
   runAttempt?: (args: {
     finalVideoId: string;
     attemptToken: string;
@@ -312,7 +313,8 @@ function envNumber(env: Env, key: string, fallback: number): number {
  *   - 合成 deadline = 硬上限 - 余量：超了就中止 ffmpeg、放回 PENDING（attempts+1）；
  *   - 函数被平台杀掉 → 行停在 STITCHING → 一个函数寿命之后由 requeueLostStitches 放回 PENDING；
  *   - 不持有任何全局锁（长事务不能跨 300s 合成）：每分钟的调用彼此重叠时靠 CAS 互斥，
- *     同时合成条数由 maxConcurrent（默认 2）兜住。
+ *     同时合成条数由 maxConcurrent（默认 2）兜住。先数再认领挡不住同一刻起来的两个调用（各数到 1、各认领一条），
+ *     所以认领之后再按 startedAt、id 排一次队：自己不在前 maxConcurrent 条里就放回 PENDING，不算一次尝试。
  */
 export async function runInprocessStitchTick(
   options: InprocessStitchTickOptions = {},
@@ -340,14 +342,25 @@ export async function runInprocessStitchTick(
       }));
   const claim =
     options.claim ??
-    (async (accept) => {
+    (async (accept, inflightSince) => {
       const claimed = await claimNextReadyFinalVideo({
         prepare: () => null,
         accept: (candidate) => accept(candidate),
       });
-      return claimed
-        ? { finalVideoId: claimed.finalVideoId, attemptToken: claimed.attemptToken }
-        : null;
+      if (!claimed) return null;
+      const { finalVideoId, attemptToken } = claimed;
+      const first = await db.finalVideo.findMany({
+        where: { status: FinalVideoStatus.STITCHING, startedAt: { gt: inflightSince } },
+        orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+        take: maxConcurrent,
+        select: { id: true },
+      });
+      if (first.some((row) => row.id === finalVideoId)) return { finalVideoId, attemptToken };
+      await db.finalVideo.updateMany({
+        where: { id: finalVideoId, status: FinalVideoStatus.STITCHING, stitchAttemptToken: attemptToken },
+        data: { status: FinalVideoStatus.PENDING, stitchAttemptToken: null },
+      });
+      return "over_limit";
     });
   const runAttempt =
     options.runAttempt ??
@@ -386,7 +399,8 @@ export async function runInprocessStitchTick(
       break;
     }
     /// 只数「一个函数寿命之内」认领的：被平台杀掉、停在 STITCHING 的旧行不占名额
-    const inflight = await countInflight(new Date(now() - maxDurationMs - LOST_ATTEMPT_MARGIN_MS));
+    const inflightSince = new Date(now() - maxDurationMs - LOST_ATTEMPT_MARGIN_MS);
+    const inflight = await countInflight(inflightSince);
     if (inflight >= maxConcurrent) {
       result.stoppedBecause = "concurrency";
       break;
@@ -395,7 +409,12 @@ export async function runInprocessStitchTick(
     const available = composeDeadline - now() - DEFAULT_UPLOAD_RESERVE_MS;
     const task = await claim(
       (candidate) => isFirst || estimateComposeMs(candidate) <= available,
+      inflightSince,
     );
+    if (task === "over_limit") {
+      result.stoppedBecause = "concurrency";
+      break;
+    }
     if (!task) {
       result.stoppedBecause = "drained";
       break;

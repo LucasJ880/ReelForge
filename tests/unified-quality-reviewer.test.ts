@@ -84,7 +84,19 @@ test("[unified-quality-reviewer] clean plan → canDispatch=true, score high", (
   });
   assert.equal(review.canDispatch, true);
   assert.equal(review.blockers.length, 0);
+  assert.deepEqual(review.warnings, []);
   assert.ok(review.score >= 90);
+});
+
+test("[unified-quality-reviewer] no end card, so no logo or brand name needed → no warning", () => {
+  const review = buildQualityReview({
+    classification: baseClass,
+    classifiedAssets: [],
+    brandPackaging: { ...baseBrand, mode: "none", logoAssetId: null, brandName: null },
+    segments: [],
+    creativeBrief: baseBrief,
+  });
+  assert.deepEqual(review.warnings, []);
 });
 
 test("[unified-quality-reviewer] 'render the logo' → blocker", () => {

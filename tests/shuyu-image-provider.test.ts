@@ -78,6 +78,27 @@ test("submits only the audited Shuyu Image 2 plan and returns its durable snapsh
   });
 });
 
+test("选套餐时带上画幅：便宜的那档不出这个画幅就不选它", async () => {
+  const squareOnly = {
+    ...imagePlan,
+    plan_id: "image-plan-00",
+    sale_points: 12,
+    capabilities: { ...imagePlan.capabilities, aspect_ratios: ["1:1"] },
+  };
+  const submitted = await submitShuyuImageTask({
+    requestKey: "opening-frame-9x16",
+    prompt: "Opening frame",
+    aspectRatio: "9:16",
+    resolution: "1K",
+    env: { SHUYU_API_KEY: "test-secret" },
+    fetchImpl: async (input) =>
+      String(input).endsWith("/prices")
+        ? Response.json({ object: "list", data: [squareOnly, imagePlan] })
+        : Response.json({ task_id: "task-image-2" }, { status: 201 }),
+  });
+  assert.equal(submitted.planSnapshot.planId, "image-plan-01");
+});
+
 test("confirmed retry reuses the persisted audited plan without changing provider payload", async () => {
   const calls: string[] = [];
   const submitted = await submitShuyuImageTask({

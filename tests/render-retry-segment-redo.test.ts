@@ -1080,8 +1080,8 @@ test("接线：redoSegment 分支 演示账号拦截 → 参数 → 预检 → �
   assert.doesNotMatch(panel, /from "@\/lib\/services\//, "客户端面板不引服务端模块");
   assert.doesNotMatch(panel, /from "@\/lib\/video-generation\/segment-redo"/, "说明上限由页面作为 prop 传入");
 
-  /// 2026-12-31：「段」的额度商家在任何地方都看不到，只说他用得上的：不算新的一条、有总量上限、没做成不算
+  /// 2026-12-31：「段」的额度商家在任何地方都看不到，只说他用得上的：不算新的一条、没做成还是旧的那条；总量上限快到了才写，写还剩几次（redoLeft）
   const copy = await readFile("src/i18n/platform-copy.ts", "utf8");
-  assert.match(copy, /redoHint: "只重拍你选的这一段。不算新的一条，但每个月能拍的总量有上限。新的一段拼进成片之前，旧成片一直保留/);
+  assert.match(copy, /redoHint: "只重拍你选的这一段，不算新的一条。新的一段拼进去之前，现在这条照样能看、能下载；没做成，就还是现在这条。"/);
   assert.doesNotMatch(copy, /扣 \d+ 段/);
 });

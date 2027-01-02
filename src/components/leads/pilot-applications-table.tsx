@@ -43,14 +43,14 @@ export function PilotApplicationsTable({ locale, rows }: { locale: Locale; rows:
         <tbody className="divide-y divide-border">
           {rows.map((row) => (
             <tr key={row.id} className="align-top">
-              <td className="whitespace-nowrap px-4 py-3 font-mono text-data tabular-nums text-muted-foreground">
+              <td className="whitespace-nowrap px-4 py-3 text-meta tabular-nums text-muted-foreground">
                 <LocalTime iso={row.createdAt} locale={locale} />
               </td>
               <td className="px-4 py-3">
                 <p className="text-foreground">{row.company ?? row.name ?? "—"}</p>
                 {row.company && row.name ? <p className="text-muted-foreground">{row.name}</p> : null}
               </td>
-              <td className="space-y-0.5 px-4 py-3 font-mono text-data">
+              <td className="space-y-0.5 px-4 py-3 text-meta">
                 {row.email ? <p className="break-all">{row.email}</p> : null}
                 {row.phone ? <p>{row.phone}</p> : null}
                 {row.whatsapp ? <p>WhatsApp {row.whatsapp}</p> : null}
@@ -61,7 +61,7 @@ export function PilotApplicationsTable({ locale, rows }: { locale: Locale; rows:
                 {row.monthlyLeadSpend ? <p>{labelFor(growth.spend, row.monthlyLeadSpend)}</p> : null}
                 {row.website ? <p className="break-all">{row.website}</p> : null}
               </td>
-              <td className="whitespace-nowrap px-4 py-3 font-mono text-data text-muted-foreground">{row.source ?? "—"}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-meta text-muted-foreground">{row.source ?? "—"}</td>
               <td className="max-w-[28ch] px-4 py-3 text-muted-foreground">
                 <p className="line-clamp-3" title={row.message ?? undefined}>
                   {row.message ?? "—"}

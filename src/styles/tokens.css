@@ -1,56 +1,50 @@
 /*
- * Aivora Studio（2026-10-28 起，学 LibTV 工作台 + Seedance 2.5 官网；docs/reference/taste/）
- * 全站唯一视觉 token 来源。组件与页面不得声明颜色、圆角或阴影字面量。
- *
- * 2026-10-28 晚：工作区配色改学 Runway 工作台深色模式（docs/reference/taste/app.runwayml.com.md，CEO 点名喜欢）：
- * 纯黑场 + 分层冷调蓝灰（#131416 / #1b1e23 / #2c3037），侧栏是黑上 6.7% 长春花紫叠色而不是分隔线；
- * 文字白 / #a1afc5 / #818a9d（偏蓝的灰，不是中性灰）；主行动是唯一的电光蓝紫 #2c22fa 白字；
- * 实时 / 当前 / 链接的信号色从信号青换成长春花蓝 #7497fc（黑底对比 7.6:1）；圆角放柔到 6 / 8 / 12，卡片 20。
- * 成片绿 / 赢家金 / 失败玫红 / AI 鸢尾紫的语义不变。
+ * 全站唯一的视觉 token 来源：颜色、圆角、阴影、字号、动效都在这里，组件和页面不写字面量。
+ * 基调是首页那张窗边的木桌：白墙、白纸、墨色的字，颜色留给商品照片、片子和状态（规矩见 DESIGN.md）。
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* 场与面板（不透明，不做毛玻璃） */
-  --bg: #000000;
-  /* 结构条（x-pane）与侧栏：黑上 6.7% 长春花紫叠色（Runway rgba(179,187,255,0.067)），比场略亮而不是更深 */
-  --bg-deep: #0c0d11;
-  --surface: #131416;
-  --surface-raised: #1b1e23;
-  --surface-sunken: #0b0c0e;
-  --surface-active: #2c3037;
-  /* 白 Logo 的底板与尾卡预览底。深色 Logo 用浅底：页面上由 useLogoTile 挑（DESIGN.md「Logo 的底」） */
-  --brand-tile: var(--surface-raised);
-  --border: rgb(255 255 255 / 0.08);
-  --border-strong: rgb(255 255 255 / 0.14);
-  --border-bright: rgb(255 255 255 / 0.26);
-  --content-max-width: 88rem;
+  /* 底色从深到浅：侧栏 → 墙（页面底色，也是首屏照片里那面墙的颜色）→ 白纸（卡片、表单） */
+  --bg-deep: #ece8df;
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  /* 白纸上的三档：下沉（输入框、轨道）、抬起（悬停、芯片）、选中 */
+  --surface-sunken: #f7f5f1;
+  --surface-raised: #f0ede6;
+  --surface-active: #e4dfd5;
+  /* 深底：放大看画面、垫白色的 Logo；深色的 Logo 垫白纸，由 useLogoPlate 按图挑 */
+  --stage: #1d1e20;
+  --brand-tile: var(--stage);
 
-  --text-primary: #ffffff;
-  --text-secondary: #a1afc5;
-  --text-tertiary: #818a9d;
+  --border: rgb(22 24 29 / 0.12);
+  --border-strong: rgb(22 24 29 / 0.2);
+  --border-bright: rgb(22 24 29 / 0.36);
+  /* 输入框的边：在白纸和墙上都有 3:1 */
+  --input: #8f8980;
+  --content-max-width: 80rem;
 
-  /* 信号色：只给数据、状态与当前项 */
-  --accent: #7497fc;
-  --accent-strong: #a9bdff;
-  --accent-soft: rgb(116 151 252 / 0.14);
-  --accent-line: rgb(116 151 252 / 0.45);
-  /* 主行动：Runway 的电光蓝紫，一屏只给一个主按钮；白字对比约 7.7:1 */
-  --primary-fill: #2c22fa;
-  --primary-fill-hover: #4339ff;
-  --iris: #a08cff;
-  --gold: #ffc542;
-  --gold-soft: rgb(255 197 66 / 0.14);
-  --success: #2fe39b;
-  --warning: #ffc542;
-  --danger: #ff5577;
-  --danger-soft: rgb(255 85 119 / 0.14);
-  --overlay: rgb(0 0 0 / 0.72);
+  --text-primary: #16181d;
+  --text-secondary: #454a54;
+  --text-tertiary: #646871;
 
-  /* 行情墙高光：面板顶缘一道 1px 冷光，不是投影 */
-  --edge: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  /* 主行动：墨色实底白字，一屏一个 */
+  --primary-fill: #16181d;
+  --primary-fill-hover: #32363f;
+  /* 有颜色的字都是信息：湖蓝 = 正在进行、当前、链接、焦点；云杉绿 = 做好了；赭石 = 需要你处理；砖红 = 没做成；李紫 = AI 生成 */
+  --accent: #2b5c87;
+  --accent-strong: #1f4668;
+  --accent-soft: rgb(43 92 135 / 0.1);
+  --accent-line: rgb(43 92 135 / 0.4);
+  --success: #2c6848;
+  --gold: #855600;
+  --danger: #b3312c;
+  --danger-soft: rgb(179 49 44 / 0.08);
+  --iris: #6d4a9c;
+  --overlay: rgb(22 24 29 / 0.48);
+
   /* 生成光束：沿边流动的那道光（只给「正在生成」） */
-  --beam: conic-gradient(from var(--beam-angle, 0deg), transparent 0 64%, rgb(116 151 252 / 0.15) 74%, var(--accent) 86%, var(--accent-strong) 92%, transparent 100%);
+  --beam: conic-gradient(from var(--beam-angle, 0deg), transparent 0 64%, rgb(43 92 135 / 0.15) 74%, var(--accent) 86%, var(--accent-strong) 92%, transparent 100%);
   /* 遮罩用的实心墨（mask 只看 alpha） */
   --mask-ink: #000;
 
@@ -80,86 +74,62 @@
   --media-mock-navy-accent: #60a5fa;
   --media-mock-olive-background: #2a3a0c;
   --media-mock-olive-accent: #a3e635;
+  /* 邮件：墙、白纸、墨色的字、小字、细线；night 是收件人用深色模式时的那一套 */
+  --media-mail-wall: #f5f3ee;
+  --media-mail-paper: #ffffff;
+  --media-mail-ink: #16181d;
+  --media-mail-soft: #646871;
+  --media-mail-line: #e3e0d9;
+  --media-mail-night-wall: #16181d;
+  --media-mail-night-paper: #22242a;
+  --media-mail-night-ink: #f5f3ee;
+  --media-mail-night-soft: #b5b1a8;
+  --media-mail-night-line: #3a3e47;
 
-  /* 圆角（2026-10-28 晚学 Runway：控件 6 / 8 / 12，按钮与芯片 8，卡片 20，主创作卡 24） */
+  /* 圆角：按钮和芯片是药丸；输入框和小图 10，面板里的块 14，卡片 20，首页那几张大纸 24 */
   --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
   --radius-card: 20px;
-  --radius-tile: 12px;
   --radius-prompt: 24px;
-  /* 深度：接缝 + 顶缘冷光；只有浮层有投影 */
-  --shadow-card: var(--edge);
-  --shadow-float:
-    0 0 0 1px var(--border-strong),
-    0 24px 64px -24px rgb(0 0 0 / 0.85);
-  --shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.5);
+  --radius-pill: 999px;
+  /* 影子都是暖的、很淡：卡片贴着墙，浮层离得远一点 */
+  --shadow-card: 0 1px 2px rgb(64 50 30 / 0.05);
+  --shadow-button: 0 1px 2px rgb(64 50 30 / 0.08), 0 8px 24px -12px rgb(64 50 30 / 0.28);
+  --shadow-float: 0 24px 56px -20px rgb(64 50 30 / 0.38);
   --motion-fast: 120ms;
   --motion-base: 200ms;
   --motion-slow: 300ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /*
-   * 公开首页：第一屏是窗边的一张木桌（--show-plaster 是照片里那面白墙的颜色，字就写在墙上），
-   * 往下是浅色画廊（--show-canvas），镜头脚本是一张白纸（--show-paper），最后的申请表和页脚是深色（--show-field）。
-   * 界面只有墨色和白，颜色留给照片和片子。
-   */
-  --show-plaster: #f5f3ee;
-  --show-canvas: #faf9f6;
-  --show-paper: #ffffff;
-  --show-field: #18191b;
-  --show-ink: #16181d;
-  --show-ink-2: #3f444e;
-  --show-hairline: rgb(22 24 29 / 0.12);
-  --show-on-field: #ffffff;
-  --show-on-field-2: rgb(255 255 255 / 0.84);
-  --show-on-field-line: rgb(255 255 255 / 0.16);
-  /* 墨色实底是唯一的主行动；别的按钮和顶栏的链接是一片半透明的白 */
-  --show-primary: #16181d;
-  --show-primary-hover: #32363f;
-  --show-primary-ink: #ffffff;
+  /* 公开首页压在照片上的东西：半透明的白底按钮、顶栏底下的一道柔光、手机的前置镜头 */
   --show-chip: rgb(255 255 255 / 0.72);
   --show-chip-hover: #ffffff;
   --show-chip-line: rgb(22 24 29 / 0.1);
-  --show-button-shadow: 0 1px 2px rgb(64 50 30 / 0.08), 0 8px 24px -12px rgb(64 50 30 / 0.28);
-  /* 顶栏底下的一道柔光，压在照片上才看得清 */
   --show-veil: linear-gradient(to bottom, rgb(245 243 238 / 0.7), rgb(245 243 238 / 0));
-  /* 桌上那台手机：边框由页面画 */
   --show-phone: #0e0f11;
-  --radius-show-card: 20px;
-  --radius-pill: 999px;
   /* 首页字阶：首屏一句话标题 / 节标题 / 小标题 / 首屏说明 / 正文 / 导航 / 角标 */
-  --show-text-title: clamp(34px, min(6.2cqw, 6.4svh), 56px);
-  --show-text-section: clamp(26px, 2.6vw, 32px);
-  --show-text-item: 18px;
-  --show-text-lead: clamp(16px, 1.3vw, 18px);
-  --show-text-body: 16px;
-  --show-text-ui: 14px;
-  --show-text-chip: 13px;
-  --show-text-wordmark: 15px;
-  --control-height: 40px;
-  --control-padding-inline: 16px;
-  --card-padding-x: 24px;
-  --card-padding-y: 24px;
-  --card-gap: 16px;
+  --show-text-title: clamp(2.125rem, min(6.2cqw, 6.4svh), 3.5rem);
+  --show-text-section: clamp(1.625rem, 2.6vw, 2rem);
+  --show-text-item: 1.125rem;
+  --show-text-lead: clamp(1rem, 1.3vw, 1.125rem);
+  --show-text-body: 1rem;
+  --show-text-ui: 0.875rem;
+  --show-text-chip: 0.8125rem;
+  --control-height: 2.5rem;
+  --control-padding-inline: 1.125rem;
 
-  --font-body-family: var(--font-archivo), var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-display-family: var(--font-archivo), var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-mono-family: var(--font-martian-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-size-meta: 12px;
-  --font-size-body: 15px;
-  --font-size-subhead: 18px;
-  --font-size-title: 24px;
-  --font-size-section: 32px;
-  --text-data: 11px;
-  --text-micro: 10px;
-  --leading-body: 1.6;
+  /* 中文用设备自带的：中文网页字体一页要下近 1 MB，按钮和图片都得排在它后面 */
+  --font-family: var(--font-archivo), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  /* 五档字号：说明 13、正文 15、小标题 17、区块标题 21、页面标题 30。写成 rem：在浏览器里把字调大的人，字真的会变大 */
+  --font-size-meta: 0.8125rem;
+  --font-size-body: 0.9375rem;
+  --font-size-subhead: 1.0625rem;
+  --font-size-title: 1.3125rem;
+  --font-size-section: 1.875rem;
+  --leading-body: 1.55;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
   --space-4: 16px;
-  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
   --space-10: 40px;
@@ -169,59 +139,24 @@
   --background: var(--bg);
   --foreground: var(--text-primary);
   --card: var(--surface);
-  --card-foreground: var(--text-primary);
-  --popover: #1b1e23;
+  --popover: var(--surface);
   --popover-foreground: var(--text-primary);
   --primary: var(--primary-fill);
-  /* 电光蓝紫上用白字：#2c22fa 与 #ffffff 的对比约 7.7:1。亮色实底（如失败玫红）上的字用 --background。 */
+  /* 墨色和有颜色的实底上都用白字 */
   --primary-foreground: #ffffff;
   --secondary: var(--surface-raised);
   --secondary-foreground: var(--text-primary);
   --muted: var(--surface-sunken);
   --muted-foreground: var(--text-secondary);
   --destructive: var(--danger);
-  --input: var(--border-strong);
   --ring: var(--accent);
   --sidebar: var(--bg-deep);
-}
-
-/*
- * /app 工作区与登录面：同一交易大厅，只在**密度**上收紧（行情墙是数字密集面）。
- * 颜色与材质全站统一。
- */
-:root:has(.desk-theme),
-.desk-theme,
-:root:has(.gate-theme),
-.gate-theme {
-  color-scheme: dark;
-
-  /* meta 不随密度收：中文 11px 太挤，按 DESIGN.md 字阶全站 12px */
-  --font-size-meta: 12px;
-  /* 2026-11-10：13 → 14。中文正文 13px 在普通笔记本屏上偏小，长句（提示、说明、表单）读着费劲；说明文字仍是 12 */
-  --font-size-body: 14px;
-  --font-size-subhead: 15px;
-  --font-size-title: 20px;
-  --font-size-section: 26px;
-  --leading-body: 1.5;
-
-  --content-max-width: 96rem;
-  --control-height: 36px;
-  --control-padding-inline: 14px;
-  --card-padding-x: 20px;
-  --card-padding-y: 18px;
-  --card-gap: 12px;
-  --space-5: 16px;
-  --space-6: 20px;
-  --space-8: 24px;
-  --space-10: 32px;
-  --space-12: 32px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -233,17 +168,14 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
-  --color-accent-line: var(--accent-line);
   --color-accent-strong: var(--accent-strong);
   --color-iris: var(--iris);
   --color-gold: var(--gold);
-  --color-gold-soft: var(--gold-soft);
   --color-danger-soft: var(--danger-soft);
-  /* 2026-11-17：之前漏了这一条，写 bg-surface 的五处（主创作卡、更多设置、接着拍的小卡、商品页小卡、贴底操作条）
-     其实没有底色，直接露出纯黑场。面板色是 --surface，这是规矩里「不透明面板」本来的样子。 */
   --color-surface: var(--surface);
   --color-raised: var(--surface-raised);
   --color-sunken: var(--surface-sunken);
+  --color-stage: var(--stage);
   --color-active: var(--surface-active);
   --color-tertiary: var(--text-tertiary);
   --color-border: var(--border);
@@ -253,24 +185,20 @@
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
-  --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-overlay: var(--overlay);
   --color-sidebar: var(--sidebar);
 
-  --font-sans: var(--font-body-family);
-  --font-heading: var(--font-display-family);
-  --font-mono: var(--font-mono-family);
+  --font-sans: var(--font-family);
   --text-meta: var(--font-size-meta);
   --text-body: var(--font-size-body);
   --text-subhead: var(--font-size-subhead);
+  --text-subhead--line-height: 1.45;
   --text-title: var(--font-size-title);
-  /* 数据字阶：表格、代码、计数 */
-  --text-data: var(--text-data);
-  --text-data--line-height: 1.35;
-  --text-micro: var(--text-micro);
-  --text-micro--line-height: 1.3;
-  --shadow-panel: var(--shadow-card);
-  --duration-fast: var(--motion-fast);
-  --duration-base: var(--motion-base);
+  --text-title--line-height: 1.3;
+  /* 变颜色 fast，转过去、滑过去 base；没写的照 fast，快慢的曲线全站只有一条 */
+  --transition-duration-fast: var(--motion-fast);
+  --transition-duration-base: var(--motion-base);
+  --default-transition-duration: var(--motion-fast);
+  --default-transition-timing-function: var(--ease-out);
 }

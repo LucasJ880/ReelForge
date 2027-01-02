@@ -3,12 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AudioCaptionControls } from "../src/components/video-generation/audio-caption-controls";
-import { MoreOptions } from "../src/components/video-generation/more-options";
+import { DescriptionField } from "../src/components/video-generation/description-field";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
 import { spokenUnitLimit, type SpokenLanguage } from "../src/lib/video-generation/spoken-language";
-import { renderApp } from "./helpers/create-page";
 
 /**
  * 2026-11-10：口播稿下面原来只显示「34 / 2000」。2000 是接口上限，15 秒的片写 200 字照样能提交，
@@ -21,14 +19,23 @@ const WORDS = [["zh-CN", "字"], ["en-CA", "word "], ["fr-CA", "mot "]] as const
 /** 创作页口播稿下面那一行（渲染出来的样子）；没写稿子就没有这一行。 */
 function lengthHint(script: string, spokenLanguage: SpokenLanguage, durationSec: 15 | 30 = 15, locale: Locale = "zh-CN") {
   const html = renderToStaticMarkup(
-    React.createElement(AudioCaptionControls, {
-      value: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript: script, durationSec },
+    React.createElement(DescriptionField, {
+      value: "软软的盖毯，一条 199 元。",
+      options: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript: script, durationSec },
       spokenLanguage,
       locale,
+      locked: false,
+      drafting: false,
+      rewritten: false,
+      missing: false,
       onChange: () => undefined,
+      onChoose: () => undefined,
+      onDraft: () => undefined,
+      onSubmit: () => undefined,
+      onPutBack: () => undefined,
     }),
   );
-  const [, fit, text] = /data-testid="voiceover-length-hint" data-fit="(\w+)"[^>]*>([^<]+)</.exec(html) ?? [];
+  const [, fit, text] = /data-fit="(\w+)" data-testid="own-lines-fit"[^>]*>([^<]+)</.exec(html) ?? [];
   return fit ? { fit, text } : null;
 }
 
@@ -40,7 +47,7 @@ test("三档判断：从容 / 偏快 / 说不完；按台词的语言数，不�
   assert.deepEqual(fits("fr-CA", "mot ", [30, 40, 50]), ["ok", "tight", "too_long"]);
   /// 同一份 90 字的稿，换成 30 秒的片就从容了
   assert.equal(lengthHint("字".repeat(90), "zh-CN", 30)?.fit, "ok");
-  assert.equal(lengthHint("  ", "zh-CN"), null);
+  assert.equal(lengthHint("", "zh-CN"), null);
 });
 
 test("提示文字：说清多少字、多长的片；说不完就给出删到多少，删到那个数就说得完", () => {
@@ -61,50 +68,51 @@ test("提示文字：说清多少字、多长的片；说不完就给出删到�
 });
 
 test("全站一把尺：口播稿下面的提示从 spoken-language 取数，不再给商家看接口上限", () => {
-  const controls = readFileSync("src/components/video-generation/audio-caption-controls.tsx", "utf8");
-  assert.doesNotMatch(controls, /durationSec \* 4|durationSec \* 2\.2/);
-  assert.doesNotMatch(controls, /\{value\.voiceoverScript\.length\} \/ 2000/, "不再给商家看接口上限");
-  assert.match(controls, /data-testid="voiceover-length-hint"/);
-  assert.match(controls, /from "@\/lib\/video-generation\/spoken-language"/);
+  const field = readFileSync("src/components/video-generation/description-field.tsx", "utf8");
+  assert.doesNotMatch(field, /durationSec \* 4|durationSec \* 2\.2/);
+  assert.match(field, /data-testid="own-lines-fit"/);
+  assert.match(field, /from "@\/lib\/video-generation\/spoken-language"/);
   /// 纯函数模块：客户端组件直接引用，不能带任何依赖
   assert.doesNotMatch(readFileSync("src/lib/video-generation/spoken-language.ts", "utf8"), /^import /mu);
 });
 
-/// 2027-01-01：创作页拆开了，「更多设置」是 more-options.tsx。直接看渲染出来的：脚本写好之后还摆着哪些、点不点得动
-test("故事板出来之后：不改画面的设置照样能改，改了不丢故事板", () => {
-  const settings = (over: { scriptWritten: boolean; disabled?: boolean }) =>
-    renderApp("zh-CN", React.createElement(MoreOptions, {
-      options: { ...DEFAULT_CREATE_OPTIONS, signoffEnabled: true, signoffBrand: "Norda" },
+test("口播稿写得比接口收得下的还长：一个字不截，说多了多少，也不交出去", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(DescriptionField, {
+      value: "软软的盖毯，一条 199 元。",
+      options: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript: "字".repeat(2010) },
       spokenLanguage: "zh-CN",
       locale: "zh-CN",
-      disabled: false,
-      logoUrl: "https://blob.example/logo.png",
-      brandNameMissing: false,
-      prompt: "婴儿纱布口水巾，三条一包。",
-      onPromptChange: () => undefined,
+      locked: false,
+      drafting: false,
+      rewritten: false,
+      missing: false,
       onChange: () => undefined,
-      ...over,
-    }));
-  const before = settings({ scriptWritten: false });
-  const after = settings({ scriptWritten: true });
-  /// 字幕、右上角 Logo、AI 标注、片尾落款（连同它的品牌名、行动指引、Logo）一直能改
-  for (const kept of ["把字幕烧进成片", "streamlined-corner-logo", "ai-label", "streamlined-signoff", "create-signoff-brand", "create-signoff-cta", "streamlined-signoff-logo"]) {
-    assert.ok(before.includes(kept) && after.includes(kept), kept);
-  }
-  assert.doesNotMatch(after, /disabled=""/, "一样都没锁");
-  assert.match(settings({ scriptWritten: true, disabled: true }), /disabled=""/);
-  /// 改画面的那几项已经写进脚本了：不摆一排点不动的，直接收起来。自己写的口播稿也一样，改台词在脚本里改
-  for (const gone of ["streamlined-generation-mode", "hook-angles", "商品尺寸", "director-script-input"]) {
-    assert.ok(before.includes(gone), gone);
-    assert.ok(!after.includes(gone), gone);
-  }
+      onChoose: () => undefined,
+      onDraft: () => undefined,
+      onSubmit: () => undefined,
+      onPutBack: () => undefined,
+    }),
+  );
+  assert.equal(html.split("字".repeat(2010)).length - 1, 1, "打的字都还在框里");
+  assert.doesNotMatch(html, /maxlength="2000"/i);
+  assert.match(html, /role="alert"[^>]*>多了 10 个字：最多 2,000 个字。一个字都没删。/);
+});
 
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  /// 只在提交途中锁
-  assert.match(studio, /const locked = busy === "storyboard" \|\| busy === "dispatch";/);
-  assert.match(studio, /<MoreOptions[\s\S]*?disabled=\{locked\}[\s\S]*?onChange=\{form\.choose\}\s+scriptWritten=\{run !== null\}/);
-  /// 改这些设置只动表单，碰不到故事板那一轮
-  const form = readFileSync("src/components/video-generation/use-create-form.ts", "utf8");
-  assert.doesNotMatch(form, /storyboard|useStoryboardRound|setRun/i);
-  assert.match(studio, /data-testid="finishing-editable-hint"/);
+/// 2027-01-02：口播稿比片长说得完的多，只是提醒（AI 导演会缩短，写好之后每句都能改），照样交得出去；真不收的只有超过字符上限
+test("口播稿太长是提醒不是报错：提醒色、不标成填错，写明会被缩短；超过字符上限才是错", () => {
+  const field = (script: string) => renderToStaticMarkup(
+    React.createElement(DescriptionField, {
+      value: "软软的盖毯，一条 199 元。", options: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript: script }, spokenLanguage: "en-CA", locale: "en-US",
+      locked: false, drafting: false, rewritten: false, missing: false,
+      onChange: () => undefined, onChoose: () => undefined, onDraft: () => undefined, onSubmit: () => undefined, onPutBack: () => undefined,
+    }),
+  );
+  const long = field("word ".repeat(80));
+  const hint = long.match(/<p[^>]*data-testid="own-lines-fit"[^>]*>[^<]*/u)?.[0] ?? "";
+  assert.match(hint, /text-gold/);
+  assert.doesNotMatch(hint, /text-danger/);
+  assert.match(hint, /the AI director will shorten it to about \d+ words\. You can change every line afterwards\./);
+  assert.match(long.match(/<textarea[^>]*id="create-own-lines"[^>]*>/u)?.[0] ?? "", /aria-invalid="false"/);
+  assert.match(field("x".repeat(2010)).match(/<textarea[^>]*id="create-own-lines"[^>]*>/u)?.[0] ?? "", /aria-invalid="true"/);
 });

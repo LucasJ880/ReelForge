@@ -65,6 +65,11 @@ test("media asset persistence hashes bytes and inspects image dimensions", async
 
     assert.equal(asset.width, 1);
     assert.equal(asset.height, 1);
+    /// 还靠方向标记摆正的图（转不了的、以前传的）：记的是看上去的宽高
+    const sharp = (await import("sharp")).default;
+    const flagged = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#b0522a" } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const sideways = await createOwnedMediaAsset({ userId: "user-a", storageKey: "uploads/user-a/flagged.jpg", url: "https://assets.example.test/f.jpg", mimeType: "image/jpeg", bytes: flagged });
+    assert.deepEqual([sideways.width, sideways.height], [30, 40]);
     assert.equal(writes[0]?.byteSize, png.byteLength);
     assert.equal(
       writes[0]?.sha256,
@@ -94,7 +99,7 @@ test("active creation upload consumers use the server-issued asset ID", async ()
   /// 创作页交上去的两份请求带的都是素材 id；出片那份不带地址，由服务端按归属去查
   const content = { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" as const };
   assert.deepEqual(storyboardRequestBody(content, null).sourceAssetIds, [PHOTO.assetId]);
-  const film = filmRequest(content, { hasLogo: false, endCardPackage: null });
+  const film = filmRequest(content, { logoAssetId: null, endCardPackage: null });
   assert.deepEqual(film.attachments.map((entry) => entry.assetId), [PHOTO.assetId]);
   assert.ok(!JSON.stringify(film).includes(PHOTO.url));
 });

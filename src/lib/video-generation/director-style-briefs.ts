@@ -60,7 +60,7 @@ export const DIRECTOR_STYLE_BRIEFS: Readonly<Record<string, string>> = {
     "Place tour (use the PLACE TOUR rules). A first-person walk through the real spaces in the photos, in the order a visitor meets them: entrance, then each working area, then the finished goods. Alternate wide walking shots with hands-only close-ups of the work. Keep buildings, signs and layouts exactly as photographed. A lively host-style narration, one fact per shot; light upbeat beat.",
 };
 
-/** 这种风格的拍法要求；不认识的 id（含「自动匹配」的 null）→ null。 */
+/** 这种风格的拍法要求；不认识的 id（含由写手定的 null）→ null。 */
 export function directorStyleBrief(id: string | null | undefined): string | null {
   const key = id?.trim();
   return key ? DIRECTOR_STYLE_BRIEFS[key] ?? null : null;

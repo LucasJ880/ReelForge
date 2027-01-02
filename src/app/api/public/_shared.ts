@@ -13,6 +13,7 @@ export const PUBLIC_BODY_MAX_BYTES = 8 * 1024;
 export const HONEYPOT_FIELD = "faxNumber";
 
 export type PublicReason =
+  | "company_required"
   | "contact_required"
   | "consent_required"
   | "email_invalid"

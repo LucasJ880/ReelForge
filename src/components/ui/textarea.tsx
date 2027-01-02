@@ -1,15 +1,14 @@
 import * as React from "react"
 
+import { CONTROL_CLASS } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
+/** 多行框：跟着字数长高，不出现里外两条滚动条。 */
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       data-slot="textarea"
-      className={cn(
-        "flex field-sizing-content min-h-24 w-full rounded-(--radius-md) x-well border border-input px-3 py-2 text-body text-foreground transition-[border-color] duration-fast ease-out placeholder:text-tertiary focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-danger",
-        className
-      )}
+      className={cn(CONTROL_CLASS, "field-sizing-content block h-auto min-h-24 resize-none py-2.5 leading-relaxed", className)}
       {...props}
     />
   )

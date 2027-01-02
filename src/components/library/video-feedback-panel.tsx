@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowRight, Check, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NoteField, overLimit } from "@/components/library/note-field";
+import { getLibraryCopy } from "@/i18n/library-copy";
+import { useTranslation } from "@/i18n/useTranslation";
 import { feedbackNextSteps, type FeedbackNextStep } from "@/lib/library/feedback-next-steps";
 import {
   VIDEO_FEEDBACK_NOTE_MAX,
@@ -33,12 +35,13 @@ export type VideoFeedbackCopy = {
   nextSteps: Record<FeedbackNextStep, string>;
 };
 
-/** 这条成片上现在能做的动作；值是去处（页内锚点或创作页地址），null = 这条做不了。 */
+/** 这条成片上现在能做的动作；值是这一页上那一栏的锚点，null = 这条做不了。 */
 export type VideoFeedbackNextTargets = Record<FeedbackNextStep, string | null>;
 
 /**
  * 成片评价（2026-11-10）：满意 / 不满意，不满意时选原因、可补一句。
- * 满意一点就记；不满意先选原因再提交（原因才是有用的那部分）。记过的评价回来还在，可以改。
+ * 满意一点就记；不满意选原因、或者只写一句也能提交（只写了字的记成「其他」：写下来的话最有用，不能卡住）。
+ * 记过的评价回来还在，可以改。
  * 不满意记下之后按原因把下一步指给商家（feedbackNextSteps）：字幕问题 → 只重新合成；
  * 商品 / 动作问题 → 重做这一段；没按描述拍 → 带着素材再做一条。先便宜的、后贵的。
  */
@@ -53,6 +56,7 @@ export function VideoFeedbackPanel({
   copy: VideoFeedbackCopy;
   nextTargets?: VideoFeedbackNextTargets;
 }) {
+  const { locale } = useTranslation();
   const [saved, setSaved] = useState<VideoFeedbackView | null>(initial);
   const [choice, setChoice] = useState<VideoFeedbackRating | null>(initial?.rating ?? null);
   const [reasons, setReasons] = useState<VideoFeedbackReason[]>(initial?.reasons ?? []);
@@ -66,13 +70,19 @@ export function VideoFeedbackPanel({
   }, [message]);
 
   async function save(rating: VideoFeedbackRating) {
+    const written = note.trim();
+    if (rating === "down" && overLimit(note, VIDEO_FEEDBACK_NOTE_MAX) > 0) return;
+    if (rating === "down" && reasons.length === 0 && !written) {
+      setMessage({ tone: "error", text: getLibraryCopy(locale).video.pickReason });
+      return;
+    }
     setBusy(true);
     setMessage(null);
     try {
       const response = await fetch(`/api/briefs/${encodeURIComponent(briefId)}/feedback`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(rating === "up" ? { rating } : { rating, reasons, note: note.trim() || undefined }),
+        body: JSON.stringify(rating === "up" ? { rating } : { rating, reasons: reasons.length > 0 ? reasons : ["other"], note: written || undefined }),
       });
       const payload = (await response.json().catch(() => null)) as
         | { ok: true; feedback: VideoFeedbackView }
@@ -84,6 +94,7 @@ export function VideoFeedbackPanel({
       }
       setSaved(payload.feedback);
       setChoice(payload.feedback.rating);
+      setReasons(payload.feedback.reasons);
       setMessage({ tone: "ok", text: payload.feedback.rating === "up" ? copy.savedUp : copy.savedDown });
     } catch {
       setMessage({ tone: "error", text: copy.failed });
@@ -117,44 +128,40 @@ export function VideoFeedbackPanel({
       aria-label={copy.title}
       data-testid="video-feedback"
       data-rating={saved?.rating ?? "none"}
-      className="flex min-w-0 flex-col gap-3 border-t border-border pt-4"
+      className="flex min-w-0 flex-col gap-3"
     >
-      <div>
-        <p className="text-body font-semibold text-foreground">{copy.title}</p>
-        <p className="mt-1 text-meta text-muted-foreground">{copy.hint}</p>
-      </div>
+      <h2 className="text-body font-medium text-foreground">{copy.title}</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label={copy.title}>
         <Button
           type="button"
           size="sm"
-          variant={choice === "up" ? "secondary" : "outline"}
+          variant="outline"
           aria-pressed={choice === "up"}
           busy={busy}
           onClick={() => {
             setChoice("up");
             if (saved?.rating !== "up") void save("up");
           }}
-          className={cn(choice === "up" && "border-success text-success")}
         >
-          {busy && choice === "up" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <ThumbsUp aria-hidden />}
+          {busy && choice === "up" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <ThumbsUp fill={choice === "up" ? "currentColor" : "none"} aria-hidden />}
           {copy.up}
         </Button>
         <Button
           type="button"
           size="sm"
-          variant={choice === "down" ? "secondary" : "outline"}
+          variant="outline"
           aria-pressed={choice === "down"}
           busy={busy}
           onClick={() => {
             setChoice("down");
             setMessage(null);
           }}
-          className={cn(choice === "down" && "border-danger text-danger")}
         >
-          <ThumbsDown aria-hidden />
+          <ThumbsDown fill={choice === "down" ? "currentColor" : "none"} aria-hidden />
           {copy.down}
         </Button>
       </div>
+      {choice ? <p className="text-meta text-muted-foreground">{copy.hint}</p> : null}
       {choice === "down" ? (
         <div className="flex flex-col gap-3">
           <fieldset className="flex flex-col gap-2">
@@ -167,32 +174,30 @@ export function VideoFeedbackPanel({
                     key={reason}
                     type="button"
                     size="sm"
-                    variant={selected ? "secondary" : "outline"}
+                    variant="outline"
                     aria-pressed={selected}
                     busy={busy}
                     onClick={() => toggleReason(reason)}
-                    className={cn(selected && "border-border-bright")}
                   >
+                    {selected ? <Check aria-hidden /> : null}
                     {copy.reasons[reason]}
                   </Button>
                 );
               })}
             </div>
           </fieldset>
-          <label className="flex flex-col gap-1.5 text-meta text-muted-foreground">
-            <span>{copy.noteLabel}</span>
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              maxLength={VIDEO_FEEDBACK_NOTE_MAX}
-              rows={2}
-              placeholder={copy.notePlaceholder}
-              disabled={busy}
-              className="w-full rounded-(--radius-sm) border border-border bg-secondary p-2.5 text-body text-foreground placeholder:text-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            />
-          </label>
+          <NoteField
+            label={copy.noteLabel}
+            value={note}
+            onChange={setNote}
+            max={VIDEO_FEEDBACK_NOTE_MAX}
+            rows={2}
+            placeholder={copy.notePlaceholder}
+            disabled={busy}
+            className="min-h-16"
+          />
           {downDirty ? (
-            <Button type="button" size="sm" className="self-start" disabled={reasons.length === 0} busy={busy} onClick={() => void save("down")}>
+            <Button type="button" size="sm" className="self-start" busy={busy} onClick={() => void save("down")}>
               {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {busy ? copy.submitting : copy.submit}
             </Button>
@@ -222,10 +227,10 @@ export function VideoFeedbackPanel({
                   key={step}
                   size="sm"
                   variant="outline"
-                  /// 这一列只有 320px 宽，法语的几句放不下一行：折行，不把整页顶出横向滚动
+                  /// 法语的几句在手机上放不下一行：折行，不把整页顶出横向滚动
                   className="h-auto min-h-(--control-height) max-w-full py-2 text-left text-balance whitespace-normal"
                   data-next-step={step}
-                  render={target.startsWith("#") ? <a href={target} /> : <Link href={target} />}
+                  render={<a href={target} />}
                 >
                   {content}
                 </Button>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/config";
+import { contactAffiliateNote } from "@/lib/config/contact";
 import { PILOT_APPLY_HREF, QUOTA_NEXT_STEPS, quotaContactHref } from "@/lib/quota-next-steps";
 
 /// 360px 宽的手机上，法语那颗按钮和邮箱各自都比提醒框宽：折行，不伸到框外面去
@@ -23,6 +24,7 @@ export function QuotaNextSteps({
 }) {
   const copy = QUOTA_NEXT_STEPS[locale];
   const email = contactEmail?.trim() || null;
+  const affiliate = email && contactAffiliateNote(email, locale);
   return (
     <div className="flex flex-wrap items-center gap-2 text-meta" data-testid="quota-next-steps">
       <span className="text-muted-foreground">{copy.lead}</span>
@@ -35,10 +37,11 @@ export function QuotaNextSteps({
           <Mail aria-hidden />
           <span className="min-w-0">
             {copy.contact}{" "}
-            <span className="font-mono text-data wrap-anywhere text-muted-foreground">{email}</span>
+            <span className="text-meta wrap-anywhere text-muted-foreground">{email}</span>
           </span>
         </Button>
       ) : null}
+      {affiliate ? <p className="basis-full text-pretty text-muted-foreground">{affiliate}</p> : null}
     </div>
   );
 }

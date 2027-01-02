@@ -1,4 +1,5 @@
 import { firstClause } from "@/lib/library/display-title";
+import { spokenText } from "@/lib/video-generation/burned-text";
 import { guessSpokenLanguage, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
@@ -40,7 +41,8 @@ export function buildFilmPost(film: {
   ].filter((tag): tag is string => tag !== null);
   const seen = new Set<string>();
   const hashtags = tags.filter((tag) => !seen.has(tag.toLocaleLowerCase()) && seen.add(tag.toLocaleLowerCase()));
-  return { caption, hashtags };
+  /// 法语的标点照魁北克的排法（和烧在片子上的字幕一样）：? 前不空，冒号前、« » 里、$ 和 % 前是不换行的空格
+  return { caption: spokenText(caption, language), hashtags };
 }
 
 function joinLines(lines: readonly string[], language: SpokenLanguage): string {
@@ -55,9 +57,11 @@ function words(text: string): string[] {
   return text.normalize("NFC").replace(/(?<=\p{L})['’](?=\p{L})/gu, "").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 }
 
-/** Maple & Clay Studio → #MapleClayStudio。太长的没人会点，不要。 */
+/** Maple & Clay Studio → #MapleClayStudio。商家自己写了大小写的词照原样（iPhone、eBay）。太长的没人会点，不要。 */
 function toTag(parts: readonly string[]): string | null {
-  const body = parts.map((part) => part.charAt(0).toLocaleUpperCase() + part.slice(1)).join("");
+  const body = parts
+    .map((part) => (part === part.toLocaleLowerCase() ? part.charAt(0).toLocaleUpperCase() + part.slice(1) : part))
+    .join("");
   return body && Array.from(body).length <= 30 && /\p{L}/u.test(body) ? `#${body}` : null;
 }
 
@@ -104,11 +108,16 @@ const NAMING = {
   },
 };
 
-/** 商品名 → 全名一个标签，外加它属于哪一类（soy candle、bougie de soja）；名字不是片子那种语言的只要全名。 */
+/**
+ * 商品名 → 全名一个标签，外加它属于哪一类（soy candle、bougie de soja）；名字不是片子那种语言的只要全名。
+ * 连文字都不是一种的（英语、法语片配中文名，普通话片配拉丁字母的名字）不给：整段文案底下挂一个读的人看不懂的标签，商家每次都得手动删。
+ */
 function nameTags(name: string, language: SpokenLanguage): Array<string | null> {
   const phrase = firstClause(name).replace(MEASURE, " ");
   const full = words(phrase);
-  if (language === "zh-CN") return [toTag(full)];
+  const han = /\p{Script=Han}/u.test(phrase);
+  if (language === "zh-CN") return han ? [toTag(full)] : [];
+  if (han) return [];
   const { kind, tail } = NAMING[language];
   const product = phrase.replace(tail, "");
   const wholeName = [full, words(product)].find((parts) => parts.length <= 5);

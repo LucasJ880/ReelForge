@@ -19,14 +19,14 @@ const NOTICE: Record<Locale, Record<"gone" | "busy", { title: string; body: stri
       title: "This link is no longer active",
       body: "Please ask the business that shared it for a new one.",
     },
-    busy: { title: "This link can't be opened right now", body: "Please try again in a minute." },
+    busy: { title: "This link can’t be opened right now", body: "Please try again in a minute." },
   },
   "fr-CA": {
     gone: {
-      title: "Ce lien n'est plus actif",
-      body: "Demandez un nouveau lien à l'entreprise qui l'a partagé.",
+      title: "Ce lien n’est plus actif",
+      body: "Demandez un nouveau lien à l’entreprise qui l’a partagé.",
     },
-    busy: { title: "Impossible d'ouvrir ce lien pour le moment", body: "Réessayez dans une minute." },
+    busy: { title: "Impossible d’ouvrir ce lien pour le moment", body: "Réessayez dans une minute." },
   },
   "zh-CN": {
     gone: { title: "这个链接已经失效", body: "请向发给你链接的商家要一个新的。" },

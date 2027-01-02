@@ -48,11 +48,8 @@ import {
   type VideoRouteSnapshot,
 } from "@/lib/video-generation/video-route-registry";
 import {
-  WATCHDOG_STALLED_PREFIX,
-  WATCHDOG_STALLED_USER_ERROR,
   WATCHDOG_TIMEOUT_PREFIX,
   WATCHDOG_TIMEOUT_USER_ERROR,
-  detectProviderStall,
   logStatusTransition,
   shouldGiveUpOnStatus,
   videoJobDeadlineMin,
@@ -123,7 +120,6 @@ type DirectProviderStatus = {
   thumbnailUrl?: string;
   errorMessage?: string;
   progress?: number;
-  rawProviderResponse?: unknown;
 };
 
 type DirectSubmitterOverride = (
@@ -297,7 +293,6 @@ function toDirectProviderStatus(
     thumbnailUrl: result.thumbnailUrl,
     errorMessage: result.errorMessage,
     progress: result.progress,
-    rawProviderResponse: result.rawProviderResponse,
   };
 }
 
@@ -987,7 +982,6 @@ export function firstDispatchSegmentOptions(args: {
     referenceImages: hasRefs
       ? args.referenceImageUrls?.map((url) => ({ url, role: "content" as const }))
       : undefined,
-    referenceMode: hasRefs ? "reference" : undefined,
     /// 质量对齐：显式要求 1080p（Seedance 2.0 默认更低档位）
     resolution: "1080p",
     mockHints: { briefId: args.briefId },
@@ -1118,7 +1112,6 @@ export function buildSegmentSubmitInput(args: {
       generateAudio: firstDispatchGenerateAudio(args.brief.videoGenerationPlan, plan),
       negativePrompt: segment.negativePrompt || undefined,
       referenceImages: hasRefs ? refs.map((url) => ({ url, role: "content" as const })) : undefined,
-      referenceMode: hasRefs ? "reference" : undefined,
       resolution: "1080p",
       mockHints: { briefId: args.briefId },
     },
@@ -1259,21 +1252,6 @@ export async function reconcileVideoJob(jobId: string) {
     });
   }
 
-  /// ---- 信号 B：provider 僵死（status 仍 running/pending 但 updated_at 从未推进） ----
-  const stall = detectProviderStall(result, now);
-  if (stall.stalled) {
-    return failRunningAttempt(
-      job,
-      "provider_stalled",
-      {
-        errorMessage: `${WATCHDOG_STALLED_PREFIX} ${stall.detail}`,
-        userSafeError: WATCHDOG_STALLED_USER_ERROR,
-        lastProviderStatus: result.rawProviderStatus,
-      },
-      result.rawProviderResponse,
-    );
-  }
-
   /// 仍在 pending / processing —— 只更新观察字段（含 provider 真实进度，INV-5）
   await db.videoJob.updateMany({
     where: runningAttemptWhere(job),
@@ -1351,13 +1329,12 @@ async function recordStatusLookupFailure(job: VideoJob, error: Error) {
 
 /**
  * 把在跑的这一次落成失败的统一出口：CAS 写 FAILED（INV-6），写成了才记结构化状态迁移日志
- * （AC-5，provider 僵死时附原始响应快照）。返回这一行此刻的样子——CAS 落空就是别人写的结果。
+ * （AC-5）。返回这一行此刻的样子——CAS 落空就是别人写的结果。
  */
 async function failRunningAttempt(
   job: VideoJob,
   reason: string,
   data: Prisma.VideoJobUpdateManyMutationInput,
-  snapshot?: unknown,
 ) {
   const now = new Date();
   const failed = await db.videoJob.updateMany({
@@ -1365,7 +1342,7 @@ async function failRunningAttempt(
     data: { ...data, status: VideoJobStatus.FAILED, finishedAt: now, lastCheckedAt: now },
   });
   if (failed.count > 0) {
-    logStatusTransition({ taskId: job.id, from: job.status, to: VideoJobStatus.FAILED, reason, snapshot });
+    logStatusTransition({ taskId: job.id, from: job.status, to: VideoJobStatus.FAILED, reason });
   }
   return db.videoJob.findUnique({ where: { id: job.id } });
 }
@@ -2545,7 +2522,8 @@ export type CustomerBriefRenderSummary = Omit<
   "finalVideo" | "jobs"
 > & {
   finalVideo: Omit<NonNullable<BriefRenderSummary["finalVideo"]>, "ffmpegError"> | null;
-  jobs: Array<Omit<BriefRenderSummary["jobs"][number], "debug">>;
+  /// 段原片的地址不给客户：成片合成好之前拿到它，取消就能把片子白拿走。客户只看得到合成好的成片地址
+  jobs: Array<Omit<BriefRenderSummary["jobs"][number], "debug" | "outputVideoUrl" | "outputThumbnailUrl">>;
 };
 
 export function toCustomerBriefRenderSummary(
@@ -2561,8 +2539,10 @@ export function toCustomerBriefRenderSummary(
     ...summary,
     finalVideo,
     jobs: summary.jobs.map((job) => {
-      const { debug, ...safe } = job;
+      const { debug, outputVideoUrl, outputThumbnailUrl, ...safe } = job;
       void debug;
+      void outputVideoUrl;
+      void outputThumbnailUrl;
       return safe;
     }),
   };

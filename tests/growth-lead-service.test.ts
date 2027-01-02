@@ -19,6 +19,8 @@ import {
   createManualLead,
   displayBusinessName,
   getPublicLeadPage,
+  leadFollowUp,
+  loadLeadsDashboard,
   leadPageDisplayInputSchema,
   manualLeadInputSchema,
   leadStatusTransitionData,
@@ -36,7 +38,10 @@ import {
 } from "../src/lib/services/lead-service";
 import { LOCALES } from "../src/i18n/config";
 import { LEAD_CONSENT_VERSION, PILOT_CONSENT_VERSION, getGrowthCopy, leadConsentText } from "../src/i18n/growth-copy";
-import { phoneHref, phoneParts } from "../src/lib/leads/phone";
+import { isPlausiblePhone, phoneHref, phoneParts } from "../src/lib/leads/phone";
+import React from "react";
+import { LeadsBoard } from "../src/components/leads/leads-board";
+import { renderPage } from "./helpers/render-page";
 
 /**
  * 获客闭环（1025 · A5）lead-service 回归：去重、保留词、状态时间戳、限流人话、
@@ -96,6 +101,50 @@ test("slug：格式与保留词——与 middleware 的 /l/<slug> 段一致，�
   for (const reserved of ["app", "api", "admin", "aivora", "login", "register", "wall", "leads", "privacy"]) {
     assert.equal(checkLeadSlug(reserved), "reserved", reserved);
   }
+});
+
+/// 2027-01-02：印在传单上的地址被人敲成 /l/Maple-Clay，以前是 404
+test("询盘页地址不分大小写：库里一律存小写，敲成大写的按小写找；表单提交也一样", async (t) => {
+  const asked: unknown[] = [];
+  patch(t, db.workspace, {
+    findUnique: async (args: { where: unknown }) => {
+      asked.push(args.where);
+      return enabledWorkspace();
+    },
+  });
+  const page = await getPublicLeadPage("Sunny-Shutter");
+  assert.equal(page?.slug, "sunny-shutter", "页面上的链接、表单里带的都是存着的那个写法");
+  assert.deepEqual(asked, [{ publicSlug: "sunny-shutter" }]);
+  assert.equal(publicLeadInputSchema.parse({ ...validPublicLead, slug: "SUNNY-Shutter" }).slug, "sunny-shutter");
+  /// 格式不对、保留词照旧不查库
+  assert.equal(await getPublicLeadPage("Admin"), null);
+  assert.equal(await getPublicLeadPage("Sunny_Shutter"), null);
+  assert.equal(asked.length, 1);
+});
+
+/// 2027-01-02：同一个号码从手机键盘、网页复制、中文输入法打出来是不同的字符，以前表单退回、或者算成两个人
+test("电话的各种打法归成一种：不断行空格、不断行连字符、全角数字和括号、斜线——校验、去重键、拨号链接、存进库的都一样", () => {
+  const plain = "(514) 555-0199";
+  const typed = [
+    "(514)\u00a0555-0199",
+    "(514) 555\u2011" + "0199",
+    "（５１４）　５５５－０１９９",
+    "(514) 555/0199",
+    "(514)\u202f555\u20130199",
+  ];
+  for (const phone of typed) {
+    assert.equal(isPlausiblePhone(phone), true, phone);
+    assert.equal(normalizePhoneForDedupe(phone), normalizePhoneForDedupe(plain), phone);
+    assert.equal(phoneHref(phone), "tel:5145550199", phone);
+    assert.equal(publicLeadInputSchema.parse({ ...validPublicLead, phone }).phone, plain, phone);
+    assert.equal(manualLeadInputSchema.parse({ name: "A", phone }).phone, plain, phone);
+  }
+  /// 分机前后的也认
+  assert.deepEqual(phoneParts("514\u00a0555\u20110199, poste\u00a012"), ["514 555-0199,", "poste 12"]);
+  assert.equal(phoneHref("４１６－５５５－０１９９　分机　１２"), "tel:4165550199,12");
+  assert.equal(normalizePhoneForDedupe("＋１ ４１６ ５５５ ０１００"), "4165550100");
+  /// 不像电话的照旧退回
+  for (const phone of ["call/me", "５１４", "514//555//0199; drop"]) assert.equal(isPlausiblePhone(phone), false, phone);
 });
 
 test("去重键：北美与中国号码带不带国家码都落到同一个键；没有电话才用邮箱", () => {
@@ -240,8 +289,13 @@ test("显示号码：要折行就折在号码和分机之间，字一个不少",
   assert.deepEqual(phoneParts("416-555-0199 x5"), ["416-555-0199", "x5"]);
 });
 
-test("试点申请输入：至少一种联系方式（只留微信也行），同意带版本", () => {
-  const base = { consent: true, consentVersion: PILOT_CONSENT_VERSION };
+test("试点申请输入：要店名，至少一种联系方式（只留微信也行），同意带版本", () => {
+  const base = { company: "Kiln & Clay", consent: true, consentVersion: PILOT_CONSENT_VERSION };
+  for (const company of [undefined, null, "", "   ", 7]) {
+    const nameless = pilotApplicationInputSchema.safeParse({ ...base, company, email: "a@b.co" });
+    assert.equal(nameless.success, false, String(company));
+    if (!nameless.success) assert.equal(publicValidationReason(nameless.error), "company_required");
+  }
   const none = pilotApplicationInputSchema.safeParse({ ...base, name: "Lee" });
   assert.equal(none.success, false);
   if (!none.success) assert.equal(publicValidationReason(none.error), "contact_required");
@@ -253,7 +307,7 @@ test("试点申请输入：至少一种联系方式（只留微信也行），�
     assert.equal(wrong.success, false, field);
     if (!wrong.success) assert.equal(publicValidationReason(wrong.error), `${field}_invalid`);
   }
-  assert.equal(pilotApplicationInputSchema.safeParse({ email: "a@b.co" }).success, false, "consent is mandatory");
+  assert.equal(pilotApplicationInputSchema.safeParse({ company: "Kiln & Clay", email: "a@b.co" }).success, false, "consent is mandatory");
 });
 
 test("公开询盘：未开通的询盘页一律当不存在（D4）", async (t) => {
@@ -283,7 +337,7 @@ test("公开询盘：新访客落一条 Lead；本工作区追踪码归因为 tr
     publicLeadInputSchema.parse({ ...validPublicLead, trackedCode: "Ab3dEf7h", utmSource: "ig" }),
     { visitorHash: "visitor-1", now: NOW },
   );
-  assert.deepEqual(result, { leadId: "lead-new", deduped: false, needsNotify: true });
+  assert.deepEqual(result, { leadId: "lead-new", deduped: false, needsNotify: true, wroteAgain: false });
   assert.equal(linkLookups[0].workspaceId, "ws-1", "a code from another workspace never attributes");
   assert.equal(linkLookups[0].archivedAt, null);
   assert.equal(created[0].source, "tracked_link");
@@ -352,7 +406,7 @@ test("公开询盘：7 天内同一电话重复提交 → 更新原询盘，不�
     publicLeadInputSchema.parse({ ...validPublicLead, phone: "416.555.0100", serviceInterest: "电动卷帘" }),
     { visitorHash: "v", now: NOW },
   );
-  assert.deepEqual(result, { leadId: "lead-old", deduped: true, needsNotify: false });
+  assert.deepEqual(result, { leadId: "lead-old", deduped: true, needsNotify: false, wroteAgain: true });
   const since = (finds[0].where.createdAt as { gte: Date }).gte;
   assert.equal(NOW.getTime() - since.getTime(), LEAD_DEDUPE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   assert.equal(finds[0].where.dedupeKey, "p:4165550100");
@@ -544,8 +598,120 @@ test("🔴 匿名公开提交撞上已有询盘（手录 / 已成交）：只补
     selfReportedSource: null,
     message: "订单取消，别再联系我",
     at: NOW.toISOString(),
+    changed: true,
   });
   assert.equal("status" in data, false, "the lead's status is never touched by a public submission");
+});
+
+/// 2027-01-02：第二次留言以前只进了 meta，页面和邮件都没人读它
+test("🔴 同一位客人又写来：说的不一样才算「又来留言」；一字不差的（连点两下）、什么都没说的不算，也不盖掉上一次记下的", async (t) => {
+  patch(t, db.workspace, { findUnique: async () => enabledWorkspace() });
+  rateLimitOk(t);
+  let stored: Record<string, unknown> = { ...wonManualLead(), notifiedAt: new Date("2026-10-24T00:00:00Z") };
+  patch(t, db.lead, {
+    findFirst: async () => stored,
+    update: async (args: { data: Record<string, unknown> }) => {
+      stored = { ...stored, ...args.data };
+      return { id: "lead-won" };
+    },
+    create: async () => {
+      throw new Error("must not create a duplicate lead inside the dedupe window");
+    },
+  });
+  const submit = (fields: Record<string, unknown>, at: Date) =>
+    submitPublicLead(publicLeadInputSchema.parse({ ...validPublicLead, phone: "416 555 0100", ...fields }), { visitorHash: "v", now: at });
+  const lastAt = () => ((stored.meta as Record<string, unknown>).lastSubmission as { at?: string } | undefined)?.at;
+  const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+
+  /// 和登记的那条一字不差（前后多个空格也算一样）
+  const same = { serviceInterest: "电动卷帘", message: " 电话里说要 3 扇窗，周六上门量尺寸 " };
+  assert.equal((await submit(same, NOW)).wroteAgain, false);
+  assert.equal(lastAt(), undefined);
+  /// 只填了姓名电话、什么都没说
+  assert.equal((await submit({}, later(1))).wroteAgain, false);
+  assert.equal(lastAt(), undefined);
+
+  const changed = { serviceInterest: "电动卷帘", message: "改到周日可以吗？" };
+  const first = await submit(changed, later(2));
+  assert.deepEqual(first, { leadId: "lead-won", deduped: true, needsNotify: false, wroteAgain: true });
+  assert.equal(lastAt(), later(2).toISOString());
+  assert.equal(stored.message, "电话里说要 3 扇窗，周六上门量尺寸", "登记的那条不动");
+  assert.deepEqual(leadFollowUp(stored as Parameters<typeof leadFollowUp>[0]), {
+    at: later(2).toISOString(),
+    message: "改到周日可以吗？",
+    serviceInterest: "电动卷帘",
+    preferredTime: null,
+  });
+
+  /// 同一句话又点了一次：不算、时间不往后挪（不然一小时一封的闸过了还会再发一封一样的）
+  assert.equal((await submit(changed, later(3))).wroteAgain, false);
+  assert.equal(lastAt(), later(2).toISOString());
+  /// 再改一次才算
+  assert.equal((await submit({ ...changed, message: "周日下午两点" }, later(4))).wroteAgain, true);
+  assert.equal((stored.meta as Record<string, unknown>).submissions, 6, "来过几次照数");
+
+  /// 同一样东西、留言那一格空着再发一遍：没说新的，不算，也不占掉这一小时的那一封信
+  assert.equal((await submit({ serviceInterest: "电动卷帘" }, later(5))).wroteAgain, false);
+  assert.equal(lastAt(), later(4).toISOString());
+  /// 写回最早登记的那一句（浏览器后退、自动填充）：商家上一次看到的是「周日下午两点」，这一次照样要摆出来
+  const original = { serviceInterest: "电动卷帘", message: "电话里说要 3 扇窗，周六上门量尺寸" };
+  assert.equal((await submit(original, later(6))).wroteAgain, true);
+  assert.deepEqual(leadFollowUp(stored as Parameters<typeof leadFollowUp>[0]), {
+    at: later(6).toISOString(),
+    message: "电话里说要 3 扇窗，周六上门量尺寸",
+    serviceInterest: "电动卷帘",
+    preferredTime: null,
+  });
+});
+
+test("询盘页读「又来留言」：读不懂的、没说话的、和原来一样的都当没有", () => {
+  const lead = { message: "3 windows", serviceInterest: null, preferredTime: null };
+  const at = "2026-10-26T15:00:00.000Z";
+  assert.equal(leadFollowUp({ ...lead, meta: null }), null);
+  assert.equal(leadFollowUp({ ...lead, meta: { lastSubmission: "x" } }), null);
+  assert.equal(leadFollowUp({ ...lead, meta: { lastSubmission: { at, message: "3 windows" } } }), null);
+  assert.equal(leadFollowUp({ ...lead, meta: { lastSubmission: { at, message: "  ", serviceInterest: null } } }), null);
+  assert.equal(leadFollowUp({ ...lead, meta: { lastSubmission: { message: "4 windows" } } }), null, "没有时间的旧记录不摆出来");
+  assert.deepEqual(leadFollowUp({ ...lead, meta: { lastSubmission: { at, message: "4 windows", preferredTime: 7 } } }), {
+    at,
+    message: "4 windows",
+    serviceInterest: null,
+    preferredTime: null,
+  });
+});
+
+test("询盘列表：按客人最后一次写来的时间排——上周登记、今天又写的排最前；改状态不会让一行跳走", async (t) => {
+  const day = (n: number) => new Date(`2026-10-${String(n).padStart(2, "0")}T12:00:00.000Z`);
+  const row = (id: string, createdAt: Date, meta: unknown = null) => ({
+    id,
+    meta,
+    message: "first",
+    serviceInterest: null,
+    preferredTime: null,
+    createdAt,
+  });
+  const asked: Array<{ orderBy: unknown }> = [];
+  patch(t, db.lead, {
+    count: async () => 0,
+    groupBy: async () => [],
+    findMany: async (args: { orderBy: unknown }) => {
+      asked.push(args);
+      /// 库里按 updatedAt 给：刚改过状态的 old 在最前
+      return [
+        row("old-status-changed", day(10)),
+        row("wrote-again", day(18), { lastSubmission: { at: day(24).toISOString(), message: "second" } }),
+        row("new", day(22)),
+      ];
+    },
+  });
+  patch(t, db.linkClick, { count: async () => 0 });
+  patch(t, db.trackedLink, { findMany: async () => [] });
+  const { leads } = await loadLeadsDashboard("ws-1");
+  assert.deepEqual(leads.map((lead) => lead.id), ["wrote-again", "new", "old-status-changed"]);
+  assert.deepEqual(leads[0].followUp, { at: day(24).toISOString(), message: "second", serviceInterest: null, preferredTime: null });
+  assert.equal(leads[1].followUp, null);
+  assert.equal("meta" in leads[0], false, "meta 里有同意文本这些，不整个送去页面");
+  assert.deepEqual(asked[0].orderBy, { updatedAt: "desc" }, "取最近动过的 200 条：很早登记、今天又写的才取得到");
 });
 
 test("商家手工录入撞上同一电话：仍按最新录入覆盖（商家本人写，可信）", async (t) => {
@@ -581,7 +747,7 @@ test("🔴 页级繁忙线：几个网段刷满共享桶后，真客户照样提
     },
   });
   const result = await submitPublicLead(publicLeadInputSchema.parse(validPublicLead), { visitorHash: "visitor-real", now: NOW });
-  assert.deepEqual(result, { leadId: "lead-burst", deduped: false, needsNotify: false });
+  assert.deepEqual(result, { leadId: "lead-burst", deduped: false, needsNotify: false, wroteAgain: false });
   assert.equal((created[0].meta as Record<string, unknown>).flagged, "page_burst");
   assert.deepEqual(
     buckets.map((bucket) => bucket.bucketKey),
@@ -629,6 +795,7 @@ test("🔴 试点全局繁忙线：过了 200 次照收、不发邮件；过了 
     },
   });
   const input = pilotApplicationInputSchema.parse({
+    company: "Kiln & Clay",
     email: "owner@shop.test",
     consent: true,
     consentVersion: PILOT_CONSENT_VERSION,
@@ -663,4 +830,40 @@ test("🔴 owner 账号已停用：询盘页当不存在；公开提交 404，�
     submitPublicLead(publicLeadInputSchema.parse(validPublicLead), { visitorHash: "v", now: NOW }),
     LeadPageNotFoundError,
   );
+});
+
+test("询盘页上看得到第二次留言：时间栏写「又来留言 · 时间」，这一次说的在上面，上一次说的压在下面；三种语言", () => {
+  const lead = {
+    id: "lead-1",
+    source: "lead_page",
+    name: "Jeanne Roy",
+    phone: "514 555-0199",
+    email: null,
+    serviceInterest: "Toile motorisée",
+    preferredTime: "weekday_evening",
+    selfReportedSource: null,
+    message: "3 fenêtres",
+    status: "CONTACTED" as const,
+    contactedAt: "2026-10-21T15:00:00.000Z",
+    bookedAt: null,
+    wonAt: null,
+    verifiedAt: null,
+    createdAt: "2026-10-20T15:00:00.000Z",
+    trackedLink: null,
+    followUp: { at: "2026-10-24T15:00:00.000Z", message: "Finalement samedi, 4 fenêtres", serviceInterest: "Toile solaire", preferredTime: "weekend" },
+  };
+  const words = { "en-US": ["Wrote again", "Earlier"], "fr-CA": ["A réécrit", "Avant"], "zh-CN": ["又来留言", "上一次"] } as const;
+  for (const locale of LOCALES) {
+    const html = renderPage(locale, React.createElement(LeadsBoard, { locale, leads: [lead] }));
+    const [again, before] = words[locale];
+    const mark = html.indexOf('data-testid="lead-wrote-again"');
+    assert.ok(mark > 0 && html.slice(mark, mark + 200).includes(`${again} · `), `${locale}: ${html.slice(mark, mark + 200)}`);
+    const order = ["Toile solaire", "Finalement samedi, 4 fenêtres", `>${before}<`, "Toile motorisée", "3 fenêtres"].map((part) => html.indexOf(part));
+    assert.ok(order.every((at) => at > 0), `${locale}: ${order}`);
+    assert.deepEqual(order, [...order].sort((a, b) => a - b), `${locale}: 这一次的在上，上一次的在下`);
+    /// 没再写过的那一行和以前一样
+    const plain = renderPage(locale, React.createElement(LeadsBoard, { locale, leads: [{ ...lead, followUp: null }] }));
+    assert.doesNotMatch(plain, new RegExp(`${again}|>${before}<|lead-wrote-again`));
+    assert.ok(plain.includes("3 fenêtres"));
+  }
 });

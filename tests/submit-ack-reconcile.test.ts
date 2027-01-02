@@ -594,7 +594,7 @@ test("C：自动化记录停在 FAILED / SUBMISSION_ACK_UNKNOWN，但任务被�
   const delivered = projectMachineVideoTask({
     ...base,
     finalVideo: { status: "READY", stitchedVideoUrl: "https://blob.example/final.mp4" },
-    jobs: [{ status: "SUCCEEDED", submissionState: "ACCEPTED", finalVideoId: "fv_1", outputVideoUrl: "https://x/raw.mp4" }],
+    jobs: [{ status: "SUCCEEDED", submissionState: "ACCEPTED", finalVideoId: "fv_1" }],
   });
   assert.equal(delivered.status, "deliverable");
   assert.equal(delivered.deliverableUrl, "https://blob.example/final.mp4");

@@ -11,9 +11,12 @@ export function plural(locale: Locale, count: number, forms: PluralForms): strin
   return ((rule === "one" && forms.one) || forms.other).replaceAll("{n}", formatNumber(locale, count));
 }
 
+/** 法语里引的话自己带着 «»（« Tasse « Mouton » en grès »）：里面那一对换成 “ ”，不套两层一样的。 */
+const innerQuotes = (text: string) => text.replace(/«\s*/gu, "“").replace(/\s*»/gu, "”");
+
 const QUOTES: Record<Locale, (text: string) => string> = {
   "en-US": (text) => `“${text}”`,
-  "fr-CA": (text) => `«\u00a0${text}\u00a0»`,
+  "fr-CA": (text) => `«\u00a0${innerQuotes(text)}\u00a0»`,
   "zh-CN": (text) => `「${text}」`,
 };
 
@@ -29,4 +32,14 @@ export function formatNumber(locale: Locale, value: number, options?: Intl.Numbe
 /** 「a, b and c」「a, b et c」「a、b和c」 */
 export function listOf(locale: Locale, items: readonly string[]): string {
   return new Intl.ListFormat(LOCALE_TAG[locale].html, { type: "conjunction" }).format(items);
+}
+
+/** 一句话后面再接一句话（或者一个链接）时中间放什么：英语、法语空一格，中文的句号自带空，不再加。 */
+export function sentenceGap(locale: Locale): string {
+  return locale === "zh-CN" ? "" : " ";
+}
+
+/** 几句话接成一段。没有的那一句（null、空）略过。 */
+export function sentences(locale: Locale, ...parts: ReadonlyArray<string | null | undefined | false>): string {
+  return parts.filter(Boolean).join(sentenceGap(locale));
 }

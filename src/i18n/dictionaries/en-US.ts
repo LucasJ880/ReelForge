@@ -3,6 +3,9 @@ import type { Dictionary } from "../types";
 export const enUS: Dictionary = {
   common: {
     close: "Close",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    notifications: "Notifications",
   },
   brand: {
     aiGenerateCta: "Make one with AI",
@@ -41,7 +44,7 @@ export const enUS: Dictionary = {
     },
     states: {
       generating: "Making logos…",
-      failed: "The logo couldn't be made. Please try again.",
+      failed: "The logo couldn’t be made. Please try again.",
       mockNotice: "Demo mode: these logos are placeholders.",
     },
     candidate: "Logo {n}",
@@ -49,7 +52,7 @@ export const enUS: Dictionary = {
   shell: {
     signOut: "Sign out",
     platformNav: {
-      create: "Create",
+      create: "New video",
       library: "Library",
       products: "Products",
       brands: "Brand",
@@ -58,7 +61,6 @@ export const enUS: Dictionary = {
     },
     platformShell: {
       primaryNav: "Main navigation",
-      search: "Search videos",
       accountSignOut: "Account menu",
     },
   },

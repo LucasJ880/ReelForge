@@ -1,13 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { reportSessionEnded } from "@/components/platform/session-ended";
 import {
   PULSE_ENDPOINT,
   PULSE_INTERVAL_MS,
   PULSE_REFRESH_EVENT,
-  sessionExpiredLoginUrl,
   type ExchangePulse,
 } from "@/lib/exchange/pulse";
+
+/** 新读到的脉搏和上一份不一样时发的事件：成品库、成片页听它。 */
+export const PULSE_CHANGED_EVENT = "aivora:pulse-changed";
+
+export function pulseMoved(previous: ExchangePulse, next: ExchangePulse): boolean {
+  return (
+    previous.generating !== next.generating ||
+    previous.queued !== next.queued ||
+    previous.needsAttention !== next.needsAttention ||
+    previous.latestReady?.at !== next.latestReady?.at ||
+    previous.latestFailed?.at !== next.latestFailed?.at
+  );
+}
 
 /** 连续的主动刷新（导航、提交）至少隔这么久，免得一次点击打两次接口。 */
 const MIN_GAP_MS = 4_000;
@@ -21,9 +34,10 @@ const BACKGROUND_WATCH_GRACE_MS = 10 * 60_000;
  */
 export function usePulse(initial: ExchangePulse, refreshKey?: string): ExchangePulse {
   const [pulse, setPulse] = useState(initial);
+  /// 上一份读数：事件在这里比出来再发，不在 setPulse 的更新函数里发（那段在渲染时跑，会惊动别的组件）
+  const last = useRef(initial);
   const lastFetch = useRef(0);
   const inFlight = useRef<AbortController | null>(null);
-  const leaving = useRef(false);
 
   /// 有视频在生成 / 排队时，标签页在后台也继续读（浏览器会把后台定时器压到约一分钟一次）：
   /// 商家等片时多半切去干别的，成片做好要能把标签页标题换掉；没有在途任务就照旧不读。
@@ -42,20 +56,20 @@ export function usePulse(initial: ExchangePulse, refreshKey?: string): ExchangeP
     try {
       const response = await fetch(PULSE_ENDPOINT, { cache: "no-store", signal: controller.signal });
       if (response.status === 401) {
-        /// 登录失效（每次发版、闲置 12 小时、登录满 7 天都会失效）。开着的页面之前不知道：点哪都卡在加载中，
-        /// 要手动刷新才被送去登录（2026-11-10 线上反馈）。脉搏每 30 秒、切回标签页、换页都会读一次，
-        /// 一旦回 401 就整页跳到登录页，登录完回到原处。只跳一次。
-        if (!leaving.current) {
-          leaving.current = true;
-          window.location.assign(sessionExpiredLoginUrl(window.location.pathname, window.location.search));
-        }
+        /// 登录失效（每次发版、闲置 12 小时、登录满 7 天都会失效）。开着的页面自己不知道：点哪都卡在加载中。
+        /// 脉搏每 30 秒、切回标签页、换页都会读一次，回 401 就在原地请人重新登录。
+        reportSessionEnded();
         return;
       }
       if (!response.ok) return;
       const next = (await response.json()) as ExchangePulse;
       if (typeof next?.generating === "number") {
         if (next.generating > 0 || next.queued > 0) watchUntil.current = Date.now() + BACKGROUND_WATCH_GRACE_MS;
+        const moved = pulseMoved(last.current, next);
+        last.current = next;
         setPulse(next);
+        /// 别的标签页开拍了、做好了：让开着的成品库和成片页自己重读
+        if (moved) window.dispatchEvent(new Event(PULSE_CHANGED_EVENT));
       }
     } catch {
       /* 网络抖动或被新请求取代：保留上一份读数 */

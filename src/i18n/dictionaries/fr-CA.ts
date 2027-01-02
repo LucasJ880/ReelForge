@@ -3,15 +3,18 @@ import type { Dictionary } from "../types";
 export const frCA: Dictionary = {
   common: {
     close: "Fermer",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
+    notifications: "Notifications",
   },
   brand: {
-    aiGenerateCta: "Créer un logo avec l'IA",
+    aiGenerateCta: "Créer un logo avec l’IA",
   },
   logo: {
-    title: "Créer un logo avec l'IA",
+    title: "Créer un logo avec l’IA",
     subtitle: "Parlez-nous un peu de votre entreprise, puis choisissez le logo que vous préférez.",
     form: {
-      businessName: "Nom de l'entreprise",
+      businessName: "Nom de l’entreprise",
       industry: "Ce que vous vendez",
       style: "Style",
       colors: "Couleurs (facultatif)",
@@ -36,12 +39,12 @@ export const frCA: Dictionary = {
     },
     actions: {
       generate: "Créer des logos",
-      regenerate: "En créer d'autres",
+      regenerate: "En créer d’autres",
       select: "Utiliser ce logo",
     },
     states: {
       generating: "Création des logos…",
-      failed: "Le logo n'a pas pu être créé. Réessayez.",
+      failed: "Le logo n’a pas pu être créé. Réessayez.",
       mockNotice: "Mode démo\u00a0: ces logos sont de simples exemples.",
     },
     candidate: "Logo {n}",
@@ -49,7 +52,7 @@ export const frCA: Dictionary = {
   shell: {
     signOut: "Se déconnecter",
     platformNav: {
-      create: "Créer",
+      create: "Nouvelle vidéo",
       library: "Bibliothèque",
       products: "Produits",
       brands: "Marque",
@@ -58,7 +61,6 @@ export const frCA: Dictionary = {
     },
     platformShell: {
       primaryNav: "Navigation principale",
-      search: "Rechercher",
       accountSignOut: "Menu du compte",
     },
   },

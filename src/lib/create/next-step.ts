@@ -1,5 +1,6 @@
-import { signoffTextProblem, type SignoffSettings } from "@/lib/video-generation/brand-signoff";
-import { DIRECTOR_DESCRIPTION_MIN } from "@/lib/video-generation/director-line-policy";
+import { signoffProblemField, signoffTextProblem, type SignoffSettings } from "@/lib/video-generation/brand-signoff";
+import { VOICEOVER_SCRIPT_MAX } from "@/lib/create/create-draft";
+import { DIRECTOR_DESCRIPTION_MAX, DIRECTOR_DESCRIPTION_MIN } from "@/lib/video-generation/director-line-policy";
 
 /**
  * 创作页那枚大按钮现在该做什么。
@@ -9,7 +10,16 @@ import { DIRECTOR_DESCRIPTION_MIN } from "@/lib/video-generation/director-line-p
  *
  * 纯函数：界面、测试用同一份。
  */
-export type MissingItem = "photos" | "uploads" | "description" | "signoff_brand" | "signoff_cta" | "spoken_line";
+export type MissingItem =
+  | "photos"
+  | "uploads"
+  | "description"
+  /** 贴进来的太长：不悄悄截掉，说清楚，让商家自己删 */
+  | "description_long"
+  | "own_lines_long"
+  | "signoff_brand"
+  | "signoff_cta"
+  | "spoken_line";
 
 /** 页面正在替商家做的事：写描述、写脚本、提交出片 */
 export type CreateBusy = "description" | "storyboard" | "dispatch";
@@ -45,6 +55,8 @@ export interface NextStepInput {
   photoCount: number;
   uploading: boolean;
   description: string;
+  /** 商家自己写的口播稿；没写就是空的 */
+  ownLines: string;
   signoff: Pick<SignoffSettings, "enabled" | "brandName" | "cta">;
   /** 正在改的那句台词还不能用（说不完、或者删空了）：先改好，不然拍出来的还是原来那句 */
   lineBlocked: boolean;
@@ -76,14 +88,15 @@ export function roundUnderWay(round: { status: string; frames: ReadonlyArray<Fra
 function missingFromForm(input: NextStepInput): MissingItem | null {
   if (input.photoCount === 0 && !input.uploading) return "photos";
   if (input.description.trim().length < DIRECTOR_DESCRIPTION_MIN) return "description";
+  if (input.description.length > DIRECTOR_DESCRIPTION_MAX) return "description_long";
+  if (input.ownLines.length > VOICEOVER_SCRIPT_MAX) return "own_lines_long";
   return input.uploading ? "uploads" : null;
 }
 
 /// 片尾那行字放不下，在写脚本之前就说：等脚本写好、画面挑好了才被拒，前面几分钟就白等了
 function missingFromSignoff({ signoff }: NextStepInput): MissingItem | null {
   const problem = signoff.enabled ? signoffTextProblem(signoff.brandName, signoff.cta) : null;
-  if (!problem) return null;
-  return problem === "cta_too_long" ? "signoff_cta" : "signoff_brand";
+  return problem && signoffProblemField(problem);
 }
 
 export function nextCreateStep(input: NextStepInput): NextStep {

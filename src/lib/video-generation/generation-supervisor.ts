@@ -89,8 +89,15 @@ export function normalizePostProductionSettings(
       : {}),
     /// 右上角 Logo：勾了才进快照（没勾的成片快照里不多这个键）
     ...(request.cornerLogo === true ? { cornerLogo: true } : {}),
+    ...pinnedLogo(request),
     ...(request.aiLabel === true ? { aiLabel: true } : {}),
   };
+}
+
+/** 点了名的 Logo 只在真要带 Logo 时进快照：没带 Logo 的片，快照和以前逐字一样。 */
+function pinnedLogo(request: UnifiedVideoGenerationRequest): { logoAssetId?: string } {
+  const carriesLogo = request.cornerLogo === true || (signoffActive(request.signoff) && request.signoff.logo === true);
+  return carriesLogo && request.logoAssetId ? { logoAssetId: request.logoAssetId } : {};
 }
 
 /**

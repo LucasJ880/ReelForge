@@ -20,8 +20,8 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { CornerLogoMask } from "@/lib/video-generation/corner-logo";
 import { SIGNOFF_MIN_VIDEO_SEC, signoffTextLimit } from "@/lib/video-generation/brand-signoff";
-import { VERTICAL_SAFE_ZONE } from "@/lib/video-generation/platform-safe-zone";
 import {
   shuyuVideoPlanFamily,
   type ShuyuVideoPlanFamily,
@@ -480,69 +480,6 @@ export function scriptSpeechWords(
       return { text, startMs: Math.round(startMs + unit * index), endMs: Math.round(startMs + unit * (index + 1)) };
     });
   });
-}
-
-/**
- * 角标 Logo 的大小与位置（像素）。接近方形的图形标占竖片宽度的 12%，带字的横排标占 28%；竖片贴着安全区的上角
- *（平台顶部的页签和右侧的按钮都盖不到），横片与方片小一号、离边近一些。x / y 是 Logo 左上角，尺寸都取偶数。
- */
-export function cornerLogoGeometry(
-  width: number,
-  height: number,
-  position: "top-right" | "top-left" = "top-right",
-  /// Logo 图自己的宽高比（宽 ÷ 高）；缺省按方形图标
-  logoAspect = 1,
-): { logoWidth: number; logoHeight: number; x: number; y: number } {
-  const portrait = height > width;
-  const wide = logoAspect >= 1.6;
-  const share = (wide ? 0.28 : 0.122) * (portrait ? 1 : 0.62);
-  const logoWidth = 2 * Math.round((width * share) / 2);
-  const logoHeight = 2 * Math.round(logoWidth / Math.max(0.2, logoAspect) / 2);
-  const left = Math.round(width * (portrait ? VERTICAL_SAFE_ZONE.leftRatio : 0.03));
-  const right = Math.round(width * (portrait ? VERTICAL_SAFE_ZONE.rightRatio : 0.03));
-  const y = Math.round(height * (portrait ? VERTICAL_SAFE_ZONE.topRatio : 0.05));
-  return { logoWidth, logoHeight, x: position === "top-left" ? left : width - logoWidth - right, y };
-}
-
-/**
- * 角标怎么画：luma = 白底深色线稿，越深越不透明；alpha = 透明底的图形或字，按它自己的透明度取形状（这两种都染成一个颜色）；
- * original = 照原来的颜色放。
- */
-export type CornerLogoMask = "luma" | "alpha" | "original";
-
-/**
- * 看像素定角标怎么画（RGBA，一格四个数，一行 width 格）。染成一个颜色之后还认得出来的才染：填满颜色的圆徽章、
- * 底色不是白的方图，字和图案都在色块里面，染完只剩一块白，所以照原来的颜色放。
- */
-export function cornerLogoMask(rgba: ArrayLike<number>, width: number): CornerLogoMask {
-  const height = Math.floor(rgba.length / 4 / width);
-  const channel = (x: number, y: number, c: number) => rgba[(y * width + x) * 4 + c]!;
-  const colours = [0, 1, 2];
-  let clear = 0;
-  let outline = 0;
-  let inside = 0;
-  let rim = 0;
-  let whiteRim = 0;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const alpha = channel(x, y, 3);
-      if (alpha < 128) clear += 1;
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
-        rim += 1;
-        if (colours.every((c) => channel(x, y, c) >= 240)) whiteRim += 1;
-      }
-      /// 隔一格比：边缘多半有一格过渡色，挨着比会把一条边看淡
-      for (const [nextX, nextY] of [[x + 2, y], [x, y + 2]] as const) {
-        if (nextX >= width || nextY >= height) continue;
-        const nextAlpha = channel(nextX, nextY, 3);
-        if (alpha < 128 !== nextAlpha < 128) outline += 1;
-        else if (Math.min(alpha, nextAlpha) >= 250 && colours.some((c) => Math.abs(channel(x, y, c) - channel(nextX, nextY, c)) > 48)) inside += 1;
-      }
-    }
-  }
-  /// 透明底：里面的线条有外轮廓的一半长，染成一色就丢了要紧的东西。两种颜色的字不算，字和字之间本来就是透明的
-  if (clear > width * height * 0.002) return inside > outline * 0.5 ? "original" : "alpha";
-  return whiteRim >= rim * 0.9 ? "luma" : "original";
 }
 
 /**

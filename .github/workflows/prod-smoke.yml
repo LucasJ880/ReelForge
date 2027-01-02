@@ -49,10 +49,10 @@ jobs:
       PROD_SMOKE_PREVIOUS_SESSION: tmp/prod-smoke/previous-session.json
     steps:
       - name: Checkout the deployed commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -104,7 +104,7 @@ jobs:
 
       - name: Keep the encrypted login for the next deploy
         if: success() && hashFiles('tmp/prod-smoke/session.enc') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prod-smoke-session
           path: tmp/prod-smoke/session.enc

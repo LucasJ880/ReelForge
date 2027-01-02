@@ -7,6 +7,7 @@ import { LOCALES, LOCALE_TAG, PUBLISHED_LOCALES } from "../src/i18n/config";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { PUBLIC_PAGES, localizedPath } from "../src/i18n/public-address";
 import { PUBLIC_PAGE_COPY } from "../src/i18n/public-copy";
+import { torontoSeason } from "../src/lib/config/landing-media";
 import { siteMetadata, siteUrl } from "../src/lib/site-metadata";
 
 /**
@@ -37,9 +38,11 @@ test("公开页：本页语言的标题，语言地址只列已上线的，预�
       ...Object.fromEntries(PUBLISHED_LOCALES.map((code) => [LOCALE_TAG[code].html, localizedPath(code, "/privacy")])),
       "x-default": "/privacy",
     });
-    const image = { url: `/og/${LOCALE_TAG[locale].html}.jpg`, width: 1200, height: 630, alt: PUBLIC_PAGE_COPY[locale].previewAlt };
-    assert.deepEqual(metadata.openGraph?.images, [image]);
-    assert.ok(existsSync(`public${image.url}`), image.url);
+    const picture = `/og/${LOCALE_TAG[locale].html}`;
+    assert.deepEqual(metadata.openGraph?.images, [
+      { url: `${picture}-${torontoSeason()}.jpg`, width: 1200, height: 630, alt: PUBLIC_PAGE_COPY[locale].previewAlt },
+    ]);
+    for (const season of ["winter", "summer"]) assert.ok(existsSync(`public${picture}-${season}.jpg`), `${picture} ${season}`);
     assert.equal(metadata.openGraph && "title" in metadata.openGraph, false, "每一页用自己的标题");
   }
 });
@@ -86,7 +89,7 @@ test("robots.txt：只关工作区和接口；商家发到社媒的询盘页与�
     const closed = (path: string) =>
       disallow.some((rule) => (rule.endsWith("$") ? path === rule.slice(0, -1) : path.startsWith(rule)));
     for (const path of ["/app", "/app/create", "/api/leads"]) assert.ok(closed(path), path);
-    for (const path of ["/l/some-shop", "/t/Ab3dEf7h", "/", "/en", "/zh/terms", "/privacy", "/apple-icon.png", "/og/en-CA.jpg", "/login"]) {
+    for (const path of ["/l/some-shop", "/t/Ab3dEf7h", "/", "/en", "/zh/terms", "/privacy", "/apple-icon.png", "/og/en-CA-winter.jpg", "/login"]) {
       assert.equal(closed(path), false, path);
     }
   });

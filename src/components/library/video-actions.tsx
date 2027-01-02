@@ -19,8 +19,14 @@ export function RetryVideoButton({
   briefId,
   contactEmail = null,
   variant = "default",
+  title,
+  onStarted,
 }: {
   briefId: string;
+  /** 列表里一排同样的按钮：读屏和语音控制靠它分清是哪一条 */
+  title?: string;
+  /** 开始了之后这一行会挪走：列表用它把光标放到还在的地方 */
+  onStarted?: () => void;
   /** 对外联系邮箱（服务端取值传入）：额度用完时给「联系我们」入口（审计 A7）。 */
   contactEmail?: string | null;
   variant?: "default" | "outline";
@@ -46,7 +52,10 @@ export function RetryVideoButton({
       if (response.ok) {
         /// 请求收下了，视频模型却当场没收这一条：页面刷新后会写原因，这里不能说「已经重新开始」
         if (body?.briefStatus === "RENDER_FAILED") setProblem(copy.retry.failed);
-        else toast.success(copy.retry.started);
+        else {
+          toast.success(copy.retry.started);
+          onStarted?.();
+        }
         requestPulseRefresh();
         refreshPage();
         return;
@@ -64,7 +73,7 @@ export function RetryVideoButton({
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button type="button" variant={variant} busy={busy || refreshing} onClick={() => void retry()} data-testid="film-retry">
+      <Button type="button" variant={variant} busy={busy || refreshing} onClick={() => void retry()} aria-label={title ? `${copy.problem.retry} · ${title}` : undefined} data-testid="film-retry">
         {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <RotateCcw aria-hidden />}
         {copy.problem.retry}
       </Button>

@@ -21,6 +21,28 @@ test("重音、大小写不算数；œ、æ 按两个字母打也找得到，反
   }
 });
 
+test("标点不当真：撇号只认一种，引号、连字符、句号当空格", () => {
+  /// 改之前：iPhone 打出来的「’」和描述里的「'」对不上，「kids’ pyjamas」和每一句带撇号的法语都一条找不到
+  for (const [query, text] of [
+    ["kids’ pyjamas", "Kids' pyjamas with maple leaves"],
+    ["kids' pyjamas", "Kids’ pyjamas with maple leaves"],
+    ["kids pyjamas", "Kids’ pyjamas with maple leaves"],
+    ["l’érable", "Sirop de l'érable"],
+    ["d'erable", "Sirop d’érable, 250 ml"],
+    ["“nordic”", "The Nordic mug"],
+    ["soy-candle", "Our handmade soy candle"],
+    ["soy candle", "Soy-candle gift box"],
+    ["mug.", "Stoneware mug"],
+    ["50%", "Now 50% off"],
+    ["$20", "Only $20 this week"],
+    ["口水巾，三条", "婴儿纱布口水巾 三条一包"],
+  ] as const) {
+    assert.ok(matchesSearch(query, [text]), `${query} → ${text}`);
+  }
+  assert.ok(!matchesSearch("kids’ pyjamas", ["Kids' apron"]));
+  assert.ok(!matchesSearch("$30", ["Only $20 this week"]));
+});
+
 test("几个词都在就算找到，不用挨着，也可以分在标题和商品名里；差一个词就不算", () => {
   const card = ["三支装丝绒唇釉，哑光不拔干", "Velvet lip tint", null, "Three colours, one tube."];
   assert.ok(matchesSearch("唇釉 哑光", card));
@@ -32,9 +54,11 @@ test("几个词都在就算找到，不用挨着，也可以分在标题和商�
 
 test("成品库：卡片上看得见的都搜得到，搜完说在看哪个词的结果、给回到全部的路", () => {
   const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(page, /matchesSearch\(query, \[row\.title, row\.product\?\.name, row\.hook, row\.id\]\)/u);
+  /// 2027-01-02：搜得到什么在 library-view 的 matchesLibraryFilters（逐样的判定见 library-wall.test.ts）；搜的词写在搜索框里
+  assert.match(page, /const rows = wall\.rows\.filter\(\(row\) => matchesLibraryFilters\(row, filters\)\);/u);
   const shown = /data-testid="library-search">[\s\S]*?<\/p>/u.exec(page)?.[0] ?? "";
-  assert.ok(shown.includes("copy.searchResults") && shown.includes('href="/app/library"') && shown.includes("copy.searchClear"));
-  /// 商家打的词原样放进句子里：词里带 $& 这类写法也不变样
-  assert.doesNotMatch(page, /\.replace\("\{query\}", query\)/u);
+  assert.ok(shown.includes("copy.nothingFound") && shown.includes("copy.found") && shown.includes('href="/app/library"') && shown.includes("copy.showAll"));
+  /// 商家打的词不再拼进句子里（词里带 $& 这类写法不会变样）：它就在搜索框里
+  assert.doesNotMatch(page, /\.replace\("\{query\}"/u);
+  assert.match(readFileSync("src/components/library/library-toolbar.tsx", "utf8"), /defaultValue=\{filters\.q\}/u);
 });

@@ -23,16 +23,15 @@ export function tickToneClass(tone: TickTone): string {
 }
 
 /*
- * 行情记号：一套 12 格自绘字形，替代 ▲●◐▼‖× 字符（字体回退会让它们大小粗细各异）。
- * 上涨三角=生成中，实心圆=已成片 / 已完成，半圆=部分失败，下跌三角=失败，双竖=暂停，
- * 叉=取消，空心圈=排队中（还没开始，不是暂停）。尺寸跟随字号（1em 方框内留同样的光学边距）。
+ * 状态记号：颜色之外还有形状，分不清颜色的人也认得出。尺寸跟着字号走。
+ * 缺口的圈 = 正在做，打勾 = 做好了，半圆 = 做成一部分，感叹号 = 没做成，双竖 = 停着，叉 = 取消了，空心圈 = 排队。
  */
 export function TickGlyph({ tone, className }: { tone: TickTone; className?: string }) {
   return (
-    <svg viewBox="0 0 12 12" aria-hidden className={cn("size-[0.9em] shrink-0", className)} fill="currentColor">
-      {tone === "live" ? <path d="M6 1.75 10.75 10H1.25Z" /> : null}
-      {tone === "fault" ? <path d="M6 10.25 1.25 2h9.5Z" /> : null}
-      {tone === "filled" ? <circle cx="6" cy="6" r="4.25" /> : null}
+    <svg viewBox="0 0 12 12" aria-hidden className={cn("size-[1.05em] shrink-0", className)} fill="currentColor">
+      {tone === "live" ? <path d="M6 2a4 4 0 1 1-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /> : null}
+      {tone === "fault" ? <path fillRule="evenodd" d="M6 1a5 5 0 1 0 0 10A5 5 0 0 0 6 1Zm-.7 2.4h1.4v3.4H5.3V3.4Zm0 4.2h1.4V9H5.3V7.6Z" /> : null}
+      {tone === "filled" ? <path fillRule="evenodd" d="M6 1a5 5 0 1 0 0 10A5 5 0 0 0 6 1Zm2.9 3.75L5.35 8.3 3.1 6.05l.85-.85 1.4 1.4 2.7-2.7.85.85Z" /> : null}
       {tone === "partial" ? (
         <>
           <circle cx="6" cy="6" r="3.75" fill="none" stroke="currentColor" strokeWidth="1.25" />
@@ -55,7 +54,7 @@ export function TickGlyph({ tone, className }: { tone: TickTone; className?: str
 
 /**
  * 行情状态：一个记号 + 一个状态词，都从状态词典（state-vocab）取，颜色与形状成对出现。
- * 只接收「实体 × 状态」，不接收自由文本——不是状态的标签（样片、话题）用 MonoTag。
+ * 只接收「实体 × 状态」，不接收自由文本——不是状态的标签（样片、话题）用 Tag。
  */
 export function StatusTick<E extends VocabEntity>({
   entity,
@@ -72,7 +71,7 @@ export function StatusTick<E extends VocabEntity>({
   return (
     <span
       data-state={state}
-      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-data uppercase tracking-wide", TONE_CLASS[tone], className)}
+      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-meta font-medium", TONE_CLASS[tone], className)}
     >
       <TickGlyph tone={tone} />
       {stateWord(entity, state, locale)}

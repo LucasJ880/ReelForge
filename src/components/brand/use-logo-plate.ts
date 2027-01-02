@@ -40,7 +40,7 @@ export function useLogoPlate(url: string): SignoffLogoPlate | null {
   return seen?.url === url ? seen.plate : null;
 }
 
-/** 页面上摆 Logo 的小方块用哪种底：跟着片尾的底板走。工作台是黑的，一律垫深色的话，多数深色 Logo 会看不见。 */
+/** 页面上摆 Logo 的小方块用哪种底：跟着片尾的底板走。一律垫白纸的话，白色的 Logo 会看不见。 */
 export function useLogoTile(url: string): string {
-  return useLogoPlate(url) === "light" ? "bg-foreground" : "bg-(--brand-tile)";
+  return useLogoPlate(url) === "light" ? "bg-surface" : "bg-(--brand-tile)";
 }

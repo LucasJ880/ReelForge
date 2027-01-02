@@ -47,6 +47,7 @@ const UNIQUE_KEYS: Partial<Record<Table, string[][]>> = {
   videoJob: [["id"], ["logicalJobKey"], ["providerRequestKey"]],
   videoJobAttempt: [["videoJobId", "attempt"]],
   videoDispatchRequest: [["id"], ["userId", "idempotencyKey"]],
+  storyboardFrame: [["providerRequestKey"], ["storyboardRunId", "ordinal", "attempt"]],
 };
 
 /// 代码新建一行时靠库里的缺省值、自己不写的那些列
@@ -81,7 +82,8 @@ const TO_ONE: Partial<Record<Table, Record<string, { table: Table; key: string }
   storyboardFrame: { storyboardRun: { table: "storyboardRun", key: "storyboardRunId" } },
   machineVideoTask: { storyboardRun: { table: "storyboardRun", key: "storyboardRunId" } },
 };
-/// 一对多关联：对方的哪一列指向本行的 id。画面只给当前那张——代码里每一处查询都带着这个条件
+/// 一对多关联：对方的哪一列指向本行的 id。查询的 include 里写了条件就按那个条件给（没写条件 = 全给）；
+/// 查询没提这个关联时，画面只给当前那张（only）
 const TO_MANY: Partial<Record<Table, Record<string, { table: Table; key: string; only?: (row: Row) => boolean }>>> = {
   videoBrief: { videoJobs: { table: "videoJob", key: "videoBriefId" } },
   finalVideo: { segments: { table: "videoJob", key: "finalVideoId" } },
@@ -186,7 +188,7 @@ function write(row: Row, data: Row): void {
   row.updatedAt = new Date();
 }
 
-function view(store: FilmStore, table: Table, row: Row): Row {
+function view(store: FilmStore, table: Table, row: Row, include?: Row): Row {
   const shown: Row = { ...row };
   if (table === "videoBrief") {
     const order = orderOf(store, row);
@@ -195,10 +197,13 @@ function view(store: FilmStore, table: Table, row: Row): Row {
   }
   for (const [name, { table: target, key }] of Object.entries(TO_ONE[table] ?? {})) {
     const related = store[target].find((item) => item.id === row[key]);
-    shown[name] = related ? view(store, target, related) : null;
+    shown[name] = related ? view(store, target, related, include?.[name]?.include) : null;
   }
   for (const [name, { table: target, key, only }] of Object.entries(TO_MANY[table] ?? {})) {
-    shown[name] = store[target].filter((item) => item[key] === row.id && (!only || only(item))).map((item) => ({ ...item }));
+    const asked = include?.[name];
+    const wanted = (item: Row) =>
+      asked === undefined ? !only || only(item) : !asked?.where || evalWhere(store, target, item, asked.where) === true;
+    shown[name] = store[target].filter((item) => item[key] === row.id && wanted(item)).map((item) => ({ ...item }));
   }
   if (table === "deliveryOrder") {
     shown.rounds = [{ angles: store.videoBrief.filter((item) => orderOf(store, item)?.id === row.id).map((item) => ({ videoBrief: view(store, "videoBrief", item) })) }];
@@ -212,7 +217,7 @@ const prismaError = (code: string) =>
 
 function tableClient(store: FilmStore, table: Table, before: (call: FilmDbCall) => Promise<void> | void) {
   const matching = (where?: Row) => store[table].filter((row) => evalWhere(store, table, row, where) === true);
-  const select = ({ where, orderBy, take }: Row) => {
+  const select = ({ where, orderBy, take, include }: Row) => {
     const orders = [orderBy ?? []].flat().flatMap((item: Row) => Object.entries(item));
     const rows = [...matching(where)].sort((a, b) => {
       for (const [key, order] of orders) {
@@ -221,10 +226,10 @@ function tableClient(store: FilmStore, table: Table, before: (call: FilmDbCall) 
       }
       return 0;
     });
-    return rows.slice(0, take ?? rows.length).map((row) => view(store, table, row));
+    return rows.slice(0, take ?? rows.length).map((row) => view(store, table, row, include));
   };
   const methods: Record<string, (args: Row) => unknown> = {
-    findUnique: (args) => select({ where: args.where, take: 1 })[0] ?? null,
+    findUnique: (args) => select({ where: args.where, include: args.include, take: 1 })[0] ?? null,
     findUniqueOrThrow: (args) => {
       const row = select({ where: args.where, take: 1 })[0];
       if (!row) throw prismaError("P2025");

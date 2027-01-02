@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   SESSION_IDLE_MAX_AGE_SECONDS,
+  SMOKE_LOCALE_COOKIE,
   checkLiveRelease,
   classifyUploadOutcome,
   contrastRatio,
@@ -28,6 +29,7 @@ import {
   unavailableHealthResponse,
 } from "../src/lib/contracts/health";
 import { migrationNames } from "../next.config";
+import { LOCALE_COOKIE } from "../src/i18n/config";
 
 const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 };
 const BLACK: Rgba = { r: 0, g: 0, b: 0, a: 1 };
@@ -196,6 +198,14 @@ test("公开仓库：不上传 trace / 报告，登录态加密后才进 artifac
   assert.ok(encrypt > 0, "登录态要先用 openssl 加密");
   assert.ok(workflow.lastIndexOf("openssl enc -aes-256-cbc -pbkdf2", encrypt) > 0);
   assert.ok(encrypt < workflow.indexOf("actions/upload-artifact"), "加密必须在上传之前");
+});
+
+test("冒烟的语言钉在 cookie 上，不跟着 QA 账号上记的语言走", async () => {
+  assert.deepEqual(SMOKE_LOCALE_COOKIE, { name: LOCALE_COOKIE, value: "zh-CN" });
+  assert.match(await readFile("playwright.prod-smoke.config.ts", "utf8"), /locale: "zh-CN"/, "和浏览器的语言是同一种");
+  const spec = await readFile("e2e/prod-smoke.spec.ts", "utf8");
+  assert.match(spec, /await context\.addCookies\(\[\{ \.\.\.SMOKE_LOCALE_COOKIE, url: baseURLOf\(testInfo\) \}\]\);/);
+  assert.equal(spec.match(/browser\.newContext\(/g)?.length, 1, "每个浏览器环境都从 newSmokeContext 来");
 });
 
 test("冒烟绝不触发付费生成：不点「生成」、不调生成 / 派单接口", async () => {

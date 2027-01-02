@@ -8,6 +8,7 @@
  *   【计费】Shuyu 出图（开场画面）
  *   【计费】OpenAI LLM / vision
  *   【计费】OpenAI 图像生成（AI Logo）
+ *   【计费】OpenAI 语音识别（字幕对齐）
  *
  * 免费路径（dry-run 下不受影响）：ffmpeg、Prisma/Neon 读写、
  * Vercel Blob 上传、下载已付费的段 URL、缩略图生成。

@@ -60,7 +60,7 @@ Content-Type: application/json
 | 字段 | 说明 |
 |---|---|
 | `autoStart` | 布尔，默认 `false`。`true` 表示机器开拍 |
-| `styleTemplateId` | 风格卡 id（例如 `tpl_ecommerce_fmcg`、`tpl_pain_solution`），只在机器开拍时用。不带或 `null` = 自动匹配 |
+| `styleTemplateId` | 风格卡 id（例如 `tpl_ecommerce_fmcg`、`tpl_pain_solution`），只在机器开拍时用。不带或 `null` = 由写手按商品定 |
 | `spokenLanguage` | 片子里说哪种语言：`en-CA`（加拿大英语）、`fr-CA`（魁北克法语）、`zh-CN`（普通话）。不带或 `null` = 按描述猜 |
 
 成功时 `201`，同一键重放时 `200`，`replayed: true`，`taskId` 不变。

@@ -396,7 +396,7 @@ test("申请：注册过 / 没注册 / 已停用 / 演示 / 测试域名，响�
   assert.equal(new Set(responses.map((response) => JSON.stringify(response))).size, 1);
   assert.deepEqual(fake.log, [], "no account lookup, token write or email before the response");
   assert.equal(harness.emails.length, 0);
-  assert.equal(harness.rateCalls.length, emails.length * 3, "every request is counted the same way");
+  assert.equal(harness.rateCalls.length, emails.length * 4, "every request is counted the same way");
   assert.equal(harness.pending(), emails.length, "every request defers exactly one task");
 
   /// 响应之后：只有正常账号拿到令牌与邮件；停用 / 演示 / 测试域名 / 不存在一律跳过
@@ -409,12 +409,12 @@ test("申请：注册过 / 没注册 / 已停用 / 演示 / 测试域名，响�
   );
 });
 
-test("限流：网段每小时 + 邮箱每小时 / 每天三个桶；桶键是单向哈希，不含原始 IP 与邮箱", async () => {
+test("限流：网段每小时 + 邮箱每小时 / 每天（按网段、不分网段）四个桶；桶键是单向哈希，不含原始 IP 与邮箱", async () => {
   const fake = createFakePrisma({ users: seedUsers() });
   const first = requestHarness(fake);
   await requestPasswordReset({ email: "Owner@SunnyShutter.ca", ip: "203.0.113.9", locale: "en-US" }, first.deps);
-  const [network, hourly, daily] = first.rateCalls;
-  assert.ok(network && hourly && daily);
+  const [network, hourly, dailyHere, daily] = first.rateCalls;
+  assert.ok(network && hourly && dailyHere && daily);
   assert.deepEqual(network, {
     bucketKey: `password-reset:net:${hashVisitorNetwork("203.0.113.9")}`,
     windowKey: "2026-10-25T16",
@@ -423,6 +423,8 @@ test("限流：网段每小时 + 邮箱每小时 / 每天三个桶；桶键是�
   assert.match(hourly.bucketKey, /^password-reset:email-hour:[0-9a-f]{32}:[0-9a-f]{32}$/);
   assert.equal(hourly.windowKey, "2026-10-25T16");
   assert.equal(hourly.max, PASSWORD_RESET_RATE_LIMIT.perEmailPerHour);
+  assert.equal(dailyHere.bucketKey, hourly.bucketKey.replace(":email-hour:", ":email-day:"));
+  assert.deepEqual([dailyHere.windowKey, dailyHere.max], ["2026-10-25", PASSWORD_RESET_RATE_LIMIT.perEmailPerNetworkPerDay]);
   assert.match(daily.bucketKey, /^password-reset:email-day:[0-9a-f]{32}$/);
   assert.equal(daily.windowKey, "2026-10-25");
   assert.equal(daily.max, PASSWORD_RESET_RATE_LIMIT.perEmailPerDay);
@@ -437,14 +439,17 @@ test("限流：网段每小时 + 邮箱每小时 / 每天三个桶；桶键是�
   );
 });
 
-test("别人替店主点「忘记密码」：每小时的名额各算各的，店主常用的网段当天照样要得到链接", async () => {
+test("别人替店主点「忘记密码」：他在自己的网络点满了，店主在别处照样要得到链接；一天的总数仍有上限", async () => {
   const fake = createFakePrisma({ users: seedUsers() });
   const counts = new Map<string, number>();
   const known = hashVisitorNetwork("203.0.113.9");
+  let hour = 0;
   const harness = requestHarness(fake, {
     rateLimit: async (bucketKey, windowKey, max) => {
-      const count = (counts.get(`${bucketKey}|${windowKey}`) ?? 0) + 1;
-      counts.set(`${bucketKey}|${windowKey}`, count);
+      /// 每小时的桶按这里的钟点算，测试里一小时一小时往前拨
+      const window = bucketKey.includes("-day:") ? windowKey : `${windowKey}+${hour}`;
+      const count = (counts.get(`${bucketKey}|${window}`) ?? 0) + 1;
+      counts.set(`${bucketKey}|${window}`, count);
       if (count > max) throw new RateLimitExceededError();
     },
     isKnownNetwork: async ({ ip }) => hashVisitorNetwork(ip) === known,
@@ -454,13 +459,24 @@ test("别人替店主点「忘记密码」：每小时的名额各算各的，�
       () => "sent",
       (error) => (error instanceof RateLimitExceededError ? "refused" : Promise.reject(error)),
     );
+  /// 一个陌生人守着一个网络点一整天：每小时 3 封，到 6 封为止
   const stranger: string[] = [];
-  for (let network = 1; network <= 6; network += 1) {
-    for (let index = 0; index < 4; index += 1) stranger.push(await ask(`198.51.${network}.7`));
+  for (hour = 0; hour < 8; hour += 1) {
+    for (let index = 0; index < 4; index += 1) stranger.push(await ask("198.51.100.7"));
   }
-  assert.equal(stranger.filter((result) => result === "sent").length, PASSWORD_RESET_RATE_LIMIT.perEmailPerDay, "一天一个邮箱最多收这么多封");
-  assert.equal(await ask("192.0.2.50"), "refused", "没见过的网段，当天的名额已经用完");
-  assert.equal(await ask("203.0.113.9"), "sent", "店主自己的网段");
+  assert.equal(stranger.filter((result) => result === "sent").length, PASSWORD_RESET_RATE_LIMIT.perEmailPerNetworkPerDay);
+  assert.equal(await ask("192.0.2.50"), "sent", "店主换了手机套餐、从没登录过的网络：以前这里是「申请太频繁」");
+
+  /// 凑很多个网络来轰炸：这个邮箱一天收到的信有总数上限
+  let flood = 0;
+  for (let network = 1; network <= 12; network += 1) {
+    for (hour = 100 + network * 10; hour < 103 + network * 10; hour += 1) {
+      for (let index = 0; index < 3; index += 1) flood += (await ask(`198.18.${network}.7`)) === "sent" ? 1 : 0;
+    }
+  }
+  assert.equal(flood, PASSWORD_RESET_RATE_LIMIT.perEmailPerDay - PASSWORD_RESET_RATE_LIMIT.perEmailPerNetworkPerDay - 1);
+  assert.equal(await ask("192.0.2.99"), "refused", "总数用完了，没见过的网络要不到");
+  assert.equal(await ask("203.0.113.9"), "sent", "店主登录过的网络不吃每天的名额");
 });
 
 test("超限：存在与不存在的邮箱都抛 RateLimitExceededError，不查账号、不排后续任务", async () => {
@@ -501,7 +517,7 @@ test("发信没开通（缺 key / 发件人 / 站点根地址）：一律 unavai
   assert.deepEqual(fake.log, []);
 });
 
-test("发链接：旧的未用链接写 usedAt 作废（不删行），库里只有 sha256，30 分钟有效，来源只存网段哈希", async () => {
+test("发链接：之前那封里的链接照样能用（别人再点一次「忘记密码」废不掉它），库里只有 sha256，30 分钟有效，来源只存网段哈希", async () => {
   const fake = createFakePrisma({
     users: seedUsers(),
     tokens: [
@@ -515,10 +531,10 @@ test("发链接：旧的未用链接写 usedAt 作废（不删行），库里只
   assert.deepEqual(await harness.flush(), ["sent"]);
 
   assert.equal(fake.state.tokens.length, 4, "one row added, none deleted");
-  assert.equal(tokenById(fake, "tok-old").usedAt?.getTime(), NOW.getTime(), "previous unused link superseded");
+  assert.equal(tokenById(fake, "tok-old").usedAt, null, "the link from the earlier mail still works");
+  assert.equal(await inspectPasswordResetToken(TOKEN_A.token, harness.deps), "valid");
   assert.equal(tokenById(fake, "tok-used").usedAt?.toISOString(), "2026-10-20T00:00:00.000Z", "already-used link untouched");
   assert.equal(tokenById(fake, "tok-other-user").usedAt, null, "other users' links untouched");
-  assert.equal(fake.log.filter((entry) => entry === "$transaction").length, 1, "supersede + create share one transaction");
 
   const fresh = fake.state.tokens.find((token) => token.id.startsWith("tok-new"));
   assert.ok(fresh);
@@ -892,17 +908,11 @@ test("申请路由：注册过 / 没注册 / 已停用 → 同样的 200；只�
     findUnique: async (args: { where: { email: string } }) => accounts.get(args.where.email) ?? null,
     findMany: async () => [],
   });
-  patch(t, db, {
-    $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn({
-        passwordResetToken: {
-          updateMany: async () => ({ count: 0 }),
-          create: async (args: { data: { userId: string; tokenHash: string; expiresAt: Date; requestedIp: string | null } }) => {
-            created.push(args.data);
-            return args.data;
-          },
-        },
-      }),
+  patch(t, db.passwordResetToken, {
+    create: async (args: { data: { userId: string; tokenHash: string; expiresAt: Date; requestedIp: string | null } }) => {
+      created.push(args.data);
+      return args.data;
+    },
   });
 
   const observed = [];
@@ -1100,12 +1110,12 @@ test("申请页的回执是中性的：不说「没找到账号」，也不说�
     const neutral = `${forgot.sent}${forgot.sentHint}`;
     assert.doesNotMatch(
       neutral,
-      /不存在|没有找到|未注册|not found|no account|doesn't exist|does not exist|introuvable|aucun compte|n'existe pas/i,
+      /不存在|没有找到|未注册|not found|no account|doesn['’]t exist|does not exist|introuvable|aucun compte|n['’]existe pas/i,
       locale,
     );
   }
   assert.match(getPasswordResetCopy("en-US").forgot.sent, /^If that email has an Aivora account/);
-  assert.match(getPasswordResetCopy("fr-CA").forgot.sent, /^Si ce courriel correspond à un compte Aivora/);
+  assert.match(getPasswordResetCopy("fr-CA").forgot.sent, /^Si cette adresse correspond à un compte Aivora/);
   assert.match(getPasswordResetCopy("zh-CN").forgot.sent, /^如果这个邮箱注册过 Aivora/);
 });
 
@@ -1189,12 +1199,12 @@ test("客户端表单不引用服务端模块；联系邮箱由服务端页面�
   assert.match(resetForm, /router\.replace\("\/login\?reset=done"\)/);
 });
 
-test("登录页：「忘记密码？」在密码框下、提交钮之上；提交钮与默认落点不变；成功回来有提示", () => {
+test("登录页：「忘记密码？」紧跟在提交钮下面；默认落点不变；换好密码回来有提示", () => {
   const login = read("src/app/(auth)/login/page.tsx");
   const passwordInput = login.indexOf('id="password"');
   const forgotLink = login.indexOf('href="/forgot-password"');
-  const submit = login.indexOf('<Button type="submit" busy={loading} className="w-full">');
-  assert.ok(passwordInput > 0 && forgotLink > passwordInput && submit > forgotLink);
+  const submit = login.indexOf('<Button type="submit" busy={busy} className="w-full">');
+  assert.ok(passwordInput > 0 && submit > passwordInput && forgotLink > submit && forgotLink < login.indexOf("</form>"));
   assert.match(login, /\{copy\.forgotPassword\}/);
   /// 回到哪里改由 safeReturnPath 判（只认站内工作台的路径），默认落点仍是创作页
   assert.match(login, /const from = safeReturnPath\(searchParams\.get\("from"\)\);/);
@@ -1212,7 +1222,7 @@ test("一页一枚实心钮：两个表单各自只有一枚默认样式的 Butt
   const reset = read("src/components/auth/reset-password-form.tsx");
   const solid = (reset.match(/<Button\b[^>]*>/g) ?? []).filter((tag) => !/variant=/.test(tag));
   assert.equal(solid.length, 2);
-  assert.match(reset, /\{linkInvalid \? \([\s\S]*?<Button render=\{<Link href="\/forgot-password" \/>\}[\s\S]*?\) : \([\s\S]*?<Button type="submit"/);
+  assert.match(reset, /if \(dead\) \{\s*return \([\s\S]*?<Button render=\{<Link href="\/forgot-password" \/>\}[\s\S]*?\);\s*\}[\s\S]*?<Button type="submit"/);
 });
 
 test("迁移只加一张表（带唯一索引与级联外键）；schema 与迁移一致；service 里没有物理删除", () => {

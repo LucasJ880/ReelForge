@@ -1,18 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { QuoteHeader } from "@/components/exchange/quote-header";
+import { PageHeader } from "@/components/exchange/page-header";
 import { StatusTick } from "@/components/exchange/status-tick";
 import { DouyinPublishKit } from "@/components/library/douyin-publish-kit";
 import { DOUYIN_KIT_COPY as copy } from "@/i18n/douyin-kit-copy";
 import { getServerLocale } from "@/i18n/server";
 import { brandEndCardEntryEnabledFor } from "@/lib/brand/brand-end-card-policy";
 import { isDouyinMatrixAccount } from "@/lib/brand/douyin-matrix-access";
-import { DOUYIN_PLATFORM } from "@/lib/contracts/douyin-publish-kit";
+import { DOUYIN_PLATFORM, DOUYIN_TITLE_MAX } from "@/lib/contracts/douyin-publish-kit";
 import { libraryDisplayTitle } from "@/lib/library/display-title";
+import { buildFilmPost } from "@/lib/library/post-text";
+import { getUnifiedLibraryItem } from "@/lib/services/unified-library-service";
+import { loadShopBrand } from "@/lib/services/workspace-brand-package-service";
 import {
   loadDouyinKitContext,
   toKitRegistration,
@@ -23,6 +27,8 @@ import {
 } from "@/lib/services/publish-service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: `${copy.title} · Aivora` };
 
 /**
  * 抖音发布包（成品库 → 成片 → 抖音发布包）：一条已成片的单条视频发抖音要用的全部东西。
@@ -52,13 +58,28 @@ export default async function DouyinPublishKitPage({ params }: { params: Promise
     registrationAvailable = false;
   }
 
+  /// 从成片页那份发布文案起头：开头那句当标题，其余当正文，话题去掉 #
+  const [film, brand] = await Promise.all([getUnifiedLibraryItem(session.user.id, id), loadShopBrand(session.user.id).catch(() => null)]);
+  const signature = film?.signoff?.enabled ? { brandName: film.signoff.brandName, cta: film.signoff.cta ?? null } : brand && { brandName: brand.brandName, cta: brand.closingLine };
+  const post = film
+    ? buildFilmPost({ ...film.speech, brandName: signature?.brandName ?? null, cta: signature?.cta ?? null, productName: film.product?.name ?? null, description: film.description })
+    : null;
+  const [opening = "", ...rest] = post?.caption.split("\n\n") ?? [];
+  const starter = post
+    ? {
+        title: Array.from(opening).slice(0, DOUYIN_TITLE_MAX).join(""),
+        body: rest.join("\n\n"),
+        hashtags: post.hashtags.map((tag) => tag.slice(1)).join(" "),
+      }
+    : null;
+
   return (
     <div className="x-stack min-w-0">
       <Button render={<Link href={`/app/library/${id}`} />} variant="ghost" size="sm" className="self-start">
         <ArrowLeft aria-hidden />
         {copy.back}
       </Button>
-      <QuoteHeader
+      <PageHeader
         title={copy.title}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -68,29 +89,17 @@ export default async function DouyinPublishKitPage({ params }: { params: Promise
         }
         subtitle={copy.subtitle}
         primaryAction={null}
-        readingsLabel={copy.readingsLabel}
-        readings={[
-          {
-            label: copy.readingAccount,
-            value: registration?.accountLabel ?? "—",
-            caption: registration ? undefined : copy.readingAccountEmpty,
-            tone: registration ? "filled" : "neutral",
-          },
-          /// 只有我们自己的矩阵账号才接 Aivora 尾卡，别的商家看不到这一格
-          ...(endCard ? [{ label: copy.readingEndCard, value: copy.endCardOn, caption: copy.endCardOnHint }] : []),
-        ]}
-        scope={copy.scope.replace("{id}", context.orderId)}
       />
 
       <section className="grid min-w-0 gap-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        <div className="x-panel flex min-w-0 justify-center p-4 lg:sticky lg:top-[calc(var(--shell-bar)+1rem)]">
+        <div className="flex min-w-0 justify-center lg:sticky lg:top-6">
           <video
             controls
             playsInline
             preload="metadata"
             poster={context.thumbnailUrl ?? undefined}
             src={context.cleanVideoUrl}
-            className="max-h-[46svh] w-auto max-w-full rounded-(--radius-md) sm:max-h-[60vh]"
+            className="max-h-[46svh] w-auto max-w-full rounded-(--radius-lg) sm:max-h-[60vh]"
           />
         </div>
         <DouyinPublishKit
@@ -100,6 +109,7 @@ export default async function DouyinPublishKitPage({ params }: { params: Promise
           matrixAccount={endCard}
           registration={registration}
           registrationAvailable={registrationAvailable}
+          starter={starter}
         />
       </section>
     </div>

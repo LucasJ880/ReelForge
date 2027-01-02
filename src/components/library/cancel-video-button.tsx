@@ -53,7 +53,7 @@ export function CancelVideoButton({
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="sm" className="-ml-3 text-muted-foreground" onClick={() => setOpen(true)}>
         {copy.action}
       </Button>
       <ConfirmDialog

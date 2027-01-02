@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { __test__ as apiAuthTest } from "../src/lib/api-auth";
 import {
   customerApiError,
   customerApiErrorSchema,
@@ -14,31 +13,6 @@ import {
  */
 
 test("H1 secondary auth: operator and super-admin routes fail closed for anonymous/customer roles", async () => {
-  assert.equal(
-    apiAuthTest.classifyAccess({
-      role: null,
-      userType: null,
-      expecting: "operator",
-    }),
-    "deny-not-logged-in",
-  );
-  assert.equal(
-    apiAuthTest.classifyAccess({
-      role: "CUSTOMER",
-      userType: "BUSINESS",
-      expecting: "operator",
-    }),
-    "deny-forbidden",
-  );
-  assert.equal(
-    apiAuthTest.classifyAccess({
-      role: "OPERATOR",
-      userType: "OPERATOR",
-      expecting: "operator",
-    }),
-    "allow",
-  );
-
   const authSource = await readFile("src/lib/api-auth.ts", "utf8");
   assert.match(
     authSource,

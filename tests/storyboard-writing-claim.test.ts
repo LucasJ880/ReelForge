@@ -85,7 +85,8 @@ function store(t: TestContext) {
   });
   patch(t, db, { $transaction: async (work: (tx: unknown) => Promise<unknown>) => work(db) });
   patch(t, db.mediaAsset, { findMany: async () => [{ id: "asset-1", url: "https://blob.example/a.jpg", mimeType: "image/jpeg", userId: "owner-1" }] });
-  patch(t, db.workspaceBrandPackage, { findFirst: async () => null });
+  patch(t, db.workspaceBrandPackage, { findMany: async () => [] });
+  patch(t, db.workspace, { findUnique: async () => ({ id: "ws-1", name: "Shop", businessProfile: null }) });
   return {
     state,
     slotsTaken: () => [...state.buckets].filter(([key]) => key.startsWith("storyboard-create:")).reduce((sum, [, row]) => sum + row.count, 0),

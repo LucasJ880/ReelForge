@@ -1,18 +1,25 @@
 import { Prisma } from "@prisma/client";
+import { isPathId } from "@/lib/api/path-id";
+import type { Locale } from "@/i18n/config";
 import { db } from "@/lib/db";
 import { isMissingTableError } from "@/lib/prisma-errors";
 import {
   PRODUCT_PROFILES_MAX,
   productDraftFromPrompt,
+  productVideos,
+  shelveProducts,
+  type ArchivedProduct,
   type ProductProfileCreateInput,
   type ProductProfilePatchInput,
   type ProductProfileView,
+  type ShelfProduct,
 } from "@/lib/contracts/product-profile";
 import {
   listRecentCreateSources,
   loadCreateRetryPrefill,
   type RecentCreateSource,
 } from "@/lib/services/create-retry-prefill-service";
+import { loadLibraryWall } from "@/lib/services/unified-library-service";
 
 /**
  * 商品档案（2026-11-10）：商家常拍的商品存一次，以后点一下就带着商品图和卖点进创作页。
@@ -104,7 +111,10 @@ function toView(row: Row, images: Map<string, OwnedImage>): ProductProfileView {
     size: row.size,
     images: row.imageAssetIds
       .filter((assetId) => images.has(assetId))
-      .map((assetId) => ({ assetId, url: (images.get(assetId) as OwnedImage).url })),
+      .map((assetId) => {
+        const { url, mimeType, width, height } = images.get(assetId) as OwnedImage;
+        return { assetId, url, mimeType, width, height };
+      }),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -158,7 +168,7 @@ export async function createProductProfile(userId: string, input: ProductProfile
   return insertProfile(userId, { ...draft, imageAssetIds: prefill.productAssets.map((asset) => asset.id) });
 }
 
-/** 改字段或归档。只动本人没归档的那一条；找不到就是不存在。 */
+/** 改字段、归档，或者从归档里放回来。改和归档只动本人没归档的那一条，放回来只动归档了的；找不到就是不存在。 */
 export async function updateProductProfile(
   userId: string,
   id: string,
@@ -171,9 +181,13 @@ export async function updateProductProfile(
       ...(patch.sellingPoints !== undefined ? { sellingPoints: patch.sellingPoints } : {}),
       ...(patch.size !== undefined ? { size: patch.size } : {}),
       ...(patch.imageAssetIds ? { imageAssetIds: patch.imageAssetIds } : {}),
-      ...(patch.archived ? { archivedAt: new Date() } : {}),
+      ...(patch.archived === undefined ? {} : { archivedAt: patch.archived ? new Date() : null }),
     };
-    const result = await db.productProfile.updateMany({ where: { id, userId, archivedAt: null }, data });
+    const restoring = patch.archived === false;
+    if (restoring && (await db.productProfile.count({ where: { userId, archivedAt: null } })) >= PRODUCT_PROFILES_MAX) {
+      throw new ProductProfileLimitError();
+    }
+    const result = await db.productProfile.updateMany({ where: { id, userId, archivedAt: restoring ? { not: null } : null }, data });
     if (result.count === 0) throw new ProductProfileNotFoundError();
     if (patch.archived) return null;
     const row = await db.productProfile.findFirst({ where: { id, userId }, select: ROW_SELECT });
@@ -193,7 +207,7 @@ export interface ProductProfilePrefill {
 
 export async function loadProductProfilePrefill(userId: string, productId: string): Promise<ProductProfilePrefill | null> {
   const id = productId.trim();
-  if (!id || id.length > 200) return null;
+  if (!isPathId(id)) return null;
   let row: Row | null;
   try {
     row = await db.productProfile.findFirst({ where: { id, userId, archivedAt: null }, select: ROW_SELECT });
@@ -213,24 +227,37 @@ export async function loadProductProfilePrefill(userId: string, productId: strin
 }
 
 /** 「商品」页要的全部数据。available=false 表示档案表还没建，页面如实说明、不装成「你还没有商品」。 */
-export interface ProductLibraryData {
+export interface ProductShelf {
   available: boolean;
-  products: ProductProfileView[];
-  /// 最近拍过、还没存成档案的（按第一张商品图判断是不是同一件）
-  suggestions: RecentCreateSource[];
+  /// 最后一次用（拍过、改过）最近的在前
+  products: ShelfProduct[];
+  /// 最近拍过、还没存成商品的（按第一张商品图判断是不是同一件）
+  unsaved: RecentCreateSource[];
+  archived: ArchivedProduct[];
 }
 
-export async function loadProductLibrary(userId: string): Promise<ProductLibraryData> {
+async function listArchivedProducts(userId: string): Promise<ArchivedProduct[]> {
+  const rows = await db.productProfile.findMany({
+    where: { userId, archivedAt: { not: null } },
+    orderBy: { archivedAt: "desc" },
+    take: PRODUCT_PROFILES_MAX,
+    select: { id: true, name: true, imageAssetIds: true },
+  });
+  const images = await ownedImages(userId, rows.flatMap((row) => row.imageAssetIds.slice(0, 1)));
+  return rows.map((row) => ({ id: row.id, name: row.name, imageUrl: images.get(row.imageAssetIds[0] ?? "")?.url ?? null }));
+}
+
+export async function loadProductShelf(userId: string, locale: Locale): Promise<ProductShelf> {
   let products: ProductProfileView[];
   try {
     products = await listProductProfiles(userId);
   } catch (error) {
     if (!(error instanceof ProductProfileUnavailableError)) throw error;
     console.warn("[products] product profile table is not ready");
-    return { available: false, products: [], suggestions: [] };
+    return { available: false, products: [], unsaved: [], archived: [] };
   }
-  const recent = await listRecentCreateSources(userId, 8);
-  return { available: true, products, suggestions: unsavedSources(recent, products).slice(0, 4) };
+  const [wall, recent, archived] = await Promise.all([loadLibraryWall(userId, { locale }), listRecentCreateSources(userId, 8), listArchivedProducts(userId)]);
+  return { available: true, products: shelveProducts(products, productVideos(wall.rows)), unsaved: unsavedSources(recent, products), archived };
 }
 
 /** 去掉已经存成档案的那些（档案里有这一单的第一张商品图）。 */

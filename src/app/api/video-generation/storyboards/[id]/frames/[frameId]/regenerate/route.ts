@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { storyboardErrorResponse } from "@/lib/api/storyboard-error-response";
+import { storyboardErrorResponse, storyboardPathId } from "@/lib/api/storyboard-error-response";
 import { requireAuth } from "@/lib/api-auth";
 import { isQuotaExemptSession } from "@/lib/services/quota-service";
 import { regenerateStoryboardFrame } from "@/lib/video-generation/storyboard-service";
@@ -62,8 +62,8 @@ export function createFrameRegeneratePostHandler(
     try {
       const run = await dependencies.regenerateStoryboardFrame({
         userId: guard.session.user.id,
-        runId: id,
-        frameId,
+        runId: storyboardPathId(id),
+        frameId: storyboardPathId(frameId),
         promptOverride: parsed.data.promptOverride || undefined,
         sourceAssetIds: parsed.data.sourceAssetIds,
         // 用户点「重做这一帧」：计入限流；单帧另有重做次数上限。

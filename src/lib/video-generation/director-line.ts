@@ -118,11 +118,18 @@ export function directorOpeningCandidateCount(value: unknown): number {
     : 1;
 }
 
-/** 这一轮是按哪种风格写的（存在脚本记录的 `styleTemplateId` 里；自动匹配或旧记录 = null）。 */
+/** 这一轮是按哪种风格写的（存在脚本记录的 `styleTemplateId` 里；由写手定的或旧记录 = null）。 */
 export function directorScriptStyleId(value: unknown): string | null {
   if (!isStoredDirectorScript(value)) return null;
   const id = (value as Record<string, unknown>).styleTemplateId;
   return typeof id === "string" && directorStyle(id) ? id : null;
+}
+
+/** 商家自己写的口播稿原文（存在脚本记录的 `merchantScript` 里；没写的或 2027-01 之前的记录 = ""）。 */
+export function directorScriptOwnLines(value: unknown): string {
+  if (!isStoredDirectorScript(value)) return "";
+  const lines = (value as Record<string, unknown>).merchantScript;
+  return typeof lines === "string" ? lines : "";
 }
 
 /** 只看是不是脚本（不解析）：判「这一轮该有几帧」这类每次读 run 都要问的地方用。 */
@@ -377,7 +384,7 @@ export async function writeDirectorScriptForStoryboard(
     openingBrief: opening ? DIRECTOR_OPENING_BRIEFS[opening] : undefined,
     brandName: input.brandName?.trim().slice(0, 80),
     cta: input.callToAction?.trim().slice(0, 120),
-    /// 选了风格：片种和拍法要求都照风格卡；「自动匹配」两样都不给，由写手按商品定
+    /// 选了风格：片种和拍法要求都照风格卡；没选就两样都不给，由写手按商品定
     ...(style ? { genre: style.genre, styleBrief: directorStyleBrief(style.id) ?? undefined } : {}),
   };
   const call = async (args: Parameters<DirectorWriterCompleter>[0]) => {

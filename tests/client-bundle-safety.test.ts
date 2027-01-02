@@ -187,3 +187,10 @@ test("iron rule #5 check would have caught the D4 form, and still allows client-
     [],
   );
 });
+
+test("方向不能反：src/lib 和 src/app/api 不从 src/components 引任何东西（连类型也不引）", () => {
+  const offenders = [...walk(join(SRC, "lib")), ...walk(join(SRC, "app", "api"))]
+    .filter((file) => /from "@\/components\//u.test(readFileSync(file, "utf8")))
+    .map((file) => file.slice(SRC.length + 1).split(sep).join("/"));
+  assert.deepEqual(offenders, []);
+});

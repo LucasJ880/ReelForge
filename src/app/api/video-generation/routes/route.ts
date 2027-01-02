@@ -1,25 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/api-auth";
-import { isInternalRole } from "@/lib/auth-role-policy";
+import { NextResponse } from "next/server";
+import { requireOperator } from "@/lib/api-auth";
 import { loadPublicVideoRouteOptions } from "@/lib/services/video-route-options-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Authenticated, sanitized selector data. Raw provider balance is never sent.
- * 业务在 video-route-options-service:final 档(1080P)只对内部员工返回,
- * 默认档与预检成本永远是 draft 档首位(最便宜的 720P)。
+ * 出片线路的套餐、单价、余额够不够：只给内部员工看（和旁边的 ops-credits 一样）。里面有供应商的名字和我们的成本，
+ * 商家看不到；原始余额谁也不给。
  */
-export async function GET(req: NextRequest) {
-  const guard = await requireAuth();
+export async function GET() {
+  const guard = await requireOperator();
   if (!guard.ok) return guard.response;
 
-  void req;
-  const payload = await loadPublicVideoRouteOptions({
-    internalStaff: isInternalRole(guard.session.user.role),
-    timeoutMs: 3_000,
-  });
+  const payload = await loadPublicVideoRouteOptions({ internalStaff: true, timeoutMs: 3_000 });
   return NextResponse.json(payload, {
     headers: { "Cache-Control": "private, no-store, max-age=0" },
   });

@@ -8,6 +8,7 @@ import {
   type SizeLanguage,
 } from "@/lib/create/product-size";
 import { firstClause } from "@/lib/library/display-title";
+import { wallPlaces, type PlacedRow } from "@/lib/library/library-view";
 import { guessSpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
@@ -63,14 +64,14 @@ export const productProfileCreateSchema = z.union([
 
 export type ProductProfileCreateInput = z.infer<typeof productProfileCreateSchema>;
 
-/** 修改：只改带上的字段；`archived: true` = 归档（记录保留，不再出现在列表里）。 */
+/** 修改：只改带上的字段；`archived: true` = 归档（记录保留，不再出现在货架上），`false` = 从归档里放回来。 */
 export const productProfilePatchSchema = z
   .object({
     name: fields.name.optional(),
     sellingPoints: fields.sellingPoints.optional(),
     size: fields.size.optional(),
     imageAssetIds: fields.imageAssetIds.optional(),
-    archived: z.literal(true).optional(),
+    archived: z.boolean().optional(),
   })
   .strict()
   .refine((input) => Object.values(input).some((value) => value !== undefined), { message: "empty patch" })
@@ -80,12 +81,12 @@ export const productProfilePatchSchema = z
     /// 传空串 = 清掉尺寸
     size: input.size === undefined ? undefined : input.size || null,
     imageAssetIds: input.imageAssetIds ? uniqueIds(input.imageAssetIds) : undefined,
-    archived: input.archived === true,
+    archived: input.archived,
   }));
 
 export type ProductProfilePatchInput = z.infer<typeof productProfilePatchSchema>;
 
-export type ProductProfileImage = { assetId: string; url: string };
+export type ProductProfileImage = { assetId: string; url: string; mimeType: string; width: number | null; height: number | null };
 
 export type ProductProfileView = {
   id: string;
@@ -96,6 +97,46 @@ export type ProductProfileView = {
   images: ProductProfileImage[];
   updatedAt: string;
 };
+
+/** 货架上的一件：多了它拍过几条视频、最后一次用是什么时候（拍过，或者改过）。 */
+export type ShelfProduct = ProductProfileView & { videoCount: number; lastUsedAt: string };
+
+/** 归档了的一件：只够认出来、放回去。 */
+export type ArchivedProduct = { id: string; name: string; imageUrl: string | null };
+
+/** 成品库的一行算在某件商品上：什么时候做的，数不数进「N 条视频」。 */
+export interface ProductVideo {
+  productId: string;
+  at: Date;
+  /// 看得到的成片，或者正在做的。没做成、取消了的不数
+  counted: boolean;
+}
+
+/** 成品库的行里，算在商品上的那些（样片不算）。 */
+export function productVideos(
+  rows: ReadonlyArray<PlacedRow & { product: { id: string } | null; isShowcase: boolean; madeAt: Date }>,
+): ProductVideo[] {
+  return rows.flatMap((row) => {
+    if (!row.product || row.isShowcase) return [];
+    const places = wallPlaces(row);
+    return [{ productId: row.product.id, at: row.madeAt, counted: places.finished || places.making }];
+  });
+}
+
+/**
+ * 每件商品有几条视频、最后一次用是什么时候，并按最后一次用排好（最近的在前）。
+ * 条数只数做好了和正在做的：一件商品只试过一次、还没做成，不写「1 条视频」。
+ * 最后一次用把没做成的也算上：刚试过的那件照样排在前面。
+ */
+export function shelveProducts(products: readonly ProductProfileView[], filmed: readonly ProductVideo[]): ShelfProduct[] {
+  return products
+    .map((product) => {
+      const videos = filmed.filter((video) => video.productId === product.id);
+      const lastUsed = Math.max(Date.parse(product.updatedAt), ...videos.map((video) => video.at.getTime()));
+      return { ...product, videoCount: videos.filter((video) => video.counted).length, lastUsedAt: new Date(lastUsed).toISOString() };
+    })
+    .sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
+}
 
 /**
  * 冒号跟着内容的语言走，不跟界面语言：英文界面里存的中文商品，接出来不该是「唇釉: 玫瑰…」。

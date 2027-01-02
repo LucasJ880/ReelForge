@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { MoreOptions } from "@/components/video-generation/more-options";
 import { DEFAULT_CREATE_OPTIONS } from "@/lib/create/create-draft";
 import { storyboardRequestBody } from "@/lib/create/creation-request";
-import { HOOK_ANGLES, detectHookAngle, stripHookAngle } from "@/lib/create/hook-angles";
+import { HOOK_ANGLES, detectHookAngle, hookAngleOnPage, stripHookAngle } from "@/lib/create/hook-angles";
 import { LOCALES } from "@/i18n/config";
+import { renderCreatePage, renderScriptStep } from "./helpers/create-page";
 import { withOldOpeningSentence } from "./helpers/old-opening-sentence";
 
 /**
@@ -41,23 +39,9 @@ test("创作页：选的开场单独交给 AI 导演，描述一个字不动；�
   assert.equal(body("detail").prompt, STORY);
   assert.equal("openingAngle" in body(null), false);
 
-  const settings = (scriptWritten: boolean) =>
-    renderToStaticMarkup(
-      React.createElement(MoreOptions, {
-        options: DEFAULT_CREATE_OPTIONS,
-        spokenLanguage: "zh-CN",
-        locale: "zh-CN",
-        disabled: false,
-        logoUrl: null,
-        brandNameMissing: false,
-        onChange: () => {},
-        scriptWritten,
-        prompt: STORY,
-        onPromptChange: () => {},
-      }),
-    );
-  assert.match(settings(false), /data-testid="hook-angles"/);
-  assert.doesNotMatch(settings(true), /data-testid="hook-angles"/);
+  /// 「怎么开头」在第一步的「风格」那一行里；脚本写好之后这一行不在了
+  assert.match(renderCreatePage("zh-CN"), /data-testid="hook-angles"/);
+  assert.doesNotMatch(renderScriptStep(), /data-testid="hook-angles"/);
 });
 
 test("压测脚本出的片带「开头钩子（痛点开场）：」引子：也认得出、去掉时不留半截；引子后面跟着商家自己的字就不动", () => {
@@ -70,7 +54,11 @@ test("压测脚本出的片带「开头钩子（痛点开场）：」引子：�
 
 test("四种开头每种界面语言都有名字和一句说明，同一种语言里名字不重复", () => {
   for (const locale of LOCALES) {
-    for (const angle of HOOK_ANGLES) assert.match(angle[locale].direction, /[.。]$/u, `${locale} ${angle.id}`);
+    for (const angle of HOOK_ANGLES) {
+      assert.match(angle[locale].direction, /[.。]$/u, `${locale} ${angle.id}`);
+      /// 页面上那句说明：只有「先看前后对比」另写（多说一句不比什么），别的就是交给写手的那句
+      assert.equal(hookAngleOnPage(angle, locale) === angle[locale].direction.replaceAll("'", "’"), angle.id !== "contrast", `${locale} ${angle.id}`);
+    }
     assert.equal(new Set(HOOK_ANGLES.map((angle) => angle[locale].label)).size, HOOK_ANGLES.length, locale);
   }
 });

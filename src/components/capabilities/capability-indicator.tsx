@@ -2,23 +2,21 @@
 
 import Link from "next/link";
 import { TickGlyph, tickToneClass } from "@/components/exchange/status-tick";
-import { useCapabilities } from "@/components/capabilities/use-capabilities";
 import type { Locale } from "@/i18n/config";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import type { PublicCapabilities } from "@/lib/capabilities/registry";
 
 /**
- * C4 · 侧栏底部的能力提示：有能力暂停时亮「部分 AI 能力暂停 · N」（失败记号），
+ * 侧栏底部（手机上在顶上那一行）的服务提示：有功能暂停时亮「部分 AI 能力暂停 · N」（失败记号），
  * 只有不稳定时亮「部分 AI 能力不稳定 · N」（半圆记号），全部正常时不占位。点进去是 /app/status。
  */
 export function CapabilityIndicator({
-  initial,
+  capabilities,
   locale,
 }: {
-  initial: PublicCapabilities | null;
+  capabilities: PublicCapabilities | null;
   locale: Locale;
 }) {
-  const capabilities = useCapabilities(initial);
   if (!capabilities || (!capabilities.paused && !capabilities.unstable)) return null;
   const copy = getPlatformCopy(locale).shell;
   const tone = capabilities.paused ? "fault" : "partial";
@@ -34,7 +32,7 @@ export function CapabilityIndicator({
     >
       <TickGlyph tone={tone} className={tickToneClass(tone)} />
       <span>{capabilities.paused ? copy.capabilitiesPaused : copy.capabilitiesUnstable}</span>
-      <span className="font-mono tabular-nums text-foreground">{count}</span>
+      <span className="tabular-nums text-foreground">{count}</span>
     </Link>
   );
 }

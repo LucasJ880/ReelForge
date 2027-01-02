@@ -16,3 +16,17 @@ export function contactEmail(env: NodeJS.ProcessEnv = process.env): string {
 export function founderNotifyEmail(env: NodeJS.ProcessEnv = process.env): string {
   return env.AIVORA_FOUNDER_EMAIL?.trim() || contactEmail(env);
 }
+
+const AFFILIATE_NOTE = {
+  "en-US": "SunnyShutter is our affiliate; your message reaches the Aivora team.",
+  "fr-CA": "SunnyShutter est une entreprise affiliée à Aivora; votre message parvient à notre équipe.",
+  "zh-CN": "SunnyShutter 是我们的关联公司，现在先用它的邮箱收信。",
+} as const;
+
+/**
+ * 联系邮箱还挂在关联公司的域名上时，旁边要写的那一句：不然商家会以为自己的来信交给了一家卖窗帘的。
+ * 换成 Aivora 自己域名的邮箱之后回 null，页面上那一句跟着消失。
+ */
+export function contactAffiliateNote(email: string, locale: keyof typeof AFFILIATE_NOTE): string | null {
+  return email.toLowerCase().endsWith("@sunnyshutter.ca") ? AFFILIATE_NOTE[locale] : null;
+}

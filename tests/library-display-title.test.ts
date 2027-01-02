@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateMetadata } from "../src/app/(platform)/app/library/[id]/page";
+import { getPlatformCopy } from "../src/i18n/platform-copy";
 import { db } from "../src/lib/db";
 import { displayWidth, firstSentence, libraryDisplayTitle, libraryHeadline, TITLE_MAX_WIDTH } from "../src/lib/library/display-title";
 import { filmInProgress, installFilmDb, type Row } from "./helpers/film-db";
@@ -35,9 +36,10 @@ test("成片详情的大标题：第一句还长就只取第一小句（商品�
   /// 详情页：读数只在有失败片段时出现，整段描述折叠在视频下面
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   /// 存过的商品用商品名，没存过取描述的第一件事：和成品库的栏名同一个函数
-  assert.match(page, /const displayTitle = libraryGroupName\(item\);/);
-  /// 整条一次生成的片只有一段：失败写在舞台上，读数格只给老的多段片（两段以上失败）
-  assert.match(page, /item\.failedSceneCount > 1\s+\? \[/);
+  assert.match(page, /const name = libraryGroupName\(item\);/);
+  /// 2027-01-02：这一页的大标题写完整的第一句、折行不截（电脑上视频在旁边，挤不到它）；截短的名字用在卡片、标签页和文件名上
+  assert.match(page, /const heading = item\.product\?\.name \?\? firstSentence\(item\.title\);/);
+  assert.doesNotMatch(page, /readings=/, "没有数字格");
   assert.match(page, /data-testid="library-detail-meta"/);
   assert.match(page, /data-testid="library-brief"/);
   assert.ok(page.indexOf('data-testid="library-player"') < page.indexOf('data-testid="library-brief"'), "视频在整段描述前面");
@@ -80,7 +82,10 @@ test("成片页的标签标题写这条片的名字；别人的片、不存在�
     nextAuthRuntime.getServerSession = async () => (userId ? { user: { id: userId } } : null);
     return (await generateMetadata({ params: Promise.resolve({ id }) })).title;
   };
-  assert.equal(await titleFor("owner-1", "order-1"), "Matte bottle that keeps tea hot all day · Aivora");
+  /// 2027-01-02：前面写这条片现在怎么样了，开着几条、等着的那条做好了，看标签页就知道
+  const [state, ...rest] = String(await titleFor("owner-1", "order-1")).split(" · ");
+  assert.ok(Object.values(getPlatformCopy("en-US").library.statuses).includes(state), state);
+  assert.equal(rest.join(" · "), "Matte bottle that keeps tea hot all day · Aivora");
   for (const [userId, id] of [["owner-2", "order-1"], ["owner-1", "order-404"], [null, "order-1"]] as const) {
     assert.equal(await titleFor(userId, id), "Page not found · Aivora", `${userId} ${id}`);
   }

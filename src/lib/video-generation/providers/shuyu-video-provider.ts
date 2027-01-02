@@ -300,7 +300,6 @@ export class ShuyuVideoProvider implements VideoProvider {
       rawProviderStatus: task.status,
       videoUrl,
       errorMessage: [outcome, task.failureDetail].filter(Boolean).join(" | ") || undefined,
-      rawProviderResponse: task,
     };
   }
 

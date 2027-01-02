@@ -94,6 +94,74 @@ const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE);
 const stillDrawing = () => ({ status: "processing", rawStatus: "processing", outputUrls: [] });
 const finished = () => ({ status: "succeeded", rawStatus: "succeeded", outputUrls: ["https://supplier.example/a.png"] });
 
+test("供应商没画成、钱也退了的那一张：不算试用账号今天画过的；退款没确认的、机器建的轮次不还", async (t) => {
+  const enforce = process.env.QUOTA_ENFORCE;
+  process.env.QUOTA_ENFORCE = "true";
+  t.after(() => { if (enforce === undefined) delete process.env.QUOTA_ENFORCE; else process.env.QUOTA_ENFORCE = enforce; });
+  const orderedAt = new Date("2026-12-30T23:50:00.000Z");
+  const counts = new Map([["storyboard-trial-frames:user:owner-1@2026-12-30", 2], ["storyboard-trial-frames:all@2026-12-30", 1]]);
+  let tier = "trial";
+  patch(t, db.workspace, { findUnique: async () => ({ planId: "starter", owner: { subscriptionTier: tier } }) });
+  patch(t, db.rateLimitBucket, {
+    updateMany: async ({ where }: { where: Row }) => {
+      const key = `${where.bucketKey}@${where.windowKey}`;
+      if (!counts.get(key)) return { count: 0 };
+      counts.set(key, counts.get(key)! - 1);
+      return { count: 1 };
+    },
+  });
+  const failedWith = async (rawStatus: string, overrides: Row = {}, frameOverrides: Row = {}) => {
+    const row = oneRun(t, run([frame("f0", { createdAt: orderedAt, submittedAt: new Date(), ...frameOverrides }), drawn("f1")], overrides));
+    provider(t, () => ({ status: "failed", rawStatus, outputUrls: [] }));
+    await reconcileStoryboardRun("run-1", "owner-1");
+    return row.frames[0].errorCode;
+  };
+
+  assert.equal(await failedWith("refunded"), "PROVIDER_REFUNDED");
+  assert.deepEqual([...counts.values()], [1, 0], "按下单那天的两份各还一个");
+  /// 合用的那份已经是 0：不减成负数
+  assert.equal(await failedWith("refunded"), "PROVIDER_REFUNDED");
+  assert.deepEqual([...counts.values()], [0, 0]);
+
+  counts.set("storyboard-trial-frames:user:owner-1@2026-12-30", 2).set("storyboard-trial-frames:all@2026-12-30", 2);
+  assert.equal(await failedWith("refund_error"), "PROVIDER_REFUND_ERROR");
+  assert.equal(await failedWith("failed", {}, { pollErrors: 6 }), "PROVIDER_FAILED");
+  assert.equal(await failedWith("refunded", { approvalPolicy: "AUTO" }), "PROVIDER_REFUNDED");
+  assert.deepEqual([...counts.values()], [2, 2]);
+  /// 付费账号的图没占过试用的名额：退了款也不往试用账号合用的那份里还（不然每退一张，试用账号当天就多画一张）
+  tier = "free";
+  assert.equal(await failedWith("refunded"), "PROVIDER_REFUNDED");
+  assert.deepEqual([...counts.values()], [2, 2]);
+});
+
+test("供应商先说「失败」、过一会儿才说「已退款」：头一回不当定论，问到退款就能重画；一直是「失败」，再问六次才按退款没确认收场", async (t) => {
+  let answer = "failed";
+  provider(t, () => ({ status: "failed", rawStatus: answer, outputUrls: [] }));
+  const ask = () => reconcileStoryboardRun("run-1", "owner-1");
+
+  const refundedLater = oneRun(t, run([frame("f0"), drawn("f1")]));
+  await ask();
+  assert.deepEqual(
+    [refundedLater.frames[0].status, refundedLater.frames[0].lastProviderStatus, refundedLater.frames[0].errorCode],
+    ["PROCESSING", "failed", null],
+    "还在等它说清楚，不落成失败",
+  );
+  assert.ok(refundedLater.frames[0].availableAt > new Date(), "歇 20 秒再问");
+  answer = "refunded";
+  await ask();
+  assert.deepEqual([refundedLater.frames[0].status, refundedLater.frames[0].errorCode], ["FAILED", "PROVIDER_REFUNDED"]);
+  assert.equal(storyboardRunView(refundedLater as never).frames[0].canRegenerate, true);
+
+  answer = "failed";
+  const neverRefunded = oneRun(t, run([frame("f0"), drawn("f1")]));
+  for (let asked = 1; asked <= 6; asked += 1) {
+    await ask();
+    assert.equal(neverRefunded.frames[0].status, "PROCESSING", `第 ${asked} 次`);
+  }
+  await ask();
+  assert.deepEqual([neverRefunded.frames[0].status, neverRefunded.frames[0].errorCode], ["FAILED", "PROVIDER_FAILED"]);
+});
+
 test("画了 45 分钟还没好：按没画成收场，可以重画；没到点的接着等", async (t) => {
   provider(t, stillDrawing);
   const waiting = oneRun(t, run([frame("f0", { submittedAt: ago(44) }), drawn("f1")]));

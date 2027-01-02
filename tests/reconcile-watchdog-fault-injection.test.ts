@@ -9,9 +9,7 @@ import {
 import {
   STATUS_GIVE_UP_AFTER_DEADLINE_MIN,
   STATUS_GIVE_UP_ERRORS,
-  WATCHDOG_STALLED_PREFIX,
   WATCHDOG_TIMEOUT_PREFIX,
-  providerStallMin,
 } from "../src/lib/services/video-watchdog";
 /// 供应商状态查询的注入形状：取自 video-service 测试钩子的参数类型（那个类型本身不导出）
 type ProviderStatus = Awaited<
@@ -21,7 +19,7 @@ type ProviderStatus = Awaited<
 /**
  * AC-1 / AC-3 / AC-6 —— reconcileVideoJob 故障注入测试。
  *
- * 供应商问不到、供应商僵死、进程中途被杀，任务都要么继续等、要么到终态，不存在永久 RUNNING（INV-1）。
+ * 供应商问不到、供应商一直说在跑、进程中途被杀，任务都要么继续等、要么到终态，不存在永久 RUNNING（INV-1）。
  * Prisma 全部 monkey-patch 内存实现，Provider 状态查询通过 __setStatusFetcherForTests 注入，零真实调用、零计费。
  *
  * 2026-12-31 有意改掉的行为：以前「连着 3 次查不到」或「过了 deadline 后 1 次查不到」就判 FAILED。
@@ -247,11 +245,6 @@ test("AC-1d 反例：超过 deadline 但 Provider 仍在处理 → 单次查询�
       jobId: "ext_test",
       status: "processing",
       rawProviderStatus: "running",
-      rawProviderResponse: {
-        status: "running",
-        created_at: Math.floor((NOW_MS - 10 * MIN) / 1000),
-        updated_at: Math.floor((NOW_MS - 5 * MIN) / 1000),
-      },
     };
   });
 
@@ -290,52 +283,14 @@ test("AC-3 混沌：一次 reconcile 中途崩溃 → 任务不悬空，下一�
   assert.ok(job.errorMessage?.startsWith(WATCHDOG_TIMEOUT_PREFIX));
 });
 
-/// ---------- AC-6：provider 僵死（永远 running 且 updated_at 不变） ----------
+/// ---------- AC-6：供应商说「在跑」的不判卡死 ----------
 
-test("AC-6 故障注入：provider 永远 running 且 updated_at 不变 → N 分钟内判 provider_stalled 终态", async (t) => {
-  const job = installInMemoryJob(t, makeJob());
-  const logs = captureTransitionLogs(t);
-  /// 生产事故形态：created_at == updated_at，任务已存在超过 PROVIDER_STALL_MIN 阈值
-  const createdSec = Math.floor(
-    (NOW_MS - (providerStallMin() + 10) * MIN) / 1000,
-  );
+test("AC-6：供应商一直说在跑，过了点很久也不判失败（一成的片子要 43 分钟以上）", async (t) => {
+  const job = installInMemoryJob(t, makeJob({ timeoutAt: new Date(NOW_MS - 60 * MIN) }));
   injectFetcher(t, async () => ({
     jobId: "ext_test",
     status: "processing",
     rawProviderStatus: "running",
-    rawProviderResponse: {
-      id: "ext_test",
-      status: "running",
-      created_at: createdSec,
-      updated_at: createdSec,
-    },
-  }));
-
-  await reconcileVideoJob(job.id);
-  assert.equal(job.status, VideoJobStatus.FAILED, "provider 僵死必须终态化");
-  assert.ok(job.errorMessage?.startsWith(WATCHDOG_STALLED_PREFIX));
-  assert.ok(job.userSafeError, "必须有用户可见错误 + 重试入口文案");
-  const stallLog = logs.find((l) => l.reason === "provider_stalled");
-  assert.ok(stallLog, "必须记录 reason=provider_stalled 迁移日志");
-  assert.ok(
-    typeof stallLog!.snapshot === "string" &&
-      (stallLog!.snapshot as string).includes("created_at"),
-    "日志必须保留 provider 原始响应快照",
-  );
-});
-
-test("AC-6 反例：provider running 但 updated_at 在推进 → 不误杀，保持 RUNNING", async (t) => {
-  const job = installInMemoryJob(t, makeJob());
-  const createdSec = Math.floor((NOW_MS - 20 * MIN) / 1000);
-  injectFetcher(t, async () => ({
-    jobId: "ext_test",
-    status: "processing",
-    rawProviderStatus: "running",
-    rawProviderResponse: {
-      status: "running",
-      created_at: createdSec,
-      updated_at: createdSec + 300,
-    },
   }));
 
   await reconcileVideoJob(job.id);

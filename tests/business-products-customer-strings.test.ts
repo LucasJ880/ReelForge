@@ -16,13 +16,15 @@ test("统一成品列表只展示安全 URL，失败态提供重试和支持", a
   const page = await readFile(path.join(ROOT, "src/app/(platform)/app/library/page.tsx"), "utf8");
   const service = await readFile(path.join(ROOT, "src/lib/services/unified-library-service.ts"), "utf8");
   assert.match(service, /customerSafeFinalVideoUrl/);
-  assert.match(page, /row\.videoUrl \?/);
-  assert.match(page, /row\.status === "failed"/);
+  assert.match(page, /videoUrl: row\.videoUrl,/);
+  assert.match(page, /const failed = rows\.filter\(\(row\) => wallPlaces\(row\)\.failed\)/);
   /// 2026-12-31：「重新生成」其实是回创作页写一份新脚本，和详情页「再生成一次」（照原脚本）不是一回事。两处改成同一组说法
-  assert.match(page, /<RetryVideoButton/);
-  assert.match(page, /\{film\.problem\.contact\}/);
+  /// 2027-01-02：成品库里一条只留一颗按钮；「联系我们」在那条片自己的页面上
+  const list = await readFile(path.join(ROOT, "src/components/library/failed-list.tsx"), "utf8");
+  assert.match(list, /<RetryVideoButton/);
+  assert.match(await readFile(path.join(ROOT, "src/components/library/film-problem.tsx"), "utf8"), /\{copy\.contact\}/);
   const { retry, change, contact } = getFilmPageCopy("zh-CN").problem;
-  assert.deepEqual([retry, change, contact], ["照原脚本再试一次", "改描述，重新来", "联系我们"]);
+  assert.deepEqual([retry, change, contact], ["照原脚本再试一次", "改照片或描述，重新来", "联系我们"]);
 });
 
 test("统一详情按 session owner 查询，历史 persona 不触发跨路由重定向", async () => {

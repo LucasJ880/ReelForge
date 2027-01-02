@@ -15,12 +15,12 @@ const FOUNDATION_FILES = [
   "src/components/platform/platform-shell.tsx",
   "src/app/(platform)/app/create/page.tsx",
   "src/app/(platform)/app/library/page.tsx",
-  "src/components/ui/badge.tsx",
+  "src/components/ui/checkbox.tsx",
   "src/components/ui/button.tsx",
-  "src/components/ui/card.tsx",
   "src/components/ui/dialog.tsx",
   "src/components/ui/dropdown-menu.tsx",
   "src/components/ui/input.tsx",
+  "src/components/ui/native-select.tsx",
   "src/components/ui/progress.tsx",
   "src/components/ui/sonner.tsx",
   "src/components/ui/textarea.tsx",
@@ -64,7 +64,7 @@ function violations(
   });
 }
 
-describe("Aivora Exchange 源码合规", () => {
+describe("界面源码合规", () => {
   const foundation = FOUNDATION_FILES.map((file) => path.join(ROOT, file));
   const allSource = sourceFiles(path.join(ROOT, "src"));
   const uiFiles = sourceFiles(UI_DIR);
@@ -87,10 +87,9 @@ describe("Aivora Exchange 源码合规", () => {
     assert.deepEqual(violations(jsxSourceFiles(allSource), CJK_IN_ITALIC), []);
   });
 
-  it("editorial-page 容器使用 1200px token", () => {
+  it("页面的最大宽度只写在 token 里", () => {
     const globals = readFileSync(GLOBALS_FILE, "utf8");
     assert.match(globals, /var\(--content-max-width\)/);
-    assert.doesNotMatch(globals, /88rem/);
   });
 
   it("严格门禁扫描整个 src", () => {

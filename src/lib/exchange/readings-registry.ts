@@ -25,29 +25,29 @@ export type ReadingDefinition = {
 
 export const READINGS = {
   generating: {
-    name: { "en-US": "Generating", "fr-CA": "En création", "zh-CN": "生成中" },
+    name: { "en-US": "Being made", "fr-CA": "En création", "zh-CN": "正在做" },
     formula: {
       "en-US": "Videos being made right now",
       "fr-CA": "Vidéos en cours de création en ce moment",
-      "zh-CN": "视频模型正在生成的视频条数",
+      "zh-CN": "正在做的视频",
     },
     tone: "live",
   },
   needsAttention: {
     name: { "en-US": "Needs attention", "fr-CA": "À régler", "zh-CN": "需要处理" },
     formula: {
-      "en-US": "Videos from the last 7 days that didn't work out and that you haven't marked as seen",
-      "fr-CA": "Vidéos des 7\u00a0derniers jours qui n'ont pas fonctionné et que vous n'avez pas marquées comme vues",
-      "zh-CN": "近 7 天未重试成功、还没看过的失败视频",
+      "en-US": "Videos from the last 7 days that didn’t work out and that you haven’t marked as seen",
+      "fr-CA": "Vidéos des 7\u00a0derniers jours qui n’ont pas fonctionné et que vous n’avez pas marquées comme vues",
+      "zh-CN": "近 7 天没做成、还没看过的视频",
     },
     tone: "fault",
   },
   filled24h: {
-    name: { "en-US": "Ready · last 24 h", "fr-CA": "Prêtes · dernières 24\u00a0h", "zh-CN": "近 24 小时成片" },
+    name: { "en-US": "Ready · last 24 h", "fr-CA": "Prêtes · dernières 24\u00a0h", "zh-CN": "近 24 小时做好" },
     formula: {
       "en-US": "Videos finished in the last 24 hours",
       "fr-CA": "Vidéos terminées dans les dernières 24\u00a0heures",
-      "zh-CN": "已成片的视频，不含图文帖",
+      "zh-CN": "最近 24 小时做好的视频",
     },
     tone: "filled",
   },
@@ -56,16 +56,16 @@ export const READINGS = {
     formula: {
       "en-US": "Finished videos out of all those that finished or failed",
       "fr-CA": "Vidéos terminées par rapport à toutes celles qui ont abouti ou échoué",
-      "zh-CN": "成片 ÷（成片 + 失败）",
+      "zh-CN": "做好的 ÷（做好的 + 没做成的）",
     },
     tone: "neutral",
   },
   finished: {
     name: { "en-US": "Finished", "fr-CA": "Terminées", "zh-CN": "成品" },
     formula: {
-      "en-US": "All your finished videos, plus posts with images",
-      "fr-CA": "Toutes vos vidéos terminées, plus les publications avec images",
-      "zh-CN": "全部已成片视频 + 已出图的图文帖",
+      "en-US": "Everything finished in your library",
+      "fr-CA": "Tout ce qui est terminé dans votre compte",
+      "zh-CN": "成品库里全部做好的",
     },
     tone: "filled",
   },
@@ -81,11 +81,11 @@ export const READINGS = {
     tone: "filled",
   },
   monthlyQuota: {
-    name: { "en-US": "This month", "fr-CA": "Ce mois-ci", "zh-CN": "本月额度" },
+    name: { "en-US": "This month", "fr-CA": "Ce mois-ci", "zh-CN": "本月已用" },
     formula: {
-      "en-US": "Videos used this month out of your plan, including those being made. Videos that fail or that you cancel don't count.",
+      "en-US": "Videos used this month out of your plan, including those being made. Videos that fail or that you cancel don’t count.",
       "fr-CA": "Vidéos utilisées ce mois-ci sur celles de votre forfait, y compris celles en création. Celles qui échouent ou que vous annulez ne comptent pas.",
-      "zh-CN": "已用（含生成中）÷ 套餐上限 · UTC 自然月 · 失败与取消返还",
+      "zh-CN": "正在做的也算在内，没做成的、你取消的都不算。每月 1 日重新算。",
     },
     tone: "neutral",
   },

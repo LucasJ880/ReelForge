@@ -47,8 +47,13 @@ export function parseBusinessProfile(raw: Prisma.JsonValue | null | undefined): 
   return parsed.success ? parsed.data : EMPTY_PROFILE;
 }
 
-function profileToJson(profile: BusinessProfile): Prisma.InputJsonValue {
-  return Object.fromEntries(Object.entries(profile).filter(([, value]) => value !== null)) as Prisma.InputJsonValue;
+function profileToJson(profile: BusinessProfile): Prisma.InputJsonObject {
+  return Object.fromEntries(Object.entries(profile).filter(([, value]) => value !== null));
+}
+
+function otherProfileEntries(raw: Prisma.JsonValue | null): Prisma.InputJsonObject {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([key]) => !(key in EMPTY_PROFILE))) as Prisma.InputJsonObject;
 }
 
 export type StepStatus = "todo" | "started" | "done";
@@ -185,7 +190,8 @@ export async function updateBusinessProfile(userId: string, input: BusinessProfi
   };
   await db.workspace.update({
     where: { id: workspace.id },
-    data: { name: input.businessName, businessProfile: profileToJson(profile) },
+    /// 档案里还记着别的（没有 Logo 的品牌）：只换这四项，其余原样留着
+    data: { name: input.businessName, businessProfile: { ...otherProfileEntries(workspace.businessProfile), ...profileToJson(profile) } },
   });
   return profile;
 }

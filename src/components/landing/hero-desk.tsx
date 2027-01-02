@@ -7,9 +7,9 @@ import type { Locale } from "@/i18n/config";
 import { LANDING_HERO, type Season } from "@/lib/config/landing-media";
 
 const TOGGLE: Record<Locale, { pause: string; play: string }> = {
-  "en-US": { pause: "Pause the background video", play: "Play the background video" },
-  "fr-CA": { pause: "Mettre la vidéo d'arrière-plan en pause", play: "Lire la vidéo d'arrière-plan" },
-  "zh-CN": { pause: "暂停背景视频", play: "播放背景视频" },
+  "en-US": { pause: "Pause the ad", play: "Play the ad" },
+  "fr-CA": { pause: "Mettre la publicité en pause", play: "Lire la publicité" },
+  "zh-CN": { pause: "暂停广告", play: "播放广告" },
 };
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";

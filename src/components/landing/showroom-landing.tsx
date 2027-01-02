@@ -2,48 +2,82 @@ import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { AiGeneratedLabel } from "@/components/compliance/ai-generated-label";
-import { PilotApplicationForm } from "@/components/leads/pilot-application-form";
 import type { Locale } from "@/i18n/config";
 import { quoted } from "@/i18n/format";
-import { getGrowthCopy } from "@/i18n/growth-copy";
+import { fillGrowth, getGrowthCopy } from "@/i18n/growth-copy";
 import { publicHref } from "@/i18n/public-address";
 import { getPublicAddress } from "@/i18n/server";
+import { contactAffiliateNote } from "@/lib/config/contact";
 import { LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE, torontoSeason } from "@/lib/config/landing-media";
+import { QUOTA_LIMITS } from "@/lib/config/quota-tiers";
 import { HeroDesk } from "./hero-desk";
+import { PilotInvite } from "./pilot-invite";
 import { ShowFilm } from "./show-film";
+import { ShowReach } from "./show-reach";
+
+/// 脚本只摆开头两个镜头，其余的折在下面
+const SHOTS_SHOWN = 2;
 
 /**
- * 公开首页。一屏之内要说清三件事：这是做什么的、在加拿大设计开发、怎么试。
+ * 公开首页。给被别的工具许过太多愿的店主看：出来的是什么、要花多少工夫、多少钱、哪里会出岔子、背后是谁，照这个顺序。
  *
  *  - 第一屏：窗边的一张木桌（AI 画的，画面边上写明），桌上的手机放着用 Aivora 做的广告；
  *    旁边一句话标题、一段说明和两颗按钮（免费试做 → 注册 / 看样片）。
- *  - 画廊（浅色）：先看片（给关联方 SunnyShutter 做的三条），再讲四步怎么做、一个从商品图到成片的真实例子，
- *    最后把该知道的说清楚（在哪里开发和处理、用了哪些模型、AI 会出错、东西归谁）。
- *  - 最后（深色）：申请 30 天试点的表单 + 页脚。
+ *  - 往下还是同一面墙：三条样片（给关联方 SunnyShutter 做的，一大两小，点了才放）→ 一张白纸上从头到尾摆一个例子
+ *    → 两行价目 → 该知道的几件事 → 联系方式和「约个电话」（点了才摊开申请表）→ 页脚。
+ *  - 主按钮在样片和例子后面各回来一次；第一屏滚走以后，窗口顶上一直有登录和主按钮（ShowReach）。
  * 界面只有墨色和白，颜色留给照片和片子。
  */
 export async function ShowroomLanding({
   locale,
   fallbackEmail,
   accountEmail = null,
+  pilotOpen = false,
 }: {
   locale: Locale;
   fallbackEmail: string | null;
   /** 登录着过来申请试点的人：右上角给回工作台的路，申请表先填好邮箱 */
   accountEmail?: string | null;
+  /** 从工作台「条数用完」点过来：申请表直接摊开 */
+  pilotOpen?: boolean;
 }) {
-  const copy = getGrowthCopy(locale).landing;
+  const growth = getGrowthCopy(locale);
+  const copy = growth.landing;
   const show = copy.showroom;
   const sample = show.scriptSample;
   /// 站内链接跟着当前地址的语言走（/fr 上的「隐私政策」去 /fr/privacy）
   const address = await getPublicAddress();
+  const free = { n: QUOTA_LIMITS.trial.VIDEO_DISPATCH };
+  const account = accountEmail ? { href: "/app/library", label: copy.backToVideos } : { href: "/login", label: copy.signIn };
+  const affiliate = fallbackEmail ? contactAffiliateNote(fallbackEmail, locale) : null;
+  const [writeBefore, writeAfter] = show.contactWrite.split("{email}");
+
+  /// 登录着来看申请表的人不用再注册：大按钮带他回去做视频，字和右上角那个一样
+  const trial = (
+    <Link href={accountEmail ? "/app/create" : "/register"} className="show-button" data-primary="true">
+      {accountEmail ? copy.backToVideos : copy.trial}
+    </Link>
+  );
+  /// 主按钮在样片和例子后面再出现一次，旁边一句话说清不要钱（已经有账号的人不用再听）
+  const trialAgain = (
+    <p className="show-again">
+      {trial}
+      {accountEmail ? null : <span>{fillGrowth(show.trialNote, free)}</span>}
+    </p>
+  );
+  const shot = (item: (typeof sample.shots)[number]) => (
+    <li key={item.time}>
+      <span>{item.time}</span>
+      <p>{item.action}</p>
+      <p data-spoken={item.line !== null}>{item.line ? quoted(locale, item.line) : sample.noLine}</p>
+    </li>
+  );
 
   return (
     <div className="showroom min-h-screen">
       <header className="show-nav">
         <Link href={publicHref(address, "/")} aria-label={copy.home} className="show-home">
-          <Logo size={28} />
-          <span className="show-wordmark">AIVORA</span>
+          <Logo height={24} />
         </Link>
         {/* 页内的跳转也用 Link：原生的锚点会留下一条 Next 不认的历史记录，去了登录页再按返回就停在原地。
             法文的三个链接，加上语言和登录，要 790px 才排得下 */}
@@ -61,10 +95,20 @@ export async function ShowroomLanding({
         <div className="flex shrink-0 items-center gap-2">
           {/* 手机上只留地球图标，名字在 aria-label 里 */}
           <LanguageSwitcher className="show-nav-link w-auto gap-2 max-sm:[&>span]:hidden" />
-          <Link href={accountEmail ? "/app/library" : "/login"} className="show-nav-link" data-filled="true">
-            {accountEmail ? copy.backToVideos : copy.signIn}
+          <Link href={account.href} className="show-nav-link" data-filled="true">
+            {account.label}
           </Link>
         </div>
+        {/* 放在顶栏里：读屏把它算在页眉这一块 */}
+        <ShowReach>
+          <Link href={publicHref(address, "/")} aria-label={copy.home} className="show-home">
+            <Logo height={22} />
+          </Link>
+          <Link href={account.href} className="show-nav-link">
+            {account.label}
+          </Link>
+          {trial}
+        </ShowReach>
       </header>
 
       <main>
@@ -75,10 +119,7 @@ export async function ShowroomLanding({
             </h1>
             <p className="show-lead">{show.heroLead}</p>
             <div className="show-cta-row">
-              {/* 全页唯一的实心主行动（LENS-10） */}
-              <Link href="/register" className="show-button" data-primary="true">
-                {copy.trial}
-              </Link>
+              {trial}
               <Link href="#samples" className="show-button">
                 {show.ctaSamples}
               </Link>
@@ -88,144 +129,165 @@ export async function ShowroomLanding({
           <HeroDesk alt={show.heroAlt} note={show.sceneLabel} season={torontoSeason()} />
         </section>
 
-        <div className="show-canvas">
-          <section id="samples" className="show-section show-samples" aria-labelledby="samples-title">
-            <div>
-              <h2 id="samples-title" className="show-section-title">
-                {show.samplesTitle}
-              </h2>
-              <p>{show.samplesBody}</p>
-            </div>
-            <ul className="show-films">
-              {LANDING_PROOF_VIDEOS.map(({ kind, film }) => (
-                <li key={kind}>
-                  <ShowFilm film={film} label={show.samples[kind].title} />
-                  <h3 className="show-caption">
-                    <AiGeneratedLabel compact />
-                    {show.samples[kind].title}
-                  </h3>
-                  <p>{show.samples[kind].body}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section id="how" className="show-section" aria-labelledby="how-title">
-            <h2 id="how-title" className="show-section-title">
-              {show.stepsTitle}
+        <section id="samples" className="show-section show-samples" aria-labelledby="samples-title">
+          <div className="show-words">
+            <h2 id="samples-title" className="show-section-title">
+              {show.samplesTitle}
             </h2>
-            <ol className="show-steps">
-              {show.steps.map((step, index) => (
-                <li key={step.title}>
-                  <h3 className="show-item-title">
-                    {index + 1}. {step.title}
-                  </h3>
-                  <p>{step.body}</p>
-                </li>
-              ))}
-            </ol>
-
-            <div className="show-example" data-testid="landing-script-sample">
-              <div className="show-example-head">
-                <h3 className="show-item-title">{show.exampleTitle}</h3>
-                <p>{show.exampleBody}</p>
-              </div>
-              <div className="show-example-pics">
-                <figure>
-                  <div>
-                    {LANDING_SCRIPT_SAMPLE.productImages.map((url, index) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={url} src={url} alt={sample.inputAlts[index]} width={320} height={480} loading="lazy" />
-                    ))}
-                  </div>
-                  <figcaption className="show-caption">
-                    <AiGeneratedLabel compact />
-                    {sample.inputs}
-                  </figcaption>
-                </figure>
-                <figure>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={LANDING_SCRIPT_SAMPLE.openingFrame} alt={sample.frameAlt} width={540} height={960} loading="lazy" />
-                  <figcaption className="show-caption">
-                    <AiGeneratedLabel compact />
-                    {sample.frame}
-                  </figcaption>
-                </figure>
-              </div>
-              <div className="show-script">
-                <h4 className="show-item-title">{sample.head}</h4>
-                <p>{sample.meta}</p>
-                <ol>
-                  {sample.shots.map((shot) => (
-                    <li key={shot.time}>
-                      <span className="show-script-time">{shot.time}</span>
-                      <p>{shot.action}</p>
-                      <p data-spoken={shot.line !== null}>{shot.line ? quoted(locale, shot.line) : sample.noLine}</p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-              <figure className="show-example-film">
-                <ShowFilm film={LANDING_SCRIPT_SAMPLE.film[locale]} label={sample.film} />
-                <figcaption className="show-caption">
-                  <AiGeneratedLabel compact />
-                  {sample.film}
-                </figcaption>
-                <p>{sample.filmNote}</p>
-              </figure>
-            </div>
-          </section>
-
-          <section className="show-section show-trust" aria-labelledby="trust-title">
-            <h2 id="trust-title" className="show-section-title">
-              {show.trustTitle}
-            </h2>
-            <ul>
-              {show.trust.map((item) => (
-                <li key={item.title}>
-                  <h3 className="show-item-title">{item.title}</h3>
-                  <p>{item.body}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
-        <section id="pilot-apply" aria-labelledby="pilot-apply-title" className="gate-theme show-section show-apply">
-          <div>
-            <h2 id="pilot-apply-title" className="show-section-title">
-              {copy.applyTitle}
-            </h2>
-            <p className="show-lead">{copy.applyLead}</p>
-            <ol>
-              {copy.applyNext.map((item, index) => (
-                <li key={item}>
-                  <span>{index + 1}</span>
-                  {item}
-                </li>
-              ))}
-            </ol>
-            <p>
-              {copy.applySelf}{" "}
-              <Link href="/register" className="show-link">
-                {copy.trial}
-              </Link>
-            </p>
+            <p>{show.samplesBody}</p>
           </div>
-          <div className="x-panel min-w-0">
-            <PilotApplicationForm locale={locale} fallbackEmail={fallbackEmail} accountEmail={accountEmail} />
+          <ul className="show-films">
+            {LANDING_PROOF_VIDEOS.map(({ kind, film }) => (
+              <li key={kind}>
+                <div className="show-frame">
+                  <ShowFilm film={film} label={show.samples[kind].title} play={show.play} />
+                  <AiGeneratedLabel compact />
+                </div>
+                <h3 className="show-caption">{show.samples[kind].title}</h3>
+                <p>{show.samples[kind].body}</p>
+              </li>
+            ))}
+          </ul>
+          {trialAgain}
+        </section>
+
+        <section id="how" className="show-section" aria-labelledby="how-title">
+          <div className="show-words">
+            <h2 id="how-title" className="show-section-title">
+              {show.exampleTitle}
+            </h2>
+            <p>{show.exampleBody}</p>
+          </div>
+          <div className="show-sheet show-example" data-testid="landing-script-sample">
+            <ol>
+              <li data-stage="photos">
+                <h3 className="show-item-title">{show.stages.photos.title}</h3>
+                <div className="show-prints">
+                  {LANDING_SCRIPT_SAMPLE.productImages.map((url, index) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={url} src={url} alt={sample.inputAlts[index]} width={320} height={480} loading="lazy" />
+                  ))}
+                  <AiGeneratedLabel compact />
+                </div>
+                <p>{show.stages.photos.body}</p>
+              </li>
+              <li data-stage="words">
+                <h3 className="show-item-title">{show.stages.words.title}</h3>
+                <blockquote>{quoted(locale, show.stages.words.typed)}</blockquote>
+                <p>{show.stages.words.body}</p>
+              </li>
+              <li data-stage="script">
+                <h3 className="show-item-title">{show.stages.script.title}</h3>
+                <p>{sample.meta}</p>
+                <ol className="show-script">{sample.shots.slice(0, SHOTS_SHOWN).map(shot)}</ol>
+                <details>
+                  <summary>{fillGrowth(sample.allShots, { n: sample.shots.length })}</summary>
+                  <ol className="show-script" start={SHOTS_SHOWN + 1}>
+                    {sample.shots.slice(SHOTS_SHOWN).map(shot)}
+            </ol>
+              </details>
+              <p>{show.stages.script.body}</p>
+            </li>
+            <li data-stage="frame">
+              <h3 className="show-item-title">{show.stages.frame.title}</h3>
+              <div className="show-frame">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={LANDING_SCRIPT_SAMPLE.openingFrame} alt={sample.frameAlt} width={540} height={960} loading="lazy" />
+                <AiGeneratedLabel compact />
+              </div>
+              <p>{show.stages.frame.body}</p>
+            </li>
+            <li data-stage="film">
+              <h3 className="show-item-title">{show.stages.film.title}</h3>
+              <div className="show-frame">
+                <ShowFilm film={LANDING_SCRIPT_SAMPLE.film[locale]} label={show.stages.film.title} play={show.play} />
+                <AiGeneratedLabel compact />
+              </div>
+              <p>{show.stages.film.body}</p>
+            </li>
+            </ol>
+            <p>{sample.filmNote}</p>
+          </div>
+          {trialAgain}
+        </section>
+
+        <section className="show-section show-split" aria-labelledby="cost-title">
+          <h2 id="cost-title" className="show-section-title">
+            {show.costTitle}
+          </h2>
+          <dl className="show-sheet show-prices">
+            {(["free", "team"] as const).map((key) => (
+              <div key={key}>
+                <dt>{fillGrowth(show.cost[key].name, free)}</dt>
+                <dd>{show.cost[key].price}</dd>
+                <dd>
+                  {fillGrowth(show.cost[key].body, free)}
+                  {key === "team" ? (
+                    <>
+                      {" "}
+                      <Link href="#pilot-apply" className="show-link">
+                        {growth.pilotForm.submit}
+                      </Link>
+                    </>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="show-section show-split" aria-labelledby="trust-title">
+          <h2 id="trust-title" className="show-section-title">
+            {show.trustTitle}
+          </h2>
+          <ul className="show-facts">
+            {show.trust.map((item) => (
+              <li key={item.title}>
+                <h3 className="show-item-title">{item.title}</h3>
+                <p>{item.body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="pilot-apply" className="show-section show-split" aria-labelledby="pilot-apply-title">
+          <h2 id="pilot-apply-title" className="show-section-title">
+            {show.contactTitle}
+          </h2>
+          <div className="show-contact">
+            <p>{show.contactBody}</p>
+            {fallbackEmail ? (
+              <p>
+                {writeBefore}
+                <a href={`mailto:${fallbackEmail}`} className="show-link">
+                  {fallbackEmail}
+                </a>
+                {writeAfter}
+                {affiliate ? <span>{affiliate}</span> : null}
+              </p>
+            ) : null}
+            <PilotInvite
+              locale={locale}
+              fallbackEmail={fallbackEmail}
+              accountEmail={accountEmail}
+              privacyHref={publicHref(address, "/privacy")}
+              startOpen={pilotOpen}
+            />
           </div>
         </section>
       </main>
 
       <footer className="show-foot">
+        <div>
+          <p>{copy.footerOrigin}</p>
+          <p>{copy.footerAi}</p>
+        </div>
         <nav aria-label={copy.footerNav}>
           <Link href={publicHref(address, "/privacy")}>{copy.privacy}</Link>
           <Link href={publicHref(address, "/terms")}>{copy.terms}</Link>
           {fallbackEmail ? <a href={`mailto:${fallbackEmail}`}>{copy.contact}</a> : null}
+          <LanguageSwitcher variant="inline" className="w-auto border-0 bg-transparent px-0 hover:bg-transparent hover:underline" />
         </nav>
-        <p>{copy.footerOrigin}</p>
-        <p>{copy.footerAi}</p>
         <p>© {new Date().getFullYear()} Aivora</p>
       </footer>
     </div>

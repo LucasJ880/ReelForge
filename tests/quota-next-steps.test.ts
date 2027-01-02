@@ -12,6 +12,7 @@ import { DEFAULT_CONTACT_EMAIL } from "../src/lib/config/contact";
 import { noticeFromPayload } from "../src/lib/create/create-notice";
 import { PILOT_APPLY_HREF, QUOTA_NEXT_STEPS, quotaContactHref } from "../src/lib/quota-next-steps";
 import { QuotaExceededError, userMessageForQuota } from "../src/lib/services/quota-service";
+import { usedUpText } from "../src/components/video-generation/create-notices";
 import { renderCreatePage } from "./helpers/create-page";
 
 /**
@@ -64,10 +65,9 @@ test("提交时额度用完：每种界面语言都写事实、给出下一步�
 test("入口组件：申请试点链到首页的申请表，叫法和首页那个按钮对得上；有邮箱才出「联系我们」，不猜地址", () => {
   for (const locale of LOCALES) {
     const words = QUOTA_NEXT_STEPS[locale];
-    /// 首页那个按钮说的是「30 天试点」，这里也得是同一样东西
-    const homeButton = getGrowthCopy(locale).landing.showroom.nav.apply;
-    assert.match(words.pilot, /30/, locale);
-    assert.ok(words.pilot.toLowerCase().includes(homeButton.toLowerCase()), `${locale}: ${words.pilot} / ${homeButton}`);
+    /// 首页申请表的标题怎么叫这 30 天，这里就怎么叫
+    const offer = { "en-US": "Work with our team for 30 days", "fr-CA": "projet pilote de 30\u00a0jours", "zh-CN": "一起试 30 天" }[locale];
+    for (const text of [words.pilot, getGrowthCopy(locale).landing.applyTitle]) assert.ok(text.includes(offer), `${locale}: ${text}`);
 
     const withEmail = renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale, contactEmail: " founder@aivora.test " })).replaceAll("&#x27;", "'");
     assert.ok(withEmail.includes(`href="${PILOT_APPLY_HREF}"`), locale);
@@ -75,7 +75,7 @@ test("入口组件：申请试点链到首页的申请表，叫法和首页那�
     assert.ok(withEmail.includes(`href="${quotaContactHref("founder@aivora.test", locale)}"`), locale);
 
     /// 手机上这两枚按钮的字比一行长（法语最长）：折行，不把页面顶出横向滚动
-    assert.equal(withEmail.match(/whitespace-normal/gu)?.length, 2, locale);
+    assert.equal(withEmail.match(/(?<![:\w])whitespace-normal/gu)?.length, 2, locale);
     assert.doesNotMatch(withEmail, /whitespace-nowrap/u, locale);
 
     const withoutEmail = renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale }));
@@ -84,8 +84,19 @@ test("入口组件：申请试点链到首页的申请表，叫法和首页那�
   }
   assert.equal(
     quotaContactHref("founder@aivora.test", "zh-CN"),
-    `mailto:founder@aivora.test?subject=${encodeURIComponent("Aivora · 本月额度已用完")}`,
+    `mailto:founder@aivora.test?subject=${encodeURIComponent("Aivora · 本月条数用完了")}`,
   );
+});
+
+test("联系邮箱还挂在关联公司的域名上：地址旁边就说它是谁的，不让人以为信交给了卖窗帘的；换成自己的域名那句就没了", async () => {
+  const steps = (email: string) => renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale: "en-US", contactEmail: email }));
+  assert.match(steps("lucas@sunnyshutter.ca"), /lucas@sunnyshutter\.ca<\/span>[\s\S]*<p [^>]*>SunnyShutter is our affiliate; your message reaches the Aivora team\.<\/p>/);
+  assert.doesNotMatch(steps("hello@aivora.example"), /SunnyShutter/);
+  /// 账号页：那句话跟着地址第一次出现的地方（邮箱那一行），不在最后一行才说
+  const account = await readFile("src/app/(platform)/app/account/page.tsx", "utf8");
+  const emailRow = account.slice(account.indexOf("<Row label={copy.email.label}>"), account.indexOf("<Row label={copy.videos.label}>"));
+  assert.match(emailRow, /\{withContact\(copy\.email\.change\)\}<\/p>[\s\S]*\{affiliate \? <p [^>]*>\{affiliate\}<\/p> : null\}/);
+  assert.equal(account.split("{affiliate}").length - 1, 1, "只说一次");
 });
 
 test("接线：邮箱只在服务端页面取、以 props 传下去；额度用完的每一处客户端界面都挂上入口", async () => {
@@ -111,18 +122,16 @@ test("接线：邮箱只在服务端页面取、以 props 传下去；额度用�
   }
   /// 额度已用完时提交前就给下一步：打开创作页就看得到，不等写完脚本、挑好画面才撞墙
   for (const locale of LOCALES) {
-    const page = (quotaUsed: number, filmingUsedUp = false) =>
-      renderCreatePage(locale, { readings: { generating: 0, filled24h: 0, quotaUsed, quotaLimit: 3, filmingUsedUp, successRate7d: null } });
-    const usedUp = page(3);
-    assert.match(usedUp, /data-testid="quota-exhausted-notice"/);
+    const newOn = "2027-02-01T00:00:00.000Z";
+    const page = (kind: "videos" | "filming" | null) => renderCreatePage(locale, { usedUp: kind && { kind, limit: 3, newOn } });
+    const usedUp = page("videos");
+    assert.match(usedUp, /data-testid="used-up-notice"/);
     assert.match(usedUp, /href="\/\?pilot=1#pilot-apply"/);
     assert.match(usedUp, /href="mailto:hello@example\.com/);
-    assert.doesNotMatch(page(2), /data-testid="quota-exhausted-notice"/);
+    assert.doesNotMatch(page(null), /data-testid="used-up-notice"/);
     /// 重拍把能拍的总量用完了、条数还有剩：也要提前说，说的是总量，不说「条数用完了」
-    const filmingLimit = CUSTOMER_ERROR_COPY[locale].FILMING_LIMIT_REACHED;
-    assert.match(page(2, true), /data-testid="quota-exhausted-notice"/);
-    assert.ok(page(2, true).includes(filmingLimit), locale);
-    assert.ok(!page(3, true).includes(filmingLimit), "两样都用完时说条数，和页面上的数对得上");
+    assert.match(page("filming"), /data-testid="used-up-notice"/);
+    assert.notEqual(usedUpText({ kind: "filming", limit: 3, newOn }, locale), usedUpText({ kind: "videos", limit: 3, newOn }, locale), locale);
   }
   assert.match(actions, /body\?\.code === "QUOTA_EXCEEDED"/);
 });
@@ -137,6 +146,9 @@ test("登录着也看得到试点申请表：链接带的参数，首页认得",
     readFile("src/components/landing/showroom-landing.tsx", "utf8"),
   ]);
   assert.deepEqual([...target.searchParams.keys()], ["pilot"]);
-  assert.match(page, /if \(session && \(await searchParams\)\.pilot === undefined\) \{/);
+  assert.match(page, /const pilot = \(await searchParams\)\.pilot !== undefined;\s+if \(session && !pilot\) redirect\(/);
+  /// 带着参数来的人，申请表直接摊开，不用再点一次
+  assert.match(page, /pilotOpen=\{pilot\}/);
   assert.match(landing, /id="pilot-apply"/);
+  assert.match(landing, /<PilotInvite[\s\S]*?startOpen=\{pilotOpen\}/);
 });

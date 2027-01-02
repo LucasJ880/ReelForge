@@ -2,6 +2,10 @@
 export type Dictionary = {
   common: {
     close: string;
+    showPassword: string;
+    hidePassword: string;
+    /** 读屏的地标清单里，提示那一块的名字 */
+    notifications: string;
   };
   brand: {
     aiGenerateCta: string;
@@ -60,7 +64,6 @@ export type Dictionary = {
     };
     platformShell: {
       primaryNav: string;
-      search: string;
       accountSignOut: string;
     };
   };

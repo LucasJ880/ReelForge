@@ -2,9 +2,9 @@ import type { Session } from "next-auth";
 import { NextResponse } from "next/server";
 import { getActiveServerSession } from "@/lib/auth";
 import { customerApiError } from "@/lib/contracts/customer-api";
-import { isInternalRole } from "@/lib/auth-role-policy";
 
-function authRequiredResponse() {
+/** 没登录（或者账号已经不在了）时的答复：页面拿到它就去登录页。 */
+export function authRequiredResponse() {
   return NextResponse.json(
     customerApiError({
       code: "AUTH_REQUIRED",
@@ -33,15 +33,6 @@ export type AuthGuardResult =
   | { ok: false; response: NextResponse };
 
 type Role = "SUPER_ADMIN" | "OPERATOR" | "REVIEWER" | "CUSTOMER";
-
-/**
- * Persona discriminator on AdminUser.userType.
- * - "OPERATOR" / "SUPER_ADMIN"  → 内部员工
- * - "BUSINESS"                   → 商家用户
- * - "PERSONAL"                   → 个人用户
- * - null                         → 老账号或未选 persona
- */
-export type UserPersona = "BUSINESS" | "PERSONAL" | "OPERATOR" | "SUPER_ADMIN";
 
 /// API 守卫一律走 getActiveServerSession：停用账号即时拒绝、角色以库为准（A4 5.1）。
 export async function requireAuth(): Promise<AuthGuardResult> {
@@ -113,26 +104,3 @@ export async function requireUserOfTypeForGeneration(): Promise<AuthGuardResult>
   }
   return auth;
 }
-
-/// 仅供测试 / 文档用：暴露内部判定逻辑给单测无 IO 时使用。
-export const __test__ = {
-  /// pure：只看 role + userType，不做 db / network；和实际 require* 同步演变
-  classifyAccess(args: {
-    role: Role | null | undefined;
-    userType: UserPersona | null | undefined;
-    hasWorkspace?: boolean;
-    expecting: "operator" | "platform" | "generation";
-  }): "allow" | "deny-not-logged-in" | "deny-forbidden" {
-    if (!args.role) return "deny-not-logged-in";
-    const internalRole = isInternalRole(args.role);
-
-    switch (args.expecting) {
-      case "operator":
-        return internalRole ? "allow" : "deny-forbidden";
-      case "platform":
-      case "generation":
-        if (args.role === "CUSTOMER" && args.hasWorkspace !== true) return "deny-forbidden";
-        return "allow";
-    }
-  },
-};

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { wallPlaces } from "../src/lib/library/library-view";
 import { toContentPostLibraryRow } from "../src/lib/services/unified-library-service";
 
 /**
@@ -56,16 +57,15 @@ test("🔴 列表页：post 行不链视频详情（那里必 404），也不链
   );
   /// 「本周内容」（/app/plan）2026-11-16 删了：图文帖没有详情页，成片图文卡点开就是它的配图
   assert.doesNotMatch(source, /\/app\/plan/);
-  assert.match(source, /readyPostRows\.map/);
-  assert.match(source, /<a href=\{row\.imageUrls\[0\]\} target="_blank" rel="noopener noreferrer"/);
+  /// 2027-01-02：图文帖和以前的批量成片跟视频摆在同一面墙上；只有单条视频有自己的页面，别的点开就是文件（新标签页）
+  assert.match(source, /href: row\.source === "order" \? `\/app\/library\/\$\{row\.id\}` : fileUrl \?\? row\.imageUrls\[0\] \?\? "\/app\/library",/);
+  assert.match(source, /opensFile: row\.source !== "order",/);
   /// 没出完图的帖子不再列出来：能让它往下走的那一页没了，摆着只是一行点不动的字
-  assert.match(source, /row\.source !== "post" \|\| row\.status === "ready"/);
+  assert.deepEqual(wallPlaces({ source: "post", status: "planning", videoUrl: null, redoInFlight: false, restitchInFlight: false }), { making: false, finished: false, failed: false, cancelled: false });
+  assert.equal(wallPlaces({ source: "post", status: "ready", videoUrl: null, redoInFlight: false, restitchInFlight: false }).finished, true);
   /// 以前做的批量成片没有详情页了（批量生产 2026-11-17 下线）：卡片直接打开成片文件，不再链已删的批次页
   assert.doesNotMatch(source, /\/app\/batches/);
-  assert.match(source, /return row\.brandedVideoUrl \?\? row\.videoUrl \?\? "\/app\/library";/);
-  /// 视频分区绝不掺 post 行
-  assert.match(source, /row\.status === "ready" && !isPost\(row\)/);
-  /// 只给视频行算详情链接
+  assert.match(source, /const fileUrl = row\.brandedVideoUrl \?\? row\.videoUrl;/);
 });
 
 test("🔴 详情页：post- 前缀的老链接 redirect 回成品库，不 404", () => {

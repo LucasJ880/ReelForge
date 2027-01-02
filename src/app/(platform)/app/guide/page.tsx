@@ -1,90 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
 import { getServerLocale } from "@/i18n/server";
-import { GUIDE_PAGE_COPY, guideArticles, type GuideArticle, type GuidePageCopy } from "@/lib/guide/guide-articles";
+import { authOptions } from "@/lib/auth";
+import { GUIDE_GROUPS, GUIDE_PAGE_COPY, guideArticles } from "@/lib/guide/guide-articles";
+import { guideFacts } from "@/lib/guide/guide-facts";
+import { GuideContact } from "./guide-contact";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const copy = GUIDE_PAGE_COPY[await getServerLocale()];
-  return { title: `${copy.title} · Aivora`, description: copy.subtitle };
+  return { title: `${GUIDE_PAGE_COPY[await getServerLocale()].title} · Aivora` };
 }
 
-/**
- * 使用指南首页（2026-10-28，CEO 要的 user guide；学 LibTV「学院」）：
- * 一张上手主卡 + 全部教程卡片墙，每张卡写阅读时长与涉及功能。
- */
+/** 指南首页：商家会问的问题，分三组，一题一行，点开就是答案。别的什么都不摆。 */
 export default async function GuidePage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) redirect("/login?from=/app/guide");
   const locale = await getServerLocale();
   const copy = GUIDE_PAGE_COPY[locale];
-  const [featured, ...rest] = guideArticles(locale);
+  const articles = guideArticles(locale, await guideFacts(session.user.id));
 
   return (
-    <div className="studio-page" data-testid="guide-page">
-      <header className="studio-head">
-        <div className="min-w-0">
-          <h1 className="studio-title">{copy.title}</h1>
-          <p className="studio-subtitle">{copy.subtitle}</p>
-        </div>
-      </header>
-
-      {featured ? (
-        <Link
-          href={`/app/guide/${featured.slug}`}
-          prefetch={false}
-          className="studio-card grid gap-0 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
-        >
-          <span className="relative block aspect-video overflow-hidden bg-sunken">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={featured.cover} alt="" className="absolute inset-0 size-full object-cover" />
-          </span>
-          <div className="flex min-w-0 flex-col gap-4 p-6 md:p-8">
-            <h2 className="text-title font-semibold leading-snug">{featured.title}</h2>
-            <p className="text-body leading-relaxed text-muted-foreground">{featured.summary}</p>
-            <ArticleMeta article={featured} copy={copy} />
-            <span className="studio-cta mt-auto self-start">
-              {copy.read}
-              <ArrowRight className="size-4" aria-hidden />
-            </span>
-          </div>
-        </Link>
-      ) : null}
-
-      <section aria-labelledby="guide-all" className="space-y-4">
-        <h2 id="guide-all" className="studio-section-title">
-          {copy.all}
-        </h2>
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {rest.map((article) => (
-            <li key={article.slug} className="min-w-0">
-              <Link href={`/app/guide/${article.slug}`} prefetch={false} className="studio-card flex h-full flex-col">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={article.cover} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
-                <div className="flex min-w-0 flex-1 flex-col gap-3 p-5">
-                  <h3 className="text-subhead font-semibold leading-snug">{article.title}</h3>
-                  <p className="text-meta leading-relaxed text-muted-foreground">{article.summary}</p>
-                  <ArticleMeta article={article} copy={copy} />
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}
-
-function ArticleMeta({ article, copy }: { article: GuideArticle; copy: GuidePageCopy }) {
-  return (
-    <div className="mt-auto space-y-2">
-      <p className="text-meta tabular-nums text-tertiary">{copy.minutes.replace("{n}", String(article.minutes))}</p>
-      <p className="flex flex-wrap items-center gap-1.5 text-meta text-tertiary">
-        <span>{copy.features}</span>
-        {article.features.map((feature) => (
-          <span key={feature} className="studio-chip">
-            {feature}
-          </span>
-        ))}
-      </p>
+    <div className="x-stack max-w-2xl" data-testid="guide-page">
+      <h1 className="x-display">{copy.title}</h1>
+      {GUIDE_GROUPS.map((group) => (
+        <section key={group} aria-labelledby={`guide-${group}`} className="space-y-2">
+          <h2 id={`guide-${group}`} className="text-title font-semibold">{copy.groups[group]}</h2>
+          <ul className="divide-y divide-border border-t border-border">
+            {articles.filter((article) => article.group === group).map((article) => (
+              <li key={article.slug}>
+                <Link
+                  href={`/app/guide/${article.slug}`}
+                  prefetch={false}
+                  className="flex min-h-12 items-center py-2.5 text-pretty underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {article.question}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <GuideContact locale={locale} />
     </div>
   );
 }

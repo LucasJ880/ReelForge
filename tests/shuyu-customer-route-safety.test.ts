@@ -270,9 +270,9 @@ test("routes API:价目表只剩 1080P 时,客户清单为空、员工无默认�
   }
 });
 
-test("routes API 路由层只做鉴权:员工判定与 requireOperator 同口径,业务委托 service", async () => {
+test("routes API 路由层只做鉴权:只放内部员工(商家拿到 403 见 api-auth-persona-matrix),业务委托 service", async () => {
   const source = await readFile("src/app/api/video-generation/routes/route.ts", "utf8");
-  assert.match(source, /isInternalRole\(guard\.session\.user\.role\)/);
+  assert.match(source, /await requireOperator\(\)/);
   assert.match(source, /loadPublicVideoRouteOptions\(/);
   assert.doesNotMatch(source, /Seedance 720P"/, "显示名不再写死 720P");
 

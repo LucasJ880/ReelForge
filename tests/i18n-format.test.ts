@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { listOf, plural, quoted } from "../src/i18n/format";
+import { listOf, plural, quoted, sentences } from "../src/i18n/format";
 
 /** 日期与时刻不在这里：页面上的都走 LocalTime（components/exchange/local-time.tsx）。 */
 describe("数量、引号、并列按语言写", () => {
@@ -25,10 +25,20 @@ describe("数量、引号、并列按语言写", () => {
     assert.equal(plural("fr-CA", 1200, videos["fr-CA"]).replace(/[\u00a0\u202f]/gu, " "), "1 200 vidéos");
   });
 
+  it("几句话接成一段：英法中间空一格，中文不空；没有的那一句略过", () => {
+    assert.equal(sentences("en-US", "Watch it first.", "You can remake it."), "Watch it first. You can remake it.");
+    assert.equal(sentences("fr-CA", "Regardez-la.", null, "Vous pouvez la refaire."), "Regardez-la. Vous pouvez la refaire.");
+    assert.equal(sentences("zh-CN", "先看一遍。", "能重拍。"), "先看一遍。能重拍。");
+    assert.equal(sentences("zh-CN", "先看一遍。", false), "先看一遍。");
+  });
+
   it("引号", () => {
     assert.equal(quoted("en-US", "Soft"), "“Soft”");
     assert.equal(quoted("fr-CA", "Doux"), "«\u00a0Doux\u00a0»");
     assert.equal(quoted("zh-CN", "柔软"), "「柔软」");
+    /// 商品名自己带着 «»：里面那一对换成 “ ”，不写成两层一样的引号
+    assert.equal(quoted("fr-CA", "Tasse «\u00a0Mouton\u00a0» en grès"), "«\u00a0Tasse “Mouton” en grès\u00a0»");
+    assert.equal(quoted("fr-CA", "Tasse «Mouton» en grès"), "«\u00a0Tasse “Mouton” en grès\u00a0»");
   });
 
   it("并列", () => {

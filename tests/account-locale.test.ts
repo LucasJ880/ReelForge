@@ -8,9 +8,9 @@ import { NextRequest } from "next/server";
 import { PUT } from "../src/app/api/account/locale/route";
 import { POST as register } from "../src/app/api/auth/register/route";
 import { LOCALES, LOCALE_COOKIE, type Locale } from "../src/i18n/config";
-import { __test__ as authTest } from "../src/lib/auth";
+import { __test__ as authTest, authOptions } from "../src/lib/auth";
 import { db } from "../src/lib/db";
-import { accountLocale, keepFirstAccountLocale, rememberAccountLocale } from "../src/lib/services/account-locale-service";
+import { accountLocale, keepFirstAccountLocale, rememberAccountLocale, storedAccountLocale } from "../src/lib/services/account-locale-service";
 
 /**
  * 账号用哪种语言（AccountSetting.locale，2027-01-01）：界面语言在浏览器的 cookie 里，发邮件时读不到，账号上另记一份。
@@ -164,6 +164,18 @@ test("写邮件用的语言：记过的那种；没记过、记的认不出来�
   });
   for (const locale of LOCALES) assert.equal(await accountLocale(locale), locale);
   for (const userId of ["nobody", "empty", "unknown"]) assert.equal(await accountLocale(userId), "en-US", userId);
+});
+
+test("登录时把账号上记着的语言带进会话：换一台设备，页面跟着账号走（middleware 读它）", async (t) => {
+  settingsTable(t, { french: { locale: "fr-CA" }, empty: { locale: null }, unknown: { locale: "de-DE" } });
+  assert.equal(await storedAccountLocale("french"), "fr-CA");
+  for (const userId of ["nobody", "empty", "unknown"]) assert.equal(await storedAccountLocale(userId), null, userId);
+  const jwt = authOptions.callbacks!.jwt!;
+  const signIn = (locale: string | null) =>
+    jwt({ token: {}, user: { id: "french", email: "owner@example.test", locale }, account: null, trigger: "signIn" });
+  assert.equal((await signIn("fr-CA")).locale, "fr-CA");
+  assert.equal((await signIn(null)).locale, null);
+  /// authorize 把它读出来交给这里：tests/auth-login-email.test.ts 走的是真的 authorize
 });
 
 test("表还没建：注册、切换语言、打开页面都照常，也不刷日志", async (t) => {

@@ -3,6 +3,7 @@ import { LOCALE_TAG, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import { getGrowthCopy } from "@/i18n/growth-copy";
 import { localizedPath, publicHref, type PublicAddress, type PublicPage } from "@/i18n/public-address";
 import { getPublicPageCopy } from "@/i18n/public-copy";
+import { torontoSeason } from "@/lib/config/landing-media";
 import { appBaseUrl } from "@/lib/services/notification-service";
 
 /** 站点的公开地址。没配，或者写得不成网址，都当没有：不能因为一个环境变量让每一页都打不开。 */
@@ -35,8 +36,9 @@ export function siteMetadata(locale: Locale, address: PublicAddress | null): Met
       url,
       locale: LOCALE_TAG[locale].og,
       alternateLocale: PUBLISHED_LOCALES.filter((other) => other !== locale).map((other) => LOCALE_TAG[other].og),
+      /// 就是首页的第一屏，窗外跟着季节走
       images: [
-        { url: `/og/${LOCALE_TAG[locale].html}.jpg`, width: 1200, height: 630, alt: getPublicPageCopy(locale).previewAlt },
+        { url: `/og/${LOCALE_TAG[locale].html}-${torontoSeason()}.jpg`, width: 1200, height: 630, alt: getPublicPageCopy(locale).previewAlt },
       ],
     },
     twitter: { card: "summary_large_image" },

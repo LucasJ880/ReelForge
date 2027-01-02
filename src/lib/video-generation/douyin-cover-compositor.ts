@@ -163,6 +163,7 @@ export function buildCoverOverlaySvg(args: {
   height: number;
   title: string;
   label?: boolean;
+  labelBelow?: number;
 }): string {
   const { width, height } = args;
   const lines = coverTitleLines(args.title);
@@ -176,7 +177,7 @@ export function buildCoverOverlaySvg(args: {
     ) + badgePadX * 2;
   const badgeHeight = layout.badgeFontSize + badgePadY * 2;
   const badgeX = Math.round(width * 0.05);
-  const badgeY = layout.safeTop + Math.round(width * 0.05);
+  const badgeY = Math.max(layout.safeTop + Math.round(width * 0.05), args.labelBelow ?? 0);
   const badgeSvg =
     args.label === false
       ? ""
@@ -219,6 +220,8 @@ export async function composeDouyinCover(args: {
   height: number;
   /** false = 这一帧里已经有「AI生成」 */
   label?: boolean;
+  /** 这一帧里有一个别的语言的角标，到这一行为止（像素）：标识排到它下面 */
+  labelBelow?: number;
 }): Promise<DouyinCoverResult> {
   /// 必须在 sharp 第一次渲染文字之前：fontconfig 只在初始化时读 FONTCONFIG_FILE
   const fonts = ensureMediaFonts();
@@ -228,7 +231,7 @@ export async function composeDouyinCover(args: {
   const lines = coverTitleLines(args.title);
   if (lines.length === 0) throw new Error("cover title is empty");
   const overlay = Buffer.from(
-    buildCoverOverlaySvg({ width: args.width, height: args.height, title: args.title, label: args.label }),
+    buildCoverOverlaySvg({ width: args.width, height: args.height, title: args.title, label: args.label, labelBelow: args.labelBelow }),
     "utf8",
   );
   const jpeg = await sharp(args.frame)

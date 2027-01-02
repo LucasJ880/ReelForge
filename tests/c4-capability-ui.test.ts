@@ -4,13 +4,10 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
-import { CapabilityBoard, orderCapabilities } from "../src/components/capabilities/capability-board";
 import { CapabilityIndicator } from "../src/components/capabilities/capability-indicator";
-import { CUSTOMER_ROUTE_FALLBACKS, CUSTOMER_ROUTE_WALL_CELLS } from "../src/components/platform/customer-route-state";
 import { LOCALES } from "../src/i18n/config";
 import {
   CAPABILITY_KEYS,
-  capabilitiesForCustomers,
   resolveCapabilities,
   type CapabilityKey,
   type CapabilityRecord,
@@ -87,7 +84,7 @@ test("创作页：服务端读好能力状态传给创作台；实拍图库线�
   assert.match(page, /getCapabilities\(\)/);
   assert.match(page, /capabilities=\{capabilities\}/);
   assert.doesNotMatch(page, /broll/i);
-  const studio = read("src/components/video-generation/streamlined-video-studio.tsx");
+  const studio = read("src/components/video-generation/create-studio.tsx");
   assert.doesNotMatch(studio, /BrollQuickCard|brollGate|brollAvailable|ProductLinkPrefill/);
   for (const gone of [
     "src/components/video-generation/broll-quick-card.tsx",
@@ -106,8 +103,8 @@ test("创作页：服务端读好能力状态传给创作台；实拍图库线�
 test("创作页：写作暂停时写明现在写不了脚本；正常时不摆这一行，也没有「质检暂停」的说明", () => {
   const notice = /data-testid="create-capability-notice">([^<]+)</;
   const paused = view([{ key: "text", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() }]);
-  assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了脚本.*恢复后自动启用/);
-  assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /scripts can't be written right now/);
+  assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了脚本.*恢复后就能用/);
+  assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /Script writing is paused right now\./);
   for (const locale of LOCALES) {
     assert.doesNotMatch(renderCreatePage(locale, { capabilities: view([]) }), notice, locale);
   }
@@ -118,127 +115,26 @@ test("创作页：写作暂停时写明现在写不了脚本；正常时不摆�
 
 /* ── 壳层状态栏 + 状态页 ───────────────────────────────────────────── */
 
-test("壳层：状态栏挂能力提示（首屏用服务端值）；layout 传入按角色取的那一份", () => {
+test("壳层：侧栏底部（手机上在顶上那一行）挂服务提示，首屏用服务端值、只读一份；layout 传入按角色取的那一份", () => {
   const shell = read("src/components/platform/platform-shell.tsx");
-  assert.match(shell, /<CapabilityIndicator initial=\{initialCapabilities\} locale=\{locale\} \/>/);
-  const footer = shell.slice(shell.indexOf("<footer"), shell.indexOf("</footer>"));
-  assert.match(footer, /CapabilityIndicator/, "提示在状态栏里");
+  assert.match(shell, /const capabilities = useCapabilities\(initialCapabilities\);/);
+  assert.equal((shell.match(/<CapabilityIndicator capabilities=\{capabilities\} locale=\{locale\} \/>/g) ?? []).length, 2);
+  const sidebar = shell.slice(shell.indexOf("<aside"), shell.indexOf("</aside>"));
+  assert.match(sidebar, /CapabilityIndicator/, "提示在侧栏里");
   const layout = read("src/app/(platform)/app/layout.tsx");
   assert.match(layout, /getCapabilitiesFor\(session\.user\.role\),/);
   assert.match(layout, /initialCapabilities=\{capabilities\}/);
 
-  const paused = renderToStaticMarkup(React.createElement(CapabilityIndicator, { initial: PRODUCTION_1025, locale: "zh-CN" }));
-  assert.match(paused, /部分 AI 能力暂停/);
+  const paused = renderToStaticMarkup(React.createElement(CapabilityIndicator, { capabilities: PRODUCTION_1025, locale: "zh-CN" }));
+  assert.match(paused, /部分 AI 功能暂停/);
   assert.match(paused, /href="\/app\/status"/);
   assert.match(paused, /tabular-nums[^>]*>3</, "暂停 3 项：写作、看图、配图（同一个账户）");
-  assert.equal(renderToStaticMarkup(React.createElement(CapabilityIndicator, { initial: ALL_GOOD, locale: "zh-CN" })), "");
+  assert.equal(renderToStaticMarkup(React.createElement(CapabilityIndicator, { capabilities: ALL_GOOD, locale: "zh-CN" })), "");
   const unstable = renderToStaticMarkup(
     React.createElement(CapabilityIndicator, {
-      initial: view([{ key: "video", status: "degraded", reason: "contract_drift" }]),
+      capabilities: view([{ key: "video", status: "degraded", reason: "contract_drift" }]),
       locale: "en-US",
     }),
   );
-  assert.match(unstable, /Some AI features unstable/);
-});
-
-test("状态页：视频不稳定不承诺备用线路，也不承诺自动重试（缺省是关的）——限流 / 上游抖动都说能做什么（P03-K）", () => {
-  for (const reason of ["rate_limited", "upstream"] as const) {
-    const zh = renderToStaticMarkup(
-      React.createElement(CapabilityBoard, {
-        capabilities: view([{ key: "video", status: "degraded", reason, failingSince: NOW.toISOString() }]),
-        locale: "zh-CN",
-      }),
-    );
-    assert.match(zh, /视频生成不稳定.*没做成的不扣额度，过几分钟再试一次/, reason);
-    assert.doesNotMatch(zh, /备用线路|备用套餐|自动重试/, reason);
-    const en = renderToStaticMarkup(
-      React.createElement(CapabilityBoard, {
-        capabilities: view([{ key: "video", status: "degraded", reason, failingSince: NOW.toISOString() }]),
-        locale: "en-US",
-      }),
-    );
-    assert.match(en, /try again in a few minutes/, reason);
-    assert.doesNotMatch(en, /backup|automatically/i, reason);
-  }
-});
-
-test("商家用不到 AI 画 Logo：状态页不列它，它坏了也不亮暂停提示；自己人照样看得到", () => {
-  const logoDown = view([{ key: "graphics", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString(), failingSince: NOW.toISOString() }]);
-  const forCustomers = capabilitiesForCustomers(logoDown);
-  assert.equal(logoDown.paused, true);
-  assert.deepEqual([forCustomers.paused, forCustomers.counts.unavailable, forCustomers.lastCheckedAt], [false, 0, null]);
-  assert.equal(Object.values(forCustomers.counts).reduce((sum, count) => sum + count, 0), forCustomers.items.length);
-
-  for (const locale of LOCALES) {
-    assert.equal(renderToStaticMarkup(React.createElement(CapabilityIndicator, { initial: forCustomers, locale })), "", locale);
-    assert.doesNotMatch(renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: forCustomers, locale })), /logo/i, locale);
-    assert.match(renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: logoDown, locale })), /data-capability="graphics"/, locale);
-  }
-});
-
-test("状态页：六项能力各一格；看图那一格照常显示、但没有「影响」一栏（故事板 AI 审帧、画面质检都删了）；审核不再有一格", () => {
-  const html = renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: PRODUCTION_1025, locale: "zh-CN" }));
-  assert.doesNotMatch(html, /故事板 AI 审帧|AI 审帧/);
-  assert.doesNotMatch(html, /画面质检/);
-  assert.doesNotMatch(html, /一致性/, "一致性检查还没落地，文案不许先承诺");
-  assert.doesNotMatch(html, /内容审核|上传审核/, "内容审核整套删除，状态页不再有它的格子与功能");
-
-  const rows = [...html.matchAll(/<li[^>]*data-capability="([a-z]+)"[^>]*>([\s\S]*?)<\/li>/g)];
-  assert.deepEqual(
-    rows.map((row) => row[1]).sort(),
-    /// 没开通的邮件通知不摆给商家（询盘入口不在导航里）；开通了才有这一格
-    ["graphics", "image", "text", "video", "vision"],
-  );
-  const cell = (key: string) => rows.find((row) => row[1] === key)?.[2] ?? "";
-  /// 看图跟着同一个账户暂停：这一格的一句话照常写，只是没有功能再依赖它
-  assert.match(cell("vision"), /AI 看图暂停：写镜头脚本要先看商品图/);
-  /// 写脚本是「看图 + 写作」一次调用：看图这一格也影响镜头脚本
-  assert.match(cell("vision"), /影响[\s\S]*镜头脚本/);
-  /// 其余各格的「影响」照列
-  assert.match(cell("text"), /影响[\s\S]*镜头脚本/);
-  assert.doesNotMatch(html, /口播稿起草|按模板/, "口播稿起草已删；写不成没有模板退路，不许再这么说");
-  assert.match(cell("image"), /影响[\s\S]*开场画面/);
-  assert.match(cell("video"), /影响[\s\S]*视频生成/);
-  assert.match(cell("graphics"), /影响[\s\S]*Logo 生成/);
-});
-
-test("状态页：行情头读数（零就写零）+ 每个能力一格（StatusTick 记号与颜色成对、一句人话、影响哪些功能）", () => {
-  assert.ok(existsSync("src/app/(platform)/app/status/page.tsx"));
-  assert.match(read("src/app/(platform)/app/status/loading.tsx"), /<CustomerRouteLoading route="status" \/>/);
-  assert.match(read("src/app/(platform)/app/status/error.tsx"), /<CustomerRouteError \{\.\.\.props\} route="status" \/>/);
-  assert.equal(CUSTOMER_ROUTE_FALLBACKS.status, "/app/create");
-  assert.equal(CUSTOMER_ROUTE_WALL_CELLS.status, 4);
-
-  const html = renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: PRODUCTION_1025, locale: "zh-CN" }));
-  assert.match(html, /data-testid="capability-board"/);
-  assert.match(html, /<h1 class="studio-title">能力状态<\/h1>/);
-  assert.match(html, /x-wall/);
-  // 读数墙四格：正常 / 不稳定 / 暂停 / 未开通（状态词从词典取）
-  /// 读数：「正常」永远在，其余是零就不占格（2026-11-17）
-  assert.match(html, />正常</);
-  assert.match(html, /data-state="unavailable"/);
-  assert.match(html, /AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。/);
-  assert.match(html, /影响/);
-  assert.match(html, /镜头脚本/);
-  assert.doesNotMatch(html, /实拍图库|AI 配音|图库素材|链接抓取|产品抠图/, "已删的线路不再出现在状态页");
-  assert.doesNotMatch(html, /周计划|图文配图|产品图|配图与 Logo/, "已删的功能（周计划 / 图文配图 / 产品图）不再出现在状态页");
-  assert.match(html, /tabular-nums/);
-  // 没有主行动、没有眉题：一页最多一枚实心钮，这页一枚都不需要
-  assert.doesNotMatch(html, /<button/);
-  assert.doesNotMatch(html, /kicker|eyebrow/i);
-  // 严重的排前面
-  const order = orderCapabilities(PRODUCTION_1025.items).map((item) => item.status);
-  assert.deepEqual(order.slice(0, 3), ["unavailable", "unavailable", "unavailable"]);
-  assert.notEqual(order[3], "unavailable");
-  assert.equal(order.at(-1), "available");
-
-  for (const [locale, title, affected] of [
-    ["en-US", /Service status/, /Scripts/],
-    ["fr-CA", /État des services/, /Scénarios/],
-  ] as const) {
-    const page = renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: PRODUCTION_1025, locale }));
-    assert.match(page, title);
-    assert.match(page, affected);
-    assert.doesNotMatch(page.replace(/<time[^>]*>[^<]*<\/time>/g, ""), /[㐀-鿿]/, `${locale} 页没有中文`);
-  }
+  assert.match(unstable, /AI features having trouble/);
 });

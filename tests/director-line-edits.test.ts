@@ -297,13 +297,13 @@ test("PATCH：只认 { lines }；没登录先挡住；某一句不行时把是�
   const refusing = createEditLinesPatchHandler({
     ...signedIn,
     editStoryboardLines: (async () => {
-      throw new StoryboardRequestError("这句在这个镜头里说不完，请短一点。", "VALIDATION_FAILED", 400, { reason: "LINE_TOO_LONG", shot: 3, line: 0 });
+      throw new StoryboardRequestError("这句在这个镜头里说不完，写短一点。", "VALIDATION_FAILED", 400, { reason: "LINE_TOO_LONG", shot: 3, line: 0 });
     }) as never,
   });
   const tooLong = await call(refusing, { lines: EDIT.lines });
   assert.equal(tooLong.status, 400);
   assert.deepEqual(await tooLong.json(), {
-    ok: false, code: "VALIDATION_FAILED", reason: "LINE_TOO_LONG", shot: 3, line: 0, error: "这句在这个镜头里说不完，请短一点。",
+    ok: false, code: "VALIDATION_FAILED", reason: "LINE_TOO_LONG", shot: 3, line: 0, error: "这句在这个镜头里说不完，写短一点。",
   });
 
   const signedOut = createEditLinesPatchHandler({

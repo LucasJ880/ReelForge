@@ -40,11 +40,11 @@ export const signoffSettingsSchema = z
     brandName: z
       .string()
       .trim()
-      .refine((text) => fitsSignoff("brand", text), { message: "落款的品牌名太长" }),
+      .refine((text) => fitsSignoff("brand", text), { message: "片尾落款的品牌名太长，请改短一些。", params: { problem: "brand_too_long" } }),
     cta: z
       .string()
       .trim()
-      .refine((text) => fitsSignoff("cta", text), { message: "落款的行动指引太长" })
+      .refine((text) => fitsSignoff("cta", text), { message: "片尾落款的行动指引太长，请改短一些。", params: { problem: "cta_too_long" } })
       .nullable()
       .optional(),
     /// 落款上方带不带品牌 Logo 图。只是一个开关：用哪张图由服务端在合成时取成片主人自己工作区的默认品牌包，
@@ -53,8 +53,9 @@ export const signoffSettingsSchema = z
   })
   .strict()
   .refine((value) => !value.enabled || value.brandName.length > 0, {
-    message: "开启片尾落款要填品牌名",
+    message: "开启片尾落款要填品牌名。",
     path: ["brandName"],
+    params: { problem: "brand_missing" },
   });
 
 export type SignoffSettings = z.infer<typeof signoffSettingsSchema>;
@@ -64,14 +65,31 @@ function signoffText(text: string | null | undefined): string {
   return burnedText((text ?? "").replace(/[{}\\\r\n]/gu, "")).trim();
 }
 
+export const SIGNOFF_PROBLEMS = ["brand_missing", "brand_too_long", "cta_too_long"] as const;
+export type SignoffProblem = (typeof SIGNOFF_PROBLEMS)[number];
+
+/** 这个问题出在表单的哪一格（创作页 next-step 里的叫法，页面拿到就能把那一格标出来）。 */
+export const signoffProblemField = (problem: SignoffProblem) => (problem === "cta_too_long" ? "signoff_cta" : "signoff_brand");
+
 /** 这两行字能不能落款：创作页边填边提示，提交时用同一条规则。null = 可以。 */
-export function signoffTextProblem(
-  brandName: string,
-  cta?: string | null,
-): "brand_missing" | "brand_too_long" | "cta_too_long" | null {
+export function signoffTextProblem(brandName: string, cta?: string | null): SignoffProblem | null {
   if (!signoffText(brandName)) return "brand_missing";
   if (!fitsSignoff("brand", brandName)) return "brand_too_long";
   return fitsSignoff("cta", cta ?? "") ? null : "cta_too_long";
+}
+
+/**
+ * 请求里的落款被上面那份规则拒了：是哪一种、接口回给调用方的那句话（就是规则上写的那句，只此一份）。
+ * 落款没问题、或者形状根本不对 → null。
+ */
+export function signoffRefusal(signoff: unknown): { problem: SignoffProblem; message: string } | null {
+  const parsed = signoffSettingsSchema.safeParse(signoff);
+  if (parsed.success) return null;
+  for (const problem of SIGNOFF_PROBLEMS) {
+    const issue = parsed.error.issues.find((entry) => entry.code === "custom" && entry.params?.problem === problem);
+    if (issue) return { problem, message: issue.message };
+  }
+  return null;
 }
 
 /** 要不要烧：开着，而且写了画得出来的字。 */
@@ -153,7 +171,7 @@ export function signoffGeometry(args: {
 }): SignoffGeometry {
   const shortSide = Math.min(args.width, args.height);
   const margins = captionMarginsFor({ ...args, position: "bottom" });
-  const padding = Math.round(shortSide * 0.017);
+  const padding = Math.round(shortSide * 0.024);
   const roomPx = args.width - margins.marginL - margins.marginR - padding * 2;
   const line = (text: string | null | undefined, size: number): SignoffLine => {
     const fontSize = Math.round(shortSide * size);

@@ -1,6 +1,7 @@
 import { classifyCustomerGenerationError } from "./customer-generation-error";
 import { z } from "zod";
 import type { CustomerErrorTextCode } from "@/i18n/error-copy";
+import { SIGNOFF_PROBLEMS, signoffProblemField, type SignoffProblem } from "@/lib/video-generation/brand-signoff";
 import {
   customerApiError,
   customerApiErrorCodes,
@@ -160,6 +161,8 @@ export function dispatchFailureReason(value: unknown): DispatchFailureReason | u
 
 type DispatchErrorDetails = {
   reason?: DispatchFailureReason;
+  /** 片尾落款哪一行写得不对；答复里另带 field，说是表单的哪一格 */
+  problem?: SignoffProblem;
   blockers?: string[];
   resource?: string;
   used?: number;
@@ -194,8 +197,6 @@ export interface CustomerVideoDispatchJob {
   status: string | null;
   segmentIndex: number | null;
   segmentDurationSec: number | null;
-  outputVideoUrl: string | null;
-  outputThumbUrl: string | null;
   lastProgress: number | null;
   retryCount: number | null;
   createdAt: string | null;
@@ -205,14 +206,6 @@ export interface CustomerVideoDispatchJob {
   userSafeError: string | null;
   error: ReturnType<typeof classifyCustomerGenerationError>;
 }
-
-const httpUrlSchema = z
-  .string()
-  .url()
-  .refine((value) => {
-    const protocol = new URL(value).protocol;
-    return protocol === "http:" || protocol === "https:";
-  }, "Job asset URLs must use http(s)");
 
 const customerVideoDispatchJobErrorSchema = z
   .object({
@@ -230,8 +223,6 @@ export const customerVideoDispatchJobSchema = z
     status: z.string().min(1),
     segmentIndex: z.number().int().nonnegative().nullable(),
     segmentDurationSec: z.number().positive().nullable(),
-    outputVideoUrl: httpUrlSchema.nullable(),
-    outputThumbUrl: httpUrlSchema.nullable(),
     lastProgress: z.number().min(0).max(100).nullable(),
     retryCount: z.number().int().nonnegative().nullable(),
     createdAt: z.string().datetime().nullable(),
@@ -305,6 +296,8 @@ export type CustomerVideoDispatchFailure = {
   retryable: boolean;
   action: CustomerRecoveryAction;
   reason?: DispatchFailureReason;
+  field?: ReturnType<typeof signoffProblemField>;
+  problem?: SignoffProblem;
   blockers?: string[];
   resource?: string | null;
   used?: number | null;
@@ -315,13 +308,6 @@ export type CustomerVideoDispatchFailure = {
 export type CustomerVideoDispatchResponse =
   | CustomerVideoDispatchSuccess
   | CustomerVideoDispatchFailure;
-
-function httpUrlOrNull(value: unknown): string | null {
-  const candidate = stringOrNull(value);
-  if (candidate == null) return null;
-  const parsed = httpUrlSchema.safeParse(candidate);
-  return parsed.success ? parsed.data : null;
-}
 
 export function toCustomerVideoDispatchJob(
   value: unknown,
@@ -334,8 +320,6 @@ export function toCustomerVideoDispatchJob(
     status,
     segmentIndex: numberOrNull(job.segmentIndex),
     segmentDurationSec: numberOrNull(job.segmentDurationSec),
-    outputVideoUrl: httpUrlOrNull(job.outputVideoUrl),
-    outputThumbUrl: httpUrlOrNull(job.outputThumbUrl),
     lastProgress: numberOrNull(job.lastProgress),
     retryCount: numberOrNull(job.retryCount),
     createdAt: dateOrNull(job.createdAt),
@@ -439,6 +423,7 @@ export function toCustomerVideoDispatchResponse(
     : undefined;
   const code = normalizeDispatchErrorCode(response.code);
   const reason = dispatchFailureReason(response.reason);
+  const problem = SIGNOFF_PROBLEMS.find((known) => known === response.problem);
   const retryable = normalizeDispatchRetryable(code, response.retryable);
   const action = normalizeDispatchRecoveryAction(
     response.action,
@@ -454,6 +439,7 @@ export function toCustomerVideoDispatchResponse(
     retryable,
     action,
     ...(reason ? { reason } : {}),
+    ...(problem ? { field: signoffProblemField(problem), problem } : {}),
     ...(stringOrNull(response.resource)
       ? { resource: stringOrNull(response.resource) }
       : {}),
@@ -477,10 +463,11 @@ export function toCustomerVideoDispatchResponse(
 export function toCustomerVideoDispatchError(
   args: CustomerVideoDispatchErrorInput,
 ): CustomerVideoDispatchFailure {
-  const { reason, blockers, resource, used, limit, periodKey, ...error } = args;
+  const { reason, problem, blockers, resource, used, limit, periodKey, ...error } = args;
   const response = toCustomerVideoDispatchResponse({
     ...customerApiError(error),
     ...(reason ? { reason } : {}),
+    ...(problem ? { problem } : {}),
     ...(blockers ? { blockers } : {}),
     ...(resource ? { resource } : {}),
     ...(used != null ? { used } : {}),

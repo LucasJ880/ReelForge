@@ -11,6 +11,7 @@ import { shuyuApiKey } from "@/lib/providers/shuyu";
 import { machineAuthFailure } from "@/lib/machine-auth";
 import { readSchedulerAges, schedulerState } from "@/lib/scheduler-heartbeat";
 import { readOldestRunning } from "@/lib/services/ops-monitor-service";
+import { countFilmEmailsGivenUp } from "@/lib/services/video-notification-service";
 import {
   deploymentRelease,
   expectedMigrations,
@@ -37,9 +38,12 @@ import {
  * 谁都能打开，但不带 `Bearer $CRON_SECRET` 只回六项（publicHealthResponse）；配置缺什么、供应商配没配、
  * 积压多久这些完整诊断要带密钥。
  * `?check=scheduler`：给站外的拨测服务用——轮询与合成 5 分钟内都正常跑完过才回 200，只看状态码就知道停没停。
+ * 最近 24 小时里有成片邮件试到最后也没发出去时也回 503：邮件服务停了，这件事没法靠邮件告诉团队。
  */
 
 export const dynamic = "force-dynamic";
+
+const MAIL_GIVEN_UP_LOOKBACK_MS = 24 * 60 * 60_000;
 
 async function checkDatabase(): Promise<{
   status: "connected" | "failed";
@@ -104,11 +108,13 @@ async function resolveHealth(req: NextRequest, trusted: boolean): Promise<Health
     req.nextUrl.searchParams.get("storage") === "ping" ||
     process.env.HEALTH_STORAGE_PING === "true";
 
-  const [dbResult, schemaSync, scheduler, oldestRunning, storagePing] = await Promise.all([
+  const watchesJobs = trusted || req.nextUrl.searchParams.get("check") === "scheduler";
+  const [dbResult, schemaSync, scheduler, oldestRunning, filmEmailsGivenUp, storagePing] = await Promise.all([
     checkDatabase(),
     checkSchemaSync(),
     checkScheduler(),
     trusted ? readOldestRunning().catch(() => null) : null,
+    watchesJobs ? countFilmEmailsGivenUp(new Date(Date.now() - MAIL_GIVEN_UP_LOOKBACK_MS)).catch(() => null) : null,
     shouldPingStorage
       ? pingStorage(storage).catch((): {
           status: "failed";
@@ -160,6 +166,7 @@ async function resolveHealth(req: NextRequest, trusted: boolean): Promise<Health
     ...schemaSync,
     ...scheduler,
     oldestRunningMinutes: oldestRunning?.minutes ?? null,
+    filmEmailsGivenUp,
     timestamp: new Date().toISOString(),
   });
 }
@@ -177,7 +184,8 @@ export async function GET(req: NextRequest) {
   }
 
   /// HTTP 状态：DB 通 + env 校验通过 → 200；否则 503（方便 Nginx upstream health 判定）
-  const schedulerDown = req.nextUrl.searchParams.get("check") === "scheduler" && body.scheduler !== "ok";
+  const schedulerDown =
+    req.nextUrl.searchParams.get("check") === "scheduler" && (body.scheduler !== "ok" || (body.filmEmailsGivenUp ?? 0) > 0);
   const status = schedulerDown ? 503 : healthHttpStatus(body);
   return NextResponse.json(trusted ? body : publicHealthResponse(body), { status });
 }

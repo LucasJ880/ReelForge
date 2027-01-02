@@ -1,5 +1,5 @@
 /**
- * 创作页的渲染夹具：整页、故事板面板、大按钮那一条，各给一份填好的缺省值，测试只写自己关心的那几项。
+ * 创作页的渲染夹具：整页、脚本那一步、两条按钮，各给一份填好的缺省值，测试只写自己关心的那几项。
  * 只有静态渲染（不跑 effect、不点按钮）；点下去会发生什么，由 src/lib/create/ 里的纯函数测试守。
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,13 +9,12 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { I18nProvider } from "../../src/i18n/I18nProvider";
 import type { Locale } from "../../src/i18n/config";
-import { CreateActionBar } from "../../src/components/video-generation/create-action-bar";
-import {
-  StoryboardWorkflowPanel,
-  type StoryboardFrameView,
-  type StoryboardRunView,
-} from "../../src/components/video-generation/storyboard-workflow-panel";
-import { StreamlinedVideoStudio } from "../../src/components/video-generation/streamlined-video-studio";
+import { CreateStudio } from "../../src/components/video-generation/create-studio";
+import { MakeBar } from "../../src/components/video-generation/make-bar";
+import type { StoryboardFrameView, StoryboardRunView } from "../../src/components/video-generation/round-view";
+import { StepScript } from "../../src/components/video-generation/step-script";
+import type { StoryboardRound } from "../../src/components/video-generation/use-storyboard-round";
+import { WriteBar } from "../../src/components/video-generation/write-bar";
 import { CAPABILITY_KEYS, resolveCapabilities, type CapabilityRecord } from "../../src/lib/capabilities/registry";
 import { DEFAULT_CREATE_OPTIONS } from "../../src/lib/create/create-draft";
 import { productPhotoAsset } from "../../src/lib/create/product-photo";
@@ -23,7 +22,7 @@ import type { DirectorScriptView } from "../../src/lib/video-generation/director
 
 /** 创作页这一摊的全部源码（页面、各块界面、背后的纯函数）：查「哪里都不许出现」的东西用。 */
 export function createPageSource(): string {
-  const files = ["src/components/video-generation", "src/lib/create"].flatMap((folder) =>
+  const files = ["src/components/video-generation", "src/components/finishing", "src/lib/create"].flatMap((folder) =>
     readdirSync(folder).filter((name) => /\.tsx?$/u.test(name)).map((name) => `${folder}/${name}`),
   );
   return ["src/app/(platform)/app/create/page.tsx", ...files].map((file) => readFileSync(file, "utf8")).join("\n");
@@ -52,7 +51,7 @@ export const PHOTO = productPhotoAsset(
   0,
 );
 
-type StudioProps = React.ComponentProps<typeof StreamlinedVideoStudio>;
+type StudioProps = React.ComponentProps<typeof CreateStudio>;
 
 /** 所有 AI 能力都配好了；`records` 里写这会儿哪几项不正常。 */
 export function capabilities(records: CapabilityRecord[]): StudioProps["capabilities"] {
@@ -63,25 +62,27 @@ export function capabilities(records: CapabilityRecord[]): StudioProps["capabili
   });
 }
 
-export function renderCreatePage(locale: Locale, over: Partial<StudioProps> = {}): string {
+export function renderCreatePage(locale: Locale, over: Partial<StudioProps> = {}, address?: string): string {
   const props: StudioProps = {
     userId: "user-1",
     origin: "blank",
     initial: { prompt: "", photos: [], options: DEFAULT_CREATE_OPTIONS },
     loadedFrom: null,
     machineTaskId: null,
-    resume: null,
-    recentSources: [],
-    brandPackages: [],
-    logoUrl: null,
-    forceOnboarding: false,
-    returningUser: false,
+    resumeRunId: null,
+    waitingCount: over.waitingScripts?.length ?? 0,
+    scripts: null,
+    products: [],
+    waitingScripts: [],
+    brands: [],
+    shopName: "Kiln & Clay",
     capabilities: capabilities([]),
-    readings: { generating: 0, filled24h: 0, quotaUsed: 1, quotaLimit: 3, filmingUsedUp: false, successRate7d: null },
+    usage: { used: 1, limit: 3 },
+    usedUp: null,
     contactEmail: "hello@example.com",
     ...over,
   };
-  return renderApp(locale, React.createElement(StreamlinedVideoStudio, props));
+  return renderApp(locale, React.createElement(CreateStudio, props), address);
 }
 
 export const SCRIPT: DirectorScriptView = {
@@ -101,7 +102,6 @@ export function openingFrame(over: Partial<StoryboardFrameView> = {}): Storyboar
     id: "f0",
     ordinal: 0,
     attempt: 1,
-    beat: "opening frame · the moment before the action starts",
     prompt: "prompt",
     status: "SUCCEEDED",
     imageUrl: "https://blob.example/opening-0.png",
@@ -117,62 +117,83 @@ export function storyboardRun(over: Partial<StoryboardRunView> = {}): Storyboard
   return {
     id: "run-1",
     status: "AWAITING_APPROVAL",
-    approvalPolicy: "MANUAL",
     durationSec: 15,
     aspectRatio: "9:16",
-    approvedAt: null,
     errorCode: null,
     errorMessage: null,
     canApprove: true,
     canEditLines: true,
-    canCancel: true,
     director: SCRIPT,
     openingCandidates: 2,
     frames: [openingFrame(), openingFrame({ id: "f1", ordinal: 1, imageUrl: "https://blob.example/opening-1.png" })],
     ...over,
-  } as StoryboardRunView;
+  };
 }
 
-type PanelProps = React.ComponentProps<typeof StoryboardWorkflowPanel>;
+type ScriptProps = React.ComponentProps<typeof StepScript>;
 
-export function renderStoryboardPanel(run: Partial<StoryboardRunView>, over: Partial<PanelProps> = {}): string {
+/** 脚本那一步（脚本、开场画面、画面上加什么）。`round` 里写这会儿挑了哪张、哪几句正在改。 */
+export function renderScriptStep(
+  run: Partial<StoryboardRunView> = {},
+  over: Partial<Omit<ScriptProps, "round">> & { round?: Partial<StoryboardRound> } = {},
+): string {
   const nothing = () => undefined;
-  const props: PanelProps = {
-    run: storyboardRun(run),
+  const shown = storyboardRun(run);
+  const props: ScriptProps = {
+    run: shown,
+    script: shown.director ?? SCRIPT,
+    content: { prompt: "软软的盖毯，一条 199 元。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" },
     locale: "zh-CN",
     locked: false,
-    busyFrameId: null,
-    pickedOrdinal: null,
-    lineEdit: null,
-    savingLine: false,
-    lineError: null,
-    onPick: nothing,
-    onRegenerate: nothing,
-    onLineEdit: nothing,
-    onSaveLine: nothing,
-    onDiscard: nothing,
-    onSetAside: nothing,
+    brands: [],
+    shopName: "Kiln & Clay",
+    chosenUrl: null,
+    pressed: false,
+    onFinishing: nothing,
+    onRedraw: nothing,
+    onChangeDescription: nothing,
+    onKeepForLater: nothing,
+    children: null,
     ...over,
+    round: {
+      busyFrameId: null,
+      pickedOrdinal: null,
+      pick: nothing,
+      lines: { drafts: {}, notes: {}, type: nothing, commit: async () => true, revert: nothing },
+      ...over.round,
+    } as StoryboardRound,
   };
-  return renderApp(props.locale, React.createElement(StoryboardWorkflowPanel, props));
+  return renderApp(props.locale, React.createElement(StepScript, props));
 }
 
-type ActionBarProps = React.ComponentProps<typeof CreateActionBar>;
+type WriteBarProps = React.ComponentProps<typeof WriteBar>;
 
-/** 大按钮那一条：缺省是「表单填齐了，可以写脚本」。 */
-export function renderActionBar(over: Partial<ActionBarProps> = {}): string {
+/** 第一步的按钮那一条：缺省是「表单填齐了，可以写脚本」。 */
+export function renderWriteBar(over: Partial<WriteBarProps> = {}): string {
   const nothing = () => undefined;
-  const props: ActionBarProps = {
-    step: { kind: "write" },
-    round: "none",
+  const props: WriteBarProps = { state: { kind: "ready" }, usedUp: false, locale: "zh-CN", onWrite: nothing, onCancel: nothing, ...over };
+  return renderApp(props.locale, React.createElement(WriteBar, props));
+}
+
+type MakeBarProps = React.ComponentProps<typeof MakeBar>;
+
+/** 脚本开着时最底下那一条：缺省是「挑好了一张，可以生成视频」。 */
+export function renderMakeBar(over: Partial<MakeBarProps> = {}): string {
+  const props: MakeBarProps = {
+    step: { kind: "film", frameId: "f0" },
+    frames: { ready: 2, total: 2 },
+    chosenUrl: "https://blob.example/opening-0.png",
+    shape: "9:16",
+    carries: "字幕",
     usage: { used: 1, limit: 3 },
-    writing: "writing",
+    usedUp: null,
+    orderLost: false,
+    notice: null,
     locale: "zh-CN",
-    onAct: nothing,
-    onCancelWriting: nothing,
+    onAct: () => undefined,
     ...over,
   };
-  return renderApp(props.locale, React.createElement(CreateActionBar, props));
+  return renderApp(props.locale, React.createElement(MakeBar, props));
 }
 
 /** 带某个 `data-testid`（或 id）的那一段开始标签 + 后面若干字。 */

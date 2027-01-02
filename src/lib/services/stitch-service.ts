@@ -12,7 +12,8 @@ import {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readDirectorPlanVoiceoverChunks } from "@/lib/schemas/director-plan";
-import { cornerLogoFilter, cornerLogoGeometry } from "@/lib/video-generation/director-plan";
+import { cornerLogoGeometry } from "@/lib/video-generation/corner-logo";
+import { cornerLogoFilter } from "@/lib/video-generation/director-plan";
 import { postProductionPlanSchema } from "@/lib/schemas/unified-input";
 import type { PostProductionPlan } from "@/types/video-generation";
 import {
@@ -21,10 +22,14 @@ import {
   PRE_DELIVERY_RENDER_STATUSES,
 } from "@/lib/video-generation/brief-delivery-state";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
+import { readStoredDirectorScript } from "@/lib/video-generation/director-line";
+import { savedProductNameForPhoto } from "@/lib/services/product-by-photo";
 import { BRIEF_STITCH_FAILED_MESSAGE, isClipUnusable, takeNotComposedError } from "@/lib/video-generation/stitch-failure";
+import type { BurnedAiBadge } from "@/lib/compliance/ai-generated-badge";
 import { fetchBrandLogo, type BrandLogo } from "@/lib/media/brand-logo";
 import { downloadToFile } from "@/lib/media/clip-download";
 import { isEphemeralSignedUrl } from "@/lib/media/ephemeral-url";
+import { ownLogoAssetUrl } from "@/lib/services/video-logo-asset";
 import {
   mergeRestitchPatch,
   parseRestitchPatch,
@@ -1149,7 +1154,9 @@ export async function prepareRestitch(
   const fv = await db.finalVideo.findUnique({
     where: { id: finalVideoId },
     include: {
-      brief: { select: { id: true, status: true } },
+      brief: {
+        select: { id: true, status: true, contentAngle: { select: { round: { select: { deliveryOrder: { select: { createdById: true } } } } } } },
+      },
       segments: { orderBy: { segmentIndex: "asc" } },
     },
   });
@@ -1210,6 +1217,13 @@ export async function prepareRestitch(
     );
   }
 
+  /// 换成哪张 Logo 是浏览器送来的编号：得是这条片主人自己的图，和合成时取图同一条规则
+  if (patch.logoAssetId) {
+    const ownerUserId = fv.brief?.contentAngle?.round?.deliveryOrder?.createdById;
+    if (!ownerUserId || !(await ownLogoAssetUrl(ownerUserId, patch.logoAssetId))) {
+      throw new RestitchRejectedError("RESOURCE_NOT_FOUND", "素材不存在或无权访问。");
+    }
+  }
   const merged = mergeRestitchPatch(base, patch);
   if (restitchPatchIsNoop(base, merged)) {
     throw new RestitchRejectedError(
@@ -1763,6 +1777,7 @@ export async function composeAndPersistTimeline(params: {
   /// 目标平台（抖音：字幕安全区 + 默认烧「AI生成」角标）与角标显式开关，原样交给合成管线
   platform?: string | null;
   aiBadge?: boolean;
+  aiBadgeClearOf?: BurnedAiBadge | null;
   /// 片尾落款要带的品牌 Logo 的地址（调用方按成片主人取的；没有 = 不带）。下载不下来就不带 Logo，落款文字照常
   signoffLogoUrl?: string | null;
   /// 右上角 Logo 的地址（快照里 cornerLogo 开着时调用方按成片主人取）。下载或叠加失败都只是不带角标，成片照常
@@ -1828,6 +1843,7 @@ export async function composeAndPersistTimeline(params: {
         : null,
       platform: params.platform ?? null,
       aiBadge: params.aiBadge,
+      aiBadgeClearOf: params.aiBadgeClearOf,
       workDir: path.join(tmpDir, "work"),
       budget: params.budget,
       checkpoint: params.checkpoint,
@@ -1838,7 +1854,10 @@ export async function composeAndPersistTimeline(params: {
     await alertShortClips(
       params.finalVideoId,
       composed.clips.map((clip, index) => ({
-        orderedSec: localClips[index].plannedDurationSec,
+        /// 现在的片子走方案分支：AI 段订的时长写在 intendedDurationSec 上（plannedDurationSec 只有旧分支填，它还管字幕）
+        orderedSec:
+          localClips[index].plannedDurationSec ??
+          (localClips[index].role === "ai_generated" ? localClips[index].intendedDurationSec : null),
         deliveredSec: clip.sourceDurationSec,
       })),
     );
@@ -1857,10 +1876,11 @@ export async function composeAndPersistTimeline(params: {
       });
       await params.checkpoint?.();
     }
-    const fileName = filmFileName({
-      title: await filmTitle(params.finalVideoId),
+    /// 浏览器下载时只认地址的最后一段：语言和哪天做的写在这里，英语版、法语版、每次重做才不重名
+    const fileName = await storedFilmFileName(params.finalVideoId, {
       brandName: params.postProduction?.signoff?.brandName,
       durationSec: composed.durationSec,
+      madeAt: new Date(),
     });
     const keyBase = `final-videos/${params.finalVideoId}/${Date.now()}/${fileName}`;
     const stitchedVideoUrl = await persistStitchedFile(finalVideoPath, `${keyBase}.mp4`, params.budget);
@@ -1893,15 +1913,35 @@ export async function composeAndPersistTimeline(params: {
   }
 }
 
-/** 成片的标题，只用来给文件起名：查不到就用统一的名字，不影响成片。 */
-async function filmTitle(finalVideoId: string): Promise<string | null> {
-  const brief = await db.videoBrief
-    .findUnique({
+/**
+ * 存进存储的成片和字幕文件叫什么（不带扩展名）。成片叫什么、说哪种语言要查库，只用来起名：
+ * 查不到就用统一的名字，不影响成片。
+ */
+async function storedFilmFileName(
+  finalVideoId: string,
+  film: { brandName?: string | null; durationSec: number; madeAt: Date },
+): Promise<string> {
+  return filmFileName({ ...(await filmNaming(finalVideoId)), ...film });
+}
+
+async function filmNaming(finalVideoId: string): Promise<{ title: string | null; productName: string | null; language: string | null }> {
+  try {
+    const brief = await db.videoBrief.findUnique({
       where: { finalVideoId },
-      select: { contentAngle: { select: { round: { select: { deliveryOrder: { select: { title: true } } } } } } },
-    })
-    .catch(() => null);
-  return brief?.contentAngle?.round?.deliveryOrder?.title ?? null;
+      select: {
+        storyboardRun: { select: { visualReference: true, inputAssetIds: true } },
+        contentAngle: { select: { round: { select: { deliveryOrder: { select: { title: true, createdById: true } } } } } },
+      },
+    });
+    const order = brief?.contentAngle?.round?.deliveryOrder;
+    return {
+      title: order?.title ?? null,
+      productName: order?.createdById ? await savedProductNameForPhoto(order.createdById, brief?.storyboardRun?.inputAssetIds?.[0]) : null,
+      language: readStoredDirectorScript(brief?.storyboardRun?.visualReference)?.spokenLanguage ?? null,
+    };
+  } catch {
+    return { title: null, productName: null, language: null };
+  }
 }
 
 /**
@@ -2043,5 +2083,6 @@ async function persistStitchedThumbnail(
 export const __test__ = {
   stitchRuntimeMode,
   persistStitchedFile,
+  storedFilmFileName,
   AWAITING_EXTERNAL_STITCHER,
 };

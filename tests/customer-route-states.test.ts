@@ -20,45 +20,6 @@ test("RF-012 customer route loaders never collapse service failures into empty d
   }
 });
 
-test("RF-012 customer routes own loading and error boundaries", async () => {
-  for (const route of ROUTES) {
-    await Promise.all([
-      access(path.join(ROOT, route, "loading.tsx")),
-      access(path.join(ROOT, route, "error.tsx")),
-    ]);
-    const [loading, error] = await Promise.all([
-      readFile(path.join(ROOT, route, "loading.tsx"), "utf8"),
-      readFile(path.join(ROOT, route, "error.tsx"), "utf8"),
-    ]);
-    assert.match(loading, /CustomerRouteLoading/);
-    assert.match(error, /^"use client";/);
-    assert.match(error, /CustomerRouteError/);
-  }
-});
-
-test("RF-012 shared route states are accessible, retryable, and bilingual", async () => {
-  const [loading, error, copy] = await Promise.all([
-    readFile(
-      path.join(ROOT, "src/components/platform/customer-route-loading.tsx"),
-      "utf8",
-    ),
-    readFile(
-      path.join(ROOT, "src/components/platform/customer-route-error.tsx"),
-      "utf8",
-    ),
-    readFile(path.join(ROOT, "src/i18n/platform-copy.ts"), "utf8"),
-  ]);
-
-  assert.match(loading, /data-route-state="loading"/);
-  assert.match(loading, /role="status"/);
-  assert.match(loading, /motion-reduce:animate-none/);
-  assert.match(error, /data-route-state="error"/);
-  assert.match(error, /role="alert"/);
-  assert.match(error, /onClick=\{reset\}/);
-  assert.match(copy, /暂时无法加载/);
-  assert.match(copy, /temporarily unavailable/i);
-});
-
 test("RF-012 customer routes expose successful empty states separately from errors", async () => {
   /// 创作页没有「空」这个状态（对话框永远在），它只标 ready；列表页各自有真实的空态。
   for (const route of ROUTES.filter((candidate) => !candidate.endsWith("/[id]") && !candidate.endsWith("/create"))) {

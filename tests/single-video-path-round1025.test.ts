@@ -165,6 +165,51 @@ test("?retry= 预填只按属主读原订单：产品照片（按原顺序、仅
   assert.equal(await loadCreateRetryPrefill("   ", "owner-1"), null);
 });
 
+/// 2027-01-02：抖音的片再做一条，「发到哪里」回到了通用竖屏，平台强制的「AI 生成」小字却当成商家自己开的带了过去；自己写的口播稿要重打
+test("?retry= 预填：发抖音的片还是发抖音，那边强制的「AI 生成」小字不算商家自己开的；自己写的口播稿带回来", async (t) => {
+  const snapshot = (aiLabel: boolean) => ({
+    audio: { voiceover: { enabled: false, voiceId: "native", language: "zh-CN", script: "" }, bgm: { trackId: "none", volume: 0 } },
+    captions: { enabled: true, style: "plain", language: "zh-CN", position: "bottom", exportSrt: false },
+    aiLabel,
+  });
+  const orderFor = (targetPlatform: string, aiLabel: boolean, visualReference?: unknown) => {
+    const order = retryOrder({ targetPlatform });
+    const brief = order.rounds[0]!.angles[0]!.videoBrief;
+    Object.assign(brief, { finalVideo: { postProduction: snapshot(aiLabel) } });
+    Object.assign(brief.storyboardRun, { visualReference });
+    return order;
+  };
+  let order = orderFor("douyin", true);
+  const selects: Array<Record<string, unknown>> = [];
+  patch(t, db.deliveryOrder as unknown as Record<string, unknown>, {
+    findFirst: async (args: { select: Record<string, unknown> }) => {
+      selects.push(args.select);
+      return order;
+    },
+  });
+  patch(t, db.mediaAsset as unknown as Record<string, unknown>, { findMany: async () => [] });
+  const finishing = async () => (await loadCreateRetryPrefill("order-1", "owner-1"))?.finishing;
+
+  assert.deepEqual({ platform: (await finishing())?.platform, aiLabel: (await finishing())?.aiLabel }, { platform: "douyin", aiLabel: false });
+  assert.equal(selects[0]!.targetPlatform, true);
+  assert.equal((await finishing())?.captionsEnabled, true, "别的几样照旧带来");
+  order = orderFor("tiktok", true);
+  assert.deepEqual({ platform: (await finishing())?.platform, aiLabel: (await finishing())?.aiLabel }, { platform: null, aiLabel: true }, "不是抖音的片上那行小字是他自己开的");
+  order = orderFor("tiktok", false);
+  assert.equal((await finishing())?.aiLabel, false);
+
+  assert.equal((await loadCreateRetryPrefill("order-1", "owner-1"))?.voiceoverScript, "", "没写过、或者旧记录：空着");
+  const written = await writeDirectorScriptForStoryboard(
+    { ...WRAPS_FR_INPUT, durationSec: 15, spokenLanguage: "fr-CA", jobId: "retry-own-lines" },
+    { complete: async () => wrapsFrenchDraft() },
+  );
+  assert.ok(written.ok);
+  order = orderFor("tiktok", false, { ...written.stored, merchantScript: "Ligne un.\nLigne deux." });
+  assert.equal((await loadCreateRetryPrefill("order-1", "owner-1"))?.voiceoverScript, "Ligne un.\nLigne deux.");
+  order = orderFor("tiktok", false, { merchantScript: "pas un scénario" });
+  assert.equal((await loadCreateRetryPrefill("order-1", "owner-1"))?.voiceoverScript, "");
+});
+
 test("?retry= 预填：故事板不属于本人时不带素材；历史订单只带方向", async (t) => {
   patch(t, db.deliveryOrder as unknown as Record<string, unknown>, {
     findFirst: async () =>
@@ -206,17 +251,17 @@ test("?retry= 预填：故事板不属于本人时不带素材；历史订单只
   assert.equal(prefill.aspectRatio, null);
 });
 
-/// 2027-01-01：「取消这一轮」和「修改创作方向」合成一枚「放弃这份脚本」，先问一句；请求本身在 round-request.ts，用真的调用来守
-test("创作台「放弃这份脚本」走服务端真取消，再清浏览器里的幂等键", async () => {
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  const discard = studio.slice(studio.indexOf("async function discardRound()"), studio.indexOf("/** 接着做那一轮"));
+/// 这个出口现在叫「改描述，重写脚本」，先问一句；请求本身在 round-request.ts，用真的调用来守
+test("创作台丢掉一份脚本走服务端真取消，再清浏览器里的幂等键", async () => {
+  const studio = await readFile("src/components/video-generation/create-studio.tsx", "utf8");
+  const discard = studio.slice(studio.indexOf("async function discardRound()"), studio.indexOf("/** 表单回到空白"));
   /// 顺序：服务端停成了 → 清键 → 才退回表单；停不成就停在原地说明原因，不假装取消了
-  const order = ["await cancelRound(run.id);", "forgetRound(run.id);", "round.clear();", "} catch (error) {"].map((step) => discard.indexOf(step));
+  const order = ["await cancelRound(run.id);", "closeRound(run.id);", "round.clear();", "} catch (error) {"].map((step) => discard.indexOf(step));
   assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), discard);
   assert.match(discard.slice(order[3]), /setNotice\(noticeFromError\(error, locale, copy\.discardFailed\)\);/);
   assert.match(
     studio,
-    /function forgetRound\(runId: string\) \{\s+markStoryboardRunDismissed\(deviceStorage\(\), runId\);\s+keepAttempt\(SCRIPT_ATTEMPT, null\);\s+keepAttempt\(FILM_ATTEMPT, null\);/,
+    /function closeRound\(runId: string\) \{\s+markStoryboardRunDismissed\(deviceStorage\(\), runId\);\s+saveScriptChoices\(deviceStorage\(\), userId, runId, null\);\s+forgetFilmOrder\(userId, runId\);\s+script\.forget\(\);/,
     "写脚本和出片两把键都清",
   );
   const { cancelRound } = await import("../src/lib/create/round-request");
@@ -236,22 +281,11 @@ test("创作台「放弃这份脚本」走服务端真取消，再清浏览器�
   // 别处取消的 run 不再出现在面板里，也不会被静默恢复。
   const round = await readFile("src/components/video-generation/use-storyboard-round.ts", "utf8");
   assert.match(round, /if \(next\.status === "CANCELLED"\) \{\s+clear\(\);\s+onGone\(next\.id\);\s+return;/);
-  /// 2026-11-17：「带不带回来」的判断挪进了纯函数 decideStoryboardResume（创作页把 run.status 交给它），已取消的一轮一律不恢复
-  assert.match(studio, /decideStoryboardResume\(\{\s+runStatus: found\.run\.status,/);
-  const { decideStoryboardResume } = await import("../src/lib/create/storyboard-resume");
-  for (const formTouched of [false, true]) {
-    for (const resumeRequested of [false, true]) {
-      assert.equal(
-        decideStoryboardResume({
-          runStatus: "CANCELLED", formTouched, formStored: false, sameContent: true, prefilled: false, resumeRequested, dismissed: false, storyboardOnPage: false,
-        }),
-        "ignore",
-      );
-    }
-  }
+  /// 点名接着做的那一份也走同一个口子（round.take）：已取消的不会留在页面上
+  assert.match(studio.slice(studio.indexOf("function openRound("), studio.indexOf("/** 「帮我写")), /round\.take\(found\);/);
 });
 
-test("故事板路由：取消入口 auth → zod → service；创建与重做计入用户限流", async () => {
+test("故事板路由：取消入口 auth → 认 id → service；创建与重做计入用户限流", async () => {
   const [cancelRoute, createRoute, regenerateRoute] = await Promise.all([
     readFile("src/app/api/video-generation/storyboards/[id]/cancel/route.ts", "utf8"),
     readFile("src/app/api/video-generation/storyboards/route.ts", "utf8"),
@@ -259,8 +293,8 @@ test("故事板路由：取消入口 auth → zod → service；创建与重做�
   ]);
   assert.match(cancelRoute, /export async function POST/);
   assert.match(cancelRoute, /requireAuth\(\)/);
-  assert.match(cancelRoute, /safeParse/);
-  assert.match(cancelRoute, /cancelStoryboardRun\(parsed\.data\.id, guard\.session\.user\.id\)/);
+  /// 不像 id 的直接答「没有这条」（path-id-routes.test.ts），不进查询
+  assert.match(cancelRoute, /cancelStoryboardRun\(storyboardPathId\(id\), guard\.session\.user\.id\)/);
   assert.match(createRoute, /userInitiated: true/);
   assert.match(regenerateRoute, /userInitiated: true/);
 });
@@ -268,7 +302,7 @@ test("故事板路由：取消入口 auth → zod → service；创建与重做�
 test("/app/create 读 ?retry= 并按属主预填；有预填时不做故事板静默恢复", async () => {
   const [page, studio] = await Promise.all([
     readFile("src/app/(platform)/app/create/page.tsx", "utf8"),
-    readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8"),
+    readFile("src/components/video-generation/create-studio.tsx", "utf8"),
   ]);
   assert.match(page, /retry\?: string/);
   assert.match(page, /const userId = session\.user\.id;/);
@@ -276,7 +310,14 @@ test("/app/create 读 ?retry= 并按属主预填；有预填时不做故事板�
   /// 2027-01-01：成品页「同一条片换种语言」带来的 lang 排在最前；只和 retry 一起生效
   assert.match(page, /const newLanguage = retryPrefill \? knownSpokenLanguage\(lang\) : null;/);
   assert.match(page, /spokenLanguage: newLanguage \?\? retryPrefill\?\.spokenLanguage \?\? machinePrefill\?\.spokenLanguage \?\? null,/);
-  /// 2027-01-01：从哪个入口来的写进 origin；不是空白页就是带着素材来的，别的旧故事板不带回来（decideStoryboardResume 的 prefilled）
-  assert.match(page, /const origin = retryPrefill\s+\? `retry:\$\{retryPrefill\.orderId\}/);
-  assert.match(studio, /prefilled: origin !== "blank",/);
+  /// 从哪个入口来的写进 origin（草稿按它分开放）。没点名的旧脚本一概不带回来，带着素材进来的更不会被它盖掉
+  assert.match(page, /: retryPrefill\s+\? `retry:\$\{retryPrefill\.orderId\}/);
+  assert.match(studio, /if \(wanted && run === null\) \{/);
+  /// 2027-01-02：那条片的风格和画面上加的那几样也带来（以前换成法语再做一条，风格回到自动、Logo 和落款都没了）
+  assert.match(page, /styleTemplateId: directorStyle\(styleTemplate\)\?\.id \?\? retryPrefill\?\.styleTemplateId \?\? null,/);
+  /// 换了语言：抖音的版式、那边要求的「AI 生成」小字、上一种语言写的口播稿都不跟过去（盖在带来的那几样后面）
+  assert.match(page, /\.\.\.retryPrefill\?\.finishing,\s+\/\/\/[^\n]*\n\s+\.\.\.\(newLanguage \? \{ platform: null, aiLabel: false \} : null\),\s+\};/);
+  assert.match(page, /voiceoverScript: newLanguage \? "" : retryPrefill\?\.voiceoverScript \?\? machinePrefill\?\.voiceoverScript \?\? "",/);
+  /// 带着 go=1 过来（成片页「换一种语言 / 换个开头」）：到了自己开始写，只一次，开始时把它从地址里拿掉
+  assert.match(studio, /startsByItself\(\{ addressSaysGo, started: autoStarted\.current, last: last\.kind, wanted, canWrite: step\.kind === "write" \}\)/);
 });

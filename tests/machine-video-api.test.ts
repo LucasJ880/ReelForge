@@ -289,7 +289,7 @@ test("查询：未授权、跨用户、待确认、处理中、失败、可交�
         brandedAt: null,
         takedownAt: null,
       },
-      jobs: [{ status: "RUNNING", submissionState: "ACCEPTED", outputVideoUrl: null }],
+      jobs: [{ status: "RUNNING", submissionState: "ACCEPTED" }],
     });
     assert.equal(running.status, "running");
     assert.equal(running.started, true);
@@ -310,13 +310,15 @@ test("查询：未授权、跨用户、待确认、处理中、失败、可交�
       jobs: [{
         status: "SUCCEEDED",
         submissionState: "ACCEPTED",
-        outputVideoUrl: "https://provider.example/secret-task.mp4",
         errorMessage: "provider task ark-task-should-not-leak",
       }],
     });
     assert.equal(rawOnly.status, "processing_output");
     assert.equal(rawOnly.deliverableUrl, null);
     assert.doesNotMatch(JSON.stringify(rawOnly), /provider|ark-task|secret-task/);
+    /// 段原片的地址根本不读出来：状态投影里没有它的位置
+    assert.doesNotMatch(readFileSync("src/lib/services/machine-video-task-service.ts", "utf8"), /outputVideoUrl/);
+    assert.doesNotMatch(readFileSync("src/lib/services/machine-video-task-status.ts", "utf8"), /outputVideoUrl/);
 
     const failed = projectMachineVideoTask({
       ...base,
@@ -367,7 +369,7 @@ test("查询：未授权、跨用户、待确认、处理中、失败、可交�
         brandedAt: new Date(),
         takedownAt: null,
       },
-      jobs: [{ status: "SUCCEEDED", outputVideoUrl: "https://cdn.example/raw.mp4" }],
+      jobs: [{ status: "SUCCEEDED" }],
     });
     assert.notEqual(foreign.status, "deliverable");
     assert.equal(foreign.deliverableUrl, null);
@@ -414,7 +416,7 @@ test("查询：未授权、跨用户、待确认、处理中、失败、可交�
         brandedAt: new Date().toISOString(),
         takedownAt: null,
       },
-      jobs: [{ status: "SUCCEEDED", outputVideoUrl: "https://cdn.example/raw.mp4" }],
+      jobs: [{ status: "SUCCEEDED" }],
     });
     assert.equal(ready.status, "deliverable");
     assert.equal(ready.deliverableUrl, "https://cdn.example/branded.mp4");

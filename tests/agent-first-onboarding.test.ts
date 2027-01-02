@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
-import { MAX_PRODUCT_IMAGES, productPhotoAsset } from "../src/lib/create/product-photo";
+import { MAX_PRODUCT_IMAGES, PRODUCT_IMAGES_USED, productPhotoAsset } from "../src/lib/create/product-photo";
 import { requestFilm } from "../src/lib/create/round-request";
 import { attemptFor } from "../src/lib/create/stored-attempt";
 import { createPageSource, PHOTO, renderCreatePage, tagOf, textOf } from "./helpers/create-page";
@@ -12,31 +12,19 @@ import { createPageSource, PHOTO, renderCreatePage, tagOf, textOf } from "./help
 test("创作首页直接进入单页生成流程，不再强制先和 Agent 对话", async () => {
   const page = await readFile("src/app/(platform)/app/create/page.tsx", "utf8");
 
-  assert.match(page, /StreamlinedVideoStudio/);
+  assert.match(page, /<CreateStudio/);
   assert.doesNotMatch(page, /AgentCreativeStudio/);
   assert.doesNotMatch(createPageSource(), /\/api\/personal\/agent-chat/);
   const html = renderCreatePage("zh-CN");
-  for (const part of ["product-assets", "generation-mode", "video-specs", "video-prompt", "generate-bar"]) {
-    assert.ok(html.includes(`data-testid="streamlined-${part}"`), part);
+  for (const part of ["photos", "choices", "style", "form", "write-bar"]) {
+    assert.ok(html.includes(`data-testid="create-${part}"`), part);
   }
-});
-
-test("单页工作流提供中英文五步首用提示，并可持久隐藏", () => {
-  const zh = renderCreatePage("zh-CN");
-  const en = renderCreatePage("en-US");
-  assert.match(textOf(zh), /第一次使用，顺着五步完成/);
-  assert.match(textOf(en), /Follow five clear steps for your first video/);
-  for (const html of [zh, en]) assert.ok(html.includes('data-testid="streamlined-first-use-guide"'));
-  assert.match(zh, /<button[^>]*aria-label="知道了，隐藏提示"/);
-  assert.match(en, /<button[^>]*aria-label="Got it, hide this guide"/);
-
-  const source = createPageSource();
-  assert.match(source, /deviceStorage\(\)\.setItem\(GUIDE_STORAGE_KEY, "dismissed"\)/);
-  assert.match(source, /storage\.getItem\(GUIDE_STORAGE_KEY\) === "dismissed"\) setShowGuide\(false\)/);
 });
 
 test("产品图限制与提示卡里的缩略图条均明确落地", () => {
   const source = createPageSource();
+  /// 一条视频用 6 张，所以这里也只收 6 张；以前存了更多的（最多 9 张）照样带进来
+  assert.equal(PRODUCT_IMAGES_USED, 6);
   assert.equal(MAX_PRODUCT_IMAGES, 9);
   assert.match(source, /forceRole: "product_image"/);
   /// 2026-11-17：导演线路只照着商品实拍图拍，「参考」素材入口和「参考方式」随老线路删了
@@ -46,21 +34,22 @@ test("产品图限制与提示卡里的缩略图条均明确落地", () => {
   const photos = (count: number) => Array.from({ length: count }, (_, index) => productPhotoAsset({ ...PHOTO, id: `asset-${index}`, width: 800, height: 800 }, index));
   const page = (count: number) =>
     renderCreatePage("zh-CN", { initial: { prompt: "婴儿纱布口水巾，三条一包。", photos: photos(count), options: DEFAULT_CREATE_OPTIONS } });
-  /// 每张照片一格，都能单独拿掉；放满九张就收起「再加几张」，不摆一个点不动的按钮
+  /// 每张照片一格，都能单独拿掉；放满六张就收起「再加几张」，不摆一个点不动的按钮
   const two = page(2);
-  assert.match(two, /alt="商品图 1，共 2 张"/);
-  assert.match(two, /aria-label="移除商品图 2"/);
-  assert.match(textOf(two), /2 \/ 9 张.*再加几张/);
-  const nine = page(9);
-  assert.match(textOf(nine), /9 \/ 9 张/);
-  assert.doesNotMatch(nine, /id="create-add-photos"/);
-  assert.match(tagOf(nine, 'type="file"'), / disabled=""/);
-  /// 一张都没有时那个框占一整行，写明要放什么
-  assert.match(textOf(renderCreatePage("zh-CN")), /0 \/ 9 张 添加商品图/);
+  assert.match(two, /alt="商品照片 1，共 2 张"/);
+  assert.match(two, /aria-label="移除商品照片 2"/);
+  assert.match(textOf(two), /2 \/ 6 张.*再加几张/);
+  const six = page(6);
+  assert.match(textOf(six), /6 \/ 6 张/);
+  assert.doesNotMatch(six, /id="create-add-photos"/);
+  assert.match(tagOf(six, 'type="file"'), / disabled=""/);
+  /// 一张都没有时那一格是一整块，写明要放什么
+  assert.match(textOf(renderCreatePage("zh-CN")), /添加商品照片 最多 6 张。/);
 });
 
 test("生成复用 plan/dispatch、客户安全错误与请求级幂等契约", async () => {
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
+  const studio = await readFile("src/components/video-generation/create-studio.tsx", "utf8");
+  const order = await readFile("src/components/video-generation/use-film-order.ts", "utf8");
 
   /// 提交出片只走这一个接口，带着这一次的幂等键；接口的错误码由共用的错误文案表说成人话
   const sent: Array<{ url: string; method?: string; key: string | null }> = [];
@@ -71,7 +60,7 @@ test("生成复用 plan/dispatch、客户安全错误与请求级幂等契约", 
   await requestFilm({ key: "key-1", body: "{}" }, { fetch: fetchFn, sleep: async () => undefined, now: () => 0, online: async () => undefined });
   assert.deepEqual(sent, [{ url: "/api/video-generation/dispatch", method: "POST", key: "key-1" }]);
   assert.match(studio, /noticeFromPayload\(payload, locale, copy\.filmFailed\)/);
-  assert.match(studio, /shouldResetDispatchAttempt\(payload\)/);
+  assert.match(order, /shouldResetDispatchAttempt\(payload\)/);
   /// 内容没变就是同一次提交，键不变；变了换一把
   const first = attemptFor(null, "a");
   assert.match(first.key, /^[0-9a-f-]{36}$/);

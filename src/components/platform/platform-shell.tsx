@@ -2,221 +2,57 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
-import {
-  BookOpen,
-  Check,
-  CircleHelp,
-  Clapperboard,
-  Film,
-  LogOut,
-  Package,
-  Palette,
-  Plus,
-  Search,
-  UserRound,
-} from "lucide-react";
+import { BookOpen, Film, Package, Palette, Plus, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { usePulse } from "@/components/exchange/use-pulse";
 import { useReadyAnnouncement } from "@/components/exchange/use-ready-announcement";
+import { AccountMenu } from "@/components/platform/account-menu";
+import { useLibraryMark, type LibraryMark } from "@/components/platform/library-mark";
 import { OpsCreditsCluster } from "@/components/platform/ops-credits-cluster";
+import { SessionEndedDialog } from "@/components/platform/session-ended-dialog";
+import { useSearchKey } from "@/components/platform/use-shell-keys";
 import { CapabilityIndicator } from "@/components/capabilities/capability-indicator";
+import { useCapabilities } from "@/components/capabilities/use-capabilities";
 import type { PublicCapabilities } from "@/lib/capabilities/registry";
-import { LanguageSwitcher } from "@/components/layout/language-switcher";
-import { LOCALE_LABELS, LOCALE_TAG, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
 import type { ExchangePulse } from "@/lib/exchange/pulse";
-import { readingName } from "@/lib/exchange/readings-registry";
-import {
-  PLATFORM_PRIMARY_NAV,
-  type PlatformNavId,
-} from "@/lib/platform-routes";
+import { ACCOUNT_HREF, PLATFORM_PRIMARY_NAV, type PlatformNavId } from "@/lib/platform-routes";
 import { cn } from "@/lib/utils";
+import { plural } from "@/i18n/format";
 import { useTranslation } from "@/i18n/useTranslation";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 
 const ICONS = {
-  create: Clapperboard,
+  create: Plus,
   library: Film,
   products: Package,
   brands: Palette,
   guide: BookOpen,
-} satisfies Record<PlatformNavId, typeof Clapperboard>;
+} satisfies Record<PlatformNavId, LucideIcon>;
 
-/** 导轨徽标：成品库 = 需要处理（玫红，与成品库「需要处理」区同一批）。询盘入口 2026-10-28 下线。 */
-type NavBadge = { count: number; label: string };
-
-function navBadges(pulse: ExchangePulse, locale: Locale): Partial<Record<PlatformNavId, NavBadge>> {
-  return {
-    library: { count: pulse.needsAttention, label: readingName("needsAttention", locale) },
-  };
-}
+/// 手机底部那一排只放天天要点的四项；使用指南在账号菜单里
+const TAB_IDS: readonly PlatformNavId[] = ["create", "library", "products", "brands"];
 
 function activePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function emailInitial(email: string): string {
-  const local = email.split("@")[0]?.trim();
-  return local ? local.slice(0, 1).toUpperCase() : "A";
-}
-
-/// 侧栏分组（学 LibTV）：顺序与 PLATFORM_PRIMARY_NAV 一致。
-const NAV_GROUPS: ReadonlyArray<{ id: "make" | "assets" | "help"; items: readonly PlatformNavId[] }> = [
-  { id: "make", items: ["create"] },
-  { id: "assets", items: ["library", "products", "brands"] },
-  { id: "help", items: ["guide"] },
-];
-
-function Nav({
-  pathname,
-  mobile = false,
-  badges,
-}: {
-  pathname: string;
-  mobile?: boolean;
-  badges: Partial<Record<PlatformNavId, NavBadge>>;
-}) {
-  const { t, locale } = useTranslation();
-  const shell = getPlatformCopy(locale).shell;
-  const link = (id: PlatformNavId) => {
-    const item = PLATFORM_PRIMARY_NAV.find((entry) => entry.id === id)!;
-    const Icon = ICONS[item.id];
-    const active = activePath(pathname, item.href);
-    const badge = badges[item.id];
-    const count = badge?.count ?? 0;
-    return (
-      <Link
-        key={item.id}
-        href={item.href}
-        // These protected destinations must not prefetch while NextAuth is
-        // clearing the session during sign-out. A prefetch in that narrow
-        // window follows the middleware redirect to /login and produces a
-        // customer-visible navigation race before the intended redirect.
-        prefetch={false}
-        aria-current={active ? "page" : undefined}
-        className={cn(
-          mobile
-            ? "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-micro font-medium"
-            : "relative flex h-9 shrink-0 items-center gap-3 rounded-(--radius-md) px-3 text-meta font-medium transition-colors pointer-coarse:h-11",
-          mobile
-            ? active
-              ? "text-foreground"
-              : "text-muted-foreground"
-            : active
-              ? "bg-active text-foreground"
-              : "text-muted-foreground hover:bg-raised hover:text-foreground",
-        )}
-      >
-        <span className="relative flex shrink-0">
-          <Icon className="size-4 stroke-[1.5]" aria-hidden />
-          {mobile && badge && count > 0 ? (
-            <span
-              aria-label={`${badge.label} ${count}`}
-              className="absolute -right-2.5 -top-1.5 min-w-4 rounded-(--radius-sm) bg-danger-soft px-1 text-center font-mono text-micro leading-4 tabular-nums text-danger ring-2 ring-(--bg)"
-            >
-              {count > 99 ? "99+" : count}
-            </span>
-          ) : null}
-        </span>
-        <span className={mobile ? "w-full truncate text-center" : "truncate"}>
-          {mobile ? shell.navShort[item.id] : t(`shell.platformNav.${item.id}`)}
-        </span>
-        {!mobile && badge && count > 0 ? (
-          <span
-            aria-label={`${badge.label} ${count}`}
-            className="ml-auto min-w-6 rounded-(--radius-sm) bg-danger-soft px-1.5 py-0.5 text-center font-mono text-data leading-4 tabular-nums text-danger"
-          >
-            {count > 99 ? "99+" : count}
-          </span>
-        ) : null}
-      </Link>
-    );
-  };
-  if (mobile) {
-    return (
-      <nav aria-label={t("shell.platformShell.primaryNav")} className="grid h-16 auto-cols-fr grid-flow-col border-t bg-sidebar">
-        {PLATFORM_PRIMARY_NAV.map((item) => link(item.id))}
-      </nav>
-    );
-  }
+/** 成品库旁边的记号。侧栏里写出条数，底部那一排只在图标角上点一个点；读屏两处都念整句。 */
+function Mark({ mark, corner = false }: { mark: LibraryMark; corner?: boolean }) {
+  const copy = getPlatformCopy(useTranslation().locale).shell;
+  if (!mark) return null;
+  const making = mark.kind === "making";
   return (
-    <nav aria-label={t("shell.platformShell.primaryNav")} className="flex flex-col gap-5 px-3 py-2">
-      {/* 2026-11-10 去重：桌面侧栏里「创作」页的入口就是上面那颗「新建视频」。原来按钮、分组标题「创作」、导航项「创作」
-          三处指向同一页，这一组不再重复列它，也不挂同名标题。移动端 tab 条不变。 */}
-      {NAV_GROUPS.map((group) => (
-        <div key={group.id} className="flex flex-col gap-0.5">
-          {group.id === "make" ? null : <span className="px-3 pb-1 text-data text-tertiary">{shell.navGroups[group.id]}</span>}
-          {group.items.filter((id) => id !== "create").map((id) => link(id))}
-        </div>
-      ))}
-    </nav>
-  );
-}
-
-/// 顶栏右侧的圆形图标：看上去仍是 32px 的小圆，能点到的范围是 44px（拇指点得准）
-const TOPBAR_ICON_CLASS =
-  "flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
-
-/** 账户菜单：头像不再一点就退出（之前没有确认，移动端也一样）。 */
-function AccountMenu({ email }: { email: string }) {
-  const { t, locale, setLocale } = useTranslation();
-  const copy = getPlatformCopy(locale).shell;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        data-testid="account-menu-trigger"
-        className={cn(TOPBAR_ICON_CLASS, "font-mono text-meta font-semibold text-foreground")}
-        aria-label={`${t("shell.platformShell.accountSignOut")} · ${email}`}
-        title={email}
-      >
-        <span className="flex size-8 items-center justify-center rounded-full border border-border-strong bg-active">
-          {email ? emailInitial(email) : <UserRound className="size-4" aria-hidden />}
-        </span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="space-y-0.5 px-2 py-1.5">
-            <span className="block x-label">{copy.signedInAs}</span>
-            <span className="block truncate font-mono text-data normal-case text-foreground">{email}</span>
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2 py-1 x-label">{copy.language}</DropdownMenuLabel>
-          {PUBLISHED_LOCALES.map((code) => (
-            <DropdownMenuItem key={code} onClick={() => setLocale(code)} lang={LOCALE_TAG[code].html} className="cursor-pointer">
-              <span className="flex-1">{LOCALE_LABELS[code]}</span>
-              {code === locale ? <Check className="size-4 text-accent" aria-hidden /> : null}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/privacy" prefetch={false} />} className="cursor-pointer">
-          {copy.privacy}
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/terms" prefetch={false} />} className="cursor-pointer">
-          {copy.terms}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          data-testid="account-sign-out"
-          onClick={() => signOut({ callbackUrl: "/login" })}
-          className="cursor-pointer"
-        >
-          <LogOut className="size-4" aria-hidden />
-          {t("shell.signOut")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <span
+      data-library-mark={mark.kind}
+      className={cn(
+        "flex items-center gap-1.5 text-meta tabular-nums text-accent",
+        corner ? "absolute -right-1.5 -top-1 rounded-full ring-2 ring-background" : "ml-auto",
+      )}
+    >
+      {making ? <span className="x-live" aria-hidden /> : <span className="size-[7px] rounded-full bg-success" aria-hidden />}
+      {making && !corner ? <span aria-hidden>{mark.count}</span> : null}
+      <span className="sr-only">{making ? copy.beingMade.replace("{n}", String(mark.count)) : copy.newReady}</span>
+    </span>
   );
 }
 
@@ -233,7 +69,7 @@ export function PlatformShell({
   workspaceName: string;
   /** 服务端首屏脉搏（loadPulse）；之后由 usePulse 每 30 秒刷新。 */
   initialPulse: ExchangePulse;
-  /** C4 · 服务端首屏能力状态（getCapabilities）；之后由 useCapabilities 每 5 分钟刷新。 */
+  /** 服务端首屏的服务状态（getCapabilities）；之后由 useCapabilities 每 5 分钟刷新。 */
   initialCapabilities?: PublicCapabilities | null;
   showOpsCredits?: boolean;
 }) {
@@ -243,117 +79,120 @@ export function PlatformShell({
   const copy = getPlatformCopy(locale).shell;
   const pulse = usePulse(initialPulse, pathname);
   useReadyAnnouncement({ pulse, pathname, copy: copy.readyAnnouncement, onOpen: (href) => router.push(href) });
-  // 实时点只给「正在发生」：真在生成的视频条数决定市场状态（排队、暂停都不算生成中）。
-  const live = pulse.generating > 0;
-  const queued = !live && pulse.queued > 0;
-  const planName = copy.planNames[pulse.quota.plan];
-  const badges = navBadges(pulse, locale);
+  useSearchKey();
+  const mark = useLibraryMark(pulse, activePath(pathname, "/app/library"));
+  const capabilities = useCapabilities(initialCapabilities);
+
+  const { canMake: left, limit } = pulse.quota;
+  const videosLeft = plural(locale, left, copy.videosLeft).replace("{limit}", String(limit));
+  const account = { email, shopName: workspaceName, videosLeft };
+
+  const link = (id: PlatformNavId, className: string, tab: boolean) => {
+    const item = PLATFORM_PRIMARY_NAV.find((entry) => entry.id === id)!;
+    const Icon = ICONS[id];
+    return (
+      <Link
+        key={id}
+        href={item.href}
+        /// 不预取：退出登录那一下，预取会先被送去登录页，和真正的跳转抢
+        prefetch={false}
+        aria-current={activePath(pathname, item.href) ? "page" : undefined}
+        className={className}
+      >
+        <span className="relative flex shrink-0">
+          <Icon className={tab ? "size-5" : "size-[18px]"} aria-hidden />
+          {tab && id === "library" ? <Mark mark={mark} corner /> : null}
+        </span>
+        <span className={tab ? "line-clamp-2 max-w-full text-balance squat:max-sm:sr-only" : "truncate"}>{t(`shell.platformNav.${id}`)}</span>
+        {!tab && id === "library" ? <Mark mark={mark} /> : null}
+      </Link>
+    );
+  };
 
   return (
-    <div className="desk-theme relative flex min-h-screen bg-background text-foreground">
-      {/* 按 Tab 才露面：不用先走完侧栏和顶栏那一串 */}
+    <div className="workspace relative flex min-h-dvh flex-col desk:flex-row">
+      {/* 按 Tab 才露面：不用先走完整排导航 */}
       <a
         href="#main-content"
-        className="sr-only rounded-(--radius-md) border border-border-strong bg-raised px-4 text-body font-semibold text-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-1.5 focus:z-50 focus:inline-flex focus:h-(--control-height) focus:items-center"
+        className="sr-only rounded-(--radius-pill) border border-border-strong bg-surface px-4 text-body font-medium text-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-1.5 focus:z-50 focus:inline-flex focus:h-(--control-height) focus:items-center"
       >
         {copy.skipToContent}
       </a>
-      {/* 侧栏（学 LibTV 工作台）：标识、唯一实心主行动「新建视频」、三组导航；底部是额度、生成状态与能力提示。
-          不再有行情条、状态栏时钟与编号键帽；单个数字键跳页也删了——正要打字、焦点不在输入框里时按个「2」，
-          人就被带去别的页，写到一半的东西没了，语音输入也会误触发（2026-12）。 */}
-      <aside className="sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r bg-sidebar md:flex">
-        <div className="flex h-(--shell-bar) shrink-0 items-center gap-2.5 px-5">
-          <Link href="/app/create" prefetch={false} className="flex min-w-0 items-center gap-2.5" aria-label={copy.home}>
-            <Logo size={26} />
-            <span className="truncate font-heading text-[14px] font-semibold tracking-[0.14em]">AIVORA</span>
-          </Link>
-        </div>
-        <div className="px-3 pb-3 pt-1">
+
+      {/* 电脑：一条侧栏，没有顶栏，页面从自己的标题开始 */}
+      <aside className="sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r bg-sidebar desk:flex">
+        <Link href="/app/create" prefetch={false} className="mx-5 mt-7 flex h-11 items-center self-start" aria-label={copy.home}>
+          <Logo height={22} />
+        </Link>
+        <nav aria-label={t("shell.platformShell.primaryNav")} className="flex flex-col gap-0.5 px-3 pt-4">
+          {/* 白底的一颗，不抢页面里那颗墨色的主按钮 */}
           <Link
             href="/app/create"
             prefetch={false}
             data-testid="sidebar-new-video"
-            /// 它同时是「创作」页在侧栏里唯一的入口：在创作页时标成当前页
             aria-current={activePath(pathname, "/app/create") ? "page" : undefined}
-            /// 2026-10-28 晚学 Runway「New Chat」：侧栏入口是一行低调按钮（抬升底 + 蓝紫圆点图标），主按钮的电光蓝紫只留给页面里那一个
-            className="flex h-10 items-center gap-2.5 rounded-(--radius-md) border border-border bg-raised px-3 text-meta font-semibold text-foreground transition-colors duration-fast hover:border-border-strong hover:bg-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none aria-[current=page]:border-border-strong aria-[current=page]:bg-active"
+            className="mb-3 flex h-10 items-center gap-2.5 rounded-(--radius-pill) border border-border bg-surface px-2.5 text-body font-medium text-foreground shadow-(--shadow-card) transition-colors duration-fast hover:border-border-bright motion-reduce:transition-none aria-[current=page]:border-border-bright pointer-coarse:h-11 forced-colors:aria-[current=page]:outline-2 forced-colors:aria-[current=page]:-outline-offset-2 forced-colors:aria-[current=page]:outline-[Highlight]"
           >
             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden>
               <Plus className="size-3.5" />
             </span>
-            {copy.newVideo}
+            {t("shell.platformNav.create")}
           </Link>
-        </div>
-        <Nav pathname={pathname} badges={badges} />
-        <footer className="mt-auto space-y-2.5 border-t px-5 py-4 text-meta">
-          {/* 只有一个工作区：芯片只是标识，不画下拉箭头装作能切换。 */}
-          <div data-testid="workspace-chip" className="flex min-w-0 items-center gap-2" title={workspaceName}>
-            <span className="rounded-(--radius-sm) bg-accent-soft px-1.5 font-mono text-micro leading-4 text-accent">{planName}</span>
-            <span className="truncate text-foreground">{workspaceName}</span>
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted-foreground">{readingName("monthlyQuota", locale)}</span>
-            <span className={cn("font-mono tabular-nums", pulse.quota.limit > 0 && pulse.quota.used >= pulse.quota.limit ? "text-gold" : "text-foreground")}>
-              {pulse.quota.used} / {pulse.quota.limit}
-            </span>
-          </div>
-          <div className="flex items-center gap-2" role="status" data-testid="market-status">
-            <span className="x-live" data-tone={live ? "live" : "idle"} aria-hidden />
-            <span className={live ? "text-accent" : "text-muted-foreground"}>
-              {live ? copy.marketLive : queued ? copy.marketQueued : copy.marketIdle}
-            </span>
-            {live || queued ? (
-              <span className="font-mono tabular-nums text-foreground">{live ? pulse.generating : pulse.queued}</span>
-            ) : null}
-          </div>
-          {/* C4：有 AI 能力暂停 / 不稳定时亮出来，点进去看哪些停了、系统改用什么 */}
-          <CapabilityIndicator initial={initialCapabilities} locale={locale} />
-        </footer>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-(--shell-bar) shrink-0 items-center gap-1 border-b bg-background px-3 md:gap-3 md:px-6">
-          <Link href="/app/create" prefetch={false} className="-ml-2 flex size-11 shrink-0 items-center justify-center md:hidden" aria-label={copy.home}>
-            <Logo size={28} />
-          </Link>
-          <div className="shrink-0 md:hidden" data-mobile-language-switcher>
-            <LanguageSwitcher variant="inline" className="size-11 justify-center gap-0 border-transparent bg-transparent p-0 [&>span]:sr-only" />
-          </div>
-          <form action="/app/library" className="relative min-w-0 w-full max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              type="search"
-              name="q"
-              aria-label={t("shell.platformShell.search")}
-              placeholder={t("shell.platformShell.search")}
-              className="h-11 w-full text-ellipsis rounded-full border border-border bg-raised pl-10 pr-2 text-body text-foreground md:pr-4 placeholder:text-tertiary focus-visible:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9"
-            />
-          </form>
-          <div className="ml-auto flex shrink-0 items-center">
+          {PLATFORM_PRIMARY_NAV.filter((item) => item.id !== "create").map((item) =>
+            link(
+              item.id,
+              "flex h-10 items-center gap-3 rounded-(--radius-pill) px-3 text-body font-medium text-muted-foreground transition-colors duration-fast hover:bg-active/50 hover:text-foreground motion-reduce:transition-none aria-[current=page]:bg-active aria-[current=page]:text-foreground pointer-coarse:h-11 forced-colors:aria-[current=page]:outline-2 forced-colors:aria-[current=page]:-outline-offset-2 forced-colors:aria-[current=page]:outline-[Highlight]",
+              false,
+            ),
+          )}
+        </nav>
+        <div className="mt-auto flex flex-col gap-1 px-3 pb-3 pt-6 text-meta">
+          <div className="flex flex-col gap-2 px-2 pb-2">
+            <CapabilityIndicator capabilities={capabilities} locale={locale} />
             {showOpsCredits ? <OpsCreditsCluster locale={locale} /> : null}
             <Link
-              href="/app/guide"
+              href={ACCOUNT_HREF}
               prefetch={false}
-              data-testid="topbar-help"
-              aria-label={copy.openGuide}
-              className={cn(TOPBAR_ICON_CLASS, "text-muted-foreground hover:text-foreground")}
+              data-testid="videos-left"
+              className={cn("underline-offset-4 hover:underline", left > 0 ? "text-muted-foreground hover:text-foreground" : "text-gold")}
             >
-              <span className="flex size-8 items-center justify-center rounded-full border border-border">
-                <CircleHelp className="size-4" aria-hidden />
-              </span>
+              {videosLeft}
             </Link>
-            <AccountMenu email={email} />
           </div>
-        </header>
+          <AccountMenu placement="sidebar" {...account} />
+        </div>
+      </aside>
 
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-(--shell-bar) pb-16 outline-none md:pb-0">
-          <div className="x-page x-enter min-h-full">{children}</div>
-        </main>
-      </div>
+      {/* 当前这一格：字加重，顶沿一道 2px 的墨线；高对比度下颜色都被系统换掉，改画一圈边 */}
+      {/* 手机：顶上只有标识和账号，跟着页面滚走；导航在底部固定成一排。窗口矮（横放、放大）时那一排回到顶上这一行里，不再固定 */}
+      <header className="flex h-14 shrink-0 items-center gap-3 px-4 desk:hidden">
+        <Link href="/app/create" prefetch={false} className="flex h-11 shrink-0 items-center" aria-label={copy.home}>
+          <Logo height={20} />
+        </Link>
+        <nav
+          data-shell-tabs
+          aria-label={t("shell.platformShell.primaryNav")}
+          className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] squat:static squat:flex-1 squat:border-0 squat:pb-0"
+        >
+          {TAB_IDS.map((id) =>
+            link(
+              id,
+              "relative flex h-16 min-w-0 flex-auto flex-col items-center justify-center gap-1 px-1 text-center text-meta font-medium leading-[1.15] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-5 aria-[current=page]:after:top-0 aria-[current=page]:after:h-0.5 aria-[current=page]:after:rounded-full aria-[current=page]:after:bg-foreground squat:h-11 squat:flex-row squat:gap-2 squat:after:hidden forced-colors:aria-[current=page]:outline-2 forced-colors:aria-[current=page]:-outline-offset-2 forced-colors:aria-[current=page]:outline-[Highlight]",
+              true,
+            ),
+          )}
+        </nav>
+        <div className="ml-auto flex min-w-0 items-center gap-2 text-meta">
+          <CapabilityIndicator capabilities={capabilities} locale={locale} />
+          <AccountMenu placement="head" {...account} />
+        </div>
+      </header>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 md:hidden">
-        <Nav pathname={pathname} mobile badges={badges} />
-      </div>
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-(--shell-tabs) outline-none">
+        <div className="x-page">{children}</div>
+      </main>
+
+      <SessionEndedDialog email={email} />
     </div>
   );
 }

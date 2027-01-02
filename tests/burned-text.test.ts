@@ -11,6 +11,7 @@ import {
 import {
   burnedText,
   frenchSpacing,
+  spokenText,
   layoutBurnedText,
   splitSpokenLine,
   textWidthEm,
@@ -52,6 +53,9 @@ test("一句台词切成几条：断在句子、逗号、词组之间，不留�
   /// 一个词的短句也不单独闪一下；一句话本来就这么短的除外
   assert.deepEqual(captions("Tested. Trusted. Loved by thousands of Canadian families."), ["Tested. Trusted.", "Loved by thousands of Canadian families."]);
   assert.deepEqual(captions(frenchSpacing("Où ? Là où ça compte.")), ["Où? Là où ça compte."]);
+  /// 页面上写台词（脚本、成品库的卡片、成片页、发布文案）走同一条：只动法语
+  assert.equal(spokenText("Où ? Là : 9 $", "fr-CA"), "Où? Là\u00a0: 9\u00a0$");
+  for (const language of ["en-CA", "zh-CN", null]) assert.equal(spokenText("Où ? Là : 9 $", language), "Où ? Là : 9 $");
 });
 
 test("价格、单位、缩写、门牌不拆开：不管一行多宽，也不管是切成两条还是折成两行", () => {
@@ -76,6 +80,10 @@ test("价格、单位、缩写、门牌不拆开：不管一行多宽，也不�
     ["Ouvert sam. 10 janv. dès 9 h, au 4500 boul. Saint-Laurent.", ["sam. 10 janv.", "9 h", "boul. Saint-Laurent"]],
     ["Au coin de la rue Rachel et de l'av. du Parc, à Montréal.", ["av. du"]],
     ["Visit our shops in Mt. Pleasant and Ft. Langley this weekend.", ["Mt. Pleasant", "Ft. Langley"]],
+    /// 商品名和型号：以前「Works with iPhone / 16 Pro Max and Galaxy / S25 Ultra phones.」
+    ["Works with iPhone 16 Pro Max and Galaxy S25 Ultra phones.", ["iPhone 16", "Galaxy S25"]],
+    ["支持iPhone 16 Pro Max和Galaxy S25 Ultra两款手机。", ["iPhone 16", "Galaxy S25"]],
+    ["Fits the Pixel 9a and every PlayStation 5, in stock now.", ["Pixel 9a", "PlayStation 5"]],
   ];
   for (const [line, atoms] of cases) {
     for (let width = 8; width <= 24; width += 0.5) {
@@ -125,6 +133,8 @@ test("一条最多两行、不出界、一个字不丢；一个特别长的词�
 
 test("中文照旧断在标点和词之间；虚词不打头", () => {
   assert.deepEqual(captions("一拧即开，随时补水。点击下方链接立即预约。"), ["一拧即开，随时补水。", "点击下方链接立即预约。"]);
+  /// 很短的整句各占一条，不并成一条
+  assert.deepEqual(captions("第一句。第二句。"), ["第一句。", "第二句。"]);
   assert.deepEqual(layoutBurnedText("细绒面顺滑，怎么洗都不掉毛。", LINE_EM).lines, ["细绒面顺滑，", "怎么洗都不掉毛。"]);
   for (let width = 6; width <= 14; width++) {
     for (const caption of splitSpokenLine("这口锅我用了三年了，炒菜真的不粘锅，洗起来也很方便的。", width)) {
@@ -156,6 +166,9 @@ test("字体里没有的表情、韩文、印地文、阿拉伯文不烧成方�
   /// 表单里先说出来会去掉哪些：能顶替的、不占地方的不算
   assert.deepEqual(undrawableText("서울마트 Seoul Mart 🎁 ❤️ ✅ L’été"), ["서울마트", "🎁"]);
   assert.deepEqual(undrawableText("حلال Halal حلال"), ["حلال"]);
+  /// 表格里贴来的制表符、换行本来就看不见：不摆出「会去掉：」后面什么都没有的一行；夹着看得见的字时照旧点名
+  for (const text of ["Maple\tClay", "Maple \t\n Clay", "\u0007Maple"]) assert.deepEqual(undrawableText(text), [], JSON.stringify(text));
+  assert.deepEqual(undrawableText("Maple\t🎁"), ["\t🎁"]);
   for (const text of ["", "Maple & Clay™", "Phở Đặc Biệt", "枫叶小铺 · 抹茶ラーメン", "𝓜𝓪𝓹𝓵𝓮"]) assert.deepEqual(undrawableText(text), [], text);
 });
 

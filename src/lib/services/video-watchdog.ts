@@ -7,46 +7,25 @@
  * （前端 15s 轮询 / cron / 重试前检查都会经过），系统正确性不再依赖外部 cron 精度。
  * GitHub Actions cron + sweep-service 降级为纯兜底。
  *
- * 双信号（INV-1）：
- *   信号 A（失联太久）：连续很多次问不到 Provider，而且早过了 timeoutAt → FAILED reason=timeout
- *   信号 B（provider 僵死）：provider 仍报 running，但其 updated_at 距 created_at
- *     从未推进，且任务已存在超过 N 分钟                → FAILED reason=provider_stalled
+ * 判死只有一条（INV-1）：连续很多次问不到供应商，而且早过了 timeoutAt → FAILED reason=timeout。
+ * 以前过了 timeoutAt 之后**一次**查不到就判死，而超过一成的正常片子在那时还没出完。
+ * 「没问到」不等于「没成」——片子照样在供应商那边跑、点数照样扣了，所以几次查不到只记次数、下一分钟再问。
  *
- * ⚠️ 信号 A 改过（2026-12-31）：以前过了 timeoutAt 之后**一次**查不到就判死，而超过一成的
- * 正常片子在那时还没出完。「没问到」不等于「没成」——片子照样在供应商那边跑、点数照样扣了，
- * 所以单次或几次查不到只记次数、下一分钟再问。
- *
- * ⚠️ 信号 B 语义修正（2026-07-20 真机取证）：火山 CN Ark 的 updated_at 在任务
- * running 期间**恒等于** created_at，只在到达终态时才推进——「未推进」是健康任务的
- * 正常状态，不是僵死证据。信号 B 因此只能当兜底（覆盖 timeoutAt 缺失的旧任务），
- * 阈值必须显著大于正常生成时长（15s/1080p 实测 6-10 分钟）。
- * 旧默认 8 分钟曾在批量验收中误杀 3 条健康任务（已付费、供应商侧照常完成）。
+ * 供应商说「在跑」的任务不判卡死：它的状态回包只有状态和成片地址，没有进度、也没有更新时间，
+ * 分不出「卡住了」和「还在做」（实测一成的片子要 43 分钟以上）。这类任务由 ops-monitor 的
+ * 「跑了一小时没出来」告警和 sweep 的绝对寿命上限（SWEEP_JOB_ABSOLUTE_MAX_MIN）兜着。
  *
  * 环境变量（分钟，均可配置）：
  *   VIDEO_JOB_DEADLINE_MIN   全局 deadline，默认 30（兼容旧 SEEDANCE_TIMEOUT_MIN）
- *   PROVIDER_STALL_MIN       信号 B 的僵死阈值，默认 30（必须 > 正常生成时长上限）
  */
-
-/** 供应商状态查询结果里看门狗用到的两项（video-service 的 DirectProviderStatus 是它的超集）。 */
-type ProviderStatusForWatchdog = {
-  status: "pending" | "processing" | "completed" | "failed";
-  rawProviderResponse?: unknown;
-};
 
 /// 机器可读的失败原因前缀 —— 写进 VideoJob.errorMessage 开头，
 /// dispatch-breaker 与存量修复脚本按前缀识别 watchdog 失败，不再需要 schema 迁移。
 export const WATCHDOG_TIMEOUT_PREFIX = "[watchdog:timeout]";
-export const WATCHDOG_STALLED_PREFIX = "[watchdog:provider_stalled]";
-export const WATCHDOG_FAIL_PREFIXES = [
-  WATCHDOG_TIMEOUT_PREFIX,
-  WATCHDOG_STALLED_PREFIX,
-] as const;
 
 /// 用户可见文案（不含内部术语，测试守门）
 export const WATCHDOG_TIMEOUT_USER_ERROR =
   "视频生成超时，已自动停止。点击「重试」可继续（不会重复扣费）。";
-export const WATCHDOG_STALLED_USER_ERROR =
-  "视频生成服务长时间无响应，已自动停止。点击「重试」重新生成。";
 
 /**
  * 单条视频的全局 deadline（分钟）。
@@ -62,16 +41,12 @@ export function videoJobDeadlineMin(): number {
   );
 }
 
-export function providerStallMin(): number {
-  return Number(process.env.PROVIDER_STALL_MIN ?? "30");
-}
-
 /// 每分钟问一次：连着半小时问不到，并且离 timeoutAt 又过了两个半小时（提交后约三小时），才当它没了
 export const STATUS_GIVE_UP_ERRORS = 30;
 export const STATUS_GIVE_UP_AFTER_DEADLINE_MIN = 150;
 
 /**
- * 信号 A：失联太久，放弃并返还额度。pollErrors 是**连续**查不到的次数（查到一次就清零）。
+ * 失联太久，放弃并返还额度。pollErrors 是**连续**查不到的次数（查到一次就清零）。
  * timeoutAt 为 null 的旧任务由 sweep 的绝对寿命上限处理。
  */
 export function shouldGiveUpOnStatus(
@@ -85,48 +60,6 @@ export function shouldGiveUpOnStatus(
   );
 }
 
-export interface ProviderStallVerdict {
-  stalled: boolean;
-  /// 判定依据（日志用）；stalled=false 时为 null
-  detail: string | null;
-}
-
-/**
- * 信号 B：provider 僵死（见模块头 2026-07-20 语义修正）。
- * 供应商原始响应里 created_at / updated_at 为 unix 秒（数字）时才判；没有这两项就不判。火山 CN 实测：健康
- * running 任务的 updated_at 同样恒等于 created_at（仅终态推进），因此该信号
- * 无法区分「僵死」与「正常生成中」，阈值必须显著大于正常生成时长上限。
- * 判定：非终态 && updated_at <= created_at && 任务已存在超过 PROVIDER_STALL_MIN。
- * 原始响应快照由调用方随日志保留。
- */
-export function detectProviderStall(
-  result: ProviderStatusForWatchdog,
-  now: Date = new Date(),
-): ProviderStallVerdict {
-  if (result.status !== "processing" && result.status !== "pending") {
-    return { stalled: false, detail: null };
-  }
-  const raw = result.rawProviderResponse as
-    | { created_at?: unknown; updated_at?: unknown; status?: unknown }
-    | null
-    | undefined;
-  const createdAt = typeof raw?.created_at === "number" ? raw.created_at : null;
-  const updatedAt = typeof raw?.updated_at === "number" ? raw.updated_at : null;
-  if (createdAt == null || updatedAt == null) {
-    return { stalled: false, detail: null };
-  }
-  if (updatedAt > createdAt) return { stalled: false, detail: null };
-
-  const ageSec = now.getTime() / 1000 - createdAt;
-  const thresholdSec = providerStallMin() * 60;
-  if (ageSec <= thresholdSec) return { stalled: false, detail: null };
-
-  return {
-    stalled: true,
-    detail: `provider status=${String(raw?.status)} 已存在 ${Math.round(ageSec / 60)} 分钟且 updated_at(${updatedAt}) 从未推进(created_at=${createdAt})`,
-  };
-}
-
 /**
  * AC-5 结构化状态迁移日志：(task_id, from, to, reason, ts)。
  * 单行 JSON，方便 Vercel log drain / grep evt=video_job_status_transition。
@@ -136,23 +69,15 @@ export function logStatusTransition(entry: {
   from: string;
   to: string;
   reason: string;
-  /// 附加上下文（如 provider 原始响应快照），会被截断到 2000 字符
-  snapshot?: unknown;
 }): void {
-  const payload: Record<string, unknown> = {
-    evt: "video_job_status_transition",
-    task_id: entry.taskId,
-    from: entry.from,
-    to: entry.to,
-    reason: entry.reason,
-    ts: new Date().toISOString(),
-  };
-  if (entry.snapshot !== undefined) {
-    try {
-      payload.snapshot = JSON.stringify(entry.snapshot).slice(0, 2000);
-    } catch {
-      payload.snapshot = "[unserializable]";
-    }
-  }
-  console.log(JSON.stringify(payload));
+  console.log(
+    JSON.stringify({
+      evt: "video_job_status_transition",
+      task_id: entry.taskId,
+      from: entry.from,
+      to: entry.to,
+      reason: entry.reason,
+      ts: new Date().toISOString(),
+    }),
+  );
 }

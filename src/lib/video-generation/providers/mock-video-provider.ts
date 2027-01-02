@@ -114,7 +114,6 @@ export class MockVideoProvider implements VideoProvider {
     assertMockVideoRuntimeAllowed();
     const job = decodeJob(providerJobId);
     const elapsed = Date.now() - job.c;
-    const createdSec = Math.floor(job.c / 1000);
 
     if (elapsed < job.l) {
       return {
@@ -122,12 +121,6 @@ export class MockVideoProvider implements VideoProvider {
         normalizedStatus: "processing",
         rawProviderStatus: "running",
         progress: Math.min(95, Math.floor((elapsed / Math.max(job.l, 1)) * 100)),
-        rawProviderResponse: {
-          status: "running",
-          created_at: createdSec,
-          // 明确推进，避免正常 mock 被 provider_stalled 误杀。
-          updated_at: createdSec + Math.max(1, Math.floor(elapsed / 1000)),
-        },
       };
     }
     return {
@@ -136,11 +129,6 @@ export class MockVideoProvider implements VideoProvider {
       rawProviderStatus: "succeeded",
       progress: 100,
       videoUrl: await outputUrl(job),
-      rawProviderResponse: {
-        status: "succeeded",
-        created_at: createdSec,
-        updated_at: Math.floor(Date.now() / 1000),
-      },
     };
   }
 }

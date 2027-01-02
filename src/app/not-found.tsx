@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NotFoundPage() {
   const locale = await getServerLocale();
   return (
-    <div className="gate-theme flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <BrandBar locale={locale} href="/" />
       <main className="flex flex-1 items-center justify-center px-4 py-12">
         <NotFoundPanel locale={locale} />

@@ -60,12 +60,15 @@ test("蜜罐命中：回成功，但一行都不写", async (t) => {
   assert.equal(lead.status, 201);
 });
 
-test("试点申请校验：没有联系方式 / 没勾同意 → 400 + 可本地化 reason，不查库", async (t) => {
+test("试点申请校验：没写店名 / 没有联系方式 / 没勾同意 → 400 + 可本地化 reason，不查库", async (t) => {
   forbidDb(t);
   const noContact = await postPilot(jsonRequest(PILOT_URL, { company: "X", consent: true, consentVersion: PILOT_CONSENT_VERSION }));
   assert.equal(noContact.status, 400);
   assert.equal((await noContact.json()).reason, "contact_required");
-  const noConsent = await postPilot(jsonRequest(PILOT_URL, { email: "a@b.co" }));
+  const noCompany = await postPilot(jsonRequest(PILOT_URL, { ...pilotBody, company: " " }));
+  assert.equal(noCompany.status, 400);
+  assert.equal((await noCompany.json()).reason, "company_required");
+  const noConsent = await postPilot(jsonRequest(PILOT_URL, { company: "X", email: "a@b.co" }));
   assert.equal(noConsent.status, 400);
   assert.equal((await noConsent.json()).reason, "consent_required");
   const garbage = await postPilot(jsonRequest(PILOT_URL, "{not json"));
@@ -125,6 +128,90 @@ test("询盘提交：未开通的询盘页 404；限流 429 并附商家电话",
   const body = await limited.json();
   assert.equal(body.reason, "rate_limited");
   assert.equal(body.fallbackPhone, "+1 905 555 0100");
+});
+
+/// 2027-01-02：第二次留言页面说「收到了」，商家那边没有邮件、询盘页也看不到
+test("🔴 询盘提交：同一位客人又写来不一样的内容 → 商家再收到一封；一样的不发；一小时里第二封不发；登记的那条不被改写", async (t) => {
+  let lead: Record<string, unknown> = {
+    id: "lead-1",
+    meta: { submissions: 1 },
+    notifiedAt: new Date("2026-12-30T00:00:00Z"),
+    name: "Lee",
+    phone: "416-555-0100",
+    email: null,
+    serviceInterest: null,
+    preferredTime: null,
+    selfReportedSource: null,
+    message: "Two roller shades",
+    source: "lead_page",
+    trackedLink: null,
+    workspace: { name: "Sunny", owner: { id: "owner-1", email: "owner@sunny.test", disabledAt: null } },
+  };
+  patch(t, db.workspace, {
+    findUnique: async () => ({ id: "ws-1", name: "Sunny", leadPageEnabled: true, leadPageConfig: {}, owner: { disabledAt: null } }),
+  });
+  const counts = new Map<string, number>();
+  patch(t, db.rateLimitBucket, {
+    upsert: async (args: { where: { bucketKey_windowKey: { bucketKey: string } } }) => {
+      const key = args.where.bucketKey_windowKey.bucketKey;
+      /// 访客闸和页级桶在这里不是重点：只有「又来留言」那一格真的计数
+      if (!key.startsWith("lead-wrote-again:")) return { count: 1 };
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return { count: counts.get(key) };
+    },
+  });
+  patch(t, db.lead, {
+    findFirst: async () => lead,
+    findUnique: async () => lead,
+    update: async (args: { data: Record<string, unknown> }) => {
+      lead = { ...lead, ...args.data };
+      return { id: "lead-1" };
+    },
+    create: async () => {
+      throw new Error("same phone within 7 days: no second row");
+    },
+  });
+  patch(t, db.accountSetting, { findUnique: async () => ({ locale: "en-US" }) });
+  patch(t, db.capabilityStatus, { upsert: async () => ({}), findUnique: async () => null, update: async () => ({}), create: async () => ({}) });
+  const sent: Array<{ subject: string; text: string }> = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return new Response(null, { status: 200 });
+  }) as unknown as typeof fetch;
+  const env = { RESEND_API_KEY: process.env.RESEND_API_KEY, EMAIL_FROM: process.env.EMAIL_FROM, NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL };
+  Object.assign(process.env, { RESEND_API_KEY: "re_test", EMAIL_FROM: "Aivora <leads@aivora.test>" });
+  t.after(() => {
+    globalThis.fetch = realFetch;
+    for (const [name, value] of Object.entries(env)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  const submit = async (message: string) => {
+    const response = await postLead(jsonRequest(LEAD_URL, { ...leadBody, message }));
+    assert.equal(response.status, 201);
+    /// 邮件在答复之后发：等它走完
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+
+  await submit("Two roller shades");
+  assert.equal(sent.length, 0, "和登记的一样：不发");
+
+  await submit("Actually three, and can you come Saturday?");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].subject, "Wrote again: Lee");
+  assert.match(sent[0].text, /Actually three, and can you come Saturday\?/);
+  assert.equal(lead.message, "Two roller shades", "匿名访客改不了登记的那条");
+  assert.equal(lead.name, "Lee");
+
+  await submit("Actually three, and can you come Saturday?");
+  assert.equal(sent.length, 1, "同一句话再点一次：不发");
+
+  await submit("Spam 1");
+  await submit("Spam 2");
+  assert.equal(sent.length, 1, "一条询盘一小时最多一封");
+  assert.equal(((lead.meta as Record<string, unknown>).lastSubmission as { message: string }).message, "Spam 2", "但询盘页上看得到最新的");
 });
 
 test("询盘提交：电话不像电话 → 400 phone_invalid", async (t) => {
@@ -209,18 +296,14 @@ test("试点申请路由：过了全局繁忙线照收，但不排通知（servi
   }
 });
 
-test("首页：未登录渲染公开首页、已登录仍按身份直达工作台；首屏不放读数", () => {
+test("首页：未登录渲染公开首页，登录着的一步进创作页；首屏不放读数", () => {
   const page = readFileSync("src/app/page.tsx", "utf8");
   /// 2026-10-28 起首屏只有画面、一句标题、一段说明和按钮，
   /// 不再读模板库计数（Taste DNA：The hero speaks once, at the bottom），也就不再查库。
-  assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} accountEmail=\{session\?\.user\.email \?\? null\} \/>/);
+  assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} accountEmail=\{session\?\.user\.email \?\? null\} pilotOpen=\{pilot\} \/>/);
   assert.doesNotMatch(page, /listActiveStyleTemplates|PilotLanding/);
-  for (const target of ['redirect("/business")', 'redirect("/personal")', 'redirect("/app")']) {
-    assert.ok(page.includes(target), target);
-  }
-  /// 运营 / 超管随默认分支进工作台：最后一个内部页（帧质检运维页）2026-11-16 已删
-  assert.doesNotMatch(page, /redirect\("\/internal/);
-  assert.doesNotMatch(page, /redirect\("\/login"\)/, "anonymous visitors get the landing page, not the login gate");
+  /// 中间不再绕别的地址（以前 / → /personal → /app/create，慢网络上多等两趟）；没登录的人留在首页，不去登录页
+  assert.deepEqual([...page.matchAll(/^.*redirect\(.*$/gmu)].map(([line]) => line.trim()), ['if (session && !pilot) redirect("/app/create");']);
 });
 
 /** 公开首页不写价格与效果主张（计划 6.1：数字待拍板，按试点单独约定）。 */

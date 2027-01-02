@@ -26,11 +26,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch (error) {
     if (error instanceof VideoFeedbackUnavailableError) {
       return NextResponse.json(
-        { ok: false, code: "UNAVAILABLE", error: "评价暂时没记上，稍后再试。" },
+        { ok: false, code: "UNAVAILABLE", error: "评价暂时没记上，过一会儿再试。" },
         { status: 503 },
       );
     }
     console.error("[briefs:feedback]", error);
-    return NextResponse.json({ ok: false, code: "INTERNAL_ERROR", error: "评价暂时没记上，稍后再试。" }, { status: 500 });
+    return NextResponse.json({ ok: false, code: "INTERNAL_ERROR", error: "评价暂时没记上，过一会儿再试。" }, { status: 500 });
   }
 }

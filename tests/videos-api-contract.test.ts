@@ -11,6 +11,7 @@ import {
 import {
   creativeRecipeSnapshot,
   DEFAULT_BRAND_PLACEMENT,
+  isHookType,
 } from "../src/lib/video-generation/creative-recipe";
 
 function validItem() {
@@ -103,6 +104,14 @@ test("配方快照：拿到什么写什么，拿不到保持 null", () => {
   /// 空输入必须返回空对象：展开进 create 时不能写出一堆假默认值，
   /// 否则赛马会把「未知」当成一个真实的配方桶。
   assert.deepEqual(creativeRecipeSnapshot({}), {});
+});
+
+test("钩子类型只认枚举内的值：/api/videos 靠它把库里的脏值报成 null", () => {
+  assert.equal(isHookType("POV"), true);
+  assert.equal(isHookType("Demo"), true);
+  assert.equal(isHookType("Unknown"), false);
+  assert.equal(isHookType("随便写的"), false);
+  assert.equal(isHookType(null), false);
 });
 
 test("脏值不落库：非枚举的档位直接不写这一列", () => {

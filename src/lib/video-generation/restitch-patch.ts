@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bgmSettingsSchema, captionSettingsSchema } from "@/lib/schemas/unified-input";
+import { bgmSettingsSchema, captionSettingsSchema, logoAssetIdSchema } from "@/lib/schemas/unified-input";
 import { signoffSettingsSchema } from "@/lib/video-generation/brand-signoff";
 import type { PostProductionPlan } from "@/types/video-generation";
 
@@ -14,6 +14,8 @@ export type RestitchPatch = {
   bgm?: PostProductionPlan["audio"]["bgm"];
   signoff?: NonNullable<PostProductionPlan["signoff"]>;
   cornerLogo?: boolean;
+  /** 换成哪个品牌的 Logo（素材编号）；不给 = 沿用这条片原来的那张 */
+  logoAssetId?: string;
 };
 
 export type RestitchRejectCode = "INVALID_STATE" | "VALIDATION_FAILED" | "RESOURCE_NOT_FOUND";
@@ -34,6 +36,7 @@ export const restitchPatchSchema = z
     bgm: bgmSettingsSchema.optional(),
     signoff: signoffSettingsSchema.optional(),
     cornerLogo: z.boolean().optional(),
+    logoAssetId: logoAssetIdSchema.optional(),
   })
   .strict();
 
@@ -69,6 +72,9 @@ export function mergeRestitchPatch(
   base: PostProductionPlan,
   patch: RestitchPatch,
 ): PostProductionPlan {
+  const signoff = patch.signoff ?? base.signoff;
+  const cornerLogo = patch.cornerLogo ?? base.cornerLogo;
+  const logoAssetId = patch.logoAssetId ?? base.logoAssetId;
   return {
     audio: {
       voiceover: base.audio.voiceover,
@@ -78,8 +84,10 @@ export function mergeRestitchPatch(
     },
     captions: patch.captions ?? base.captions,
     /// 落款：补丁里给了就用补丁的（关掉 = enabled:false 也照存），没给沿用旧的；旧快照没有就不带这个键
-    ...(patch.signoff ?? base.signoff ? { signoff: normalizeSignoff(patch.signoff ?? base.signoff!) } : {}),
-    ...(patch.cornerLogo ?? base.cornerLogo ? { cornerLogo: true } : {}),
+    ...(signoff ? { signoff: normalizeSignoff(signoff) } : {}),
+    ...(cornerLogo ? { cornerLogo: true } : {}),
+    /// 点了名的那张只在还带着 Logo 时留着；两处都关了就不留，以后再打开用的是那时选的
+    ...(logoAssetId && (cornerLogo || (signoff?.enabled && signoff.logo)) ? { logoAssetId } : {}),
     ...(base.aiLabel ? { aiLabel: true } : {}),
   };
 }
@@ -107,6 +115,7 @@ export function restitchPatchIsNoop(base: PostProductionPlan, merged: PostProduc
     JSON.stringify(base.captions) === JSON.stringify(merged.captions) &&
     JSON.stringify(base.audio.bgm) === JSON.stringify(merged.audio.bgm) &&
     signoffEffect(base.signoff) === signoffEffect(merged.signoff) &&
-    Boolean(base.cornerLogo) === Boolean(merged.cornerLogo)
+    Boolean(base.cornerLogo) === Boolean(merged.cornerLogo) &&
+    base.logoAssetId === merged.logoAssetId
   );
 }

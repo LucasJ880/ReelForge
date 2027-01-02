@@ -1,484 +1,271 @@
-import { libraryHeadline } from "@/lib/library/display-title";
-import { needsChangeFirst } from "@/lib/library/film-failure";
-import { groupLibraryRows, libraryGroupName, quoteSpokenLine } from "@/lib/library/group-rows";
-import { matchesSearch } from "@/lib/library/search";
 import Link from "next/link";
-import Image from "next/image";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { ArrowRight, ChevronDown, Music, Plus } from "lucide-react";
 import { authOptions } from "@/lib/auth";
-import { loadUnifiedLibrary, type UnifiedLibraryRow } from "@/lib/services/unified-library-service";
-import {
-  countFinished,
-  countPublishRegistered,
-  loadNeedsAttention,
-  loadProductionCounts,
-} from "@/lib/services/exchange-readings";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { HoverPreviewVideo } from "@/components/library/hover-preview-video";
-import { BrandPackageButton } from "@/components/library/brand-package-button";
-import { BRAND_END_CARD_ENTRY_ENABLED } from "@/lib/brand/brand-end-card-policy";
-import { FailuresAckButton } from "@/components/library/failures-ack-button";
-import { LibraryHighlight } from "@/components/library/library-highlight";
-import { RetryVideoButton } from "@/components/library/video-actions";
-import { ProcessingRefresher } from "@/components/library/processing-refresher";
-import { UnfinishedRounds } from "@/components/library/unfinished-rounds";
-import { listPendingStoryboardsForUser } from "@/lib/video-generation/storyboard-service";
-import { AiGeneratedLabel } from "@/components/compliance/ai-generated-label";
-import { LocalTime } from "@/components/exchange/local-time";
-import type { QuoteStat } from "@/components/exchange/quote-header";
-import { WorkspacePage } from "@/components/exchange/workspace-page";
-import { EmptyState } from "@/components/exchange/empty-state";
-import { SectionHead } from "@/components/exchange/section-head";
-import { StatusTick } from "@/components/exchange/status-tick";
-import { filmContactHref, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
-import { getPlatformCopy } from "@/i18n/platform-copy";
-import { formatNumber, plural } from "@/i18n/format";
-import { getServerLocale } from "@/i18n/server";
-import { readingFormula, readingName } from "@/lib/exchange/readings-registry";
-import { libraryRowState } from "@/lib/exchange/state-vocab";
-import { listWorkspaceBrandPackagesForUser } from "@/lib/services/workspace-brand-package-service";
-import { cn } from "@/lib/utils";
 import { contactEmail } from "@/lib/config/contact";
-import { workspaceNavTitle } from "@/components/exchange/workspace-page";
+import { FailedList, FailedNotice, type CancelledRow, type FailedRow } from "@/components/library/failed-list";
+import { FinishedWall, type WallTile } from "@/components/library/finished-wall";
+import { MakingList, ScriptList } from "@/components/library/in-progress";
+import { LibraryHighlight } from "@/components/library/library-highlight";
+import { LibraryToolbar } from "@/components/library/library-toolbar";
+import { PageFollower } from "@/components/library/page-follower";
+import { getCustomerDownloadUrl } from "@/components/library/video-download-link";
+import { WorkspacePage, workspaceNavTitle } from "@/components/exchange/page-header";
+import { Button } from "@/components/ui/button";
+import { filmContactHref, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
+import { plural, quoted } from "@/i18n/format";
+import { getLibraryCopy } from "@/i18n/library-copy";
+import { getPlatformCopy } from "@/i18n/platform-copy";
+import { getServerLocale } from "@/i18n/server";
+import { UNFINISHED_KEPT_MS } from "@/lib/create/unfinished-kept";
+import { libraryDisplayTitle } from "@/lib/library/display-title";
+import { needsChangeFirst } from "@/lib/library/film-failure";
+import { libraryCardName, libraryGroupName } from "@/lib/library/group-rows";
+import {
+  isFiltered,
+  libraryHref,
+  makingState,
+  matchesLibraryFilters,
+  productChoices,
+  readLibraryFilters,
+  SCRIPTS_HEADING_ID,
+  wallPlaces,
+  WALL_PAGE,
+} from "@/lib/library/library-view";
+import { buildFilmPost } from "@/lib/library/post-text";
+import { loadLibraryWall, loadWaitingScripts } from "@/lib/services/unified-library-service";
+import { cn } from "@/lib/utils";
+import { loadShopBrand } from "@/lib/services/workspace-brand-package-service";
+import { spokenText } from "@/lib/video-generation/burned-text";
+import { filmFileName } from "@/lib/video-generation/film-file-name";
+import { SPOKEN_LANGUAGES } from "@/lib/video-generation/spoken-language";
 
 export const dynamic = "force-dynamic";
 
-/// 成品库默认展开最前面的几栏（最近做过的商品），其余收成一行
-const OPEN_GROUPS = 3;
-
-/// 只给视频行用。图文帖没有详情页（「本周内容」2026-11-16 删了），它的卡片直接打开配图。
-/// 以前做的批量成片也没有详情页了（批量生产 2026-11-17 下线）：卡片直接打开成片文件，照常能看、能下载。
-function detailHref(row: UnifiedLibraryRow): string {
-  if (row.source !== "batch") return `/app/library/${row.id}`;
-  return row.brandedVideoUrl ?? row.videoUrl ?? "/app/library";
-}
-
-/// 批量成片的卡片打开的是成片文件：开新标签页，不把成品库顶掉
-function detailLinkProps(row: UnifiedLibraryRow): { target?: "_blank"; rel?: string } {
-  return row.source === "batch" && (row.brandedVideoUrl ?? row.videoUrl) ? { target: "_blank", rel: "noreferrer" } : {};
-}
-
-/** 浏览器标签页的标题：跟导航名走（之前每一页都是同一句英文站名，开几个标签分不清） */
+/** 浏览器标签页的标题：跟导航名走 */
 export async function generateMetadata() {
   return { title: `${workspaceNavTitle("library", await getServerLocale())} · Aivora` };
 }
 
+/**
+ * 成品库：一面墙。来这里的人要么取昨天那条、要么看一小时前那条怎么样了、要么找某件商品的法语版。
+ * 从上到下：正在做 → 还没开拍的脚本 → 做好了（一张网格，新的在前）→ 没做成（最后一栏，合着）。空的那一栏不出现。
+ */
 export default async function PlatformLibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; highlight?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?from=/app/library");
   const userId = session.user.id;
   const params = await searchParams;
-  const query = typeof params.q === "string" ? params.q.trim() : "";
+  const filters = readLibraryFilters(params);
   const highlight = typeof params.highlight === "string" && params.highlight ? params.highlight : null;
   const locale = await getServerLocale();
-  /// 行标题里的模板名按界面语言取（英文界面不挂中文模板名）
-  const [library, attention, production, finished, brandPackages, unfinishedRounds, publishRegistered] = await Promise.all([
-    loadUnifiedLibrary(userId, { locale }),
-    loadNeedsAttention(userId),
-    loadProductionCounts(userId),
-    countFinished(userId),
-    listWorkspaceBrandPackagesForUser(userId),
-    /// 还没开拍的几轮（在画开场画面 / 等挑 / 挑好了没开拍 / 没画成）
-    listPendingStoryboardsForUser(userId),
-    /// 第三格读数：发布登记是抖音发布包里的一步，只有中文界面有。读不到不挡成品库（按 0 显示）
-    locale === "zh-CN" ? countPublishRegistered(userId).catch(() => 0) : 0,
+  const [wall, scripts, brand] = await Promise.all([
+    loadLibraryWall(userId, { locale }),
+    loadWaitingScripts(userId),
+    /// 发布文案里的店名：片尾没写的用店里存的那个
+    loadShopBrand(userId),
   ]);
-  const preferredBrandPackage = brandPackages.find((brandPackage) => brandPackage.isDefault)
-    ?? brandPackages[0]
-    ?? null;
-  /// 图文帖只摆已经做好的：排图文、出配图的「本周内容」2026-11-16 删了，没出图的帖子在这里已经没有可做的事。
-  /// 以前出好的图文帖是成品，照旧留在「成片 · 图文」里。
-  const rows = library.rows.filter(
-    /// 卡片上看得见的都搜得到：描述、存好的商品名、开头那句台词
-    (row) => matchesSearch(query, [row.title, row.product?.name, row.hook, row.id]) && (row.source !== "post" || row.status === "ready"),
-  );
-  const failures = attention.items.filter((item) => matchesSearch(query, [item.title, item.rowId]));
-  const rounds = unfinishedRounds.filter((round) => matchesSearch(query, [round.prompt, round.id]));
-  const copy = getPlatformCopy(locale).library;
-  const film = getFilmPageCopy(locale);
+  const copy = getLibraryCopy(locale);
+  const platform = getPlatformCopy(locale).library;
+  const now = new Date();
   const supportEmail = contactEmail();
-  const isHighlighted = (rowId: string) => (highlight === rowId ? "true" : undefined);
+  const film = getFilmPageCopy(locale).problem;
+  const filtered = isFiltered(filters);
 
-  /*
-   * 成品库按「一条生产线」的业务对象与阶段组织（PRD §4.3 按业务对象 / §10.5 新 IA）：
-   *   需要处理   —— 近 7 天失败、未重试成功、没看过的视频（与导轨红色徽标同一个查询）。
-   *   正在做     —— 供应商侧真在生成的视频（点入可跟踪/取消）。挂光束。
-   *   排队与暂停 —— 还没开始或已暂停的视频：不挂光束、不写 0%。
-   *   成片·视频 / 成片·图文 —— 按业务对象分区。图文只摆以前出好的（「本周内容」2026-11-16 删了，不再有新的）。
-   * 交付/发布：成片就绪后由青砚侧 aivora-sync 自动拉取、Postiz 排期（PRD O2）。
-   */
-  const isPost = (row: UnifiedLibraryRow) => row.source === "post";
-  const makingRows = rows.filter((row) => !isPost(row) && (row.status === "generating" || row.status === "assembling"));
-  const waitingRows = rows.filter((row) => !isPost(row) && (row.status === "planning" || row.status === "paused"));
-  /// 失败但还留着可播放媒体的行（可恢复的输出）照样放在成片墙上，客户不丢媒体。
-  const readyVideoRows = rows.filter(
-    (row) => (row.status === "ready" && !isPost(row)) || (row.status === "failed" && !isPost(row) && Boolean(row.videoUrl)),
-  );
-  /// 成片按商品分栏：最近做过的商品在最上面，样片栏放最后
-  const productGroups = groupLibraryRows(readyVideoRows);
-  const readyPostRows = rows.filter((row) => row.status === "ready" && isPost(row));
-  const nothing = rows.length === 0 && failures.length === 0 && rounds.length === 0;
+  const own = wall.rows.filter((row) => !row.isShowcase);
+  const rows = wall.rows.filter((row) => matchesLibraryFilters(row, filters));
+  const making = rows.filter((row) => wallPlaces(row).making);
+  const finished = rows.filter((row) => wallPlaces(row).finished).sort((a, b) => b.madeAt.getTime() - a.madeAt.getTime());
+  const failed = rows.filter((row) => wallPlaces(row).failed).sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime());
+  /// 没开拍的脚本用同一套搜索和筛选；还没有片，也就没有评价
+  const waiting = scripts.filter((script) => matchesLibraryFilters({ ...script, title: script.prompt, source: "order", lines: [], liked: false }, filters));
+  const cancelledRows: CancelledRow[] = rows
+    .filter((row) => wallPlaces(row).cancelled)
+    .sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime())
+    .map((row) => ({
+      id: row.id,
+      name: libraryCardName(row),
+      href: `/app/library/${row.id}`,
+      at: row.endedAt.toISOString(),
+      restartHref: `/app/create?retry=${encodeURIComponent(row.id)}`,
+    }));
 
-  /* 持仓读数墙：这页在整条生产线里的位置，名字与口径来自读数注册表，与壳层同源。 */
-  const workflow: QuoteStat[] = [
-    { label: readingName("generating", locale), caption: readingFormula("generating", locale), value: production.generating, tone: production.generating > 0 ? "live" : "neutral" },
-    { label: readingName("finished", locale), caption: readingFormula("finished", locale), value: finished, tone: finished > 0 ? "filled" : "neutral" },
-    /// 登记过发布的成片条数：一条都没登记时不占一格（零不能让人接着做什么）
-    ...(publishRegistered > 0
-      ? [{ label: readingName("publishRegistered", locale), caption: readingFormula("publishRegistered", locale), value: publishRegistered, tone: "filled" as const }]
-      : []),
-  ];
+  const found = making.length + finished.length + failed.length + cancelledRows.length + waiting.length;
+
+  const tiles: WallTile[] = finished.slice(0, filters.shown).map((row) => {
+    const name = libraryCardName(row);
+    const fileUrl = row.brandedVideoUrl ?? row.videoUrl;
+    /// 和那条片自己的页面上同一个名字；哪一天由浏览器按商家所在的时区接在后面
+    const fileStem = filmFileName({ title: libraryGroupName(row), brandName: row.signoff?.brandName, durationSec: row.durationSec ?? 0, language: row.language });
+    const post = row.source === "order" && !row.isShowcase && row.language
+      ? buildFilmPost({
+          language: row.language,
+          lines: row.lines,
+          brandName: row.signoff?.brandName ?? brand?.brandName ?? null,
+          cta: row.signoff ? row.signoff.cta : brand?.closingLine ?? null,
+          productName: row.product?.name ?? null,
+          description: row.title,
+        })
+      : null;
+    return {
+      id: row.id,
+      /// 以前的批量成片和图文帖没有自己的页面：点开就是文件
+      href: row.source === "order" ? `/app/library/${row.id}` : fileUrl ?? row.imageUrls[0] ?? "/app/library",
+      opensFile: row.source !== "order",
+      name,
+      /// 同一件商品的几条片靠开头那句话分开
+      line: row.hook ? { text: quoted(locale, spokenText(row.hook, row.language)), language: row.language } : null,
+      madeAt: row.madeAt.toISOString(),
+      aspectRatio: row.source === "post" ? "3:2" : row.aspectRatio,
+      videoUrl: row.videoUrl,
+      pictureUrl: row.thumbnailUrl ?? row.imageUrls[0] ?? null,
+      length: row.durationSec ? platform.seconds.replace("{n}", String(row.durationSec)) : null,
+      language: row.language ? copy.languages[row.language].short : null,
+      liked: row.liked,
+      sample: row.isShowcase,
+      changing: row.redoInFlight || row.restitchInFlight,
+      fileStem,
+      download: row.videoUrl && !row.isShowcase ? getCustomerDownloadUrl(row.videoUrl) : null,
+      branded: row.brandedVideoUrl && !row.isShowcase ? getCustomerDownloadUrl(row.brandedVideoUrl) : null,
+      postText: post ? [post.caption, post.hashtags.join(" ")].filter(Boolean).join("\n\n") : null,
+    };
+  });
+
+  const failedRows: FailedRow[] = failed.map((row) => {
+    const failure = { cause: row.failureCause ?? "video_model", retryBlocked: row.retryBlocked, creditReturned: row.creditReturned, at: row.endedAt };
+    const problem = filmProblemText(locale, failure);
+    return {
+      id: row.id,
+      briefId: row.briefId,
+      name: libraryCardName(row),
+      href: `/app/library/${row.id}`,
+      happened: problem.happened,
+      credit: row.creditReturned ? null : problem.credit,
+      contactHref: problem.contactUs ? filmContactHref(locale, supportEmail, row.id) : null,
+      at: row.endedAt.toISOString(),
+      isNew: row.endedAt >= wall.failuresSince,
+      changeHref: needsChangeFirst(failure.cause) || row.retryBlocked || !row.briefId ? `/app/create?retry=${encodeURIComponent(row.id)}` : null,
+    };
+  });
+
+  const languages = SPOKEN_LANGUAGES.filter((language) => own.some((row) => row.language === language));
+  const sideBySide = making.length > 0 && making.length <= 2 && waiting.length > 0;
+  const inFlight = making.length > 0 || waiting.some((script) => script.status === "GENERATING");
+  const notice = <FailedNotice rows={failedRows} account={userId} locale={locale} copy={copy.failed} />;
 
   return (
     <WorkspacePage
       nav="library"
       locale={locale}
-      subtitle={copy.subtitle}
       primaryAction={
-        <Button render={<Link href="/app/create" />}>
-          <Plus aria-hidden />{copy.create}
-        </Button>
+        own.length > 0 ? (
+          <LibraryToolbar
+            filters={filters}
+            products={productChoices(own.filter((row) => row.source !== "post"))}
+            languages={languages}
+            hasLiked={own.some((row) => row.liked)}
+            copy={copy}
+          />
+        ) : null
       }
-      readingsLabel={copy.readingsLabel}
-      readings={workflow}
-      scope={copy.scope}
     >
       {highlight ? <LibraryHighlight rowId={highlight} /> : null}
-      {/* 有东西在途时列表自己更新（20 秒一次，页面在后台不拉）：派发后商家被带到这里，
-          之前「正在做」的百分比不会动，成片要手动刷新才出现 */}
-      {makingRows.length > 0 || waitingRows.length > 0 || rounds.some((round) => round.status === "GENERATING") ? (
-        <ProcessingRefresher intervalMs={20_000} />
-      ) : null}
-      {library.truncated ? (
-        <p className="-mt-6 font-mono text-data text-tertiary" data-testid="library-truncated">
-          {copy.truncated.replace("{n}", String(library.perSourceLimit))}
-        </p>
-      ) : null}
+      <PageFollower watching={inFlight} intervalMs={20_000} changed={`${making.length}:${finished.length}:${failed.length}:${waiting.length}`} message={copy.status.updated} />
 
-      {/* 只摆着搜到的几条：说一声，并给回到全部的路，不然以为别的片都没了 */}
-      {query ? (
+      {filtered ? (
         <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body text-muted-foreground" data-testid="library-search">
-          <span className="min-w-0 wrap-anywhere">{copy.searchResults.replace("{query}", () => query)}</span>
+          <span>{found === 0 ? copy.nothingFound : plural(locale, found, copy.found)}</span>
           <Link
             href="/app/library"
-            className="rounded-(--radius-sm) text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="rounded-(--radius-sm) text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {copy.searchClear}
+            {copy.showAll}
           </Link>
         </p>
       ) : null}
 
-      {rounds.length > 0 ? <UnfinishedRounds rounds={rounds} locale={locale} /> : null}
+      {found === 0 && !filtered ? (
+        /* 空的成品库：墙上一句话、一颗按钮，不垫一张空纸 */
+        <div className="flex flex-col items-start gap-5" data-route-state="empty">
+          <p className="max-w-[56ch] text-pretty text-body text-muted-foreground">{platform.empty}</p>
+          <Button render={<Link href="/app/create" />}>{platform.create}</Button>
+        </div>
+      ) : null}
 
-      {nothing ? (
-        <EmptyState
-          data-route-state="empty"
-          body={query ? copy.noResults.replace("{query}", () => query) : copy.empty}
-          action={{ label: copy.create, href: "/app/create", icon: <ArrowRight aria-hidden /> }}
-        />
-      ) : (
-        <>
-          {failures.length > 0 ? (
-            <section aria-label={copy.sectionFailed} className="space-y-3" data-testid="needs-attention">
-              <SectionHead
-                title={copy.sectionFailed}
-                count={attention.total}
-                countTone="fault"
-                hint={copy.sectionFailedHint}
-                action={<FailuresAckButton copy={{ acknowledge: copy.acknowledge, acknowledging: copy.acknowledging, acknowledgeFailed: copy.acknowledgeFailed }} />}
+      {notice}
+
+      {making.length + waiting.length > 0 ? (
+        /* 两栏都有、正在做的不多时，宽屏上并排：做好的那面墙就在第一屏里 */
+        <div className={cn("grid min-w-0 gap-x-10 gap-y-12", sideBySide && "pair:grid-cols-2")}>
+          {making.length > 0 ? (
+            <section aria-labelledby="library-making" className="flex min-w-0 flex-col gap-4">
+              <h2 id="library-making" className="text-title font-semibold">{copy.making.title}</h2>
+              <MakingList
+                locale={locale}
+                highlight={highlight}
+                stacked={sideBySide}
+                items={making.map((row) => ({
+                  id: row.id,
+                  name: libraryGroupName(row),
+                  pictureUrl: row.frameUrl ?? row.thumbnailUrl,
+                  state: makingState(row),
+                  progress: row.progress,
+                  elapsedMinutes: row.elapsedMinutes,
+                }))}
               />
-              <ul className="x-panel overflow-hidden">
-                {failures.map((item) => {
-                  const { happened, credit, startOver, contactUs } = filmProblemText(locale, item);
-                  /// 服务端会拒绝再试的不摆那个按钮
-                  const retry = item.retryBlocked ? null : <RetryVideoButton briefId={item.briefId} contactEmail={supportEmail} variant="outline" />;
-                  const change = <Button render={<Link href={item.retryHref} />} variant="outline">{startOver}</Button>;
-                  return (
-                    <li
-                      key={item.rowId}
-                      data-library-row={item.rowId}
-                      data-highlighted={isHighlighted(item.rowId)}
-                      className="flex flex-col gap-3 border-b border-border px-4 py-3 last:border-b-0 lg:flex-row lg:items-center lg:justify-between"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={item.href}
-                          title={item.title}
-                          className="line-clamp-2 rounded-(--radius-sm) text-body font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          {libraryHeadline(item.title)}
-                        </Link>
-                        <p className="mt-0.5 text-pretty text-body text-danger">{happened}</p>
-                        <p className="text-pretty text-meta text-muted-foreground">
-                          {credit ? <>{credit} · </> : null}
-                          <LocalTime iso={item.at.toISOString()} locale={locale} variant="relative" />
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-start gap-2 lg:max-w-[28rem] lg:justify-end xl:max-w-[38rem]">
-                        {needsChangeFirst(item.cause) ? <>{change}{retry}</> : <>{retry}{change}</>}
-                        {contactUs ? (
-                          <Button render={<a href={filmContactHref(locale, supportEmail, item.rowId)} />} variant="outline">
-                            {film.problem.contact}
-                          </Button>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              {attention.total > failures.length && !query ? (
-                <p className="text-meta text-muted-foreground">{copy.failedMore.replace("{n}", String(attention.total - failures.length))}</p>
-              ) : null}
             </section>
           ) : null}
-
-          {makingRows.length > 0 ? (
-            <section aria-label={copy.sectionMaking} className="space-y-3">
-              <SectionHead title={copy.sectionMaking} count={makingRows.length} countTone="live" hint={copy.sectionMakingHint} />
-              <ul className="x-panel overflow-hidden">
-                {makingRows.map((row) => (
-                  <li
-                    key={row.id}
-                    data-beam="row"
-                    data-library-row={row.id}
-                    data-highlighted={isHighlighted(row.id)}
-                    className="border-b border-border last:border-b-0"
-                  >
-                    <Link
-                      href={detailHref(row)}
-                      className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                      aria-label={`${libraryGroupName(row)} ${copy.viewProgress}`}
-                    >
-                      <span className="x-live" aria-hidden />
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-body font-medium" title={row.title}>{libraryGroupName(row)}</p>
-                        <p className="font-mono text-data tabular-nums text-muted-foreground">
-                          {film.waiting.steps[row.status === "assembling" ? "finishing" : "filming"]}
-                          {row.elapsedMinutes ? ` · ${copy.waitingElapsed.replace("{n}", String(row.elapsedMinutes))}` : null}
-                        </p>
-                      </div>
-                      <div className="hidden w-40 shrink-0 sm:block">
-                        <Progress value={row.progress} locale={locale} aria-label={copy.progress.replace("{title}", libraryGroupName(row))} />
-                      </div>
-                      <span className="w-11 shrink-0 text-right font-mono text-data tabular-nums text-accent">{formatNumber(locale, row.progress / 100, { style: "percent" })}</span>
-                      <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {waitingRows.length > 0 ? (
-            <section aria-label={copy.sectionQueued} className="space-y-3">
-              <SectionHead title={copy.sectionQueued} count={waitingRows.length} hint={copy.sectionQueuedHint} />
-              {/* 排队与暂停：不挂光束、不写 0%、不放实时点（DESIGN：暂停的不挂） */}
-              <ul className="x-panel overflow-hidden">
-                {waitingRows.map((row) => (
-                  <li
-                    key={row.id}
-                    data-library-row={row.id}
-                    data-highlighted={isHighlighted(row.id)}
-                    className="border-b border-border last:border-b-0"
-                  >
-                    <Link
-                      href={detailHref(row)}
-                      className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                      aria-label={`${libraryGroupName(row)} ${copy.viewProgress}`}
-                    >
-                      <StatusTick entity="item" state={libraryRowState(row.status)} locale={locale} className="w-24 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-body font-medium" title={row.title}>{libraryGroupName(row)}</p>
-                        <p className="font-mono text-data tabular-nums text-muted-foreground">
-                          <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="relative" />
-                        </p>
-                      </div>
-                      <ArrowRight className="size-4 shrink-0 text-tertiary" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {readyVideoRows.length > 0 ? (
-            <section aria-label={copy.sectionReady} className="space-y-4">
-              <SectionHead
-                title={copy.sectionReady}
-                count={readyVideoRows.length}
-                hint={copy.sectionReadyHint.replace("{n}", String(productGroups.length))}
+          {waiting.length > 0 ? (
+            <section aria-labelledby={SCRIPTS_HEADING_ID} className="flex min-w-0 flex-col gap-4" data-testid="library-unfinished-rounds">
+              <h2 id={SCRIPTS_HEADING_ID} tabIndex={-1} className="text-title font-semibold outline-none">{copy.scripts.title}</h2>
+              <ScriptList
+                locale={locale}
+                now={now}
+                items={waiting.map((script) => ({
+                  id: script.id,
+                  name: libraryDisplayTitle(script.prompt),
+                  pictureUrl: script.frameUrl ?? script.photoUrl,
+                  status: script.status,
+                  readyFrames: script.readyFrames,
+                  totalFrames: script.totalFrames,
+                  language: script.language,
+                  durationSec: script.durationSec,
+                  keptUntil: new Date(script.updatedAt.getTime() + UNFINISHED_KEPT_MS),
+                }))}
               />
-              {/* 按商品分栏（2026-11-17）：同一件商品的几条片排在一栏里，最近做过的商品在最上面。
-                  之前是一张平铺的大网格——同名的卡片分不出谁是谁，做多了往前翻全是重复。 */}
-              <ul className="grid min-w-0 items-start gap-3 xl:grid-cols-2" aria-label={copy.listLabel}>
-                {productGroups.map((group, groupIndex) => {
-                  const newest = group.rows[0];
-                  const retryId = newest && newest.source === "order" && !group.isShowcase ? newest.id : null;
-                  /// 默认展开：排在最前的三栏（最近做过的商品），以及带着 ?highlight 进来要看的那一栏；
-                  /// 更早的收成一行（缩略图还在），点开再看——做得多了不会一屏屏往下翻
-                  const open = groupIndex < OPEN_GROUPS || group.rows.some((row) => row.id === highlight);
-                  const thumbs = group.rows.map((row) => row.thumbnailUrl).filter((url): url is string => Boolean(url)).slice(0, 3);
-                  return (
-                    <li key={group.key} className="min-w-0" data-testid="library-product-group">
-                      <details className="group/product x-panel min-w-0 overflow-hidden" open={open}>
-                        <summary className="flex min-w-0 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-                          {/* 收起时靠这一小叠封面认出是哪件商品；展开后下面就是大图，这一叠不再重复出现 */}
-                          {thumbs.length > 0 ? (
-                            <span className="flex shrink-0 -space-x-3 group-open/product:hidden" aria-hidden>
-                              {thumbs.map((url, index) => (
-                                <span key={index} className="relative block h-12 w-[1.6875rem] overflow-hidden rounded-(--radius-sm) border border-border bg-sunken" style={{ zIndex: 3 - index }}>
-                                  <Image src={url} alt="" fill unoptimized sizes="27px" className="object-cover" />
-                                </span>
-                              ))}
-                            </span>
-                          ) : null}
-                          <span className="min-w-0 flex-1">
-                            <span className="flex min-w-0 items-center gap-2">
-                              <h3 className="line-clamp-2 text-body font-medium" title={newest?.title}>{group.name}</h3>
-                              {group.isShowcase ? (
-                                <Badge variant="secondary" className="shrink-0" title={copy.showcaseHint}>{copy.showcaseBadge}</Badge>
-                              ) : null}
-                            </span>
-                            <span className="block font-mono text-data tabular-nums text-muted-foreground">
-                              {plural(locale, group.rows.length, copy.groupCount)}
-                              {" · "}
-                              {copy.groupLatest}{" "}
-                              <LocalTime iso={group.latest.toISOString()} locale={locale} variant="relative" />
-                            </span>
-                          </span>
-                          <ChevronDown className="size-4 shrink-0 text-tertiary transition-transform group-open/product:rotate-180" aria-hidden />
-                        </summary>
-                      {/* 一栏一条横排：手机上左右划，桌面上放得下就一排看完。竖版 9:16 原比例，不裁成横版缩略图 */}
-                      <ul className="flex min-w-0 snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 pt-1 [scrollbar-width:thin]">
-                        {group.rows.map((row) => {
-                          const href = detailHref(row);
-                          return (
-                            <li key={row.id} className="w-36 shrink-0 snap-start sm:w-40" data-library-row={row.id}>
-                              <Link
-                                href={href}
-                                {...detailLinkProps(row)}
-                                data-highlighted={isHighlighted(row.id)}
-                                aria-label={`${group.name} ${row.hook ?? ""} ${copy.view}`}
-                                className="group block rounded-(--radius-lg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                              >
-                                <div
-                                  className={cn(
-                                    "relative overflow-hidden rounded-(--radius-lg) border border-border bg-sunken transition-colors group-hover:border-accent-line",
-                                    row.aspectRatio === "16:9" ? "aspect-video" : row.aspectRatio === "1:1" ? "aspect-square" : "aspect-[9/16]",
-                                  )}
-                                >
-                                  {row.videoUrl ? (
-                                    <HoverPreviewVideo src={row.videoUrl} poster={row.thumbnailUrl ?? undefined} ariaLabel={`${row.title} ${copy.view}`} />
-                                  ) : row.thumbnailUrl ? (
-                                    <Image src={row.thumbnailUrl} alt="" fill unoptimized sizes="160px" className="object-cover" />
-                                  ) : (
-                                    <div className="flex size-full items-center justify-center px-3 text-center">
-                                      <span className="text-meta text-muted-foreground">{copy.statuses[row.status]}</span>
-                                    </div>
-                                  )}
-                                  {row.durationSec ? (
-                                    <span className="absolute right-1.5 top-1.5 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">{copy.seconds.replace("{n}", String(row.durationSec))}</span>
-                                  ) : null}
-                                  <AiGeneratedLabel className="absolute bottom-1.5 left-1.5" compact />
-                                </div>
-                                {/* 同一件商品的几条片靠开头那句台词区分；没有台词的老片写画幅 */}
-                                <p className="mt-2 line-clamp-2 text-meta text-foreground" title={row.hook ?? row.title}>
-                                  {row.hook ? quoteSpokenLine(row.hook) : row.aspectRatio ?? copy.aspectPending}
-                                </p>
-                                <p className="flex items-center gap-1.5 font-mono text-data tabular-nums text-muted-foreground">
-                                  <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="datetime" />
-                                  {row.bgmAttribution ? (
-                                    /* CC BY 配乐：署名随交付给客户（悬停 / 读屏拿到全文；详情页有完整一行可复制） */
-                                    <span title={row.bgmAttribution} className="inline-flex">
-                                      <Music className="size-3 shrink-0" aria-label={`${copy.musicCredit} ${row.bgmAttribution}`} />
-                                    </span>
-                                  ) : null}
-                                </p>
-                              </Link>
-                              {row.brandedVideoUrl && !row.isShowcase ? (
-                                /// 以前封装过品牌尾卡的成片照旧能下（封装入口随品牌尾卡 A 级下线）
-                                <BrandPackageButton
-                                  videoJobId={row.videoJobId}
-                                  briefId={row.briefId}
-                                  brandPackageId={BRAND_END_CARD_ENTRY_ENABLED ? preferredBrandPackage?.id ?? null : null}
-                                  brandedVideoUrl={row.brandedVideoUrl}
-                                  aspectRatio={row.aspectRatio}
-                                  locale={locale}
-                                  copy={{
-                                    package: copy.brandPackage,
-                                    packaging: copy.brandPackaging,
-                                    packaged: copy.brandPackaged,
-                                    download: copy.downloadDelivery,
-                                    failed: copy.brandPackageFailed,
-                                  }}
-                                />
-                              ) : null}
-                            </li>
-                          );
-                        })}
-                        {retryId ? (
-                          /* 这一栏的最后一格：用同样的素材再做一条（换个开头、换种风格都从这里进） */
-                          <li className="w-36 shrink-0 snap-start sm:w-40">
-                            <Link
-                              href={`/app/create?retry=${encodeURIComponent(retryId)}`}
-                              className="flex aspect-[9/16] flex-col items-center justify-center gap-2 rounded-(--radius-lg) border border-dashed border-border text-meta text-muted-foreground transition-colors hover:border-accent-line hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                            >
-                              <Plus className="size-5" aria-hidden />
-                              {copy.groupMakeAnother}
-                            </Link>
-                          </li>
-                        ) : null}
-                      </ul>
-                      </details>
-                    </li>
-                  );
-                })}
-              </ul>
             </section>
           ) : null}
+        </div>
+      ) : null}
 
-          {readyPostRows.length > 0 ? (
-            <section aria-label={copy.sectionReadyPosts} className="space-y-3">
-              <SectionHead title={copy.sectionReadyPosts} count={readyPostRows.length} />
-              <ul className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {readyPostRows.map((row) => (
-                  <li key={row.id} className="min-w-0">
-                    <article className="group flex min-w-0 flex-col overflow-hidden rounded-(--radius-lg) border border-border bg-card transition-colors hover:border-accent-line">
-                      {row.imageUrls.length > 0 ? (
-                        <a href={row.imageUrls[0]} target="_blank" rel="noopener noreferrer" aria-label={row.title} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                          <div className="relative aspect-[3/2] overflow-hidden bg-sunken">
-                            <Image src={row.imageUrls[0]} alt="" fill unoptimized sizes="(min-width: 1280px) 30vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
-                            {row.imageUrls.length > 1 ? (
-                              <span className="absolute right-2 top-2 rounded-(--radius-sm) bg-sunken/90 px-1.5 py-0.5 font-mono text-data tabular-nums">
-                                {copy.carouselCount.replace("{n}", String(row.imageUrls.length))}
-                              </span>
-                            ) : null}
-                            <AiGeneratedLabel className="absolute bottom-2 left-2" />
-                          </div>
-                        </a>
-                      ) : null}
-                      <div className="flex flex-1 flex-col gap-2 p-4">
-                        <h3 className="min-w-0 text-body font-medium">{row.title}</h3>
-                        <p className="mt-auto font-mono text-data tabular-nums text-muted-foreground">
-                          <LocalTime iso={row.updatedAt.toISOString()} locale={locale} variant="date" />
-                        </p>
-                      </div>
-                    </article>
-                  </li>
-                ))}
-              </ul>
-            </section>
+      {finished.length > 0 ? (
+        <section aria-labelledby="library-finished" className="flex flex-col gap-4">
+          {/* 上面没有别的栏时，月份就够了：这个标题只留给读屏的人 */}
+          <h2 id="library-finished" className={making.length + waiting.length > 0 ? "text-title font-semibold" : "sr-only"}>{copy.finished.title}</h2>
+          <FinishedWall tiles={tiles} locale={locale} copy={copy.finished} />
+          {finished.length > tiles.length ? (
+            <Button
+              render={<Link href={libraryHref(filters, { shown: filters.shown + WALL_PAGE })} replace scroll={false} />}
+              variant="outline"
+              className="self-center"
+              data-testid="library-more"
+            >
+              {copy.finished.more}
+            </Button>
           ) : null}
-        </>
-      )}
+          {wall.truncated ? (
+            <p className="text-meta text-tertiary" data-testid="library-truncated">{platform.truncated.replace("{n}", String(wall.perSourceLimit))}</p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {failedRows.length + cancelledRows.length > 0 ? (
+        <FailedList rows={failedRows} cancelled={cancelledRows} restartLabel={getFilmPageCopy(locale).cancelled.restart} account={userId} canMarkAll={!filtered} contactEmail={supportEmail} retryCost={film.retryCost} contactLabel={film.contact} locale={locale} copy={copy.failed} />
+      ) : null}
     </WorkspacePage>
   );
 }

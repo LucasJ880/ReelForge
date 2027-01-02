@@ -3,13 +3,17 @@ import { Input as InputPrimitive } from "@base-ui/react/input"
 
 import { cn } from "@/lib/utils"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+/** 输入框、多行框、下拉共用的样子。手机上的高度和字号由 globals.css 统一给。 */
+const CONTROL_CLASS =
+  "h-(--control-height) w-full min-w-0 rounded-(--radius-md) border border-input bg-surface px-3 text-body text-ellipsis text-foreground transition-[border-color] duration-fast ease-out placeholder:text-tertiary hover:border-border-bright focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 aria-invalid:border-danger"
+
+function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <InputPrimitive
-      type={type}
       data-slot="input"
       className={cn(
-        "x-well h-(--control-height) w-full min-w-0 rounded-(--radius-md) border border-input px-3 py-2 text-body text-foreground transition-[border-color] duration-fast ease-out file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-meta file:font-medium file:text-foreground placeholder:text-tertiary focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-danger",
+        CONTROL_CLASS,
+        "file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-meta file:font-medium file:text-foreground",
         className
       )}
       {...props}
@@ -17,4 +21,4 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   )
 }
 
-export { Input }
+export { CONTROL_CLASS, Input }

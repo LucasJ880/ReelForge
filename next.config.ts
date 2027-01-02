@@ -132,6 +132,31 @@ export const runtimeTracingExcludes: Record<string, string[]> = {
 };
 
 /**
+ * 自己的存储对外的主机名：`vercel_blob_rw_<storeId>_<secret>` → `<storeid>.public.blob.vercel-storage.com`。
+ * 和 src/lib/providers/openai-vision-inline.ts 的 ownBlobPublicHost 是同一条规则（这里不 import 源码，
+ * 有测试比对）。没配存储就是空的。
+ */
+export function storeHost(token: string | undefined): string {
+  const storeId = /^vercel_blob_rw_([a-z0-9]+)_/i.exec(token?.trim() ?? "")?.[1];
+  return storeId ? `${storeId.toLowerCase()}.public.blob.vercel-storage.com` : "";
+}
+
+/**
+ * 小图按摆出来的宽度现缩（src/components/ui/stored-picture.tsx）。只收自己存储里的图：放开主机名，谁都能拿我们的
+ * 额度缩他的图。缩好的留 31 天：图片的地址从不重复使用（重画、重新合成都换新地址），不会一直放着旧图。
+ */
+export function pictureSettings(host: string): NonNullable<NextConfig["images"]> {
+  return {
+    remotePatterns: host ? [{ protocol: "https", hostname: host, port: "", pathname: "/**", search: "" }] : [],
+    imageSizes: [96, 160, 256, 384],
+    deviceSizes: [640, 828, 1200, 2048],
+    minimumCacheTTL: 31 * 24 * 60 * 60,
+  };
+}
+
+const STORE_HOST = storeHost(process.env.BLOB_READ_WRITE_TOKEN);
+
+/**
  * 全站的浏览器安全响应头。
  *
  * 脚本只认自己站上的；图片、视频、上传目标只要求 https，不写死主机名：成片在对象存储，更早的成片
@@ -179,25 +204,38 @@ const nextConfig: NextConfig = {
     AIVORA_SESSION_RELEASE: process.env.VERCEL_GIT_COMMIT_SHA ?? "",
     /// 这次构建带的迁移名清单（逗号分隔），/api/health 的 schema 字段用它核对生产库
     AIVORA_EXPECTED_MIGRATIONS: readMigrationNames(),
+    /// 哪些图可以取小的：存储的主机名本来就写在每张图的地址里，不是秘密
+    AIVORA_STORE_HOST: STORE_HOST,
   },
+  images: pictureSettings(STORE_HOST),
   /// 运行时 require 的包不进打包产物（ffmpeg-static 的入口按 __dirname 定位二进制）
   serverExternalPackages: ["ffmpeg-static"],
   outputFileTracingIncludes: { ...imageRuntimeTracingIncludes, ...mediaRuntimeTracingIncludes },
   outputFileTracingExcludes: runtimeTracingExcludes,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
+    return [
+      { source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") },
+      /// 首页的照片、短片和曲库一年换不了几次：浏览器留一天，再来时不用逐个回来问。换了内容就换文件名
+      ...["/landing/:path*", "/audio/bgm/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
+    ];
   },
   async redirects() {
     return [
       ...legacyPlatformRedirects,
       // 旧代运营中台 2026-10-28 删除，最后一页（帧质检运维页）2026-11-16 随成片画面质检一起删：
       // 旧入口与 /internal 下的任何页面一律落到工作台（/api/internal/* 是接口，不在这条规则里）
-      { source: "/internal", destination: "/app", permanent: false },
-      { source: "/internal/:path*", destination: "/app", permanent: false },
+      /// 工作区没有首页，进来就是创作页；上手页撤掉之后，旧邮件里的地址也落到这里
+      { source: "/app", destination: "/app/create", permanent: false },
+      { source: "/app/welcome", destination: "/app/create", permanent: false },
+      { source: "/internal", destination: "/app/create", permanent: false },
+      { source: "/internal/:path*", destination: "/app/create", permanent: false },
       ...["/orders", "/rounds", "/briefs", "/qa", "/publish", "/metrics", "/distillation", "/demo-leads", "/admin", "/settings"].flatMap(
         (path) => [
-          { source: path, destination: "/app", permanent: false },
-          { source: `${path}/:path*`, destination: "/app", permanent: false },
+          { source: path, destination: "/app/create", permanent: false },
+          { source: `${path}/:path*`, destination: "/app/create", permanent: false },
         ],
       ),
       // 2026-11-16 删除的四个早已撤出导航的页面（本周内容、战绩、投放赛马、产品图工作台）：旧书签落到还在的页面
@@ -215,8 +253,10 @@ const nextConfig: NextConfig = {
       { source: "/wizard", destination: "/app/create", permanent: false },
       { source: "/wizard/:path*", destination: "/app/create", permanent: false },
       // 公开旧页 /persona、/showcase 2026-10-28 删除
-      { source: "/persona", destination: "/app", permanent: false },
+      { source: "/persona", destination: "/app/create", permanent: false },
       { source: "/showcase", destination: "/", permanent: false },
+      // 2027-01 之前的分享图只有一张：已经发出去的链接里还是旧地址。指到冬天那张；文件名跟着季节，所以不写成永久
+      ...["en-CA", "fr-CA", "zh-Hans"].map((lang) => ({ source: `/og/${lang}.jpg`, destination: `/og/${lang}-winter.jpg`, permanent: false })),
 
       // 更早的 /projects、/videos：落到成品库
       { source: "/projects", destination: "/app/library", permanent: true },

@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { DeliveryOrderStatus, FinalVideoStatus, Prisma, VideoBriefStatus, VideoJobStatus } from "@prisma/client";
+import type { Locale } from "@/i18n/config";
 import { getFilmEmailCopy, toEmailLocale, type EmailLocale } from "@/i18n/film-email-copy";
-import { contactEmail } from "@/lib/config/contact";
+import { contactAffiliateNote, contactEmail } from "@/lib/config/contact";
 import { db } from "@/lib/db";
 import { isDemoAccountEmail, isReservedTestEmail } from "@/lib/demo-account";
 import { libraryHeadline } from "@/lib/library/display-title";
 import { isMissingTableError } from "@/lib/prisma-errors";
+import { EMAIL_SENDER_LINE, emailHtml } from "@/lib/services/email-template";
 import { appBaseUrl, emailConfig, sendEmail, type EmailMessage } from "@/lib/services/notification-service";
 import { CUSTOMER_CANCELLED_CLASS } from "@/lib/services/single-video-cancel-service";
 
@@ -30,8 +32,11 @@ export const FAILED_SETTLE_MS = 5 * 60_000;
 const STUCK_SENDING_MS = 10 * 60_000;
 const MAX_FILMS_PER_SCAN = 200;
 const MAX_EMAILS_PER_TICK = 20;
-/** 第 1、2、3 次没发出去之后各等几分钟；第 4 次还不行就不再试。 */
-const RETRY_DELAYS_MIN = [1, 5, 30] as const;
+/**
+ * 每次没发出去之后各等几分钟，合起来约 16 小时：邮件商出一次故障常常是几个小时，以前 36 分钟就放弃，
+ * 那段时间里做好的片谁也收不到信。最后一次还不行才不再试，并告诉团队。
+ */
+const RETRY_DELAYS_MIN = [1, 5, 30, 60, 120, 240, 480] as const;
 const MAX_ATTEMPTS = RETRY_DELAYS_MIN.length + 1;
 
 type Env = NodeJS.ProcessEnv;
@@ -119,7 +124,7 @@ const FILM_SELECT = {
   brandedVideoUrl: true,
   takedownAt: true,
   quotaRefundedAt: true,
-  finalVideo: { select: { status: true } },
+  finalVideo: { select: { status: true, startedAt: true } },
   videoJobs: {
     select: { status: true, createdAt: true, availableAt: true, finishedAt: true, replacesJobId: true, submissionErrorClass: true },
   },
@@ -183,19 +188,19 @@ export function filmEmailSkipReason(
   }
   if (film.videoJobs.some((job) => UNFINISHED.includes(job.status))) return "retried";
   if (film.videoJobs.some((job) => job.submissionErrorClass === CUSTOMER_CANCELLED_CLASS)) return "cancelled";
-  /// 很久以前卡住、现在才被收尾退额度的片：人早就不等了，这时来信只会让他摸不着头脑
+  /// 很久以前卡住、现在才被收尾退额度的片：人早就不等了，这时来信只会让他摸不着头脑。
+  /// 这一轮从哪儿算起：各段开拍和最近一次开始合成里晚的那个（片子拍好几天之后改字幕、重新合成没成，人是在等的）
   const waitedFor = film.quotaRefundedAt.getTime() - LOOKBACK_MS;
-  if (film.videoJobs.length > 0 && film.videoJobs.every((job) => (job.availableAt ?? job.createdAt).getTime() < waitedFor)) {
+  const roundStarts = [...film.videoJobs.map((job) => job.availableAt ?? job.createdAt), film.finalVideo?.startedAt].filter(
+    (start): start is Date => start instanceof Date,
+  );
+  if (roundStarts.length > 0 && roundStarts.every((start) => start.getTime() < waitedFor)) {
     return "too_old";
   }
   return null;
 }
 
 /* ── 正文 ───────────────────────────────────────────────────────────── */
-
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 
 /// 网址结尾：全小写、全大写都算
 const BARE_ADDRESS = /(?:[\p{L}\p{N}-]+\.)+(?:[a-z]{2,24}|[A-Z]{2,24})(?![\p{L}\p{N}])(?:[/?#:]\S*)?/gu;
@@ -217,7 +222,10 @@ function emailTitle(title: string): string {
   return libraryHeadline(plain).replace(/(?<=[\p{L}\p{N}])\.(?=\p{L}{2})/gu, ". ") || "Aivora";
 }
 
-/** 纯文本和 HTML 两份，内容一样。HTML 不写颜色：跟着收件人的深色 / 浅色走。 */
+/** 纯文本和带版式的两份，内容一样。 */
+/// 邮件语言（en-CA）写成界面语言（en-US）：信纸上的语言标记和网站用同一套
+const INTERFACE_LOCALE: Record<EmailLocale, Locale> = { "en-CA": "en-US", "fr-CA": "fr-CA", "zh-CN": "zh-CN" };
+
 export function filmEmailMessage(args: {
   to: string;
   kind: FilmEmailKind;
@@ -231,17 +239,16 @@ export function filmEmailMessage(args: {
   const text = args.kind === "READY" ? copy.ready : copy.failed;
   const title = emailTitle(args.title);
   const body = text.body.replace("{title}", () => title);
-  const contact = copy.footer.contact.replace("{contact}", args.contact);
-  const html = [
-    "<!doctype html>",
-    `<html lang="${args.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(text.heading)}</title></head>`,
-    `<body style="margin:0"><div style="max-width:560px;margin:0 auto;padding:24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5">`,
-    `<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${escapeHtml(text.heading)}</h1>`,
-    `<p style="margin:0 0 24px">${escapeHtml(body)}</p>`,
-    `<p style="margin:0 0 32px"><a href="${escapeHtml(args.filmUrl)}" style="display:inline-block;padding:12px 20px;border:2px solid;border-radius:8px;font-weight:bold">${escapeHtml(text.action)}</a></p>`,
-    `<hr><p style="margin:16px 0 0;font-size:14px">${escapeHtml(copy.footer.reason)}<br>${escapeHtml(contact)}<br><a href="${escapeHtml(args.settingsUrl)}">${escapeHtml(copy.footer.turnOff)}</a></p>`,
-    "</div></body></html>",
-  ].join("\n");
+  const locale = INTERFACE_LOCALE[args.locale];
+  /// 联系邮箱还挂在关联公司域名上时，跟一句说明这是谁的邮箱
+  const contact = [copy.footer.contact.replace("{contact}", args.contact), contactAffiliateNote(args.contact, locale)].filter(Boolean).join(" ");
+  const html = emailHtml({
+    locale,
+    heading: text.heading,
+    paragraphs: [body],
+    action: { label: text.action, url: args.filmUrl },
+    footer: [copy.footer.reason, contact, { label: copy.footer.turnOff, url: args.settingsUrl }, EMAIL_SENDER_LINE[locale]],
+  });
   return {
     to: [args.to],
     subject: text.subject.replace("{title}", () => title),
@@ -259,6 +266,8 @@ export function filmEmailMessage(args: {
       "",
       copy.footer.turnOff,
       args.settingsUrl,
+      "",
+      EMAIL_SENDER_LINE[locale],
     ].join("\n"),
     html,
     replyTo: args.contact,
@@ -382,6 +391,48 @@ async function deliver(
   return sent ? { state: "SENT" } : { state: "RETRY", reason: "provider_refused" };
 }
 
+/**
+ * 最近这段时间里有几封成片邮件试到最后也没发出去。站外拨测盯的 /api/health?check=scheduler 据此回 503：
+ * 邮件服务停了，「邮件发不出去」这件事本身没法靠邮件告诉团队。表没建算 0。
+ * 之后又有信发出去了就不再数：服务已经好了，或者只是那一个地址收不了信。
+ */
+export async function countFilmEmailsGivenUp(since: Date): Promise<number> {
+  try {
+    const delivered = await db.videoNotification.findFirst({
+      where: { state: "SENT", sentAt: { gte: since } },
+      orderBy: { sentAt: "desc" },
+      select: { sentAt: true },
+    });
+    return await db.videoNotification.count({ where: { state: "FAILED", claimedAt: { gte: delivered?.sentAt ?? since } } });
+  } catch (error) {
+    if (isMissingTableError(error)) return 0;
+    throw error;
+  }
+}
+
+/**
+ * 有信试了约 16 小时也没发出去：告诉团队（一小时最多一条，不按片子各响一次）。这一条不走邮件（ops-alert-service），
+ * 没配群机器人时只进错误日志，所以另有上面那个数给站外拨测看。发不出告警只记日志。
+ */
+async function alertGivenUp(reason: string): Promise<void> {
+  try {
+    const { sendOpsAlert } = await import("./ops-alert-service");
+    await sendOpsAlert({
+      kind: "film_email_given_up",
+      dedupeKey: "film-email-given-up",
+      title: "成片邮件试了约 16 小时还是发不出去，已经放弃",
+      lines: [
+        `最后一次的原因：${reason}`,
+        "这些商家不会收到「做好了 / 没做成」的信，片子本身不受影响。先看邮件服务的状态和 RESEND_API_KEY、EMAIL_FROM",
+        "这条告警不发邮件；没配 OPS_ALERT_WEBHOOK_URL 的话只有日志里这一行，站外拨测的 /api/health?check=scheduler 会回 503 满 24 小时",
+        "日志搜 [film-email] gave up 能看到是哪几条片",
+      ],
+    });
+  } catch (error) {
+    console.warn("[film-email] could not alert the team (ignored):", (error as Error).message);
+  }
+}
+
 /** 每分钟一轮：找出该发的排进队，再把到点的发出去。表没建 / 没开通时是空操作。 */
 export async function runFilmEmailTick(options: TickOptions = {}): Promise<FilmEmailTickResult> {
   const now = options.now ?? new Date();
@@ -423,13 +474,14 @@ export async function runFilmEmailTick(options: TickOptions = {}): Promise<FilmE
         await settle({ state: "SKIPPED", lastError: outcome.reason });
         result.skipped += 1;
       } else if (attempt < MAX_ATTEMPTS) {
-        const waitMin = RETRY_DELAYS_MIN[attempt - 1] ?? 30;
+        const waitMin = RETRY_DELAYS_MIN[attempt - 1];
         await settle({ state: "PENDING", nextAttemptAt: new Date(now.getTime() + waitMin * 60_000), lastError: outcome.reason });
         result.retrying += 1;
       } else {
         await settle({ state: "FAILED", lastError: outcome.reason });
         result.failed += 1;
         console.warn("[film-email] gave up", { briefId: row.videoBriefId, kind: row.kind, reason: outcome.reason });
+        await alertGivenUp(outcome.reason);
       }
     }
     return result;

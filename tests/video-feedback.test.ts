@@ -98,19 +98,40 @@ test("成片详情：只对本人的已成片给评价与「再做一条」；�
   assert.match(detail, /const canMakeAnother = canAct && item\.source === "order" && finished;/);
   assert.match(detail, /const ready = finished && Boolean\(item\.videoUrl\);/);
   assert.match(detail, /const canRate = canAct && ready;/);
-  assert.match(detail, /await getVideoFeedback\(item\.briefId\)\.catch\(\(\) => null\)/);
-  assert.match(detail, /href=\{`\/app\/create\?retry=\$\{encodeURIComponent\(item\.id\)\}`\}/);
+  assert.match(detail, /canRate && item\.briefId \? getVideoFeedback\(item\.briefId\)\.catch\(\(\) => null\) : null,/);
+  assert.match(detail, /\{canMakeAnother \? \(\s*<FilmFold id="another"/);
   /// 2026-12-31：没做成的片上也不再摆「刷新进度」——它在那里什么都做不了
-  assert.match(detail, /const canAskSupplier = canAct && making !== null && !item\.restitchInFlight;/);
-  assert.match(detail, /\{canAskSupplier && item\.briefId \? <CheckProgressButton/);
+  /// 2027-01-02：页面自己会跟上，这颗按钮只在等得比平时久了才出现，而且只在还没有片子的等待页上
+  assert.match(detail, /\{canAct && item\.briefId && item\.waitingMinutes !== null \? <CheckProgressButton briefId=\{item\.briefId\} \/> : null\}/);
   assert.equal(detail.split("<CheckProgressButton").length, 2);
   const panel = await readFile("src/components/library/video-feedback-panel.tsx", "utf8");
   assert.doesNotMatch(panel, /@\/lib\/services\//, "客户端组件只引契约，不引服务端模块");
 });
 
-test("成品库：成片按商品分栏，一栏一条横排（手机上左右划），不再是一张平铺的大网格", async () => {
-  const list = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(list, /<ul className="grid min-w-0 items-start gap-3 xl:grid-cols-2" aria-label=\{copy\.listLabel\}>/);
-  /// 2026-12-31：scroll-px-4 = 吸附时也留着左边那道边距，不然几条片的那一栏第一张贴着边
-  assert.match(list, /<ul className="flex min-w-0 snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 pt-1 \[scrollbar-width:thin\]">/);
+test("不满意：只写了一句、没点原因也能提交（记成「其他」）；什么都没有就说差什么；按钮不发灰，长话不被悄悄截掉", async () => {
+  const panel = await readFile("src/components/library/video-feedback-panel.tsx", "utf8");
+  /// 改之前：没点原因按钮就是灰的，也不说为什么，写下来的话（最有用的那部分）交不出去
+  assert.match(panel, /reasons: reasons\.length > 0 \? reasons : \["other"\], note: written \|\| undefined/);
+  assert.match(panel, /if \(rating === "down" && reasons\.length === 0 && !written\) \{\s*setMessage\(\{ tone: "error", text: getLibraryCopy\(locale\)\.video\.pickReason \}\);/);
+  assert.doesNotMatch(panel, /disabled=\{reasons\.length === 0\}|maxLength=/);
+  assert.match(panel, /<NoteField[\s\S]*?max=\{VIDEO_FEEDBACK_NOTE_MAX\}/);
+  /// 接口真的收只有「其他」加一句话的评价
+  const parsed = videoFeedbackInputSchema.safeParse({ rating: "down", reasons: ["other"], note: "The pour misses the cup." });
+  assert.ok(parsed.success && parsed.data.note === "The pour misses the cup.");
+  const { overLimit } = await import("../src/components/library/note-field");
+  assert.equal(overLimit("好".repeat(500), 500), 0);
+  assert.equal(overLimit(`${"好".repeat(500)}啊啊`, 500), 2);
+  /// 和接口的数法一样：这里说没超，交上去就不会被拒
+  const long = "字".repeat(VIDEO_FEEDBACK_NOTE_MAX);
+  assert.equal(overLimit(long, VIDEO_FEEDBACK_NOTE_MAX) === 0, videoFeedbackInputSchema.safeParse({ rating: "down", reasons: ["other"], note: long }).success);
+  assert.equal(overLimit(`${long}👍`, VIDEO_FEEDBACK_NOTE_MAX) === 0, videoFeedbackInputSchema.safeParse({ rating: "down", reasons: ["other"], note: `${long}👍` }).success);
+});
+
+test("成品库：成片是一张网格，手机上两列、宽屏六列，不横着滑；点过「满意」的那一格有记号", async () => {
+  const wall = await readFile("src/components/library/finished-wall.tsx", "utf8");
+  assert.match(wall, /<ul className="grid min-w-0 grid-cols-2 [^"]*sm:grid-cols-3 [^"]*lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">/);
+  assert.doesNotMatch(wall, /overflow-x-auto|snap-x/);
+  assert.match(wall, /\{tile\.liked \? <ThumbsUp [^>]*aria-label=\{copy\.likedMark\} \/> : null\}/);
+  const service = await readFile("src/lib/services/unified-library-service.ts", "utf8");
+  assert.match(service, /liked: !row\.isShowcase && row\.briefId !== null && liked\.has\(row\.briefId\),/);
 });

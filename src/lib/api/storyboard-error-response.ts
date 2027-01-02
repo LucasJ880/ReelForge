@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
+import { isPathId } from "@/lib/api/path-id";
 import { StoryboardRequestError } from "@/lib/video-generation/storyboard-request-error";
+
+/** 路径里的故事板 / 画面 id；不像 id 的和「没有这一轮」一个答法。在 try 里用，错误从下面统一出去。 */
+export function storyboardPathId(id: string): string {
+  if (!isPathId(id)) throw new StoryboardRequestError("故事板不存在。", "NOT_FOUND", 404);
+  return id;
+}
 
 /**
  * 故事板接口的失败统一从这里出去：`code`（和更细的 `reason`）给界面按自己的语言说话，`error` 是留给旧页面的中文原话。

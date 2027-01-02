@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { getAuthCopy } from "../src/i18n/auth-copy";
 import { LOCALES, type Locale } from "../src/i18n/config";
@@ -95,12 +95,13 @@ test("英文、法文界面的文案里没有中文", () => {
 
 /** 组件里内联的中英文案（studio 的 ZH/EN_COPY、品牌页、批次详情等）也过同一张禁词表。 */
 const CUSTOMER_SOURCES = [
-  "src/components/video-generation/streamlined-video-studio.tsx",
-  "src/components/video-generation/first-run-onboarding-dialog.tsx",
-  "src/components/video-generation/storyboard-workflow-panel.tsx",
-  "src/components/video-generation/audio-caption-controls.tsx",
-  "src/components/brand/brand-package-manager.tsx",
-  "src/components/brand/customer-brand-wall.tsx",
+  ...["src/components/video-generation", "src/components/finishing"].flatMap((folder) => readdirSync(folder).map((file) => `${folder}/${file}`)),
+  "src/components/brand/brand-copy.ts",
+  "src/components/brand/your-brand.tsx",
+  "src/components/products/products-copy.ts",
+  "src/components/products/product-shelf.tsx",
+  "src/components/products/product-form.tsx",
+  "src/lib/guide/guide-articles.ts",
   "src/app/(platform)/app/library/[id]/page.tsx",
   "src/app/(public)/privacy/page.tsx",
   "src/app/(public)/terms/page.tsx",
@@ -124,9 +125,9 @@ test("客户面组件源码（去掉注释后）不含内部术语", () => {
 });
 
 test("创作台的英文文案块不含中文", () => {
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  const start = studio.indexOf("const EN_COPY: StudioCopy = {");
-  const end = studio.indexOf("\n};", start);
+  const studio = readFileSync("src/components/video-generation/create-copy.ts", "utf8");
+  const start = studio.indexOf('  "en-US": {');
+  const end = studio.indexOf('  "fr-CA": {', start);
   assert.ok(start > 0 && end > start);
   assert.doesNotMatch(stripComments(studio.slice(start, end)), CJK);
 });

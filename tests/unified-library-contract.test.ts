@@ -142,7 +142,7 @@ test("RF-029: detail query is direct and owner-scoped, never the take-100 list",
   assert.match(detail, /id:\s*orderId/);
   assert.match(detail, /createdById:\s*userId/);
   assert.match(detail, /productCategory:\s*"unified_input"/);
-  assert.doesNotMatch(detail, /loadUnifiedLibrary\(/);
+  assert.doesNotMatch(detail, /loadLibraryWall\(/, "查一条不扫整面墙");
   assert.doesNotMatch(detail, /take:\s*100/);
 });
 

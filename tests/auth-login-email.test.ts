@@ -30,6 +30,7 @@ type Bucket = { count: number; updatedAt: Date };
 let accounts: Account[] = [];
 let buckets = new Map<string, Bucket>();
 let compared = 0;
+let savedLocales = new Map<string, string>();
 
 function account(email: string, extra: Partial<Account> = {}): Account {
   return { id: `id-${email}`, email, hashedPassword: HASH, disabledAt: null, ...extra };
@@ -60,6 +61,9 @@ function install(t: TestContext) {
     findMany: async ({ where, take }: { where: { email: { in: string[]; mode: string } }; take: number }) =>
       sameEmail(where).slice(0, take).map(row),
     findFirst: async ({ where }: { where: { email: { in: string[]; mode: string } } }) => sameEmail(where).map(row)[0] ?? null,
+  });
+  patch(t, db.accountSetting, {
+    findUnique: async ({ where }: { where: { userId: string } }) => (savedLocales.has(where.userId) ? { locale: savedLocales.get(where.userId) } : null),
   });
   patch(t, db.rateLimitBucket, {
     findUnique: async ({ where }: { where: { bucketKey_windowKey: BucketKey } }) =>
@@ -104,7 +108,7 @@ const provider = authOptions.providers[0] as unknown as {
     authorize(
       credentials: Record<string, string>,
       req: { headers: Record<string, string> },
-    ): Promise<{ id: string; email: string } | null>;
+    ): Promise<{ id: string; email: string; locale?: string | null } | null>;
   };
 };
 
@@ -122,6 +126,7 @@ async function outcome(email: string, password?: string, ip?: string): Promise<s
 }
 
 beforeEach(() => {
+  savedLocales = new Map();
   accounts = [];
   buckets = new Map();
   compared = 0;
@@ -312,6 +317,29 @@ test("换完密码马上能登录：哪怕在手机上点的链接、回到输�
   assert.equal(await outcome("jane@shop.ca", PASSWORD, computer), "SIGN_IN_THROTTLED");
   await forgiveSignInFailures({ email: "jane@shop.ca", ip: phone });
   assert.equal(await outcome("jane@shop.ca", PASSWORD, computer), "jane@shop.ca");
+});
+
+test("有人在换着网络猜密码、新网络全被关上时：店主用邮件里的链接换了密码，换密码的那个网络马上能登录，之后也一直能", async (t) => {
+  install(t);
+  accounts = [account("jane@shop.ca")];
+  const phone = "198.51.100.4";
+  await guessFrom(networks(0, SIGN_IN_FAILURE_LIMITS.perAccountAnywhere), 1);
+  assert.equal(await outcome("jane@shop.ca", PASSWORD, phone), "SIGN_IN_THROTTLED", "没登录过的网络，密码对也进不去");
+
+  await forgiveSignInFailures({ email: "jane@shop.ca", ip: phone });
+  /// 猜的人没停：这个账号的总数又过了线
+  await guessFrom(networks(1000, SIGN_IN_FAILURE_LIMITS.perAccountAnywhere + 50), 1);
+  assert.equal(await outcome("jane@shop.ca", PASSWORD, "192.0.2.77"), "SIGN_IN_THROTTLED", "别的新网络照旧关着");
+  assert.equal(await outcome("jane@shop.ca", PASSWORD, phone), "jane@shop.ca");
+});
+
+test("登录时把账号上记着的界面语言带进会话（换一台设备，页面跟着账号走）；没记过、记的认不出来就不带", async (t) => {
+  install(t);
+  accounts = [account("jane@shop.ca"), account("sam@shop.ca"), account("lee@shop.ca")];
+  savedLocales.set(accounts[0]!.id, "fr-CA").set(accounts[2]!.id, "de-DE");
+  assert.equal((await signIn("jane@shop.ca"))?.locale, "fr-CA");
+  assert.equal((await signIn("sam@shop.ca"))?.locale, null);
+  assert.equal((await signIn("lee@shop.ca"))?.locale, null);
 });
 
 test("计数的表读写不了：照常登录；库整个查不了：说「服务繁忙」，不说密码错，也不带出库的报错", async (t) => {

@@ -118,7 +118,8 @@ test("建故事板：认出任务指定的语言交给写手，存进库的描�
   });
   t.after(() => storyboardTest.__setRuntimeDependenciesForTests(null));
   patch(t, db.storyboardRun, { findUnique: async () => null });
-  patch(t, db.workspaceBrandPackage, { findFirst: async () => null });
+  patch(t, db.workspaceBrandPackage, { findMany: async () => [] });
+  patch(t, db.workspace, { findUnique: async () => ({ id: "ws-1", name: "Shop", businessProfile: null }) });
   patch(t, db.mediaAsset, { findMany: async () => [{ id: "asset-1", url: "https://blob.example/a.jpg", mimeType: "image/jpeg", userId: "owner-1" }] });
   const round = { userId: "owner-1", durationSec: 15, aspectRatio: "9:16" as const, sourceAssetIds: ["asset-1"], approvalPolicy: "AUTO" as const };
   for (const [index, extra] of [{}, { spokenLanguage: "en-CA" as const }].entries()) {

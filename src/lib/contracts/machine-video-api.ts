@@ -62,7 +62,7 @@ export const machineVideoCreateRequestSchema = z
     assetIds: z.array(z.string().trim().min(1).max(64)).max(9).default([]),
     /// 机器开拍。缺省 false：行为与哈希都和以前一样。
     autoStart: z.boolean().default(false),
-    /// 风格卡 id（只在 autoStart 时有意义；null / 不带 = 自动匹配）
+    /// 风格卡 id（只在 autoStart 时有意义；null / 不带 = 由写手定）
     styleTemplateId: z.string().trim().max(MACHINE_VIDEO_STYLE_ID_MAX).nullish(),
     /// 片子里说哪种语言（null / 不带 = 按描述猜）
     spokenLanguage: z.enum(SPOKEN_LANGUAGES).nullish(),

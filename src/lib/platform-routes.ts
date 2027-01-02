@@ -11,3 +11,6 @@ export const PLATFORM_PRIMARY_NAV = [
 ] as const;
 
 export type PlatformNavId = (typeof PLATFORM_PRIMARY_NAV)[number]["id"];
+
+/** 账号页：不在导航里，从侧栏最下面和账号菜单进 */
+export const ACCOUNT_HREF = "/app/account";

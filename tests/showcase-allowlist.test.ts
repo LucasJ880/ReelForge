@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test, { type TestContext } from "node:test";
 import { db } from "../src/lib/db";
 import { DEFAULT_LOCALE, LOCALES } from "../src/i18n/config";
@@ -13,7 +14,7 @@ import {
 } from "../src/lib/services/showcase-library";
 import {
   getUnifiedLibraryItem,
-  loadUnifiedLibrary,
+  loadLibraryWall,
   showcaseOrderWhere,
 } from "../src/lib/services/unified-library-service";
 
@@ -129,6 +130,15 @@ function stubLibrarySources(t: TestContext, rows: { orders?: unknown[]; jobs?: u
   });
   /// 2026-12-31：归栏要认存好的商品，只查各自账号名下的
   patch(t, anyDb.productProfile, "findMany", async () => []);
+  /// 2027-01-02：墙上还要知道哪几条点过「满意」、「全部看过了」是哪一刻：都只问访问者自己的
+  patch(t, anyDb.videoFeedback, "findMany", async (args: { where: { userId: string; rating: string } }) => {
+    assert.deepEqual(args.where, { userId: "viewer-1", rating: "up" });
+    return [];
+  });
+  patch(t, anyDb.workspace, "findUnique", async (args: { where: { ownerId: string } }) => {
+    assert.equal(args.where.ownerId, "viewer-1");
+    return { failuresAckedAt: null };
+  });
   return wheres;
 }
 
@@ -136,7 +146,7 @@ test("成品库：白名单为空时只查访问者本人，不碰样片账号",
   withShowcaseEnv(t, undefined);
   const lookups = stubShowcaseOwner(t, "showcase-owner");
   const wheres = stubLibrarySources(t);
-  const result = await loadUnifiedLibrary("viewer-1", { showcaseSamples: [] });
+  const result = await loadLibraryWall("viewer-1", { showcaseSamples: [] });
   assert.deepEqual(result.rows, []);
   assert.equal(lookups.length, 0);
   assert.equal(wheres.orders.length, 1);
@@ -162,7 +172,7 @@ test("成品库：白名单有内容时只查被点名的 id，注入的行标�
   withShowcaseEnv(t, undefined);
   stubShowcaseOwner(t, "showcase-owner");
   const wheres = stubLibrarySources(t, { jobs: [batchJob("job-7", "SUCCEEDED"), batchJob("job-8", "RUNNING")] });
-  const result = await loadUnifiedLibrary("viewer-1", { showcaseSamples: SAMPLES });
+  const result = await loadLibraryWall("viewer-1", { showcaseSamples: SAMPLES });
 
   assert.deepEqual(wheres.jobs.at(-1), { id: { in: ["job-7"] }, batchJob: { userId: "showcase-owner" } });
   assert.deepEqual(wheres.posts.at(-1), { id: { in: ["post-3"] }, plan: { userId: "showcase-owner" } });
@@ -204,7 +214,7 @@ test("样片的名字跟着界面语言走：列表和片子的页面都是；�
   const orders = [sampleOrder(named), sampleOrder("order-unnamed")];
   stubLibrarySources(t, { orders });
   for (const locale of LOCALES) {
-    const { rows } = await loadUnifiedLibrary("viewer-1", { locale, showcaseSamples: samples });
+    const { rows } = await loadLibraryWall("viewer-1", { locale, showcaseSamples: samples });
     assert.deepEqual(rows.map((row) => row.title), [SHOWCASE_TITLES[named][locale], "窗帘爆款广告 · 成果前置"]);
   }
 
@@ -230,12 +240,14 @@ test("详情页：白名单为空时样片账号的订单一律 404（不再按�
 
 test("接线：样片标注写明不计入读数", async () => {
   assert.match(getPlatformCopy("zh-CN").library.showcaseBadge, /^样片$/);
-  assert.match(getPlatformCopy("zh-CN").library.showcaseHint, /不计入任何读数/);
-  assert.match(getPlatformCopy("en-US").library.showcaseHint, /view only, not counted anywhere/);
+  assert.match(getPlatformCopy("zh-CN").library.showcaseHint, /不算在你的成品里/);
+  assert.match(getPlatformCopy("en-US").library.showcaseHint, /it doesn’t count toward your videos/);
   assert.match(getPlatformCopy("fr-CA").library.showcaseHint, /à regarder seulement, sans compter dans vos chiffres/);
   /// 样片是关联方的，三种语言都要写明关系，不能让人以为是客户的片子
-  const affiliate = { "en-US": /our affiliate SunnyShutter/, "fr-CA": /SunnyShutter, une entreprise qui nous est affiliée/, "zh-CN": /关联方 SunnyShutter/ };
+  const affiliate = { "en-US": /our affiliate SunnyShutter/, "fr-CA": /SunnyShutter, une entreprise qui nous est affiliée/, "zh-CN": /关联公司 SunnyShutter/ };
   for (const locale of LOCALES) assert.match(getPlatformCopy(locale).library.showcaseHint, affiliate[locale]);
-  /// 成品库读数口径写明不含样片。状态栏早就没了，它那句「不含示例数据」2027-01-01 随没人用的文案删掉，这里不再核对
-  assert.match(getPlatformCopy("zh-CN").library.scope, /不含样片/);
+  /// 2027-01-02：成品库不再有数字格和它的口径那句话；样片在墙上每一格自己写着「样片」，筛选条里的商品、语言也不数它
+  const page = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
+  assert.match(page, /const own = wall\.rows\.filter\(\(row\) => !row\.isShowcase\);/);
+  assert.match(page, /sample: row\.isShowcase,/);
 });

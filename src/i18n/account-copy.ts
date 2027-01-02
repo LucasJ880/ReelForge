@@ -135,7 +135,7 @@ const COPY: Record<Locale, AccountCopy> = {
       note: "Vos autres appareils seront déconnectés d’ici une minute.",
       save: "Enregistrer le mot de passe",
       done: "Votre mot de passe a été changé.",
-      signInAgain: "Votre mot de passe a été changé. Connectez-vous de nouveau avec le nouveau.",
+      signInAgain: "Votre mot de passe a été changé. Reconnectez-vous avec le nouveau.",
       forgot: "Mot de passe actuel oublié?",
       errors: {
         WRONG_PASSWORD: "Ce n’est pas votre mot de passe actuel.",

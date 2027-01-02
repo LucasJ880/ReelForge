@@ -155,7 +155,7 @@ test("🔴 新询盘用商家账号的语言写：主题、标签、来源都是
     "fr-CA": {
       subject: "Nouvelle demande\u00a0: Jeanne Roy · Toile motorisée",
       // 「追踪链接」跟隐私政策用同一个词：lien suivi 会读成「点过的链接」
-      lines: ["Nouvelle demande pour Sunny Shutter", "Téléphone\u00a0: +1 416 555 0100", "Meilleur moment\u00a0: En semaine, le soir", "Comment cette personne vous a trouvé\u00a0: Instagram", "Source\u00a0: Lien de suivi · Bio · Bio Instagram", "Si vous répondez à ce courriel, votre réponse va à jeanne@example.com."],
+      lines: ["Nouvelle demande pour Sunny Shutter", "Téléphone\u00a0: +1 416 555 0100", "Meilleur moment\u00a0: En semaine, le soir", "Comment cette personne a entendu parler de vous\u00a0: Instagram", "Source\u00a0: Lien de suivi · Bio · Bio Instagram", "Si vous répondez à ce courriel, votre réponse va à jeanne@example.com."],
     },
     "zh-CN": {
       subject: "新询盘：Jeanne Roy · Toile motorisée",

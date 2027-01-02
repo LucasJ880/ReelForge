@@ -63,7 +63,7 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
     email: "Adresse courriel",
     request: "Besoin",
     preferredTime: "Meilleur moment",
-    heardFrom: "Comment cette personne vous a trouvé",
+    heardFrom: "Comment cette personne a entendu parler de vous",
     source: "Source",
     message: "Message",
     replyReaches: "Si vous répondez à ce courriel, votre réponse va à {email}.",

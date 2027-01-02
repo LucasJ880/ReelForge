@@ -294,7 +294,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
     share: {
       action: "Partager ou enregistrer",
       preparing: "Préparation de la vidéo…",
-      tapAgain: "Prêt\u00a0: touchez de nouveau",
+      tapAgain: "C’est prêt\u00a0: touchez encore",
       failed: "Le partage ne fonctionne pas ici. Téléchargez plutôt la vidéo.",
     },
     post: {

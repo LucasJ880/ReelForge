@@ -87,7 +87,7 @@ const COPY: Record<Locale, ScriptCopy> = {
       empty: "Une réplique ne peut pas être vide. Ce n’est pas encore enregistré.",
     },
     count: "{count} sur {limit}",
-    price: "Un prix compte comme on le dit à voix haute.",
+    price: "Un prix compte pour tous les mots qu’on prononce.",
     length: { word: { one: "{n}\u00a0mot", other: "{n}\u00a0mots" }, character: { one: "{n}\u00a0caractère", other: "{n}\u00a0caractères" } },
   },
   "zh-CN": {

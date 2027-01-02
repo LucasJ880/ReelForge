@@ -4,8 +4,8 @@
  */
 
 export type ApiOutcome<T = Record<string, unknown>> =
-  | { ok: true; status: number; data: T }
-  | { ok: false; status: number; reason: string; fallbackPhone?: string; fallbackEmail?: string };
+  | { ok: true; data: T }
+  | { ok: false; reason: string; fallbackPhone?: string; fallbackEmail?: string };
 
 export async function sendJson<T = Record<string, unknown>>(
   url: string,
@@ -21,7 +21,7 @@ export async function sendJson<T = Record<string, unknown>>(
       cache: "no-store",
     });
   } catch {
-    return { ok: false, status: 0, reason: "network" };
+    return { ok: false, reason: "network" };
   }
   let payload: Record<string, unknown> = {};
   try {
@@ -29,10 +29,9 @@ export async function sendJson<T = Record<string, unknown>>(
   } catch {
     /// 非 JSON（网关错误页等）：按状态码处理
   }
-  if (response.ok) return { ok: true, status: response.status, data: payload as T };
+  if (response.ok) return { ok: true, data: payload as T };
   return {
     ok: false,
-    status: response.status,
     reason: typeof payload.reason === "string" ? payload.reason : response.status === 429 ? "rate_limited" : "unavailable",
     fallbackPhone: typeof payload.fallbackPhone === "string" ? payload.fallbackPhone : undefined,
     fallbackEmail: typeof payload.fallbackEmail === "string" ? payload.fallbackEmail : undefined,

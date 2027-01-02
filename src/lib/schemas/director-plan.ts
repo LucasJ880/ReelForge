@@ -1,9 +1,7 @@
 import { z } from "zod";
 
 /**
- * AI Video Director 输出的完整制作计划。
- *
- * 派发时由 plan-to-director 拼出来，存在 VideoBrief.directorPlan，出片、合成、成品库都读这一份。
+ * 一条片的完整制作计划：派发时由 plan-to-director 拼出来，存在 VideoBrief.directorPlan，出片、合成、成品库都读这一份。
  *
  * 设计原则：
  * - 所有秒数都是 absolute（从视频开头算起），方便和 segmentPlan 对齐

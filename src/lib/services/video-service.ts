@@ -990,14 +990,7 @@ export function firstDispatchSegmentOptions(args: {
     referenceMode: hasRefs ? "reference" : undefined,
     /// 质量对齐：显式要求 1080p（Seedance 2.0 默认更低档位）
     resolution: "1080p",
-    mockHints: {
-      briefId: args.briefId,
-      segmentIndex: segment.segmentIndex,
-      segmentCount: args.segmentCount,
-      durationSec: segment.durationSec,
-      aspectRatio: args.aspectRatio,
-      purpose: segment.role,
-    },
+    mockHints: { briefId: args.briefId },
   };
 }
 
@@ -1127,14 +1120,7 @@ export function buildSegmentSubmitInput(args: {
       referenceImages: hasRefs ? refs.map((url) => ({ url, role: "content" as const })) : undefined,
       referenceMode: hasRefs ? "reference" : undefined,
       resolution: "1080p",
-      mockHints: {
-        briefId: args.briefId,
-        segmentIndex: segment.segmentIndex,
-        segmentCount: plan.segmentPlan.length,
-        durationSec: segment.durationSec,
-        aspectRatio: args.brief.aspectRatio,
-        purpose: segment.role,
-      },
+      mockHints: { briefId: args.briefId },
     },
   };
 }
@@ -1680,14 +1666,7 @@ async function prepareResubmission(
       durationSec: scene.durationSec,
       aspectRatio: ratio,
       model: routeSnapshot.videoModelSnapshot,
-      mockHints: {
-        briefId: videoBriefId,
-        segmentIndex: scene.sceneIndex,
-        segmentCount: 1,
-        durationSec: scene.durationSec,
-        aspectRatio: ratio ?? "9:16",
-        purpose: "scene-retry",
-      },
+      mockHints: { briefId: videoBriefId },
     }),
   };
 }

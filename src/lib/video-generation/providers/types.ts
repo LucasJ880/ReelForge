@@ -47,20 +47,8 @@ export interface CreateVideoJobOptions {
   /// 确定性变体 seed（只有 mock 用）
   seed?: number;
 
-  /**
-   * Mock 模式下渲染唯一 placeholder 视频的提示（briefId / segmentIndex 等）。
-   * 真实 provider 永远忽略此字段。
-   */
-  mockHints?: {
-    briefId: string;
-    segmentIndex: number;
-    segmentCount: number;
-    durationSec: number;
-    aspectRatio: string;
-    purpose?: string;
-    /// Mock 故障注入用于模拟“首次失败、用户重试后恢复”；真实 Provider 忽略。
-    retryAttempt?: number;
-  };
+  /// 只有 mock 用：占位视频上写的是哪一条片
+  mockHints?: { briefId: string };
 }
 
 export interface CreateVideoJobResult {

@@ -808,25 +808,6 @@ export function toContentPostLibraryRow(
   });
 }
 
-/**
- * Terminal failures without playable media are operational records, not useful
- * customer library items. Keep recoverable outputs visible even when their
- * status is failed so support and customers do not lose access to media.
- *
- * 失败行由「需要处理」区单独列出（exchange-readings.loadNeedsAttention，与导轨徽标同一个查询），
- * 取消的没有媒体也不进列表——取消是商家自己的决定，不是待办。
- */
-export function filterCustomerLibraryRows<Row extends UnifiedLibraryRow>(rows: Row[]): Row[] {
-  /// 图文帖没有 videoUrl 也可能是完整成品（纯文案帖），
-  /// 所以只对视频来源套「失败 / 取消且无可播放媒体则隐藏」这条规则。
-  return rows.filter(
-    (row) =>
-      row.source === "post" ||
-      (row.status !== "failed" && row.status !== "cancelled") ||
-      Boolean(row.videoUrl),
-  );
-}
-
 /** 每个来源最多读这么多行；超出时页面写明截断（游标分页在下一轮）。 */
 export const LIBRARY_ROWS_PER_SOURCE = 300;
 
@@ -1071,31 +1052,6 @@ export async function loadWaitingScripts(userId: string): Promise<Array<PendingS
   /// 倒着排再逐个盖：留下的是序号最小的那一张
   const frameByRound = new Map(frames.map((frame) => [frame.storyboardRunId, frame.outputUrl]));
   return rounds.map((round) => ({ ...round, frameUrl: customerSafeFinalVideoUrl(frameByRound.get(round.id) ?? null) }));
-}
-
-/**
- * 最近几条视频（新手引导看做到哪一步了）：只读本人、只取最近 take 条（单条 + 批量，不含图文帖），
- * 不扫整个成品库。
- */
-export async function loadRecentVideoRows(
-  userId: string,
-  { take, locale }: { take: number; locale: Locale },
-): Promise<UnifiedLibraryRow[]> {
-  const [orders, batchJobs] = await Promise.all([
-    db.deliveryOrder.findMany({
-      where: { createdById: userId, productCategory: "unified_input" },
-      orderBy: { updatedAt: "desc" },
-      take,
-      select: unifiedLibraryOrderSelect,
-    }),
-    db.videoJob.findMany({
-      where: { batchJob: { userId } },
-      orderBy: { updatedAt: "desc" },
-      take,
-      select: batchLibraryJobSelect,
-    }),
-  ]);
-  return filterCustomerLibraryRows(mapRows(orders, batchJobs, [], false, locale)).slice(0, take);
 }
 
 export async function getUnifiedLibraryItem(

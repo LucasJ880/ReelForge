@@ -11,7 +11,6 @@ import {
 } from "../src/lib/providers/shuyu";
 import { parseShuyuCatalog, selectAuditedImagePlan, ShuyuPlanUnavailableError } from "../src/lib/providers/shuyu-catalog";
 import { diagnoseDrift, summarizeShuyuCatalog } from "../src/lib/services/capability-probe-service";
-import { buildPublicVideoRouteOptions } from "../src/lib/services/video-route-options-service";
 import {
   parseShuyuVideoLane,
   shuyuDefaultVideoLane,
@@ -176,21 +175,6 @@ test("能力探针与目录摘要：默认线路在场即找到默认档、无�
   assert.equal(result.auditedPlanFound, true);
   assert.deepEqual(result.drifts, []);
   assert.equal(summarizeShuyuCatalog(prices.data).cheapestVideo15sPoints, 130 * 15);
-});
-
-test("routes 清单：默认线路的档是默认档；线路外的 1080P 客户看不到", async () => {
-  const prices = await getShuyuPrices({ ...ENV, fetchImpl: liveFetch() });
-  const auditedPlans = listAuditedShuyuVideoPlans(prices.data, SHUYU_PREFERRED_VIDEO_LANE);
-  const response = buildPublicVideoRouteOptions({
-    internalStaff: false,
-    auditedPlans,
-    availability: { configured: true, funded: true, available: true, reason: null } as never,
-  });
-  const route = response.routes[0]!;
-  const defaultPlan = route.plans.find((plan) => plan.isDefault);
-  assert.equal(defaultPlan?.planId, "video-plan-77");
-  assert.match(route.displayName, /Seedance 2\.5 720P/);
-  assert.equal(route.plans.some((plan) => plan.resolution === "1080P"), false);
 });
 
 test("图像档只认 GPT Image 2，不把 GPT Image 2.5 Flare / Sunburst 当成已审计档", async () => {

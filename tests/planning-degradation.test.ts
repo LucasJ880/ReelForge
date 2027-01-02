@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { LOCALES, type Locale } from "../src/i18n/config";
-import { containsBannedCustomerTerm } from "../src/lib/video-generation/business-status";
 import {
   PLANNING_DEGRADED_LOG_PREFIX,
   PLANNING_FALLBACK_BY_STAGE,
@@ -12,13 +10,12 @@ import {
   planningDegradationReason,
   readPlanningDegradations,
 } from "../src/lib/video-generation/planning-degradation";
-import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { storyboardRunView } from "../src/lib/video-generation/storyboard-service";
 
 /**
  * 2026-10-29 · AI 没用上、退回兜底时要看得到：哪一步（stage）、为什么（reason，直接用错误信息）、
  * 退回了什么（fallback），记在 StoryboardRun.planningDegradations。
- * 看得到的出口：故事板面板一行提示（商家话）、一行结构化运维日志。
+ * 看得到的出口：一行结构化运维日志（故事板视图只带降级的步骤名）。
  */
 
 /* ── 形状与工具 ─────────────────────────────────────────────────────── */
@@ -105,25 +102,6 @@ test("运维日志：有降级打一行「前缀 + JSON」（带原因原文）�
   });
 });
 
-/// 2027-01-01：按界面语言取，加了法语
-const NOTICE_START: Record<Locale, RegExp> = {
-  "en-US": /^AI couldn’t /,
-  "fr-CA": /^Cette fois, l’IA n’a pas pu /,
-  "zh-CN": /^这次 AI /,
-};
-
-test("商家提示：每一步每种界面语言都有一句人话，不带内部术语", () => {
-  for (const stage of PLANNING_STAGES) {
-    for (const locale of LOCALES) {
-      const copy = planningDegradationNotice(stage, locale);
-      assert.match(copy, NOTICE_START[locale], `${stage} ${locale}`);
-      if (locale !== "zh-CN") assert.doesNotMatch(copy, /[\u3400-\u9fff]/u, `${stage} ${locale} 里有中文`);
-      assert.equal(containsBannedCustomerTerm(copy), false, copy);
-      assert.doesNotMatch(copy, /segment|prompt|provider|seedance|director|bible|llm|openai|gpt|fallback|heuristic|token/i, copy);
-    }
-  }
-});
-
 /* ── 看得到：故事板视图 / 面板 ─────────────────────────────────────── */
 
 function viewOf(planningDegradations: unknown, status = "AWAITING_APPROVAL") {
@@ -170,14 +148,4 @@ test("出帧阶段的降级并进 run：同一步只留第一条，按流水线�
     mergePlanningDegradation([trimmed, { stage: "legacy_unknown" }], shotCards)?.map((entry) => entry.stage),
     ["shot_cards", "frame_prompt"],
   );
-});
-
-test("新增三步每种界面语言都有给商家看的提醒，且不带内部术语", () => {
-  for (const stage of ["story_english", "presenter_reference", "frame_prompt"] as const) {
-    for (const locale of LOCALES) {
-      const notice = planningDegradationNotice(stage, locale);
-      assert.ok(notice.length > 10, `${stage}/${locale}`);
-      assert.equal(containsBannedCustomerTerm(notice), false, `${stage}/${locale} 不能出现内部术语`);
-    }
-  }
 });

@@ -4,7 +4,6 @@ import test from "node:test";
 import {
   LIBRARY_ROWS_PER_SOURCE,
   batchJobStatusToLibraryStatus,
-  filterCustomerLibraryRows,
   refineOrderLibraryStatus,
   toBatchLibraryRow,
   toContentPostLibraryRow,
@@ -84,13 +83,6 @@ test("单条订单：只有分段真在跑才叫生成中；排队、暂停、�
   const queued = toUnifiedLibraryRow(order({ videoJobs: [{ status: "QUEUED", lastProgress: null, submittedAt: null, finishedAt: null, createdAt: null }] }))!;
   assert.equal(queued.status, "planning");
   assert.equal(queued.progress, 0, "排队不显示进度");
-});
-
-test("取消且没有媒体的不进列表；失败行交给「需要处理」区（与徽标同一个查询）", () => {
-  const cancelled = toBatchLibraryRow(batchJob({ status: "CANCELLED" }))!;
-  const failed = toBatchLibraryRow(batchJob({ id: "job-2", status: "FAILED" }))!;
-  const running = toBatchLibraryRow(batchJob({ id: "job-3" }))!;
-  assert.deepEqual(filterCustomerLibraryRows([cancelled, failed, running]).map((row) => row.id), ["batch-job-3"]);
 });
 
 test("坏行不拖垮整页：safeParse 丢掉这一行并上报", (t) => {
@@ -182,13 +174,8 @@ test("没做成：列出失败（原因 + 一颗按钮），「看过了」只�
 
   const readings = readFileSync("src/lib/services/exchange-readings.ts", "utf8");
   const pulseCount = readings.slice(readings.indexOf("async function countNeedsAttention"), readings.indexOf("export type ProductionCounts"));
-  const listing = readings.slice(readings.indexOf("export async function loadNeedsAttention"), readings.indexOf("export async function acknowledgeFailures"));
-  for (const block of [pulseCount, listing]) {
-    assert.match(block, /orderFailureWhere\(userId, /);
-    assert.doesNotMatch(block, /batchJob/);
-  }
-  assert.match(listing, /href: `\/app\/library\/\$\{order\.id\}`/);
-  assert.match(listing, /retryHref: `\/app\/create\?retry=\$\{encodeURIComponent\(order\.id\)\}`/);
+  assert.match(pulseCount, /orderFailureWhere\(userId, /);
+  assert.doesNotMatch(pulseCount, /batchJob/);
 });
 
 test("?highlight=<id>：派发返回的那一行被描边并滚到视野里", () => {

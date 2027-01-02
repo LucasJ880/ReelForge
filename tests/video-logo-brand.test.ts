@@ -154,7 +154,7 @@ test("提交出片：带 Logo 的请求点名那一张；没带 Logo、或者选
   const content = (options: Partial<FinishingValue>) => ({ prompt: "A speckled clay mug", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, ...VALUE, ...options }, spokenLanguage: "en-CA" as const });
   const order = (options: Partial<FinishingValue>, brands = BRANDS) => {
     const body = content(options);
-    return filmRequest(body, { logoAssetId: chosenLogo(brands, body.options)?.assetId ?? null, endCardPackage: null });
+    return filmRequest(body, { logoAssetId: chosenLogo(brands, body.options)?.assetId ?? null });
   };
   assert.equal(order({ logoAssetId: "logo-moss" }).logoAssetId, "logo-moss");
   assert.equal(order({}).logoAssetId, "logo-kiln", "没选过也点名：以后换了默认品牌，这条片不跟着变");

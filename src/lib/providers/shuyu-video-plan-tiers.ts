@@ -1,7 +1,7 @@
 /**
  * Shuyu 视频套餐分档(draft / final)的纯定义——**不依赖任何服务端模块**。
  *
- * 审计(shuyu.ts)、能力探针、契约(video-route-options)、导演线路的纯规则(director-plan.ts,
+ * 审计(shuyu.ts)、能力探针、导演线路的纯规则(director-plan.ts,
  * 命令行也用)共用这一张表,保证「同一把尺子」。所以这里绝不能 import shuyu.ts(它带
  * capability-status-service 等服务端模块图);shuyu.ts 反过来 re-export 这里的符号,调用方照旧从它导入。
  *
@@ -20,9 +20,6 @@ export const SHUYU_VIDEO_PLAN_RESOLUTION_RANK: Record<ShuyuVideoPlanResolution, 
   "480P": 1,
   "1080P": 2,
 };
-
-/** 对外清单的长度上限(契约与输出方同一个数;输出前截断,契约校验兜底)。 */
-export const SHUYU_VIDEO_PLAN_LIST_MAX = 20;
 
 /** 分辨率 → 档位的唯一映射(审计、排序、选档、客户面过滤共用)。 */
 export function shuyuVideoPlanTier(

@@ -103,20 +103,6 @@ test("dry-run：OpenAI LLM 强制 mock，chatJsonByTier 主动拒绝", async (t)
   );
 });
 
-test("dry-run：OpenAI 图像生成视为不可用 → 走占位 mock", async (t) => {
-  withEnv(t, {
-    AIVORA_DRY_RUN: "1",
-    OPENAI_API_KEY: "sk-fake",
-    IMAGE_ENGINE_MOCK: undefined,
-  });
-  const { isImageGenAvailable, generateImages } = await import(
-    "../src/lib/providers/openai-image"
-  );
-  assert.equal(isImageGenAvailable(), false);
-  const result = await generateImages({ prompt: "logo", n: 1 });
-  assert.equal(result.fromMock, true, "dry-run 下图像生成必须来自 mock");
-});
-
 test("dry-run：字幕的语音识别不外呼，字幕照脚本的时间", async (t) => {
   withEnv(t, { AIVORA_DRY_RUN: "1" });
   const { transcribeSpeechWithOpenAi } = await import("../src/lib/providers/openai-transcription");

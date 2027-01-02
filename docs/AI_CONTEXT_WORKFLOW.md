@@ -43,7 +43,6 @@ npm run context:find -- "video generation dispatch seedance"
 | 4 | `src/lib/video-generation/prompt-intelligence.ts` | 段提示词构造 |
 | 5 | `src/lib/video-generation/quality-reviewer.ts` | Seedance prompt 静态校验 |
 | 6 | `src/app/api/video-generation/dispatch/route.ts` | POST endpoint |
-| 7 | `src/app/api/video-generation/classify-asset/route.ts` | POST endpoint |
 
 **典型场景**
 

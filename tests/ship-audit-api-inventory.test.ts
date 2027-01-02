@@ -29,7 +29,8 @@ test("API inventory accounts for every route file", () => {
   /// 2026-12-31 成片邮件：加定时任务 /api/cron/video-notifications（62 → 63）
   /// 2027-01-01 三种语言：加 /api/account/locale，记住登录的人选的界面语言，邮件用它写（63 → 64）
   /// 2027-01-02 账号页：加换密码、改店名、成片邮件开关（64 → 67）
-  assert.equal(routeFiles.length, 67);
+  /// 2027-01-02 界面重做之后够不着的：上手向导 2 个、AI 生成 Logo 2 个、素材分类、出片线路清单（67 → 61）
+  assert.equal(routeFiles.length, 61);
   assert.equal(new Set(endpoints).size, routeFiles.length);
   for (const endpoint of endpoints) {
     assert.ok(
@@ -37,7 +38,7 @@ test("API inventory accounts for every route file", () => {
       `${endpoint} is implemented but missing from qa/SHIP_AUDIT.md`,
     );
   }
-  assert.match(audit, /API endpoint inventory \(67\/67 route files/);
+  assert.match(audit, /API endpoint inventory \(61\/61 route files/);
   const inventory = audit.slice(
     audit.indexOf("## API endpoint inventory"),
     audit.indexOf("## Background task and queue inventory"),
@@ -50,5 +51,4 @@ test("API inventory accounts for every route file", () => {
     "清单里不能留着已经删掉的接口",
   );
   assert.match(audit, /GET, POST \| `\/api\/cron\/stitch-dispatch`/);
-  assert.match(audit, /GET \| `\/api\/video-generation\/routes`/);
 });

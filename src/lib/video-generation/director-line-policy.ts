@@ -291,16 +291,6 @@ export const DIRECTOR_STYLES: readonly DirectorStyle[] = [
   },
 ];
 
-/** 新人向导里先摆出来的几种（其余在创作页的下拉里）。 */
-export const DIRECTOR_FEATURED_STYLE_IDS: readonly string[] = [
-  DIRECTOR_LINE_TEMPLATE_ID,
-  "tpl_emotion_story",
-  "tpl_pain_solution",
-  "tpl_texture_closeup",
-  "tpl_unboxing_pov",
-  "tpl_place_tour",
-];
-
 export function directorStyle(id: string | null | undefined): DirectorStyle | null {
   const key = id?.trim();
   return key ? DIRECTOR_STYLES.find((style) => style.id === key) ?? null : null;

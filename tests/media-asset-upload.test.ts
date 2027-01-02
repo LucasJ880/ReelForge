@@ -99,7 +99,7 @@ test("active creation upload consumers use the server-issued asset ID", async ()
   /// 创作页交上去的两份请求带的都是素材 id；出片那份不带地址，由服务端按归属去查
   const content = { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" as const };
   assert.deepEqual(storyboardRequestBody(content, null).sourceAssetIds, [PHOTO.assetId]);
-  const film = filmRequest(content, { logoAssetId: null, endCardPackage: null });
+  const film = filmRequest(content, { logoAssetId: null });
   assert.deepEqual(film.attachments.map((entry) => entry.assetId), [PHOTO.assetId]);
   assert.ok(!JSON.stringify(film).includes(PHOTO.url));
 });

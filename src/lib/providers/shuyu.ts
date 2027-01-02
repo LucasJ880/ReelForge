@@ -28,7 +28,6 @@ export {
   SHUYU_PREFERRED_VIDEO_LANE,
   shuyuDefaultVideoLane,
   shuyuVideoLaneLabel,
-  SHUYU_VIDEO_PLAN_LIST_MAX,
   shuyuVideoPlanFamily,
   shuyuVideoPlanResolution,
   shuyuVideoPlanSalePointsWithinBounds,
@@ -39,7 +38,6 @@ export {
 export const SHUYU_API_BASE_URL =
   "https://shuyu-tiktok-tool.pages.dev/api/v1" as const;
 export const SHUYU_VIDEO_MODEL = "studio-video" as const;
-export const SHUYU_VIDEO_RESOLUTION = "720P" as const;
 export const SHUYU_IMAGE_MODEL = "studio-image" as const;
 
 const DEFAULT_TIMEOUT_MS = 8_000;

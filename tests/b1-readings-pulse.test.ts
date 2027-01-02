@@ -13,18 +13,10 @@ import {
   orderQueuedWhere,
   ownedBriefWhere,
 } from "../src/lib/services/exchange-readings";
-import {
-  READINGS,
-  formatRate,
-  quotaStat,
-  readingStat,
-  type ReadingId,
-} from "../src/lib/exchange/readings-registry";
-import { LOCALES } from "../src/i18n/config";
 import { PULSE_INTERVAL_MS } from "../src/lib/exchange/pulse";
 
 /**
- * 1025 · B1.1 / B1.2：一个脉搏 + 一张读数注册表。全部跑在打桩的 Prisma 方法上，不连数据库。
+ * 1025 · B1.1 / B1.2：一个脉搏。全部跑在打桩的 Prisma 方法上，不连数据库。（读数注册表 2027-01-02 删除：没有页面再摆数字格。）
  */
 
 type Calls = Record<string, unknown[]>;
@@ -204,33 +196,13 @@ test("重拍之前说还能做几条：只在剩下的不比没用的条数多�
   assert.equal(calls["userUsagePeriod.findMany"]?.length, 1);
 });
 
-test("额度格：入门版按 quota-tiers 的 30 条；用满时上金色", async (t) => {
+test("额度格：入门版按 quota-tiers 的 30 条", async (t) => {
   installPulseStubs(t, { trial: false, used: 30 });
   const quota = await loadVideoQuota("user-1");
   assert.deepEqual(quota, { used: 30, limit: 30, plan: "starter", canMake: 0, filmingUsedUp: false });
-  assert.equal(quotaStat(quota.used, quota.limit, "zh-CN").tone, "winner");
-  assert.equal(quotaStat(1, 30, "zh-CN").value, "1 / 30");
-  assert.equal(quotaStat(1, 30, "zh-CN").tone, "neutral");
 });
 
-test("注册表：同名必同值——每种语言里名字唯一，零不上色、大于零才上色", () => {
-  for (const locale of LOCALES) {
-    const names = (Object.keys(READINGS) as ReadingId[]).map((id) => READINGS[id].name[locale]);
-    assert.equal(new Set(names).size, names.length, `${locale} 读数名重复`);
-    for (const id of Object.keys(READINGS) as ReadingId[]) assert.ok(READINGS[id].formula[locale].trim(), `${locale} ${id} 没写口径`);
-  }
-  assert.equal(readingStat("generating", 0, "zh-CN").tone, "neutral");
-  assert.equal(readingStat("generating", 2, "zh-CN").tone, "live");
-  assert.equal(readingStat("needsAttention", 1, "zh-CN").tone, "fault");
-  assert.equal("awaitingImages" in READINGS, false);
-  /// 百分号跟着语言写：法语和数字之间有一个不换行的空格；没有样本写「—」，不写 0
-  assert.deepEqual(LOCALES.map((locale) => formatRate(79, locale)), ["79%", "79\u00a0%", "79%"]);
-  assert.equal(formatRate(null, "fr-CA"), "—");
-  // 视频侧读数名不出现「成交」
-  for (const id of Object.keys(READINGS) as ReadingId[]) assert.doesNotMatch(READINGS[id].name["zh-CN"], /成交/);
-});
-
-test("各页读数都从注册表与 exchange-readings 取，不再各算各的", () => {
+test("各页读数都从 exchange-readings 取，不再各算各的", () => {
   /// 2027-01-02：创作页不再摆读数（「近 7 天成片率」摆在要花掉一条的地方只会吓人）；本月用了几条在最后那颗按钮旁边说一次
   assert.doesNotMatch(readFileSync("src/app/(platform)/app/create/page.tsx", "utf8"), /loadExchangeReadings|successRate/);
   for (const file of readdirSync("src/components/video-generation")) {

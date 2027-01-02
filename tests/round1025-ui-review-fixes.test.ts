@@ -5,7 +5,6 @@ import { LOCALES } from "../src/i18n/config";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { VIDEO_ROUTE_REGISTRY } from "../src/lib/video-generation/video-route-registry";
-import { READINGS } from "../src/lib/exchange/readings-registry";
 import { templateDisplayName, toBatchLibraryRow } from "../src/lib/services/unified-library-service";
 import { leadMilestone } from "../src/components/leads/lead-milestone";
 import { renderMakeBar, renderWriteBar, tagOf, textOf } from "./helpers/create-page";
@@ -156,14 +155,6 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   /// 条数来自真实读数；那句话放得下（可以折行），以前在手机上被截掉后半句
   assert.match(read("src/app/(platform)/app/create/page.tsx"), /usage=\{quota\.limit > 0 \? \{ used: quota\.used, limit: quota\.limit \} : null\}/);
   assert.doesNotMatch(tagOf(renderMakeBar({ usage }), 'data-testid="cost-line"'), /truncate|line-clamp|whitespace-nowrap/);
-  /// 读数注册表：三种语言的口径一致——正在做的也算，没做成和取消的都不算。
-  /// 2027-01-01：英文从一行算式（÷、UTC month、refunded）改成两句人话，这里跟着改成核对意思
-  const counted = {
-    "en-US": [/including those being made/, /fail or that you cancel don’t count/],
-    "fr-CA": [/y compris celles en création/, /échouent ou que vous annulez ne comptent pas/],
-    "zh-CN": [/正在做的也算在内/, /没做成的、你取消的都不算/],
-  };
-  for (const locale of LOCALES) for (const rule of counted[locale]) assert.match(READINGS.monthlyQuota.formula[locale], rule);
 });
 
 /* ── LENS-9 暂停横幅不露工程词 ──────────────────────────────────────── */

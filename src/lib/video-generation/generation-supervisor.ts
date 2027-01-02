@@ -117,8 +117,7 @@ export async function buildPlan(
   const director = options.director;
   const spokenLanguage = directorSpokenLanguage(director.job);
   const postProduction = withDirectorVoiceover(normalizePostProductionSettings(request), director.job, spokenLanguage);
-  /// 1. Ensure assets are classified. UI 大概率已经跑过 /api/video-generation/classify-asset；
-  /// 但兜底再跑一次，保证 inferredRole 一定有合理值。
+  /// 1. Ensure assets are classified：请求里已经带了 inferredRole 的不动，没带的在这里推一遍。
   const classifiedAssets = ensureClassified(request.attachments ?? []);
 
   const classification = classifyInput({ ...request, attachments: classifiedAssets });

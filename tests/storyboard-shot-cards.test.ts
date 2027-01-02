@@ -6,18 +6,13 @@ import { storyboardRequestBody } from "../src/lib/create/creation-request";
 import { attemptFor } from "../src/lib/create/stored-attempt";
 import { SHOT_CARD_LINE_PREFIX, readShotCardFromFramePrompt } from "../src/lib/video-generation/shot-cards";
 import {
-  STORYBOARD_BEATS_LONG,
-  STORYBOARD_BEATS_SHORT,
-  storyboardBeatLabel,
-} from "../src/lib/video-generation/storyboard-beats";
-import {
   STORYBOARD_NEW_LOCATION_CONTINUITY_LOCK,
   STORYBOARD_STORY_CONTEXT_PREFIX,
   applyStoryboardReferenceRoles,
   readStoryContextFromFramePrompt,
 } from "../src/lib/video-generation/storyboard-frame-inputs";
 import { buildRegeneratedStoryboardFramePrompt } from "../src/lib/video-generation/storyboard-service";
-import { oldStoryboardFrames } from "./helpers/old-storyboard-frames";
+import { STORYBOARD_BEATS_SHORT, oldStoryboardFrames } from "./helpers/old-storyboard-frames";
 
 /**
  * 老故事板（2026-11-17 之前，一轮四帧或五帧）的帧提示词：重做旧的一帧时从里面读回故事和镜头卡。
@@ -42,13 +37,6 @@ test("帧提示词：先写这一帧、故事只作连续性背景、单镜头�
   assert.equal(readStoryContextFromFramePrompt("FORMAT: 9:16."), null);
   assert.equal(readStoryContextFromFramePrompt(`${STORYBOARD_STORY_CONTEXT_PREFIX}   `), null);
   assert.equal(readStoryContextFromFramePrompt(null), null);
-});
-
-test("界面上的节奏名按语言显示，未知的原样显示", () => {
-  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_SHORT[0], "zh-CN"), "0–3 秒 · 开场钩子：痛点或期待");
-  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_LONG[4], "en-US"), "Closing frame, with room for the call to action");
-  assert.equal(storyboardBeatLabel(STORYBOARD_BEATS_LONG[4], "fr-CA"), "Image de fin, avec de la place pour l’appel à l’action");
-  assert.equal(storyboardBeatLabel("custom beat", "zh-CN"), "custom beat");
 });
 
 test("read：镜头卡从帧提示词读回；没有卡 → null", () => {

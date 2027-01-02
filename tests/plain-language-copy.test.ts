@@ -4,7 +4,6 @@ import test from "node:test";
 import { BRAND_COPY } from "../src/components/brand/brand-copy";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { DEFAULT_CREATE_OPTIONS } from "@/lib/create/create-draft";
-import { readingFormula } from "@/lib/exchange/readings-registry";
 import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
 
 test("品牌页不再承诺已经停用的片尾品牌卡会用在每条视频上", async () => {
@@ -34,16 +33,9 @@ test("代码索引不收各会话的 worktree 副本", async () => {
   assert.ok(summary.length < 5_000_000, `索引不该再涨到几十 MB，现在 ${summary.length} 字节`);
 });
 
-test("成品库不摆数字格（2027-01-02）；「已登记发布」的数法还在，说明里没有已停用的品牌封装", async () => {
+test("成品库不摆数字格（2027-01-02）", async () => {
   const page = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
   assert.doesNotMatch(page, /readings=|readingName\(|value: "—"/);
-  const readings = await readFile("src/lib/services/exchange-readings.ts", "utf8");
-  assert.match(readings, /export async function countPublishRegistered\(userId: string\)/);
-  assert.match(readings, /distinct: \["videoBriefId"\]/);
-  /// 2026-12-31：那一格的说明（workflowDeliverHint）连同没人读的键一起删了，口径只剩读数注册表里的这一份
-  for (const locale of LOCALES) {
-    assert.doesNotMatch(readingFormula("publishRegistered", locale), /品牌封装|branded/i);
-  }
 });
 
 test("页面、指南、能力状态里不说「故事板」：那是内部叫法，客户看到的是脚本和开场画面", async () => {

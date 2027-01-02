@@ -7,50 +7,6 @@ export type Dictionary = {
     /** 读屏的地标清单里，提示那一块的名字 */
     notifications: string;
   };
-  brand: {
-    aiGenerateCta: string;
-  };
-  logo: {
-    title: string;
-    subtitle: string;
-    form: {
-      businessName: string;
-      industry: string;
-      style: string;
-      colors: string;
-      slogan: string;
-      iconIdea: string;
-    };
-    /** 输入框里的例子：各用一家当地的小店 */
-    placeholder: {
-      businessName: string;
-      industry: string;
-      colors: string;
-      slogan: string;
-      iconIdea: string;
-    };
-    style: {
-      modern: string;
-      minimal: string;
-      luxury: string;
-      playful: string;
-      tech: string;
-      natural: string;
-      local: string;
-    };
-    actions: {
-      generate: string;
-      regenerate: string;
-      select: string;
-    };
-    states: {
-      generating: string;
-      failed: string;
-      mockNotice: string;
-    };
-    /** 候选图给读屏念的名字 */
-    candidate: string;
-  };
   shell: {
     signOut: string;
     /** 侧栏的名字，也是每一页的标题 */

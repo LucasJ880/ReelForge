@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T02:46:40.743Z",
+  "generatedAt": "2027-01-02T09:27:24.995Z",
   "routes": [
     {
       "routePath": "/",
@@ -50,13 +50,6 @@
     },
     {
       "routePath": "/",
-      "filePath": "src/app/(public)/loading.tsx",
-      "kind": "loading",
-      "group": "public",
-      "isDynamic": false
-    },
-    {
-      "routePath": "/",
       "filePath": "src/app/not-found.tsx",
       "kind": "not-found",
       "isDynamic": false
@@ -68,8 +61,35 @@
       "isDynamic": false
     },
     {
+      "routePath": "/api/account/film-emails",
+      "filePath": "src/app/api/account/film-emails/route.ts",
+      "kind": "api",
+      "httpMethods": [
+        "PUT"
+      ],
+      "isDynamic": false
+    },
+    {
       "routePath": "/api/account/locale",
       "filePath": "src/app/api/account/locale/route.ts",
+      "kind": "api",
+      "httpMethods": [
+        "PUT"
+      ],
+      "isDynamic": false
+    },
+    {
+      "routePath": "/api/account/password",
+      "filePath": "src/app/api/account/password/route.ts",
+      "kind": "api",
+      "httpMethods": [
+        "POST"
+      ],
+      "isDynamic": false
+    },
+    {
+      "routePath": "/api/account/shop-name",
+      "filePath": "src/app/api/account/shop-name/route.ts",
       "kind": "api",
       "httpMethods": [
         "PUT"
@@ -117,7 +137,8 @@
       "httpMethods": [
         "GET",
         "POST",
-        "PUT"
+        "PUT",
+        "DELETE"
       ],
       "isDynamic": false
     },
@@ -447,25 +468,6 @@
       "isDynamic": true
     },
     {
-      "routePath": "/api/onboarding",
-      "filePath": "src/app/api/onboarding/route.ts",
-      "kind": "api",
-      "httpMethods": [
-        "GET",
-        "PUT"
-      ],
-      "isDynamic": false
-    },
-    {
-      "routePath": "/api/onboarding/complete",
-      "filePath": "src/app/api/onboarding/complete/route.ts",
-      "kind": "api",
-      "httpMethods": [
-        "POST"
-      ],
-      "isDynamic": false
-    },
-    {
       "routePath": "/api/performance",
       "filePath": "src/app/api/performance/route.ts",
       "kind": "api",
@@ -490,24 +492,6 @@
       "kind": "api",
       "httpMethods": [
         "PATCH"
-      ],
-      "isDynamic": true
-    },
-    {
-      "routePath": "/api/projects/[id]/logo/generate",
-      "filePath": "src/app/api/projects/[id]/logo/generate/route.ts",
-      "kind": "api",
-      "httpMethods": [
-        "POST"
-      ],
-      "isDynamic": true
-    },
-    {
-      "routePath": "/api/projects/[id]/logo/select",
-      "filePath": "src/app/api/projects/[id]/logo/select/route.ts",
-      "kind": "api",
-      "httpMethods": [
-        "POST"
       ],
       "isDynamic": true
     },
@@ -566,15 +550,6 @@
       "isDynamic": false
     },
     {
-      "routePath": "/api/video-generation/classify-asset",
-      "filePath": "src/app/api/video-generation/classify-asset/route.ts",
-      "kind": "api",
-      "httpMethods": [
-        "POST"
-      ],
-      "isDynamic": false
-    },
-    {
       "routePath": "/api/video-generation/dispatch",
       "filePath": "src/app/api/video-generation/dispatch/route.ts",
       "kind": "api",
@@ -589,15 +564,6 @@
       "kind": "api",
       "httpMethods": [
         "POST"
-      ],
-      "isDynamic": false
-    },
-    {
-      "routePath": "/api/video-generation/routes",
-      "filePath": "src/app/api/video-generation/routes/route.ts",
-      "kind": "api",
-      "httpMethods": [
-        "GET"
       ],
       "isDynamic": false
     },
@@ -660,8 +626,22 @@
     },
     {
       "routePath": "/app",
+      "filePath": "src/app/(platform)/app/error.tsx",
+      "kind": "error",
+      "group": "platform",
+      "isDynamic": false
+    },
+    {
+      "routePath": "/app",
       "filePath": "src/app/(platform)/app/layout.tsx",
       "kind": "layout",
+      "group": "platform",
+      "isDynamic": false
+    },
+    {
+      "routePath": "/app",
+      "filePath": "src/app/(platform)/app/loading.tsx",
+      "kind": "loading",
       "group": "platform",
       "isDynamic": false
     },
@@ -673,16 +653,16 @@
       "isDynamic": false
     },
     {
-      "routePath": "/app",
-      "filePath": "src/app/(platform)/app/page.tsx",
-      "kind": "page",
+      "routePath": "/app/account",
+      "filePath": "src/app/(platform)/app/account/loading.tsx",
+      "kind": "loading",
       "group": "platform",
       "isDynamic": false
     },
     {
-      "routePath": "/app/brands",
-      "filePath": "src/app/(platform)/app/brands/error.tsx",
-      "kind": "error",
+      "routePath": "/app/account",
+      "filePath": "src/app/(platform)/app/account/page.tsx",
+      "kind": "page",
       "group": "platform",
       "isDynamic": false
     },
@@ -702,13 +682,6 @@
     },
     {
       "routePath": "/app/create",
-      "filePath": "src/app/(platform)/app/create/error.tsx",
-      "kind": "error",
-      "group": "platform",
-      "isDynamic": false
-    },
-    {
-      "routePath": "/app/create",
       "filePath": "src/app/(platform)/app/create/loading.tsx",
       "kind": "loading",
       "group": "platform",
@@ -723,10 +696,24 @@
     },
     {
       "routePath": "/app/guide",
+      "filePath": "src/app/(platform)/app/guide/loading.tsx",
+      "kind": "loading",
+      "group": "platform",
+      "isDynamic": false
+    },
+    {
+      "routePath": "/app/guide",
       "filePath": "src/app/(platform)/app/guide/page.tsx",
       "kind": "page",
       "group": "platform",
       "isDynamic": false
+    },
+    {
+      "routePath": "/app/guide/[slug]",
+      "filePath": "src/app/(platform)/app/guide/[slug]/loading.tsx",
+      "kind": "loading",
+      "group": "platform",
+      "isDynamic": true
     },
     {
       "routePath": "/app/guide/[slug]",
@@ -737,29 +724,8 @@
     },
     {
       "routePath": "/app/leads",
-      "filePath": "src/app/(platform)/app/leads/error.tsx",
-      "kind": "error",
-      "group": "platform",
-      "isDynamic": false
-    },
-    {
-      "routePath": "/app/leads",
-      "filePath": "src/app/(platform)/app/leads/loading.tsx",
-      "kind": "loading",
-      "group": "platform",
-      "isDynamic": false
-    },
-    {
-      "routePath": "/app/leads",
       "filePath": "src/app/(platform)/app/leads/page.tsx",
       "kind": "page",
-      "group": "platform",
-      "isDynamic": false
-    },
-    {
-      "routePath": "/app/library",
-      "filePath": "src/app/(platform)/app/library/error.tsx",
-      "kind": "error",
       "group": "platform",
       "isDynamic": false
     },
@@ -776,13 +742,6 @@
       "kind": "page",
       "group": "platform",
       "isDynamic": false
-    },
-    {
-      "routePath": "/app/library/[id]",
-      "filePath": "src/app/(platform)/app/library/[id]/error.tsx",
-      "kind": "error",
-      "group": "platform",
-      "isDynamic": true
     },
     {
       "routePath": "/app/library/[id]",
@@ -807,22 +766,15 @@
     },
     {
       "routePath": "/app/products",
+      "filePath": "src/app/(platform)/app/products/loading.tsx",
+      "kind": "loading",
+      "group": "platform",
+      "isDynamic": false
+    },
+    {
+      "routePath": "/app/products",
       "filePath": "src/app/(platform)/app/products/page.tsx",
       "kind": "page",
-      "group": "platform",
-      "isDynamic": false
-    },
-    {
-      "routePath": "/app/status",
-      "filePath": "src/app/(platform)/app/status/error.tsx",
-      "kind": "error",
-      "group": "platform",
-      "isDynamic": false
-    },
-    {
-      "routePath": "/app/status",
-      "filePath": "src/app/(platform)/app/status/loading.tsx",
-      "kind": "loading",
       "group": "platform",
       "isDynamic": false
     },
@@ -834,18 +786,23 @@
       "isDynamic": false
     },
     {
-      "routePath": "/app/welcome",
-      "filePath": "src/app/(platform)/app/welcome/page.tsx",
-      "kind": "page",
-      "group": "platform",
-      "isDynamic": false
-    },
-    {
       "routePath": "/forgot-password",
       "filePath": "src/app/(auth)/forgot-password/page.tsx",
       "kind": "page",
       "group": "auth",
       "isDynamic": false
+    },
+    {
+      "routePath": "/l/[slug]",
+      "filePath": "src/app/l/[slug]/error.tsx",
+      "kind": "error",
+      "isDynamic": true
+    },
+    {
+      "routePath": "/l/[slug]",
+      "filePath": "src/app/l/[slug]/not-found.tsx",
+      "kind": "not-found",
+      "isDynamic": true
     },
     {
       "routePath": "/l/[slug]",

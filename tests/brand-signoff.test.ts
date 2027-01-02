@@ -318,7 +318,7 @@ test("创作页：没存过品牌的店落款默认不带，存过的默认带�
   const request = (options: Partial<CreateOptions>, hasLogo = false) =>
     filmRequest(
       { prompt: "婴儿纱布口水巾，三条一包。", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, ...options }, spokenLanguage: "zh-CN" },
-      { logoAssetId: hasLogo ? "logo-1" : null, endCardPackage: null },
+      { logoAssetId: hasLogo ? "logo-1" : null },
     );
   assert.equal("signoff" in request({ ...signoff, signoffEnabled: false }), false);
   assert.deepEqual(request(signoff).signoff, { enabled: true, brandName: "梦馨家纺", cta: "源头工厂直供" });

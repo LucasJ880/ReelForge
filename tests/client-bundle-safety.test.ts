@@ -1,7 +1,7 @@
 /**
  * 架构不变量：任何 "use client" 组件都不得（直接或传递地）依赖服务端专用模块。
  *
- * 0726 事故：logo-generator-dialog.tsx（"use client"）从 logo-service 取运行时值
+ * 0726 事故：logo-generator-dialog.tsx（"use client"，2027-01-02 已随 Logo 生成一起删除）从 logo-service 取运行时值
  * LOGO_STYLE_KEYS，把 @/lib/ai（模块作用域 new OpenAI）+ @/lib/db（Prisma）整张
  * 服务端模块图打进浏览器 bundle，/app/brands 整页 500：
  *   "It looks like you're running in a browser-like environment."
@@ -141,7 +141,7 @@ test("no \"use client\" component pulls OpenAI/Prisma into the browser bundle", 
  * internal/orders/new/new-order-form.tsx 从 localization-service 取 SUPPORTED_LOCALES 就是这样漏过去的。
  * service 层就是服务端代码：今天无害，明天那个 service 加一行 db 查询就是整页 500（0726 事故同款）。
  *
- * 唯一的例外：专门拆出来给客户端用的纯常量模块——自身没有任何值导入（例如 logo-style-keys）。
+ * 唯一的例外：专门拆出来给客户端用的纯常量模块——自身没有任何值导入。
  */
 const SERVICES_DIR = join(SRC, "lib", "services");
 
@@ -180,10 +180,9 @@ test("iron rule #5 check would have caught the D4 form, and still allows client-
     serviceValueImportViolations(form, `import type { UsageMeterSnapshot } from "@/lib/services/quota-service";\n`),
     [],
   );
-  /// logo-style-keys 自身没有任何值导入：专为客户端拆出来的常量模块，放行
-  const dialog = join(SRC, "components", "wizard", "logo-generator-dialog.tsx");
+  /// 自身没有任何值导入的模块（这里拿 retry-write 当例子）放行：当初专为客户端拆出来的常量模块就是这个形状
   assert.deepEqual(
-    serviceValueImportViolations(dialog, `import { LOGO_STYLE_KEYS } from "@/lib/services/logo-style-keys";\n`),
+    serviceValueImportViolations(form, `import { retryWrite } from "@/lib/services/retry-write";\n`),
     [],
   );
 });

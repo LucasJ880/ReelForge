@@ -1,5 +1,4 @@
 import type { CreateOptions } from "@/lib/create/create-draft";
-import type { WorkspaceBrandPackageView } from "@/lib/services/workspace-brand-package-service";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 import { toOwnedCreationRequest } from "@/types/video-generation";
 import type { OwnedUnifiedVideoGenerationRequest, UploadedAsset } from "@/types/video-generation";
@@ -17,8 +16,6 @@ export interface CreationContent {
   /** 台词用哪种语言念：商家选的，没选过就是按描述猜的那个（界面上一直亮着） */
   spokenLanguage: SpokenLanguage;
 }
-
-const MAX_ATTACHMENTS = 20;
 
 /** 片尾落款开着、而且有品牌名，才算数。 */
 function activeSignoff({ options }: CreationContent): { brandName: string; cta: string | null } | null {
@@ -64,7 +61,7 @@ export function postTarget(options: Pick<CreateOptions, "aspectRatio" | "platfor
  */
 export function filmRequest(
   content: CreationContent,
-  brand: { logoAssetId: string | null; endCardPackage: WorkspaceBrandPackageView | null },
+  brand: { logoAssetId: string | null },
 ): OwnedUnifiedVideoGenerationRequest {
   const { options, spokenLanguage: language } = content;
   const script = options.voiceoverScript.trim();
@@ -91,7 +88,11 @@ export function filmRequest(
       position: options.captionPosition,
       exportSrt: options.exportSrt,
     },
-    ...brandEnding(content.photos, brand.endCardPackage),
+    /// 品牌尾卡的入口已下线（见 brand-end-card-policy）：一律是干净视频，只带商品照片
+    attachments: [...content.photos],
+    selectedBrandEndingMode: "none",
+    cta: null,
+    brandKit: null,
     ...(signoff
       ? { signoff: { enabled: true, ...signoff, ...(signoffLogo ? { logo: true } : {}) } }
       : {}),
@@ -99,40 +100,4 @@ export function filmRequest(
     ...((signoffLogo || cornerLogo) && brand.logoAssetId ? { logoAssetId: brand.logoAssetId } : {}),
     ...(aiLabel ? { aiLabel: true } : {}),
   });
-}
-
-/** 品牌尾卡（入口已下线，见 brand-end-card-policy）：没选品牌包 = 干净视频，只带商品照片。 */
-function brandEnding(photos: readonly UploadedAsset[], brandPackage: WorkspaceBrandPackageView | null) {
-  if (!brandPackage) {
-    return { attachments: [...photos], selectedBrandEndingMode: "none" as const, cta: null, brandKit: null };
-  }
-  const packaged = (asset: WorkspaceBrandPackageView["logoAsset"], role: "logo" | "outro_clip" | "reference_image", name: string): UploadedAsset => ({
-    id: asset.id,
-    assetId: asset.id,
-    type: role === "outro_clip" ? "VIDEO" : "IMAGE",
-    inferredRole: role,
-    roleConfidence: 1,
-    url: asset.url,
-    mimeType: asset.mimeType,
-    fileName: `${brandPackage.name}-${name}`,
-    width: asset.width,
-    height: asset.height,
-    durationSeconds: null,
-    userAssignedRole: role,
-    suggestedUse: null,
-    warnings: [],
-  });
-  const endCard = brandPackage.endCardAsset;
-  const endCardIsVideo = endCard?.mimeType.startsWith("video/") ?? false;
-  const packageAssets = [
-    packaged(brandPackage.logoAsset, "logo", "logo"),
-    ...(endCard ? [packaged(endCard, endCardIsVideo ? "outro_clip" : "reference_image", "end-card")] : []),
-  ];
-  const kept = photos.slice(0, MAX_ATTACHMENTS - packageAssets.length);
-  return {
-    attachments: [...kept, ...packageAssets.filter((asset) => !kept.some((photo) => photo.id === asset.id))],
-    selectedBrandEndingMode: endCardIsVideo ? ("uploaded_clip" as const) : ("auto_end_card" as const),
-    cta: brandPackage.cta ?? null,
-    brandKit: { brandName: brandPackage.brandName, slogan: brandPackage.slogan, website: brandPackage.website },
-  };
 }

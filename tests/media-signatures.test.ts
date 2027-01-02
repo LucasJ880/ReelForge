@@ -4,19 +4,6 @@ import {
   detectMediaMime,
   validateMediaMagicBytes,
 } from "../src/lib/upload/media-file-validation";
-import { DEFAULT_IMAGE_MODEL, generateImages } from "../src/lib/providers/openai-image";
-
-test("legacy direct image provider remains mockable for historical non-public callers", async () => {
-  assert.equal(DEFAULT_IMAGE_MODEL, "gpt-image-2");
-  const result = await generateImages({
-    prompt: "a faithful product photo",
-    n: 1,
-    forceMock: true,
-  });
-  assert.equal(result.fromMock, true);
-  assert.equal(result.modelUsed, "mock");
-  assert.match(result.urls[0], /^\/template-previews\//);
-});
 
 test("magic-byte validation accepts supported real signatures and rejects spoofed images", () => {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

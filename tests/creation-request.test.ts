@@ -46,7 +46,7 @@ async function received(body: unknown): Promise<Record<string, unknown>> {
 }
 
 const film = (options: Partial<CreateOptions> = {}, hasLogo = false, over: Partial<CreationContent> = {}) => {
-  const request = filmRequest(content(options, over), { logoAssetId: hasLogo ? "logo-1" : null, endCardPackage: null });
+  const request = filmRequest(content(options, over), { logoAssetId: hasLogo ? "logo-1" : null });
   const parsed = unifiedVideoGenerationRequestSchema.safeParse(JSON.parse(JSON.stringify(request)));
   assert.ok(parsed.success, JSON.stringify(parsed.error?.issues));
   return request;
@@ -92,7 +92,7 @@ test("写脚本：开场、自己写的口播稿、片尾的品牌名和行动�
 test("同样的内容每次拼出来逐字一样：断线重交、刷新后找回，都靠它认出是同一次", () => {
   const options = { openingAngle: "result", aiLabel: true, cornerLogo: true } as const;
   assert.equal(JSON.stringify(storyboardRequestBody(content(options), null)), JSON.stringify(storyboardRequestBody(content(options), null)));
-  const again = () => JSON.stringify(filmRequest(content(options), { logoAssetId: "logo-1", endCardPackage: null }));
+  const again = () => JSON.stringify(filmRequest(content(options), { logoAssetId: "logo-1" }));
   assert.equal(again(), again());
 });
 

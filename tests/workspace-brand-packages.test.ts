@@ -9,7 +9,6 @@ import { db } from "../src/lib/db";
 import {
   assertWorkspaceBrandPackageMutable,
   saveShopBrand,
-  workspaceBrandPackageView,
 } from "../src/lib/services/workspace-brand-package-service";
 
 test("even SunnyShutter stays clean when the user selects no brand package", () => {
@@ -59,44 +58,6 @@ test("workspace brand package is tenant-scoped; the shop's own brands never incl
   assert.match(packaging, /endCardStillUrl: designedEndCard\?\.url/);
 });
 
-test("brand package view exposes global scope as read-only", () => {
-  const view = workspaceBrandPackageView({
-    id: "global-pack",
-    workspaceId: "platform-workspace",
-    name: "Aivora Clean",
-    brandName: "Aivora",
-    slogan: null,
-    cta: null,
-    contactLines: [],
-    website: null,
-    clientProfileId: null,
-    logoAssetId: "logo",
-    endCardAssetId: null,
-    isDefault: false,
-    isActive: true,
-    isGlobal: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    logoAsset: {
-      id: "logo",
-      userId: "platform",
-      workspaceId: "platform-workspace",
-      storageKey: "seed/aivora.png",
-      url: "/demo/pet/aivora-logo-endcard.png",
-      mimeType: "image/png",
-      byteSize: 100,
-      sha256: "hash",
-      width: 512,
-      height: 512,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    endCardAsset: null,
-  } as never);
-  assert.equal(view.scope, "global");
-  assert.equal(view.canEdit, false);
-});
-
 test("global brand packages cannot be mutated by workspace routes", () => {
   assert.throws(
     () => assertWorkspaceBrandPackageMutable({ isGlobal: true }),
@@ -107,14 +68,13 @@ test("global brand packages cannot be mutated by workspace routes", () => {
   );
 });
 
-test("global and workspace packages are queried together through the shared visibility scope", async () => {
+test("a package is looked up through the shared visibility scope (own workspace, plus global ones when allowed)", async () => {
   const service = await readFile(
     "src/lib/services/workspace-brand-package-service.ts",
     "utf8",
   );
   /// 2026-10-23 起全局包不再对所有人开放：范围统一由 visibleBrandPackageScope 决定。
   assert.match(service, /OR:\s*await visibleBrandPackageScope\(userId\)/);
-  assert.match(service, /isGlobal:\s*"desc"/);
   const scope = await readFile("src/lib/brand/global-brand-access.ts", "utf8");
   assert.match(scope, /workspace:\s*\{\s*ownerId:\s*userId\s*\}/);
   assert.match(scope, /\{\s*isGlobal:\s*true\s*\}/);

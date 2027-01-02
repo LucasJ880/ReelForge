@@ -138,13 +138,11 @@ test("处理办法和数据库的定义对得上", () => {
 // ── 文件 ────────────────────────────────────────────────────
 
 /// 谁在往存储里写东西，删除时怎么找到它
-const FILE_WRITERS: Record<string, RegExp | "registered" | "address in a row" | "cannot be traced" | "not personal"> = {
+const FILE_WRITERS: Record<string, RegExp | "registered" | "cannot be traced" | "not personal"> = {
   "src/app/api/upload/blob/route.ts": "registered",
   "src/app/api/upload/blob/complete/route.ts": "registered",
   "src/lib/upload/blob-xhr.ts": "registered",
   "src/lib/services/machine-asset-upload-service.ts": "registered",
-  /// Logo 生成：地址全记在 LogoGeneration.generatedUrls
-  "src/lib/providers/openai-image.ts": "address in a row",
   "src/lib/services/stitch-service.ts": /`final-videos\/\$\{[\w.]*finalVideoId\}\//,
   "src/lib/services/clip-archive-service.ts": /`source-clips\/\$\{[\w.]*finalVideoId\}\//,
   "src/lib/services/douyin-publish-kit-service.ts": /`douyin-kits\/\$\{[\w.]*briefId\}\/[^]*finalVideoId: `douyin-kit-\$\{[\w.]*briefId\}`/,

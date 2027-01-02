@@ -24,21 +24,6 @@ export interface AiChatJsonResult<T> {
   modelUsed: string;
 }
 
-export interface AiImageGenerationOptions {
-  prompt: string;
-  n?: number;
-  /// 用于在对象存储上落盘的前缀（如 "logos/{orderId}/"）
-  storagePrefix?: string;
-  /// 强制 mock（测试 / demo）
-  forceMock?: boolean;
-}
-
-export interface AiImageGenerationResult {
-  urls: string[];
-  modelUsed: string;
-  fromMock: boolean;
-}
-
 export interface AiVisionAnalyzeOptions {
   imageUrls: string[];
   system: string;
@@ -58,7 +43,7 @@ export interface AiVisionAnalyzeOptions {
   signal?: AbortSignal;
 }
 
-/** AI Provider 接口：文本、看图、出图三种能力。 */
+/** AI Provider 接口：文本、看图两种能力。 */
 export interface AiProvider {
   readonly id: "openai";
 
@@ -88,9 +73,4 @@ export interface AiProvider {
   analyzeImages(
     options: AiVisionAnalyzeOptions,
   ): Promise<AiChatJsonResult<Record<string, unknown>>>;
-
-  /** 图像生成（Logo）。 */
-  generateImages(
-    options: AiImageGenerationOptions,
-  ): Promise<AiImageGenerationResult>;
 }

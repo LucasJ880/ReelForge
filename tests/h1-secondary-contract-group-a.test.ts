@@ -9,7 +9,6 @@ import { middleware } from "../src/middleware";
 type Boundary =
   | "public"
   | "session"
-  | "generation-session"
   | "operator"
   | "reviewer"
   | "owner-session";
@@ -54,14 +53,6 @@ const contracts: RouteMethodContract[] = [
       /NextResponse\.json\(\{ ok: true, persona: "PERSONAL" \}\)/,
   },
   {
-    method: "POST",
-    route: "/api/video-generation/classify-asset",
-    file: "src/app/api/video-generation/classify-asset/route.ts",
-    boundary: "generation-session",
-    successMarker:
-      /NextResponse\.json\(\{ ok: true, classification \}\)/,
-  },
-  {
     method: "GET",
     route: "/api/briefs/contract-brief",
     file: "src/app/api/briefs/[id]/route.ts",
@@ -99,28 +90,10 @@ const contracts: RouteMethodContract[] = [
     successMarker:
       /reconcileBriefRenderStatus\(briefId\)[\s\S]*toCustomerBriefRenderSummary\(summary\)/,
   },
-  {
-    method: "POST",
-    route: "/api/projects/contract-project/logo/generate",
-    file: "src/app/api/projects/[id]/logo/generate/route.ts",
-    boundary: "operator",
-    successMarker:
-      /generateLogoCandidates\(\{[\s\S]*deliveryOrderId: id[\s\S]*NextResponse\.json\(result\)/,
-  },
-  {
-    method: "POST",
-    route: "/api/projects/contract-project/logo/select",
-    file: "src/app/api/projects/[id]/logo/select/route.ts",
-    boundary: "operator",
-    successMarker:
-      /selectLogo\(\{[\s\S]*deliveryOrderId: id[\s\S]*NextResponse\.json\(result\)/,
-  },
 ];
 
 const guardMarkers: Record<Exclude<Boundary, "public">, RegExp> = {
   session: /const guard = await requireAuth\(\)/,
-  "generation-session":
-    /const guard = await requireUserOfTypeForGeneration\(\)/,
   operator: /const guard = await requireOperator\(\)/,
   reviewer: /const guard = await requireReviewer\(\)/,
   "owner-session": /const guard = await requireAuth\(\)/,
@@ -130,12 +103,13 @@ function routeSource(file: string): string {
   return readFileSync(path.join(process.cwd(), file), "utf8");
 }
 
-test("H1 group A STATIC: all 11 route methods lock a success shape and handler boundary", () => {
+test("H1 group A STATIC: all 8 route methods lock a success shape and handler boundary", () => {
   /// 2026-10-28 me/usage、billing/checkout、personal/agent-chat、ad-plans render、raw-assets preprocess 随删：24 → 19
   /// 2026-11-16 没人调的旧 brief 接口（ad-plan / scenes / script / render / qa）随删：19 → 14
   /// 2026-11-16 产品图工作台的接口（GET / POST /api/product-images）随删：14 → 12
   /// 2026-11-17 出方案预览接口（POST /api/video-generation/plan）随老线路删除：12 → 11
-  assert.equal(contracts.length, 11);
+  /// 2027-01-02 没人调的素材分类接口、AI 生成 Logo 的两个接口随删：11 → 8
+  assert.equal(contracts.length, 8);
   assert.equal(
     new Set(contracts.map(({ method, route }) => `${method} ${route}`)).size,
     contracts.length,

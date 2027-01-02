@@ -8,8 +8,8 @@
 
 ## 1. 找代码：先查索引，别扫 repo
 
-约 560 个 src 文件、67 个 API route、29 个 npm scripts（2027-01-02 实数：src 下 565 个文件 / 560 个 .ts·tsx，
-`src/app/api` 下 67 个 `route.ts`，package.json 29 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
+约 540 个 src 文件、61 个 API route、29 个 npm scripts（2027-01-02 清理之后的实数：src 下 546 个文件 / 541 个 .ts·tsx，
+`src/app/api` 下 61 个 `route.ts`，package.json 29 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
 
 ```bash
 npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + 阅读顺序
@@ -103,7 +103,7 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | 片尾落款（品牌名 + 行动指引 + 可选 Logo；代码里叫 signoff） | `src/lib/video-generation/brand-signoff.ts`；存在后期快照的 `signoff` 键；品牌名、Logo 由 `loadShopBrand`（`workspace-brand-package-service.ts`）按成片主人取，没有 Logo 也能存品牌；存过品牌的店，新片默认带落款。最后一句台词说完才出现，卡片上来字幕就停。Logo 底板看像素挑：透明底又多半是白的垫深色，别的垫白的（`signoffLogoPlate`，页面上的小方块 `use-logo-plate.ts` 同一条）；片子不到 6 秒不带 |
 | 不满意之后的下一步（按原因指到换字幕和 Logo / 重拍 / 再做一条） | `src/lib/library/feedback-next-steps.ts`、`video-feedback-panel.tsx`；成片页锚点 `#change` / `#again` / `#another` |
 | 成品库（搜索、按商品和语言筛、正在做的、没开拍的脚本、做好的按月排、没做成的折在最下面；筛选写在地址里） | `src/lib/library/library-view.ts`、`src/components/library/{library-toolbar,in-progress,finished-wall,failed-list}.tsx`；没开拍的点开是 `/app/create?resume=<故事板 id>` |
-| 抖音发布包、「已登记发布」读数 | 只在中文界面出现；英语、法语打开发布包的地址会回到成片页 |
+| 抖音发布包 | 只在中文界面出现；英语、法语打开发布包的地址会回到成片页 |
 | 商品档案（侧栏「商品」：名字、卖点、尺寸、商品图存一次；独立新表 `ProductProfile`，没有外键，归档不删除） | 契约 `src/lib/contracts/product-profile.ts`，服务 `product-profile-service.ts`，页面 `/app/products`，接口 `/api/products`；创作页 `/app/create?product=<id>` |
 | 接着拍这些商品（空白创作页那一行：存好的商品在前，不够四格用最近拍过、还没存的补） | `loadCreateShortcutsOrNone`（`product-profile-service.ts`）、`listRecentCreateSources`（`create-retry-prefill-service.ts`） |
 | 商品尺寸（描述末尾补一行「商品实际大小：…」） | `src/lib/create/product-size.ts` |
@@ -164,6 +164,9 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 它们拼的是方案 / 分段记录的形状（派发、合成、成品库都在读），段提示词已整段换成脚本拼出来的那一份；要删得连方案格式一起重写，并重新真机验证。
 `storyboard-beats.ts` 只剩读旧故事板要用的名字（帧名、旧版参考图顺序）。
 **2027-01-02 又清理过一遍**：没人引用的文件、函数、参数、样式、文案和测试都删了（每条线另有一个人逐条复查过）；4–7 月的旧文档挪进 `docs/archive/`。
+同一天界面重做之后再清一遍，删的是重做后够不着的东西：上手向导的接口（`/api/onboarding`）、AI 生成 Logo（接口、服务、OpenAI 出图的那层）、
+没人调的素材分类接口和出片线路清单接口、读数注册表和「需要处理」的另一份读法、空状态组件。给成片事后套品牌卡的接口（`POST /api/brand-packaging`）**留着**：
+成品库里的按钮撤了，但 `brandedVideoUrl` 只有它写，`/api/videos` 和没开机器开拍的机器任务都靠这个地址交付。
 
 ## 5. 交付门
 
@@ -181,7 +184,7 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
   赭石 `--gold` = 需要你处理，砖红 `--danger` = 没做成，李紫 `--iris` = AI 生成。
 - 颜色、圆角、影子、字号只写在 `src/styles/tokens.css`（字号五档 13 / 15 / 17 / 21 / 30）。一套字体：Archivo + 设备自带的中文字体（不下载中文网页字体），没有等宽字体、没有全大写，标题上面不加小字。
 - 标识只用 `src/components/ui/logo.tsx`（一种颜色，跟着字走）。窗口宽窄只用 `globals.css` 里那七个变体（`desk` / `hand` / `beside` / `pair` / `squat` / `gate` / `cramped`，都按 rem 算：字调大的人早一点换成窄的那一套）。
-- 现成的零件先用：`Input` / `Textarea` / `NativeSelect` / `Checkbox`（一个样子）、`SelectPill`、`SwitchRow`、`Foldout`、`Button busy`、`Tag`、`StatusTick`、`EmptyState`、`ConfirmDialog`、
+- 现成的零件先用：`Input` / `Textarea` / `NativeSelect` / `Checkbox`（一个样子）、`SelectPill`、`SwitchRow`、`Foldout`、`Button busy`、`Tag`、`StatusTick`、`ConfirmDialog`、
   加载页 `RouteLoading`、出错页 `ErrorNotice`（整页重新加载，不用 `reset()`：那只在原地重画，服务端那次失败还在）。
 - 工作区页面从 `WorkspacePage` 开始（`src/components/exchange/page-header.tsx`，标题就是菜单上那个词），创作页和成片详情例外。不摆数字格；状态词只从 `state-vocab` 取，「成交」只留给询盘。
 - 电脑上（窗口宽 1024 起）只有 240px 的侧栏（顶部「新建视频」就是创作页入口），没有顶栏；手机和竖着的平板是顶上一行加底部一排。壳层数字都来自 `/api/exchange/pulse`。

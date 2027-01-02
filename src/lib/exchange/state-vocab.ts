@@ -63,12 +63,6 @@ export const STATE_VOCAB = {
     unlogged: entry("queued", "未登记", "Not logged", "Non consignée"),
     logged: entry("filled", "已登记", "Logged", "Consignée"),
   },
-  /** 上手向导的一步（/app/welcome）：做没做完从真实数据推出来；进行中 = 等你接着做。 */
-  setupStep: {
-    todo: entry("queued", "待完成", "To do", "À faire"),
-    started: entry("partial", "进行中", "In progress", "En cours"),
-    done: entry("filled", "已完成", "Done", "Terminée"),
-  },
   /**
    * 一项 AI / 供应商能力（C4 能力注册表，src/lib/capabilities/registry.ts）。
    * 暂停是供应商侧故障（额度、权限、宕机），用失败记号；未开通是配置，用叉。

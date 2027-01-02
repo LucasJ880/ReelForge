@@ -54,6 +54,8 @@ export const healthResponseSchema = z
     lastPollAgeSeconds: z.number().int().min(0).nullable().optional(),
     /// 还在跑的片子里最久的一条跑了多少分钟；没有在跑的为 null
     oldestRunningMinutes: z.number().int().min(0).nullable().optional(),
+    /// 最近 24 小时里试到最后也没发出去的成片邮件有几封；查不了为 null
+    filmEmailsGivenUp: z.number().int().min(0).nullable().optional(),
     timestamp: z.string().datetime(),
   })
   .strict();

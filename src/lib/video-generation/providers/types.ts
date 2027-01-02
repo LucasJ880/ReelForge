@@ -31,8 +31,6 @@ export interface CreateVideoJobOptions {
   /// 固定负面词；Provider 不支持独立字段时应确定性并入 prompt
   negativePrompt?: string;
   referenceImages?: VideoJobReferenceImage[];
-  /// Provider-specific interpretation for reference images when supported.
-  referenceMode?: "i2v" | "reference";
   durationSec?: number;
   /// "9:16" | "16:9" | "1:1" | "21:9"...
   aspectRatio?: string;
@@ -67,11 +65,8 @@ export interface VideoJobStatusResult {
   rawProviderStatus: string;
   videoUrl?: string;
   thumbnailUrl?: string;
-  lastFrameUrl?: string;
   errorMessage?: string;
   progress?: number;
-  /// 完整 Provider 响应（仅 admin/debug 区使用）
-  rawProviderResponse?: unknown;
 }
 
 export interface VideoProvider {

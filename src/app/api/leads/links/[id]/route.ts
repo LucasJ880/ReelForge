@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { isPathId } from "@/lib/api/path-id";
 import { TrackedLinkError, archiveTrackedLink } from "@/lib/services/tracked-link-service";
 import { internalError, notFound, readJson, requireLeadsWorkspace, validationFailed } from "../../_shared";
 
@@ -15,6 +16,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = patchLinkSchema.safeParse(await readJson(req));
   if (!parsed.success) return validationFailed(parsed.error);
   try {
+    if (!isPathId(id)) throw new TrackedLinkError("NOT_FOUND", "追踪链接不存在或已停用");
     await archiveTrackedLink(guard.workspaceId, id);
     return NextResponse.json({ ok: true });
   } catch (error) {

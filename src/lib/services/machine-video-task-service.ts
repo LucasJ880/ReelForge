@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { isPathId } from "@/lib/api/path-id";
 import { customerApiError, type CustomerApiError } from "@/lib/contracts/customer-api";
 import {
   hashMachineVideoRequest,
@@ -382,7 +383,6 @@ export async function readMachineVideoTask(
                   submissionErrorClass: true,
                   errorMessage: true,
                   userSafeError: true,
-                  outputVideoUrl: true,
                   replacesJobId: true,
                   supersededAt: true,
                   finalVideoId: true,
@@ -436,6 +436,7 @@ export async function readMachineVideoTaskPrefill(userId: string, taskId: string
   assetIds: string[];
   storyboardRunId: string | null;
 } | null> {
+  if (!isPathId(taskId)) return null;
   const task = await db.machineVideoTask.findFirst({
     where: { id: taskId, userId },
     select: {

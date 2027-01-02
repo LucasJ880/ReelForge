@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { storyboardErrorResponse } from "@/lib/api/storyboard-error-response";
+import { storyboardErrorResponse, storyboardPathId } from "@/lib/api/storyboard-error-response";
 import { requireAuth } from "@/lib/api-auth";
 import { approveStoryboard } from "@/lib/video-generation/storyboard-service";
 
@@ -20,7 +20,7 @@ export async function POST(
   try {
     const run = await approveStoryboard({
       userId: guard.session.user.id,
-      runId: id,
+      runId: storyboardPathId(id),
       frameId: await readChosenFrameId(req),
     });
     return NextResponse.json({ ok: true, run });

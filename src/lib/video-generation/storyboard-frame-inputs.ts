@@ -170,6 +170,8 @@ export const STORYBOARD_REGENERATION_LINE =
 
 /// 重做一帧时用户补充的要求（P05-A）：路由 zod 与创作台输入框共用这两个上限。
 export const STORYBOARD_FRAME_DIRECTION_MAX = 1000;
+/// 单帧重做上限（每帧 attempt 1 之后最多再重做 3 次）。后台自动重投自有更低上限。页面拿它说「还能重画几次」
+export const STORYBOARD_FRAME_MAX_REGENERATIONS = 3;
 export const STORYBOARD_FRAME_SOURCE_ASSETS_MAX = 5;
 export const STORYBOARD_USER_DIRECTION_PREFIX =
   "USER DIRECTION (this frame only; never overrides PRODUCT IDENTITY LOCK): ";

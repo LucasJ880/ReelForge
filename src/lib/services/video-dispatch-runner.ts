@@ -23,7 +23,9 @@ import {
   evaluateDispatchBreaker,
 } from "@/lib/services/dispatch-breaker";
 import { db } from "@/lib/db";
+import { signoffRefusal } from "@/lib/video-generation/brand-signoff";
 import { buildPlan } from "@/lib/video-generation/generation-supervisor";
+import { ClipNotPlacedError } from "@/lib/video-generation/segment-planner-adapter";
 import { mapPlanToDirectorPlan } from "@/lib/video-generation/plan-to-director";
 import { packDirectorScript } from "@/lib/video-generation/director-line";
 import { findDispatchCharge } from "@/lib/services/quota-refund-service";
@@ -101,11 +103,13 @@ export async function executeVideoDispatch({
   }
   const reqParsed = unifiedVideoGenerationRequestSchema.safeParse(body?.request);
   if (!reqParsed.success) {
+    const signoff = signoffRefusal(body?.request?.signoff);
     return dispatchErrorResponse(400, {
       code: "VALIDATION_FAILED",
-      message: "视频描述或生成设置不合法，请检查后重试。",
+      message: signoff?.message ?? "视频描述或生成设置不合法，请检查后重试。",
       retryable: false,
       action: "fix_request",
+      ...(signoff ? { problem: signoff.problem } : {}),
     });
   }
 
@@ -241,6 +245,14 @@ export async function executeVideoDispatch({
     }
     plan = await buildPlan(request, { director: { job: directorScript.job } });
   } catch (err) {
+    if (err instanceof ClipNotPlacedError) {
+      return dispatchErrorResponse(422, {
+        code: "VALIDATION_FAILED",
+        message: "上传的视频片段放不进这条片，请去掉这个片段或改用 15 秒后再提交。",
+        retryable: false,
+        action: "fix_request",
+      });
+    }
     /// 客户可见 error 走友好文案；详细 message 仅写日志 / dev 调试
     console.error("[/api/video-generation/dispatch] buildPlan failed", err);
     return dispatchErrorResponse(500, {

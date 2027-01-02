@@ -24,7 +24,7 @@
 import { VideoJobStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { countSupersededSupplierFailures } from "./video-job-attempt-service";
-import { WATCHDOG_FAIL_PREFIXES } from "./video-watchdog";
+import { WATCHDOG_TIMEOUT_PREFIX } from "./video-watchdog";
 
 /// sweep-service 时代的旧超时前缀，同样计入僵死样本
 const LEGACY_SWEEP_TIMEOUT_PREFIX = "sweep: job timed out";
@@ -76,7 +76,7 @@ function isStalledFailure(job: {
   if (job.status !== VideoJobStatus.FAILED) return false;
   const msg = job.errorMessage ?? "";
   return (
-    WATCHDOG_FAIL_PREFIXES.some((p) => msg.startsWith(p)) ||
+    msg.startsWith(WATCHDOG_TIMEOUT_PREFIX) ||
     msg.startsWith(LEGACY_SWEEP_TIMEOUT_PREFIX)
   );
 }

@@ -142,10 +142,9 @@ export async function resolveCornerLogoUrl(
 
 async function resolveOwnerBrandLogoUrl(ownerUserId: string, purpose: "sign-off" | "corner"): Promise<string | null> {
   try {
-    const { listWorkspaceBrandPackagesForUser } = await import("@/lib/services/workspace-brand-package-service");
-    const own = (await listWorkspaceBrandPackagesForUser(ownerUserId)).filter((entry) => entry.scope === "workspace");
-    const pick = own.find((entry) => entry.isDefault) ?? own[0] ?? null;
-    return pick?.logoAsset?.url ?? null;
+    /// 新视频用的那个品牌的 Logo：它没有 Logo 就是没有，不去拿别的品牌的图顶上
+    const { loadShopBrand } = await import("@/lib/services/workspace-brand-package-service");
+    return (await loadShopBrand(ownerUserId))?.logo?.url ?? null;
   } catch (error) {
     console.warn(`[stitch] ${purpose} logo lookup failed; composing without it`, {
       error: error instanceof Error ? error.message : String(error),

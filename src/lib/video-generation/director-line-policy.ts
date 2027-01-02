@@ -19,9 +19,9 @@ export const DIRECTOR_DESCRIPTION_MAX = 4_000;
 export const DIRECTOR_LINE_TEMPLATE_ID = "tpl_ecommerce_fmcg";
 
 /**
- * 风格卡（2026-11-17）：创作页「创意模板」下拉里的选项，也是 Claude 这边写脚本时照的同一张卡（skill aivora-director）。
+ * 风格卡（2026-11-17）：创作页「风格」里的选项，也是 Claude 这边写脚本时照的同一张卡（skill aivora-director）。
  * 每种风格 = 片种 + 一段给导演写手的拍法要求（英文，直接拼进写手的用户消息）。拍法要求不在这个文件里：
- * 这个文件会进浏览器，而那些要求是我们的出片配方，放在只在服务端用的 director-style-briefs.ts（按 id 对应）。「自动匹配」不在这张表里：
+ * 这个文件会进浏览器，而那些要求是我们的出片配方，放在只在服务端用的 director-style-briefs.ts（按 id 对应）。「由 AI 导演定」不在这张表里：
  * 那是不给要求，由写手按商品自己定。老的 34 个模板（另一套做法）已经下线。
  *
  * 现在 21 种，分五组。分类参照了 Shuyu 创作台公开的预设与方法清单（商品卖点可视化、开箱与首次体验、促销信息短片、
@@ -325,7 +325,7 @@ export interface DirectorLineRequest {
   productImageCount: number;
   /// 主播参考图：导演线路不把真人照片带给出片模型
   personImageCount?: number;
-  /// null / undefined = 「自动匹配」
+  /// null / undefined = 由 AI 导演定
   styleTemplateId?: string | null;
 }
 
@@ -349,7 +349,7 @@ export const DIRECTOR_LINE_BLOCKER_MESSAGE: Record<DirectorLineBlocker, string> 
   no_product_photo: "请先上传至少一张商品实拍图：片子里的商品是照着你的图拍的，没有图就会走样。",
   duration: "现在只做 15 秒和 30 秒的视频，请改一下时长。",
   person_reference: "现在不支持主播参考图，请去掉后再提交。",
-  template: "这个风格已经下线，请换一个，或者用「自动匹配」。",
+  template: "这个风格已经下线，请换一个，或者由 AI 导演定。",
 };
 
 /** 同一件事的错误码：界面按自己的语言说（error-copy）。上面那几句中文留给旧页面和机器接口。 */

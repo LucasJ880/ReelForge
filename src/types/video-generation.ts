@@ -210,7 +210,7 @@ export interface UnifiedVideoGenerationRequest {
   brandKit?: BrandKit | null;
   /// 可选：language hint，例如 "zh-CN" / "en-US"；默认走 platform 推断
   language?: string | null;
-  /// 风格卡 ID（director-line-policy.ts 的 DIRECTOR_STYLES）；null = 自动匹配。出片时不读：风格已经写进镜头脚本里
+  /// 风格卡 ID（director-line-policy.ts 的 DIRECTOR_STYLES）；null = 由写手定。出片时不读：风格已经写进镜头脚本里
   styleTemplateId?: string | null;
   /// Seedance 原生口播与授权背景音乐；缺省时均关闭。
   audio?: AudioSettings;

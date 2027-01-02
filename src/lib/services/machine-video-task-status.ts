@@ -15,7 +15,6 @@ export interface MachineVideoStatusJob {
   submissionErrorClass?: string | null;
   errorMessage?: string | null;
   userSafeError?: string | null;
-  outputVideoUrl?: string | null;
   replacesJobId?: string | null;
   supersededAt?: Date | string | null;
   finalVideoId?: string | null;

@@ -141,7 +141,7 @@ export const unifiedVideoGenerationRequestSchema = z.object({
   platform: targetPlatformSchema.nullable().optional(),
   brandKit: ownedBrandKitSchema.nullable().optional(),
   language: z.string().max(20).nullable().optional(),
-  /// 风格模版 ID（style-templates.ts；2026-07 skill 模式对齐同行）
+  /// 风格卡 ID（DIRECTOR_STYLES，director-line-policy.ts）
   styleTemplateId: z.string().max(60).nullable().optional(),
   audio: audioSettingsSchema.optional(),
   captions: captionSettingsSchema.optional(),

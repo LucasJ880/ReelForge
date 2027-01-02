@@ -38,6 +38,8 @@ export const OPS_ALERT_KINDS = [
   "provider_refund_stuck",
   "film_backlog",
   "scheduler_stalled",
+  /// 2027-01-02：成片邮件试到最后也没发出去（video-notification-service）
+  "film_email_given_up",
   /// 2027-01-01：提交出片的请求中途断了，额度已退回、故事板已放开（dispatch-request-sweep）
   "dispatch_interrupted",
   /// 2027-01-01：所有试用账号一天合用的开场画面用完了（storyboard-limits）
@@ -201,9 +203,12 @@ const defaultDeps: OpsAlertDeps = {
   log: (message) => console.error(message),
 };
 
-/** 同一类告警半小时最多一封；「邮件发不出去」本身不拿邮件报。发没发出去都不抛。 */
+/// 说的就是「邮件发不出去」的告警：不拿邮件报（走的是同一个邮件服务），没配群机器人就只剩日志和站外拨测
+const ABOUT_MAIL_ITSELF = (alert: OpsAlert) => alert.dedupeKey.startsWith("capability:email:") || alert.kind === "film_email_given_up";
+
+/** 同一类告警半小时最多一封。发没发出去都不抛。 */
 async function emailAlert(alert: OpsAlert, text: string, deps: OpsAlertDeps): Promise<boolean> {
-  if (!deps.email || alert.dedupeKey.startsWith("capability:email:")) return false;
+  if (!deps.email || ABOUT_MAIL_ITSELF(alert)) return false;
   const slot = `${OPS_ALERT_BUCKET_PREFIX}email:${alert.kind}`;
   if (!(await deps.claim(slot, opsAlertEmailWindowKey(deps.now())).catch(() => true))) return false;
   return deps
@@ -272,7 +277,7 @@ const CAPABILITY_LABELS: Record<string, string> = {
   text: "写作（文本模型）",
   vision: "看图（出方案看商品图）",
   image: "出图",
-  graphics: "图文",
+  graphics: "Logo 生成",
   video: "出片",
   email: "邮件",
 };

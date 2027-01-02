@@ -93,7 +93,7 @@ const createSchema = z.object({
   purpose: z.string().trim().min(1).max(200).optional(),
   /// 已定的口播稿：写手一字不改地照念（上限与统一创作请求的口播稿一致）。
   voiceoverScript: z.string().trim().max(2_000).optional(),
-  /// 创作页选的风格（不传 / null = 自动匹配，见 director-line-policy）
+  /// 创作页选的风格（不传 / null = 由写手定，见 director-line-policy）
   styleTemplateId: z.string().trim().max(60).nullable().optional(),
   /// 台词用哪种语言念（2026-12-31）。不传 = 按描述猜（旧页面、机器入口）
   spokenLanguage: z.enum(SPOKEN_LANGUAGES).optional(),

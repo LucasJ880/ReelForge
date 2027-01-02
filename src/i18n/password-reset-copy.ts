@@ -27,6 +27,8 @@ interface PasswordResetCopy {
     tryAnother: string;
     unavailableBefore: string;
     unavailableAfter: string;
+    /** 申请太频繁被挡住时，跟在那句话后面：等不了还有一条路。{contact} 由页面换成邮箱链接 */
+    limitHelp: string;
     remembered: string;
     backToLogin: string;
     networkError: string;
@@ -36,13 +38,13 @@ interface PasswordResetCopy {
     title: string;
     lead: string;
     password: string;
-    passwordPlaceholder: string;
     confirm: string;
-    confirmPlaceholder: string;
     submit: string;
     submitting: string;
     mismatch: string;
-    invalidLink: string;
+    /** 链接失效：换成这一个标题、这一句话和「重新获取链接」一颗按钮 */
+    deadTitle: string;
+    deadBody: string;
     requestNew: string;
     backToLogin: string;
     networkError: string;
@@ -52,6 +54,8 @@ interface PasswordResetCopy {
     subject: string;
     intro: string;
     action: string;
+    /** 邮件里那颗按钮上的字（纯文本那份没有按钮，只有链接） */
+    button: string;
     ignore: string;
     help: string;
   };
@@ -73,6 +77,7 @@ const ZH: PasswordResetCopy = {
     tryAnother: "换个邮箱再试",
     unavailableBefore: "现在发不了重置邮件。请用注册时的邮箱写信到 ",
     unavailableAfter: "，我们核对是你本人，就帮你重设密码。",
+    limitHelp: "等不了的话，用注册时的邮箱写信到 {contact}。",
     remembered: "想起来了？",
     backToLogin: "返回登录",
     networkError: "没发出去。检查一下网络，再点一次。",
@@ -86,13 +91,12 @@ const ZH: PasswordResetCopy = {
     title: "设置新密码",
     lead: "新密码至少 8 位。保存后用新密码重新登录，其他设备会在一分钟内退出登录。",
     password: "新密码（至少 8 位）",
-    passwordPlaceholder: "输入至少 8 位密码",
     confirm: "再输一次",
-    confirmPlaceholder: "再输一次新密码",
     submit: "保存新密码",
     submitting: "正在保存…",
     mismatch: "两次输入的密码不一致。",
-    invalidLink: "这个链接失效了：只能用一次，{minutes} 分钟内有效。重新要一个，我们再发给你。",
+    deadTitle: "这个链接失效了",
+    deadBody: "每个链接只能用一次，{minutes} 分钟内有效。重新要一个，我们发到你邮箱。",
     requestNew: "重新获取链接",
     backToLogin: "返回登录",
     networkError: "新密码没存上。检查一下网络，再点一次。",
@@ -106,6 +110,7 @@ const ZH: PasswordResetCopy = {
     subject: "重置你的 Aivora 密码",
     intro: "有人申请重置这个邮箱在 Aivora 的登录密码。",
     action: "是你的话，打开下面的链接设置新密码，{minutes} 分钟内有效，只能用一次：",
+    button: "设置新密码",
     ignore: "不是你申请的，就不用管这封邮件，密码不会变。",
     help: "需要帮忙，写信到 {contact}。",
   },
@@ -127,6 +132,7 @@ const EN: PasswordResetCopy = {
     tryAnother: "Try a different email",
     unavailableBefore: "We can't send reset emails right now. Write to ",
     unavailableAfter: " from the address you signed up with. We'll check that it's you, then reset your password.",
+    limitHelp: "If you can't wait, write to {contact} from the address you signed up with.",
     remembered: "Remembered it?",
     backToLogin: "Back to sign in",
     networkError: "Your request didn't go through. Check your internet and try again.",
@@ -140,13 +146,12 @@ const EN: PasswordResetCopy = {
     title: "Set a new password",
     lead: "Use at least 8 characters. Save it, then sign in with the new password. Your other devices are signed out within a minute.",
     password: "New password (8+ characters)",
-    passwordPlaceholder: "Enter at least 8 characters",
     confirm: "Confirm password",
-    confirmPlaceholder: "Enter the new password again",
     submit: "Save new password",
     submitting: "Saving…",
     mismatch: "The two passwords don't match.",
-    invalidLink: "This reset link no longer works: links work once, for {minutes} minutes. Request a new one.",
+    deadTitle: "This link no longer works",
+    deadBody: "Each reset link works once, for {minutes} minutes. Request a new one and we'll email it to you.",
     requestNew: "Request a new link",
     backToLogin: "Back to sign in",
     networkError: "Your new password wasn't saved. Check your internet and try again.",
@@ -160,6 +165,7 @@ const EN: PasswordResetCopy = {
     subject: "Reset your Aivora password",
     intro: "Someone (hopefully you) asked to reset the Aivora password for this email address.",
     action: "Open the link below to set a new password. It works once, for {minutes} minutes:",
+    button: "Set a new password",
     ignore: "If this wasn't you, ignore this email and your password stays the same.",
     help: "Need help? Write to {contact}.",
   },
@@ -181,6 +187,7 @@ const FR: PasswordResetCopy = {
     tryAnother: "Essayer une autre adresse",
     unavailableBefore: "Nous ne pouvons pas envoyer de courriels pour l'instant. Écrivez à ",
     unavailableAfter: " à partir de l'adresse de votre compte. Nous vérifierons que c'est bien vous, puis nous réinitialiserons votre mot de passe.",
+    limitHelp: "Si vous ne pouvez pas attendre, écrivez à {contact} à partir de l'adresse de votre compte.",
     remembered: "Vous vous en souvenez?",
     backToLogin: "Retour à la connexion",
     networkError: "La demande n'a pas été envoyée. Vérifiez votre accès Internet, puis réessayez.",
@@ -194,13 +201,12 @@ const FR: PasswordResetCopy = {
     title: "Choisissez un nouveau mot de passe",
     lead: "Utilisez au moins 8\u00a0caractères. Connectez-vous ensuite avec ce nouveau mot de passe; vos autres appareils seront déconnectés d'ici une minute.",
     password: "Nouveau mot de passe (8\u00a0caractères ou plus)",
-    passwordPlaceholder: "Au moins 8\u00a0caractères",
     confirm: "Confirmer le mot de passe",
-    confirmPlaceholder: "Entrez-le une deuxième fois",
     submit: "Enregistrer le mot de passe",
     submitting: "Enregistrement…",
     mismatch: "Les deux mots de passe ne sont pas identiques.",
-    invalidLink: "Ce lien ne fonctionne plus. Chaque lien sert une seule fois, pendant {minutes}\u00a0minutes. Demandez-en un nouveau.",
+    deadTitle: "Ce lien ne fonctionne plus",
+    deadBody: "Chaque lien sert une seule fois, pendant {minutes}\u00a0minutes. Demandez-en un nouveau et nous vous l'enverrons par courriel.",
     requestNew: "Demander un nouveau lien",
     backToLogin: "Retour à la connexion",
     networkError: "Le mot de passe n'a pas été enregistré. Vérifiez votre accès Internet, puis réessayez.",
@@ -214,6 +220,7 @@ const FR: PasswordResetCopy = {
     subject: "Réinitialisez votre mot de passe Aivora",
     intro: "Quelqu'un (vous, espérons-le) a demandé à réinitialiser le mot de passe Aivora associé à cette adresse courriel.",
     action: "Ouvrez ce lien pour choisir un nouveau mot de passe. Il fonctionne une seule fois, pendant {minutes}\u00a0minutes\u00a0:",
+    button: "Choisir un nouveau mot de passe",
     ignore: "Ce n'était pas vous? Ignorez ce courriel\u00a0: votre mot de passe ne changera pas.",
     help: "Besoin d'aide? Écrivez à {contact}.",
   },

@@ -5,6 +5,7 @@ import { isMissingTableError } from "@/lib/prisma-errors";
 /**
  * 账号用哪种语言（表 AccountSetting.locale）。界面语言存在浏览器的 cookie 里，发邮件时读不到，所以账号上另记一份。
  *
+ * 换设备：登录时把它带进会话，那台设备自己还没有语言 cookie 时 middleware 照它来（见 src/middleware.ts）。
  * 人自己定的（注册时、登录后切换语言、提交一条视频）直接写；只是「看到他在用哪种语言」（登录后打开页面）
  * 只填空着的，绝不改掉他选过的。表还没建是空操作；这里的函数都不抛错：记不下语言不能挡住注册和看页面。
  */
@@ -36,13 +37,18 @@ export async function keepFirstAccountLocale(userId: string, locale: Locale): Pr
   }
 }
 
-/** 给这个账号写邮件用的语言；没记过就用英文。 */
-export async function accountLocale(userId: string): Promise<Locale> {
+/** 账号上记着的语言；没记过、读不了 → null。登录时带进会话：换一台还没选过语言的设备，页面跟着账号走。 */
+export async function storedAccountLocale(userId: string): Promise<Locale | null> {
   try {
     const setting = await db.accountSetting.findUnique({ where: { userId }, select: { locale: true } });
-    return isLocale(setting?.locale) ? setting.locale : FALLBACK_LOCALE;
+    return isLocale(setting?.locale) ? setting.locale : null;
   } catch (error) {
     warnUnlessMissing("read", error);
-    return FALLBACK_LOCALE;
+    return null;
   }
+}
+
+/** 给这个账号写邮件用的语言；没记过就用英文。 */
+export async function accountLocale(userId: string): Promise<Locale> {
+  return (await storedAccountLocale(userId)) ?? FALLBACK_LOCALE;
 }

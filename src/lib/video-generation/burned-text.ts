@@ -173,6 +173,9 @@ const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun)(?:[a-z]*day)?[.,;:!?]*$/iu;
 const ENDS_NAME = /^(?:St|Ave?|Blvd|Boul|Rd|Dr|Ln|Hwy|Inc|Ltd|Ltée|Co|Corp|Jr|Sr)\.?[,.;:!?]*$/u;
 /** 跟在数字后面的单位 */
 const UNIT = /^(?:m[lmg²]?|[ck][mgl]|cm[²³]|[lgsh]|oz|lbs?|po|pi|ft|in|min|sec|x|×|°?[cf]|[ap]\.?m\.?)[,.;:!?)]*$/iu;
+/** 商品名（带大写、又不是整词大写：iPhone、Galaxy）和跟在后面的型号（16、S25） */
+const NAME_PART = /(?:^|[^\p{L}\d])(?=[\p{L}\d]*\p{Lu})(?=[\p{L}\d]*\p{Ll})[\p{L}\d]+$/u;
+const MODEL = /^(?:\d+\p{L}*|\p{Lu}+\d+\p{L}*)[,.;:!?]*$/u;
 /** 引出下一个词组的词：在它前面断开最自然，在它后面断开像话没说完 */
 const STARTS_PHRASE = new Set(
   (
@@ -203,6 +206,7 @@ function breakCost(word: string, next: string): number {
   if (LEADS_TO_NAME.test(word) && /^["'«(]*[\p{Lu}\d]/u.test(next)) return NEVER;
   if (LEADS_TO_STREET.test(word)) return NEVER;
   if (/^["'«(]*\p{Lu}.*[\p{L}\d]$/u.test(word) && ENDS_NAME.test(next)) return NEVER;
+  if (NAME_PART.test(word) && MODEL.test(next)) return NEVER;
 
   const nextIsLowercase = /^["'«(]*\p{Ll}/u.test(next);
   if (INITIALS.test(word) || (HALF_DAY.test(word) && WEEKDAY.test(next))) return 3;

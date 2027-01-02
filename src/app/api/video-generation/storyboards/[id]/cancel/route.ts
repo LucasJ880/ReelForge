@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { storyboardErrorResponse } from "@/lib/api/storyboard-error-response";
+import { storyboardErrorResponse, storyboardPathId } from "@/lib/api/storyboard-error-response";
 import { requireAuth } from "@/lib/api-auth";
 import { cancelStoryboardRun } from "@/lib/video-generation/storyboard-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const paramsSchema = z.object({ id: z.string().trim().min(1).max(200) });
 
 /**
  * 真取消这一轮故事板（铁律 #7：每一轮任务都必须可取消）。
@@ -22,15 +19,9 @@ export async function POST(
 ) {
   const guard = await requireAuth();
   if (!guard.ok) return guard.response;
-  const parsed = paramsSchema.safeParse(await context.params);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, code: "VALIDATION_FAILED", error: "故事板标识不正确。" },
-      { status: 400 },
-    );
-  }
+  const { id } = await context.params;
   try {
-    const run = await cancelStoryboardRun(parsed.data.id, guard.session.user.id);
+    const run = await cancelStoryboardRun(storyboardPathId(id), guard.session.user.id);
     return NextResponse.json({ ok: true, run });
   } catch (error) {
     return storyboardErrorResponse(error, "cancel");

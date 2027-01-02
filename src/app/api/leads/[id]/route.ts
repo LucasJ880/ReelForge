@@ -8,6 +8,7 @@ import {
   transitionLeadStatus,
 } from "@/lib/services/lead-service";
 import { LEAD_STATUSES } from "@/i18n/growth-copy";
+import { isPathId } from "@/lib/api/path-id";
 import {
   internalError,
   invalidState,
@@ -37,6 +38,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = leadPatchSchema.safeParse(await readJson(req));
   if (!parsed.success) return validationFailed(parsed.error);
   try {
+    if (!isPathId(id)) throw new LeadNotFoundError();
     const body = parsed.data;
     if ("status" in body) await transitionLeadStatus(guard.workspaceId, id, body.status);
     else if ("verified" in body) await setLeadVerified(guard.workspaceId, id, body.verified);

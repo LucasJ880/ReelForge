@@ -23,6 +23,9 @@ interface InquiryEmailCopy {
   replyReaches: string;
   replyReachesNobody: string;
   open: string;
+  /** 带版式的那一份：按钮上的字，和页脚里为什么收到这封信 */
+  button: string;
+  footer: string;
 }
 
 const COPY: Record<Locale, InquiryEmailCopy> = {
@@ -41,6 +44,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
     replyReaches: "If you reply to this email, your answer goes to {email}.",
     replyReachesNobody: "They left only a phone number. Replies to this email don't reach them.",
     open: "See it on your Inquiries page:",
+    button: "Open your Inquiries page",
+    footer: "Aivora sent you this email because someone filled in the form on your inquiry page.",
   },
   "fr-CA": {
     subject: "Nouvelle demande\u00a0: {name}",
@@ -57,6 +62,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
     replyReaches: "Si vous répondez à ce courriel, votre réponse va à {email}.",
     replyReachesNobody: "Cette personne n'a laissé qu'un numéro de téléphone. Une réponse à ce courriel ne lui parviendra pas.",
     open: "Voir la demande dans votre page Demandes\u00a0:",
+    button: "Ouvrir la page Demandes",
+    footer: "Aivora vous envoie ce courriel parce qu'une personne a rempli le formulaire de votre page de demandes.",
   },
   "zh-CN": {
     subject: "新询盘：{name}",
@@ -73,6 +80,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
     replyReaches: "直接回复这封邮件，会发到客人的邮箱 {email}。",
     replyReachesNobody: "客人只留了电话，回复这封邮件他收不到。",
     open: "在「询盘」页查看：",
+    button: "打开「询盘」页",
+    footer: "有客人在你的询盘页填了表，所以 Aivora 发来这封邮件。",
   },
 };
 

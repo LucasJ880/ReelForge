@@ -30,14 +30,15 @@ import { forgiveSignInFailures, isKnownSignInNetwork } from "@/lib/services/sign
  * 申请（requestPasswordReset）：
  *  - 永不透露邮箱是否注册：注册过、没注册、已停用，响应内容一样；查账号、写令牌、发信全部放到
  *    响应之后（runAfterResponse），连耗时也不随账号存在与否变化。
- *  - 限流先于一切账号查询：按访客网段每小时、按「邮箱 + 网段」每小时、按邮箱每天计数（桶键都是单向哈希，
+ *  - 限流先于一切账号查询：按访客网段每小时、按「邮箱 + 网段」每小时和每天、按邮箱每天计数（桶键都是单向哈希，
  *    库里不存原始 IP 与邮箱）。429 对存在与不存在的邮箱一视同仁，同样不泄露账号。
- *    每天那一条不拦这个账号登录成功过的网段：不然别人替店主点几次「忘记密码」，店主自己当天就再也要不到链接。
+ *    每天的名额按网段各算各的，另有一条不分网段的总闸（防邮件轰炸）：一个陌生人从自己的网络点满了，
+ *    店主在别处照样要得到链接。这个账号登录成功过的网段两条每天的都不拦。
  *  - 只有「发信没开通」（缺 RESEND_API_KEY / EMAIL_FROM / 站点根地址）返回 unavailable——
  *    这是全站配置，与具体账号无关；前端据此改为给联系邮箱。
  *  - 停用账号、演示账号（共享口令，重置会把所有人锁在外面）、保留测试域名账号（邮件投递不到）一律不发。
- *  - 令牌 32 字节随机数（base64url），库里只存 sha256；30 分钟有效；同一用户之前未用的链接
- *    在同一事务里写 usedAt 作废——只改状态，不删行（铁律：业务数据只归档不物理删除）。
+ *  - 令牌 32 字节随机数（base64url），库里只存 sha256；30 分钟有效。再申请一次不作废前一封里的链接：
+ *    不然别人替店主点一下「忘记密码」，店主刚收到的那封就打不开了。旧链接到点自己失效，用掉其中一个时其余的一起作废。
  *
  * 确认（confirmPasswordReset）：
  *  - 校验存在、未用、未过期、账号未停用；bcrypt 12 轮（与注册同一口径，见 password-policy）。
@@ -51,11 +52,13 @@ export const RESET_TOKEN_BYTES = 32;
 export const RESET_TOKEN_TTL_MINUTES = 30;
 export const RESET_TOKEN_TTL_MS = RESET_TOKEN_TTL_MINUTES * 60 * 1000;
 
-/// 访客网段（IPv4 /24、IPv6 /48）每小时 10 次，其中同一邮箱 3 次；同一邮箱不分网段每天 6 次（防邮件轰炸，也护住发信额度）
+/// 访客网段（IPv4 /24、IPv6 /48）每小时 10 次，其中同一邮箱每小时 3 次、每天 6 次；
+/// 同一邮箱不分网段每天 20 次（防邮件轰炸，也护住发信额度：要占满它得凑四个网段）
 export const PASSWORD_RESET_RATE_LIMIT = {
   perNetworkPerHour: 10,
   perEmailPerHour: 3,
-  perEmailPerDay: 6,
+  perEmailPerNetworkPerDay: 6,
+  perEmailPerDay: 20,
 } as const;
 
 const RATE_LIMIT_MESSAGE = "申请太频繁了，请稍后再试";
@@ -84,14 +87,8 @@ export type ResetTokenRecord = {
 /** 数据访问的窄接口：默认走 Prisma（prismaPasswordResetStore），测试注入内存实现。 */
 export interface PasswordResetStore {
   findAccountByEmail(email: string): Promise<ResetAccount | null>;
-  /** 同一事务：该用户所有未用的旧链接写 usedAt 作废，再写入新链接。 */
-  issueToken(input: {
-    userId: string;
-    tokenHash: string;
-    expiresAt: Date;
-    requestedIp: string | null;
-    now: Date;
-  }): Promise<void>;
+  /** 写入新链接；之前没用过的链接留着，到点自己失效。 */
+  issueToken(input: { userId: string; tokenHash: string; expiresAt: Date; requestedIp: string | null }): Promise<void>;
   findToken(tokenHash: string): Promise<ResetTokenRecord | null>;
   /** CAS 消费：true = 本次把令牌从未用改成已用并写入了新密码；false = 令牌已被用掉 / 过期 / 账号停用。 */
   consumeToken(input: { tokenId: string; userId: string; hashedPassword: string; now: Date }): Promise<boolean>;
@@ -182,17 +179,8 @@ export function prismaPasswordResetStore(client: PasswordResetPrismaClient = db)
       return findAccountByEmail(email, { id: true, email: true, disabledAt: true }, client);
     },
 
-    async issueToken({ userId, tokenHash, expiresAt, requestedIp, now }) {
-      await client.$transaction(async (tx) => {
-        /// 新链接一出，旧的未用链接全部作废（写 usedAt，不删行）
-        await tx.passwordResetToken.updateMany({
-          where: { userId, usedAt: null },
-          data: { usedAt: now },
-        });
-        await tx.passwordResetToken.create({
-          data: { userId, tokenHash, expiresAt, requestedIp },
-        });
-      });
+    async issueToken(data) {
+      await client.passwordResetToken.create({ data });
     },
 
     async findToken(tokenHash) {
@@ -287,6 +275,12 @@ export async function requestPasswordReset(
   );
   if (!(await (deps.isKnownNetwork ?? isKnownSignInNetwork)({ email: input.email, ip: input.ip, now }))) {
     await rateLimit(
+      `password-reset:email-day:${emailKey}:${networkKey}`,
+      dailyWindowKey(now),
+      PASSWORD_RESET_RATE_LIMIT.perEmailPerNetworkPerDay,
+      RATE_LIMIT_MESSAGE,
+    );
+    await rateLimit(
       `password-reset:email-day:${emailKey}`,
       dailyWindowKey(now),
       PASSWORD_RESET_RATE_LIMIT.perEmailPerDay,
@@ -318,7 +312,6 @@ export async function issuePasswordReset(
       tokenHash,
       expiresAt: resetTokenExpiresAt(input.now),
       requestedIp: input.ip ? hashVisitorNetwork(input.ip) : null,
-      now: input.now,
     });
 
     const send = deps.sendEmail ?? sendPasswordResetEmail;

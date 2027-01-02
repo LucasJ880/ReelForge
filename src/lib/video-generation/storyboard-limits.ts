@@ -34,6 +34,7 @@ import { StoryboardRequestError } from "@/lib/video-generation/storyboard-reques
 const CREATE_PER_HOUR_DEFAULT = 10;
 const FRAME_REGENERATE_PER_HOUR_DEFAULT = 30;
 const TRIAL_FRAMES_BUCKET = "storyboard-trial-frames:all";
+const trialFramesBucket = (userId: string) => `storyboard-trial-frames:user:${userId}`;
 
 type StoryboardPaidAction = "create" | "frame-regenerate";
 
@@ -103,7 +104,7 @@ async function longTermMeters(action: StoryboardPaidAction, userId: string): Pro
     const shared = limitFromEnv("TRIAL_OPENING_FRAMES_PER_DAY", TRIAL_OPENING_FRAMES_PER_DAY, { min: 0, max: 100_000 });
     meters.push(
       {
-        bucket: `storyboard-trial-frames:user:${userId}`,
+        bucket: trialFramesBucket(userId),
         window,
         max: TRIAL_OPENING_FRAMES_PER_ACCOUNT_PER_DAY,
         units,
@@ -166,7 +167,19 @@ async function giveBack(taken: ReadonlyArray<Pick<Meter, "bucket" | "window">>):
   }
 }
 
+/**
+ * 供应商没画成、出图的钱也退了的那一张：它占的试用名额还回去（账号自己的和大家合用的各一个），按下单那天算，
+ * 只减到 0。每月的脚本轮数不还——写手的钱已经花了。只有试用账号占过这两份；不是试用账号、没开额度时什么都不做。
+ */
+export async function giveBackRefundedTrialFrame(userId: string, orderedAt: Date): Promise<void> {
+  if (!isQuotaEnforced() || (await resolveQuotaPlan(userId)) !== "trial") return;
+  const window = dailyWindowKey(orderedAt);
+  await giveBack([{ bucket: trialFramesBucket(userId), window }, { bucket: TRIAL_FRAMES_BUCKET, window }]);
+}
+
 export interface StoryboardSlots {
+  /** 这一轮没建成（写库失败、撞上同一次提交的另一个请求）：这一次占的全还。 */
+  giveBackAll: () => Promise<void>;
   /**
    * 写手没写成：不是商家的错，页面上让他「再点一次」，这一轮的名额全还。还也有上限——一小时里没写成的次数
    * 超过每小时能开的轮数就不再还，防止有人拿必然失败的请求反复白调模型。
@@ -179,7 +192,7 @@ export interface StoryboardSlots {
   giveBackUndrawnFrames: () => Promise<void>;
 }
 
-/** 占名额；放行就返回「还回去」的两种办法，没放行就抛给人看的那句话。 */
+/** 占名额；放行就返回「还回去」的三种办法，没放行就抛给人看的那句话。 */
 export async function takeStoryboardSlots(input: {
   userId: string;
   action: StoryboardPaidAction;
@@ -211,6 +224,7 @@ export async function takeStoryboardSlots(input: {
     }
   }
   return {
+    giveBackAll: () => giveBack(taken),
     giveBackUndrawnFrames: () => giveBack(taken.filter((meter) => meter.countsFrames)),
     giveBackAfterFailure: async () => {
       try {

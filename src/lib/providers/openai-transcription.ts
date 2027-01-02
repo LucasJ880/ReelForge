@@ -12,6 +12,7 @@
  * 只用 fetch，不引 SDK：合成函数的体积不涨。日志只留状态码与截断的错误体，不落密钥、不落口播稿。
  */
 import { readFile } from "node:fs/promises";
+import { isDryRun } from "@/lib/config/dry-run";
 import type { SpokenWord } from "@/lib/video-generation/audio-post-production";
 
 export const OPENAI_TRANSCRIPTION_ENDPOINT = "https://api.openai.com/v1/audio/transcriptions";
@@ -71,7 +72,7 @@ export async function transcribeSpeechWithOpenAi(
 ): Promise<SpokenWord[] | null> {
   const env = deps.env ?? process.env;
   const key = env.OPENAI_API_KEY?.trim();
-  if (!key) return null;
+  if (!key || isDryRun()) return null;
   const startedAt = Date.now();
   try {
     const audio = await (deps.readAudio ?? readFile)(args.audioPath);

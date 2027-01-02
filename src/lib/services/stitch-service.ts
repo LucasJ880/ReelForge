@@ -12,7 +12,8 @@ import {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readDirectorPlanVoiceoverChunks } from "@/lib/schemas/director-plan";
-import { cornerLogoFilter, cornerLogoGeometry } from "@/lib/video-generation/director-plan";
+import { cornerLogoGeometry } from "@/lib/video-generation/corner-logo";
+import { cornerLogoFilter } from "@/lib/video-generation/director-plan";
 import { postProductionPlanSchema } from "@/lib/schemas/unified-input";
 import type { PostProductionPlan } from "@/types/video-generation";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/lib/video-generation/brief-delivery-state";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
 import { BRIEF_STITCH_FAILED_MESSAGE, isClipUnusable, takeNotComposedError } from "@/lib/video-generation/stitch-failure";
+import type { BurnedAiBadge } from "@/lib/compliance/ai-generated-badge";
 import { fetchBrandLogo, type BrandLogo } from "@/lib/media/brand-logo";
 import { downloadToFile } from "@/lib/media/clip-download";
 import { isEphemeralSignedUrl } from "@/lib/media/ephemeral-url";
@@ -1763,6 +1765,7 @@ export async function composeAndPersistTimeline(params: {
   /// 目标平台（抖音：字幕安全区 + 默认烧「AI生成」角标）与角标显式开关，原样交给合成管线
   platform?: string | null;
   aiBadge?: boolean;
+  aiBadgeClearOf?: BurnedAiBadge | null;
   /// 片尾落款要带的品牌 Logo 的地址（调用方按成片主人取的；没有 = 不带）。下载不下来就不带 Logo，落款文字照常
   signoffLogoUrl?: string | null;
   /// 右上角 Logo 的地址（快照里 cornerLogo 开着时调用方按成片主人取）。下载或叠加失败都只是不带角标，成片照常
@@ -1828,6 +1831,7 @@ export async function composeAndPersistTimeline(params: {
         : null,
       platform: params.platform ?? null,
       aiBadge: params.aiBadge,
+      aiBadgeClearOf: params.aiBadgeClearOf,
       workDir: path.join(tmpDir, "work"),
       budget: params.budget,
       checkpoint: params.checkpoint,
@@ -1838,7 +1842,10 @@ export async function composeAndPersistTimeline(params: {
     await alertShortClips(
       params.finalVideoId,
       composed.clips.map((clip, index) => ({
-        orderedSec: localClips[index].plannedDurationSec,
+        /// 现在的片子走方案分支：AI 段订的时长写在 intendedDurationSec 上（plannedDurationSec 只有旧分支填，它还管字幕）
+        orderedSec:
+          localClips[index].plannedDurationSec ??
+          (localClips[index].role === "ai_generated" ? localClips[index].intendedDurationSec : null),
         deliveredSec: clip.sourceDurationSec,
       })),
     );

@@ -15,9 +15,16 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { isPathId } from "@/lib/api/path-id";
 import { db } from "@/lib/db";
 import { checkAdLawCopy, type AdLawFieldHit } from "@/lib/compliance/ad-law-terms";
-import { AI_BADGE_TEXT, aiBadgeText } from "@/lib/compliance/ai-generated-badge";
+import {
+  AI_BADGE_TEXT,
+  aiBadgeBottom,
+  aiBadgeGeometry,
+  aiBadgeText,
+  type BurnedAiBadge,
+} from "@/lib/compliance/ai-generated-badge";
 import {
   DOUYIN_PLATFORM,
   type DouyinCopy,
@@ -57,6 +64,8 @@ export interface DouyinKitContext {
   cleanVideoUrl: string;
   /** 成片里已经有「AI生成」（做片时勾的）：片子和封面都不再叠第二个 */
   labelled: boolean;
+  /** 成片里烧着的是别的语言的角标（英语、法语片）：补的「AI生成」排到它下面，不压在它上面 */
+  ownLabel?: BurnedAiBadge | null;
   thumbnailUrl: string | null;
   aspectRatio: string;
   durationSec: number | null;
@@ -75,14 +84,20 @@ function readVoiceoverScript(postProduction: unknown): string | null {
   return readString((audio as Record<string, unknown>).voiceover, "script");
 }
 
-/** 做片时勾了角标，而且写的是抖音认的「AI生成」（英语、法语片写的是各自的语言，不算）。 */
-export function hasDouyinAiLabel(postProduction: unknown, targetPlatform: string | null): boolean {
-  if (!postProduction || typeof postProduction !== "object") return false;
-  const { aiLabel, captions } = postProduction as Record<string, unknown>;
-  return (
-    aiLabel === true &&
-    aiBadgeText({ platform: targetPlatform, language: readString(captions, "language") }) === AI_BADGE_TEXT
-  );
+/**
+ * 这条片自己带没带角标（做片时勾的），交给导出用：
+ *  - labelled：写的就是抖音认的「AI生成」，片子和封面都不再叠第二个；
+ *  - ownLabel：写的是别的语言（英语、法语片），补的「AI生成」排到它下面。字幕在顶上的片除外——字幕就是从那个角标
+ *    下面排起的，再往下放会盖住每句字幕的头几个字，这时补的直接盖在原来的角标上（两个说的是同一件事）。
+ */
+export function filmAiLabel(postProduction: unknown, targetPlatform: string | null): Pick<DouyinKitContext, "labelled" | "ownLabel"> {
+  const film = postProduction && typeof postProduction === "object" ? (postProduction as Record<string, unknown>) : {};
+  if (film.aiLabel !== true) return { labelled: false, ownLabel: null };
+  const captions = film.captions && typeof film.captions === "object" ? (film.captions as Record<string, unknown>) : {};
+  const text = aiBadgeText({ platform: targetPlatform, language: readString(captions, "language") });
+  const labelled = text === AI_BADGE_TEXT;
+  const captionsOnTop = captions.enabled === true && captions.position === "top";
+  return { labelled, ownLabel: labelled || captionsOnTop ? null : { platform: targetPlatform, text } };
 }
 
 /**
@@ -93,6 +108,7 @@ export async function loadDouyinKitContext(
   userId: string,
   orderId: string,
 ): Promise<DouyinKitContext | null> {
+  if (!isPathId(orderId)) return null;
   const order = await db.deliveryOrder.findFirst({
     where: { id: orderId, createdById: userId, productCategory: "unified_input" },
     select: {
@@ -148,7 +164,7 @@ export async function loadDouyinKitContext(
     rawPrompt: readString(order.productInput, "rawPrompt"),
     voiceoverScript: readVoiceoverScript(brief.finalVideo?.postProduction ?? null),
     cleanVideoUrl,
-    labelled: hasDouyinAiLabel(brief.finalVideo?.postProduction ?? null, order.targetPlatform),
+    ...filmAiLabel(brief.finalVideo?.postProduction ?? null, order.targetPlatform),
     thumbnailUrl: brief.finalVideo?.thumbnailUrl ?? brief.finalThumbnailUrl ?? null,
     aspectRatio: brief.aspectRatio || "9:16",
     durationSec: brief.durationSec ?? null,
@@ -266,6 +282,7 @@ export async function renderDouyinKitAssets(args: {
       width,
       height,
       label: !context.labelled,
+      labelBelow: context.ownLabel ? aiBadgeBottom(aiBadgeGeometry({ width, height, ...context.ownLabel })) + Math.round(width * 0.02) : undefined,
     });
     const coverUrl = await uploadKitFile(
       `douyin-kits/${context.briefId}/cover-${stamp}.jpg`,
@@ -314,6 +331,7 @@ export async function renderDouyinKitAssets(args: {
       postProduction: null,
       platform: DOUYIN_PLATFORM,
       aiBadge: !context.labelled,
+      aiBadgeClearOf: context.ownLabel,
       checkpoint: async () => throwIfCancelled(args.signal),
     });
     return { videoUrl: composed.stitchedVideoUrl, coverUrl, endCard: args.matrixAccount };

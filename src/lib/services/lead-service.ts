@@ -237,7 +237,7 @@ export type ManualLeadInput = z.infer<typeof manualLeadInputSchema>;
 export const pilotApplicationInputSchema = z
   .object({
     name: optionalText(80),
-    company: optionalText(120),
+    company: z.string({ errorMap: () => ({ message: "company_required" }) }).trim().min(1, "company_required").max(120),
     email: optionalEmail,
     phone: optionalPhone("phone_invalid"),
     whatsapp: optionalPhone("whatsapp_invalid"),
@@ -269,8 +269,9 @@ const FIELD_REASONS = ["email_invalid", "phone_invalid", "whatsapp_invalid", "we
 /** zod 问题 → 公开端点可本地化的错误 key（客户端按 key 取文案）。 */
 export function publicValidationReason(
   error: z.ZodError,
-): "contact_required" | "consent_required" | (typeof FIELD_REASONS)[number] | "invalid" {
+): "company_required" | "contact_required" | "consent_required" | (typeof FIELD_REASONS)[number] | "invalid" {
   const messages = new Set(error.issues.map((issue) => issue.message));
+  if (messages.has("company_required")) return "company_required";
   if (messages.has("contact_required")) return "contact_required";
   if (messages.has("consent_required") || error.issues.some((issue) => issue.path[0] === "consentVersion")) {
     return "consent_required";

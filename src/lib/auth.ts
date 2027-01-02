@@ -13,6 +13,7 @@ import {
   isReservedTestEmail,
   isTestAccountLoginAllowed,
 } from "@/lib/demo-account";
+import { storedAccountLocale } from "@/lib/services/account-locale-service";
 import { findAccountByEmail } from "@/lib/services/account-lookup-service";
 import { loadSessionCutoff } from "@/lib/services/session-cutoff-service";
 import { SignInThrottledError, beginSignInAttempt } from "@/lib/services/sign-in-throttle-service";
@@ -153,6 +154,7 @@ export const authOptions: NextAuthOptions = {
             name: user.name,
             role: user.role,
             userType: normalizeUserTypeForRole(user.userType, user.role),
+            locale: await storedAccountLocale(user.id),
           };
         } catch (error) {
           if (error instanceof SignInThrottledError) throw error;
@@ -194,6 +196,8 @@ export const authOptions: NextAuthOptions = {
         token.userType =
           (user as { userType?: "BUSINESS" | "PERSONAL" | "OPERATOR" | "SUPER_ADMIN" | null })
             .userType ?? null;
+        /// 账号上记着的语言：这台设备自己还没选过语言时，middleware 照它定页面语言
+        token.locale = user.locale ?? null;
         Object.assign(token, newSessionClaims());
       }
 

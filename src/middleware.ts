@@ -1,6 +1,6 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
-import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "@/i18n/config";
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, isLocale, type Locale } from "@/i18n/config";
 import { PUBLIC_ADDRESS_HEADER, readPublicAddress, type PublicAddress } from "@/i18n/public-address";
 import { customerApiError } from "@/lib/contracts/customer-api";
 import { decideDemoAccess, demoBlockedBody } from "@/lib/demo-account";
@@ -45,15 +45,23 @@ function servePublicPage(req: NextRequest, address: PublicAddress): NextResponse
   const url = req.nextUrl.clone();
   url.pathname = address.page;
   const response = NextResponse.rewrite(url, { request: { headers } });
-  if (isPageVisit(req)) {
-    response.cookies.set({
-      name: LOCALE_COOKIE,
-      value: address.locale,
-      path: "/",
-      maxAge: LOCALE_COOKIE_MAX_AGE,
-      sameSite: "lax",
-    });
-  }
+  if (isPageVisit(req)) rememberLocale(response, address.locale);
+  return response;
+}
+
+function rememberLocale(response: NextResponse, locale: Locale): void {
+  response.cookies.set({ name: LOCALE_COOKIE, value: locale, path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
+}
+
+/**
+ * 登录后第一次在这台设备上打开页面，设备自己还没有语言：用账号上记着的那一种，这一次渲染就生效，并记进 cookie。
+ * 不然在店里的电脑上选了法文，换到手机上整站是英文，在那儿下一单，邮件也跟着变成英文。
+ */
+function withAccountLocale(req: NextRequest, locale: Locale): NextResponse {
+  const headers = new Headers(req.headers);
+  headers.set("cookie", [req.headers.get("cookie"), `${LOCALE_COOKIE}=${locale}`].filter(Boolean).join("; "));
+  const response = NextResponse.next({ request: { headers } });
+  rememberLocale(response, locale);
   return response;
 }
 
@@ -189,7 +197,8 @@ export async function middleware(req: NextRequest) {
       return token ? clearSessionCookies(req, response) : response;
     }
     const loginUrl = new URL("/login", req.url);
-    loginUrl.searchParams.set("from", pathname);
+    /// 带上查询参数：?retry= / ?resume= 这些链接登录完要回到原来那一步（和 sessionExpiredLoginUrl 一致）
+    loginUrl.searchParams.set("from", pathname + req.nextUrl.search);
     if (sessionExpired) loginUrl.searchParams.set("reason", "expired");
     const response = NextResponse.redirect(loginUrl);
     return token ? clearSessionCookies(req, response) : response;
@@ -199,22 +208,24 @@ export async function middleware(req: NextRequest) {
     return NextResponse.json(demoBlockedBody(), { status: 403 });
   }
 
+  if (pathname.startsWith("/api/")) {
+    /// 登录后才拿得到的答复，哪一层缓存都不许留底。这里写的会盖过路由自己写的那一条（实测）；
+    /// 登录区里的路由写的本来也都是 no-store，要给某个登录后的接口开缓存得先改这里
+    return NextResponse.next({ headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (isLocale(token.locale) && !req.cookies.has(LOCALE_COOKIE) && isPageVisit(req)) {
+    return withAccountLocale(req, token.locale);
+  }
   return NextResponse.next();
 }
 
 export const config = {
   matcher: [
     /**
-     * 排除以下路径不进入 middleware：
-     *   - Next.js 内部资源（_next/static / _next/image / favicon.ico）
-     *   - 图片扩展名（png/jpg/jpeg/svg/ico/webp/gif）—— 自带公开访问语义
-     *   - 视频 / 音频扩展名（mp4/webm/mov/m4v/mp3/wav/ogg）—— public/generated/
-     *     下的 demo 视频是公开素材，未登录用户也应能直接播放；如果不排除，
-     *     <video> 标签会被 NextAuth 重定向到 /login，浏览器静默失败
-     *
-     * 客户的成片和素材不在本站的网址下，在 Vercel Blob 上：那边的文件网址是公开的，只靠路径里的随机后缀挡人，
-     * 所以这里放开视频扩展名不多暴露什么，网址本身也不要写进日志或别人看得到的页面。
+     * 不进 middleware 的：Next.js 自己的静态资源，和 public/ 下的图片、片子、声音、字体（按地址结尾的扩展名认）。
+     * /api、/app 下的地址不管长什么样都进：以前写的是「网址里任何地方出现 .png」，/api/x.png/y 整个绕过了这里。
+     * 静态文件不进是为了首页：middleware 跑在 CDN 缓存之前，每张图、每段片子的每次分段请求都要多等一次函数调用。
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|gif|mp4|webm|mov|m4v|mp3|wav|ogg)).*)",
+    "/((?!_next/static|_next/image|favicon.ico|(?!api/|app/).*\\.(?:png|jpg|jpeg|svg|ico|webp|gif|mp4|webm|mov|m4v|mp3|wav|ogg|woff2)$).*)",
   ],
 };

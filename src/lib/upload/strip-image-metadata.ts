@@ -2,13 +2,19 @@ import { crc32 } from "node:zlib";
 import sharp from "sharp";
 
 import { detectMediaMime } from "@/lib/upload/media-file-validation";
+import { MAX_UPLOAD_BYTES } from "@/lib/upload/upload-policy";
 
 /**
  * 去掉上传图片里的元数据：拍摄地点（GPS）、时间、机型、编辑记录、内嵌缩略图、实况照片跟在后面的那段视频。
  *
  * 手机原图常带着拍摄地点——在家做生意的店主，那就是家庭住址；而素材地址拿到链接就能打开，还要交给供应商读。
  * 只在文件容器这一层摘段落，不重新压缩：像素与色彩描述文件一个字节都不动，不吃内存，也不会把商品图压糊。
- * 拍摄方向是唯一留下的一项：手机竖拍的照片靠它摆正，一起去掉图就横过来了。
+ *
+ * 唯一的例外是靠「拍摄方向」标记摆正的照片（手机竖拍的多半是）：把像素真的转正、标记去掉，同一种格式重新存一份。
+ * 素材地址要交给写脚本、出图、出片的模型去读，它们认不认这个标记没有保证，不认的话商品就是躺着的。
+ * 转过的这一份是重新存的，不是逐字节的原图：JPEG 按 92 的质量重新压一遍；PNG 无损，但 16 位的存成 8 位、
+ * 调色板和隔行的存成普通真彩色；黑白和印刷四色的图存成彩色。没有标记的图不受影响。
+ * 转不了（图像库读不了、太大、转完对不上）就退回老办法：只摘段落、标记留着，绝不因此传不了图。
  */
 
 /// 普通照片几十段，PNG 大图也就上万段；再多就是故意做出来耗内存的文件，不处理
@@ -162,6 +168,59 @@ async function shape(image: Buffer) {
   return { format, width, height, orientation, channels, pages };
 }
 
+/// 转正要把整张图解开再存一遍。实测（2027-01-02）：5000 万像素、32 MB 的 JPEG，进程内存多占约 500 MB，用 4 秒。
+/// 手机主摄最大就是这个量级；再大的不转，标记留着。一次只转一张：一轮九张同时传上来，不能九份内存叠在一起
+const MAX_TURN_PIXELS = 64_000_000;
+let turning: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const run = turning.then(work, work);
+  turning = run.catch(() => undefined);
+  return run;
+}
+/// 肉眼看不出重新压过；原图是 4:4:4 的照样 4:4:4
+const TURNED_JPEG_QUALITY = 92;
+
+/// WebP 是不是无损的：容器里的图像块叫 VP8L
+function isLosslessWebp(input: Buffer): boolean {
+  for (let offset = 12; offset + 8 <= input.length; ) {
+    const name = input.toString("latin1", offset, offset + 4);
+    if (name === "VP8L") return true;
+    if (name === "VP8 ") return false;
+    offset += 8 + input.readUInt32LE(offset + 4) + (input.readUInt32LE(offset + 4) % 2);
+  }
+  return false;
+}
+
+/**
+ * 把靠标记摆正的照片转成像素本身就是正的：同一种格式，色彩描述文件留着（手机拍的是 Display P3，丢了商品颜色就偏），
+ * 别的元数据一概不写。转不了返回 null，并留一行日志。
+ */
+async function turnedUpright(input: Buffer, before: Awaited<ReturnType<typeof shape>>): Promise<Buffer | null> {
+  try {
+    if (before.pages > 1) throw new Error("animated");
+    const picture = sharp(input, { limitInputPixels: MAX_TURN_PIXELS }).rotate().keepIccProfile();
+    const { chromaSubsampling, isProgressive } = await sharp(input).metadata();
+    const output =
+      before.format === "jpeg"
+        ? await picture
+            .jpeg({ quality: TURNED_JPEG_QUALITY, chromaSubsampling: chromaSubsampling === "4:4:4" ? "4:4:4" : "4:2:0", progressive: isProgressive })
+            .toBuffer()
+        : before.format === "png"
+          ? await picture.png().toBuffer()
+          : await picture.webp(isLosslessWebp(input) ? { lossless: true } : { quality: TURNED_JPEG_QUALITY }).toBuffer();
+    if (output.length > MAX_UPLOAD_BYTES) throw new Error("turned copy is over the upload limit");
+    const sideways = before.orientation >= 5;
+    const expected = { ...before, orientation: 1, width: sideways ? before.height : before.width, height: sideways ? before.width : before.height };
+    /// 通道数不比：黑白照、印刷四色的图转完存成普通的彩色图，看上去一样，模型也更认得
+    const [wanted, got] = [expected, await shape(output)].map((image) => JSON.stringify({ ...image, channels: null }));
+    if (wanted !== got) throw new Error(`image changed: ${wanted} -> ${got}`);
+    return output;
+  } catch (error) {
+    console.warn("[upload] photo was not turned upright, keeping its orientation flag", error instanceof Error ? error.message : "UnknownError");
+    return null;
+  }
+}
+
 /**
  * 没有可去的东西（或不是图片）就返回传进来的那个对象，调用方用 `===` 判断要不要换文件。
  * 摘不了（文件结构读不懂、摘完对不上）也原样返回：不能因为这一步让商家传不了图。
@@ -173,6 +232,8 @@ export async function withoutImageMetadata(bytes: Uint8Array): Promise<Uint8Arra
   try {
     /// 方向问图像库，不自己读：带两段 Exif、或写法少见的图，两边读得不一样就会白白放弃，把地点留在图里
     const before = await shape(input);
+    const turned = before.orientation === 1 ? null : await oneAtATime(() => turnedUpright(input, before));
+    if (turned) return turned;
     const output = strip(input, before.orientation);
     /// 只会少、不会多：长度没变就是没有可去的
     if (output.length === input.length) return bytes;

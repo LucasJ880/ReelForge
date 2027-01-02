@@ -6,6 +6,7 @@ import { getInquiryEmailCopy } from "@/i18n/inquiry-email-copy";
 import { getPasswordResetCopy } from "@/i18n/password-reset-copy";
 import { contactEmail, founderNotifyEmail } from "@/lib/config/contact";
 import { accountLocale } from "@/lib/services/account-locale-service";
+import { emailHtml } from "@/lib/services/email-template";
 import { markCapability } from "@/lib/services/capability-status-service";
 
 /**
@@ -16,9 +17,9 @@ import { markCapability } from "@/lib/services/capability-status-service";
  *  - 没配就只打一行日志（站内角标兜底）；发信 key 与域名 DNS 是创始人提供的外部依赖。
  *  - 发送成功才写 notifiedAt（条件更新，重复调用不重复写）；任何失败都只记日志、绝不抛出——
  *    表单提交永远不被邮件拖住（路由里用 runAfterResponse 在响应之后跑）。
- *  - 这里的三种正文只用纯文本：不带样式，也就不会把颜色字面量带进源码。
- *  - 给客户的信只用一种语言：询盘用商家账号记下的语言（没记过用英文），密码重置用他申请时那个页面的语言。
- *    给创始人的两封是内部信，中英都写。
+ *  - 每封信两份：纯文本，和同样内容的一张版（email-template.ts）。
+ *  - 一封信只用一种语言：询盘用商家账号记下的语言（没记过用英文），密码重置用他申请时那个页面的语言；
+ *    给创始人的两封内部信用英文。
  */
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
@@ -119,11 +120,13 @@ async function resendErrorName(response: Response): Promise<string | null> {
   return typeof body?.name === "string" ? body.name : null;
 }
 
-function lines(entries: Array<[string, string | null | undefined]>, template = "{label}: {value}"): string {
-  return entries
-    .filter((entry): entry is [string, string] => Boolean(entry[1]?.trim()))
-    .map(([label, value]) => fillGrowth(template, { label, value }))
-    .join("\n");
+/** 只留有内容的几项：没填的不占一行 */
+function filled(entries: Array<[string, string | null | undefined]>): Array<[string, string]> {
+  return entries.filter((entry): entry is [string, string] => Boolean(entry[1]?.trim()));
+}
+
+function lines(entries: Array<[string, string]>, template = "{label}: {value}"): string {
+  return entries.map(([label, value]) => fillGrowth(template, { label, value })).join("\n");
 }
 
 type NotifyDeps = { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; now?: Date };
@@ -172,32 +175,35 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
           .join(" · ")
       : labelFor(words.sources, lead.source);
     const base = appBaseUrl(env);
-    const text = [
-      fillGrowth(copy.heading, { business: lead.workspace.name }),
-      "",
-      lines(
-        [
-          [copy.name, lead.name],
-          [copy.phone, lead.phone],
-          [copy.email, lead.email],
-          [copy.request, lead.serviceInterest],
-          [copy.preferredTime, labelFor(words.preferredTimes, lead.preferredTime)],
-          [copy.heardFrom, labelFor(words.selfReported, lead.selfReportedSource)],
-          [copy.source, source],
-          [copy.message, lead.message],
-        ],
-        copy.line,
-      ),
-      "",
-      lead.email ? fillGrowth(copy.replyReaches, { email: lead.email }) : copy.replyReachesNobody,
-      ...(base ? ["", copy.open, `${base}/app/leads`] : []),
-    ].join("\n");
+    const heading = fillGrowth(copy.heading, { business: lead.workspace.name });
+    const rows = filled([
+      [copy.name, lead.name],
+      [copy.phone, lead.phone],
+      [copy.email, lead.email],
+      [copy.request, lead.serviceInterest],
+      [copy.preferredTime, labelFor(words.preferredTimes, lead.preferredTime)],
+      [copy.heardFrom, labelFor(words.selfReported, lead.selfReportedSource)],
+      [copy.source, source],
+      [copy.message, lead.message],
+    ]);
+    const reply = lead.email ? fillGrowth(copy.replyReaches, { email: lead.email }) : copy.replyReachesNobody;
+    const text = [heading, "", lines(rows, copy.line), "", reply, ...(base ? ["", copy.open, `${base}/app/leads`] : [])].join("\n");
+    const html = emailHtml({
+      locale,
+      heading,
+      paragraphs: [],
+      rows,
+      action: base ? { label: copy.button, url: `${base}/app/leads` } : undefined,
+      after: [reply],
+      footer: [copy.footer],
+    });
 
     const ok = await sendEmail(
       {
         to: [lead.workspace.owner.email],
         subject: [fillGrowth(copy.subject, { name: lead.name }), lead.serviceInterest].filter(Boolean).join(" · "),
         text,
+        html,
         /// 不拿我们自己的邮箱兜底：回信里带着客人的姓名、电话和留言，不该到我们这里
         ...(lead.email ? { replyTo: lead.email } : {}),
       },
@@ -226,12 +232,11 @@ async function noticeInquiryWaiting(
   const ok = await sendEmail(
     {
       to: [founderEmail(env)],
-      subject: `有询盘等人处理 Inquiry waiting: ${lead.workspace.name}`,
+      subject: `Inquiry waiting: ${lead.workspace.name}`,
       text: [
-        `工作区「${lead.workspace.name}」收到一条新询盘，但它的负责人账号已停用，没有通知到任何人。`,
         `A new inquiry is waiting in workspace "${lead.workspace.name}", whose owner account is disabled. Nobody was notified.`,
         "",
-        `询盘编号 / Inquiry id: ${lead.id}`,
+        `Inquiry id: ${lead.id}`,
       ].join("\n"),
     },
     config,
@@ -277,32 +282,35 @@ export async function notifyPilotApplication(applicationId: string, deps: Notify
     const en = getGrowthCopy("en-US");
     const who = application.company ?? application.name ?? application.email ?? application.phone ?? "—";
     const base = appBaseUrl(env);
-    const text = [
-      "试点申请 / Pilot application",
-      "",
-      lines([
-        ["称呼 / Name", application.name],
-        ["公司 / Business", application.company],
-        ["行业 / Industry", application.industry],
-        ["城市 / City", application.city],
-        ["邮箱 / Email", application.email],
-        ["电话 / Phone", application.phone],
-        ["WhatsApp", application.whatsapp],
-        ["微信 / WeChat", application.wechat],
-        ["网站 / Website", application.website],
-        ["获客月花费 / Monthly spend", labelFor(en.spend, application.monthlyLeadSpend)],
-        ["留言 / Message", application.message],
-        ["语言 / Locale", application.locale],
-        ["来源 / Source", application.source],
-      ]),
-      "",
-      base ? `${base}/app/leads` : "",
-    ]
-      .join("\n")
-      .trim();
+    const heading = `Call request: ${who}`;
+    /// 城市、网站、广告花费 2027-01-02 起表单不再问；以前的申请重发时照样带上
+    const rows = filled([
+      ["Shop", application.company],
+      ["Sells", application.industry],
+      ["Name", application.name],
+      ["Email", application.email],
+      ["Phone", application.phone],
+      ["WhatsApp", application.whatsapp],
+      ["WeChat", application.wechat],
+      ["City", application.city],
+      ["Website", application.website],
+      ["Monthly ad spend", labelFor(en.spend, application.monthlyLeadSpend)],
+      ["Message", application.message],
+      ["Page language", application.locale],
+      ["Source", application.source],
+    ]);
+    const text = [heading, "", lines(rows), ...(base ? ["", `${base}/app/leads`] : [])].join("\n");
+    const html = emailHtml({
+      locale: "en-US",
+      heading,
+      paragraphs: [],
+      rows,
+      action: base ? { label: "Open the applications", url: `${base}/app/leads` } : undefined,
+      footer: ["Sent by the form on the Aivora home page."],
+    });
 
     const ok = await sendEmail(
-      { to: [founderEmail(env)], subject: `试点申请 Pilot application: ${who}`, text },
+      { to: [founderEmail(env)], subject: heading, text, html },
       config,
       deps.fetchImpl,
     );
@@ -327,19 +335,21 @@ export function passwordResetEmailMessage(input: {
   locale: Locale;
   expiresInMinutes: number;
   contact: string;
-}): { subject: string; text: string } {
+}): { subject: string; text: string; html: string } {
   const copy = getPasswordResetCopy(input.locale).email;
+  const action = copy.action.replace("{minutes}", String(input.expiresInMinutes));
+  const help = copy.help.replace("{contact}", input.contact);
   return {
     subject: copy.subject,
-    text: [
-      copy.intro,
-      "",
-      copy.action.replace("{minutes}", String(input.expiresInMinutes)),
-      input.link,
-      "",
-      copy.ignore,
-      copy.help.replace("{contact}", input.contact),
-    ].join("\n"),
+    text: [copy.intro, "", action, input.link, "", copy.ignore, help].join("\n"),
+    html: emailHtml({
+      locale: input.locale,
+      heading: copy.subject,
+      paragraphs: [copy.intro, action],
+      action: { label: copy.button, url: input.link },
+      after: [copy.ignore],
+      footer: [help],
+    }),
   };
 }
 
@@ -364,7 +374,7 @@ export async function sendPasswordResetEmail(
       expiresInMinutes: input.expiresInMinutes,
       contact: contactEmail(env),
     });
-    const ok = await sendEmail({ to: [input.to], subject: message.subject, text: message.text }, config, deps.fetchImpl);
+    const ok = await sendEmail({ to: [input.to], ...message }, config, deps.fetchImpl);
     return ok ? { sent: true } : { sent: false, reason: "send_failed" };
   } catch (error) {
     console.warn("[notify] password reset email failed", {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isPathId } from "@/lib/api/path-id";
 import { requireAuth } from "@/lib/api-auth";
 import { cancelUnifiedOrderForUser } from "@/lib/services/single-video-cancel-service";
 
@@ -13,11 +14,10 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const guard = await requireAuth();
   if (!guard.ok) return guard.response;
   const { id } = await params;
-  if (!id || id.length > 64) {
-    return NextResponse.json({ ok: false, code: "VALIDATION_FAILED", error: "参数不合法" }, { status: 400 });
-  }
 
-  const result = await cancelUnifiedOrderForUser(guard.session.user.id, id);
+  const result = isPathId(id)
+    ? await cancelUnifiedOrderForUser(guard.session.user.id, id)
+    : ({ ok: false, reason: "not_found" } as const);
   if (!result.ok) {
     return NextResponse.json(
       result.reason === "not_found"

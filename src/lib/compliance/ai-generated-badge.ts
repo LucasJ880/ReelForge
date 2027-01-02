@@ -68,12 +68,22 @@ export interface AiBadgeGeometry {
   padding: number;
 }
 
-/** 角标落点：左上角；竖版让开平台顶部的页签和左侧边缘。 */
+/** 画面里已经烧着的另一个角标（英语、法语片自己的那一行）：给哪个平台做的、写的什么字。 */
+export interface BurnedAiBadge {
+  platform?: string | null;
+  text: string;
+}
+
+/** 这个角标的底板到哪一行为止（像素）。 */
+export const aiBadgeBottom = ({ y, fontSize, padding }: AiBadgeGeometry): number => y + fontSize + padding;
+
+/** 角标落点：左上角；竖版让开平台顶部的页签和左侧边缘。画面里已经有一个角标（clearOf）时排到它下面，不压在它上面。 */
 export function aiBadgeGeometry(args: {
   width: number;
   height: number;
   platform?: string | null;
   text?: string;
+  clearOf?: BurnedAiBadge | null;
 }): AiBadgeGeometry {
   const shortSide = Math.min(args.width, args.height);
   const ratio = hasCjk(args.text ?? AI_BADGE_TEXT) ? AI_BADGE_FONT_RATIO : AI_BADGE_FONT_RATIO_LATIN;
@@ -81,11 +91,15 @@ export function aiBadgeGeometry(args: {
   const padding = Math.max(4, Math.round(fontSize * 0.16));
   const zone = args.height > args.width ? platformSafeZone(args.platform) : null;
   const edge = Math.round(shortSide * 0.04);
+  const top = zone ? Math.round(args.height * zone.topRatio) + Math.round(shortSide * 0.01) : edge;
+  const taken = args.clearOf
+    ? aiBadgeBottom(aiBadgeGeometry({ width: args.width, height: args.height, ...args.clearOf })) + Math.round(shortSide * 0.01)
+    : 0;
   return {
     fontSize,
     padding,
     x: (zone ? Math.round(args.width * zone.leftRatio) : edge) + padding,
-    y: (zone ? Math.round(args.height * zone.topRatio) + Math.round(shortSide * 0.01) : edge) + padding,
+    y: Math.max(top, taken) + padding,
   };
 }
 
@@ -93,12 +107,7 @@ export function aiBadgeGeometry(args: {
  * 角标 ASS：白字 + 半透明黑底板，从第 0 帧铺到片尾（结束时间给一个远大于任何成片的值，
  * 合成按帧数截断，不会把成片拉长）。
  */
-export function renderAiBadgeAss(args: {
-  width: number;
-  height: number;
-  platform?: string | null;
-  text?: string;
-}): string {
+export function renderAiBadgeAss(args: Parameters<typeof aiBadgeGeometry>[0]): string {
   const geometry = aiBadgeGeometry(args);
   const text = (args.text ?? AI_BADGE_TEXT).replace(/[{}\\\r\n]/gu, "");
   return `[Script Info]

@@ -100,6 +100,7 @@ export async function submitShuyuImageTask(
     } else {
       const plans = await getAvailableShuyuImagePlans(input);
       planSnapshot = selectAuditedImagePlan({ imagePlans: plans }, input.resolution, {
+        aspectRatio: input.aspectRatio,
         ...(input.quality ? { quality: input.quality } : {}),
       });
     }

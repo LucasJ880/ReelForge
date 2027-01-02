@@ -9,6 +9,7 @@ import {
 } from "@prisma/client";
 import type { Session } from "next-auth";
 import { db } from "@/lib/db";
+import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
 import {
   chargeMetersInTransaction,
   currentUsagePeriodKey,
@@ -706,6 +707,9 @@ const BRIEF_REFUND_SELECT = {
       submittedAt: true,
       createdAt: true,
       finishedAt: true,
+      submissionErrorClass: true,
+      replacesJobId: true,
+      supersededAt: true,
     },
   },
   finalVideo: { select: { status: true, finishedAt: true } },
@@ -777,7 +781,12 @@ function briefTerminalAfterCutoff(
  */
 export async function refundFailedBrief(
   briefId: string,
-  options: { now?: Date; cutoff?: Date } = {},
+  options: {
+    now?: Date;
+    cutoff?: Date;
+    /// 取消那条路传自己打在任务上的标记：在用的段全是这样取消掉的，就不等「刚补扣过」那五分钟
+    cancelledAs?: string;
+  } = {},
 ): Promise<QuotaRefundOutcome> {
   const now = options.now ?? new Date();
   const cutoff = options.cutoff ?? quotaRefundCutoff();
@@ -822,7 +831,13 @@ export async function refundFailedBrief(
           entry.phase === QUOTA_LEDGER_PHASE.briefRetryRecharge &&
           now.getTime() - entry.createdAt.getTime() < RECENT_RECHARGE_GRACE_MS,
       );
-      if (rechargedRecently) return "skipped" as const;
+      /// 「再试一次」补扣之后留五分钟，是等重试的那一段落定；商家自己取消了就已经落定，马上还
+      const currentJobs = brief.videoJobs.filter(isCurrentSegmentJob);
+      const cancelledByCustomer =
+        options.cancelledAs !== undefined &&
+        currentJobs.length > 0 &&
+        currentJobs.every((job) => job.status === VideoJobStatus.CANCELLED && job.submissionErrorClass === options.cancelledAs);
+      if (rechargedRecently && !cancelledByCustomer) return "skipped" as const;
       if (ledger.linkage === "ambiguous") {
         console.warn(
           JSON.stringify({

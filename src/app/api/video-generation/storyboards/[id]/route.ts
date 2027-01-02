@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { storyboardErrorResponse } from "@/lib/api/storyboard-error-response";
+import { storyboardErrorResponse, storyboardPathId } from "@/lib/api/storyboard-error-response";
 import { requireAuth } from "@/lib/api-auth";
 import { directorLineEditsSchema } from "@/lib/video-generation/director-line";
 import {
@@ -19,7 +19,7 @@ export async function GET(
   if (!guard.ok) return guard.response;
   const { id } = await context.params;
   try {
-    const run = await reconcileStoryboardRun(id, guard.session.user.id);
+    const run = await reconcileStoryboardRun(storyboardPathId(id), guard.session.user.id);
     return NextResponse.json({ ok: true, run: storyboardRunView(run) });
   } catch (error) {
     return storyboardErrorResponse(error, "GET one");
@@ -51,7 +51,7 @@ export function createEditLinesPatchHandler(overrides: Partial<EditLinesDependen
     try {
       const run = await dependencies.editStoryboardLines({
         userId: guard.session.user.id,
-        runId: id,
+        runId: storyboardPathId(id),
         lines: parsed.data.lines,
       });
       return NextResponse.json({ ok: true, run });

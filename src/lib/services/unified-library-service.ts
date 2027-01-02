@@ -5,6 +5,7 @@ import type {
   VideoBriefStatus,
   VideoJobStatus,
 } from "@prisma/client";
+import { isPathId } from "@/lib/api/path-id";
 import { db } from "@/lib/db";
 import type { Locale } from "@/i18n/config";
 import { getServerLocale } from "@/i18n/server";
@@ -35,6 +36,9 @@ import { guessSpokenLanguage, type SpokenLanguage } from "@/lib/video-generation
 import { SHOWCASE_SAMPLES, type ShowcaseSample } from "@/lib/config/showcase-allowlist";
 import { RESTITCH_CANCEL_MESSAGE } from "@/lib/services/single-video-cancel-service";
 import { resolveShowcaseFor, type ShowcaseAllowlist } from "@/lib/services/showcase-library";
+import { needsAttentionSince } from "@/lib/services/exchange-readings";
+import { getUsageSummary } from "@/lib/services/quota-service";
+import { listPendingStoryboardsForUser, type PendingStoryboardSummary } from "@/lib/video-generation/storyboard-service";
 import { bgmAttributionFor } from "@/lib/video-generation/bgm-attribution";
 import { readTemplateSnapshot } from "@/lib/video-generation/creative-recipe";
 import { postProductionPlanSchema } from "@/lib/schemas/unified-input";
@@ -119,14 +123,22 @@ const unifiedLibraryOrderSelect = {
               quotaRefundedAt: true,
               storyboardRun: {
                 select: {
-                  /// 第一张商品图：拍的是哪件存好的商品靠它认
+                  /// 第一张商品图：拍的是哪件存好的商品靠它认；还没有开场画面时也拿它当这条片的样子
                   inputAssetIds: true,
+                  inputImageUrls: true,
                   /// 只为判断这条片是不是导演线路出的（音轨是不是模型原生的）
                   visualReference: true,
                   status: true,
                   createdAt: true,
                   approvedAt: true,
                   updatedAt: true,
+                  /// 选定的那张开场画面：片子还没出来时，它就是这条片的样子
+                  frames: {
+                    where: { isCurrent: true, status: "SUCCEEDED", outputUrl: { not: null } },
+                    orderBy: { ordinal: "asc" },
+                    take: 1,
+                    select: { outputUrl: true },
+                  },
                 },
               },
               finalVideo: {
@@ -614,6 +626,7 @@ function toUnifiedLibraryDetail(
   const finalVideo = brief?.finalVideo ?? null;
   const currentJobs = (brief?.videoJobs ?? []).filter(isCurrentSegmentJob);
   const description = fullDescription(order);
+  const postProduction = postProductionPlanSchema.safeParse(finalVideo?.postProduction).data;
   return {
     ...row,
     /// 与取消接口同一个判据：从排队到成片合成好之前
@@ -623,9 +636,13 @@ function toUnifiedLibraryDetail(
     /// 没成是哪一刻：订单的更新时间停在提交那一刻，不随失败变（取消会更新它）
     endedAt: filmFailedAt({ finalVideo, videoJobs: currentJobs }) ?? order.updatedAt,
     description,
+    madeAt: order.createdAt,
+    frameUrl: openingPicture(brief?.storyboardRun),
     targetPlatform: order.targetPlatform,
     speech: filmSpeech(brief?.storyboardRun?.visualReference, finalVideo?.postProduction, description),
-    signoff: postProductionPlanSchema.safeParse(finalVideo?.postProduction).data?.signoff ?? null,
+    signoff: postProduction?.signoff ?? null,
+    /// 下载的文件画面里带没带「AI 生成」小字（开拍前定的，做好之后不变）
+    aiLabelInFile: postProduction?.aiLabel === true,
     /// 还在做、但有件事要照实说：查不到进度 / 模型报了问题在确认 / 第一次没成已经自动重来
     followState: currentJobs.map(filmFollowState).find((state) => state !== null) ?? null,
     subtitleFileUrl: customerSafeFinalVideoUrl(
@@ -816,9 +833,7 @@ export function toContentPostLibraryRow(
  * 失败行由「需要处理」区单独列出（exchange-readings.loadNeedsAttention，与导轨徽标同一个查询），
  * 取消的没有媒体也不进列表——取消是商家自己的决定，不是待办。
  */
-export function filterCustomerLibraryRows(
-  rows: UnifiedLibraryRow[],
-): UnifiedLibraryRow[] {
+export function filterCustomerLibraryRows<Row extends UnifiedLibraryRow>(rows: Row[]): Row[] {
   /// 图文帖没有 videoUrl 也可能是完整成品（纯文案帖），
   /// 所以只对视频来源套「失败 / 取消且无可播放媒体则隐藏」这条规则。
   return rows.filter(
@@ -832,12 +847,65 @@ export function filterCustomerLibraryRows(
 /** 每个来源最多读这么多行；超出时页面写明截断（游标分页在下一轮）。 */
 export const LIBRARY_ROWS_PER_SOURCE = 300;
 
-export type UnifiedLibraryResult = {
-  rows: UnifiedLibraryRow[];
+/**
+ * 成品库那面墙上的一行：合同里的那一行，加上墙自己要的几样——哪天做的、说的什么话、开场画面、落款、失败的下文。
+ * 以前做的批量成片和图文帖没有脚本，这几样都是空的。
+ */
+export type LibraryWallRow = UnifiedLibraryRow & {
+  /// 提交的那一刻：成片按它排、按它分月（换过字幕、重拍过也不挪位置）
+  madeAt: Date;
+  /// 片里说的是哪种语言、说了哪几句；没有口播的老片、图文帖是 null 和空的
+  language: SpokenLanguage | null;
+  lines: string[];
+  /// 选定的那张开场画面（没有就是第一张商品照片）；片子没出来之前就拿它当这条片的样子
+  frameUrl: string | null;
+  /// 片尾写了谁家的（发布文案跟着它写）
+  signoff: { brandName: string; cta: string | null } | null;
+  creditReturned: boolean;
+  /// 没成、取消是哪一刻；别的状态就是最近动过的时刻
+  endedAt: Date;
+};
+
+export type LibraryWall = {
+  rows: Array<LibraryWallRow & { liked: boolean }>;
+  /// 这一刻之后没做成的，商家还没看过（与壳层的提醒同一个起点）
+  failuresSince: Date;
   /** 本人数据里有来源超过了每来源上限（只显示最近的 LIBRARY_ROWS_PER_SOURCE 条）。 */
   truncated: boolean;
   perSourceLimit: number;
 };
+
+/** 片子没出来之前拿什么当它的样子：选定的开场画面，没有就是第一张商品照片。 */
+function openingPicture(run: { frames: Array<{ outputUrl: string | null }>; inputImageUrls: string[] } | null | undefined): string | null {
+  return customerSafeFinalVideoUrl(run?.frames[0]?.outputUrl ?? run?.inputImageUrls[0] ?? null);
+}
+
+function toLibraryWallRow(
+  order: UnifiedLibraryOrder,
+  isShowcase: boolean,
+  productsByPhoto?: ReadonlyMap<string, LibraryProduct>,
+): LibraryWallRow | null {
+  const row = toUnifiedLibraryRow(order, isShowcase, productsByPhoto);
+  if (!row) return null;
+  const brief = order.rounds[0]?.angles[0]?.videoBrief ?? null;
+  const finalVideo = brief?.finalVideo ?? null;
+  const speech = filmSpeech(brief?.storyboardRun?.visualReference, finalVideo?.postProduction, order.title);
+  const signoff = postProductionPlanSchema.safeParse(finalVideo?.postProduction).data?.signoff;
+  return {
+    ...row,
+    madeAt: order.createdAt,
+    language: speech.lines.length > 0 || brief?.storyboardRun ? speech.language : null,
+    lines: speech.lines,
+    frameUrl: openingPicture(brief?.storyboardRun),
+    signoff: signoff?.enabled ? { brandName: signoff.brandName, cta: signoff.cta ?? null } : null,
+    creditReturned: Boolean(brief?.quotaRefundedAt),
+    endedAt: filmFailedAt({ finalVideo, videoJobs: (brief?.videoJobs ?? []).filter(isCurrentSegmentJob) }) ?? order.updatedAt,
+  };
+}
+
+function withoutScript(row: UnifiedLibraryRow | null): LibraryWallRow | null {
+  return row && { ...row, madeAt: row.updatedAt, language: null, lines: [], frameUrl: null, signoff: null, creditReturned: false, endedAt: row.updatedAt };
+}
 
 function mapRows(
   orders: UnifiedLibraryOrder[],
@@ -846,20 +914,20 @@ function mapRows(
   isShowcase: boolean,
   locale: Locale,
   productsByPhoto?: ReadonlyMap<string, LibraryProduct>,
-): UnifiedLibraryRow[] {
+): LibraryWallRow[] {
   return [
-    ...orders.map((order) => toUnifiedLibraryRow(order, isShowcase, productsByPhoto)),
-    ...batchJobs.map((job) => toBatchLibraryRow(job, isShowcase, locale)),
-    ...contentPosts.map((post) => toContentPostLibraryRow(post, isShowcase)),
+    ...orders.map((order) => toLibraryWallRow(order, isShowcase, productsByPhoto)),
+    ...batchJobs.map((job) => withoutScript(toBatchLibraryRow(job, isShowcase, locale))),
+    ...contentPosts.map((post) => withoutScript(toContentPostLibraryRow(post, isShowcase))),
   ]
-    .filter((row): row is UnifiedLibraryRow => row !== null)
+    .filter((row): row is LibraryWallRow => row !== null)
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
 async function loadRowsForOwner(
   ownerId: string,
   locale: Locale,
-): Promise<{ rows: UnifiedLibraryRow[]; truncated: boolean }> {
+): Promise<{ rows: LibraryWallRow[]; truncated: boolean }> {
   /// 多取一行用来判断是否截断。
   const take = LIBRARY_ROWS_PER_SOURCE + 1;
   const [orders, batchJobs, contentPosts, productsByPhoto] = await Promise.all([
@@ -894,7 +962,7 @@ async function loadRowsForOwner(
     productsByPhoto,
   );
 
-  return { rows: filterCustomerLibraryRows(rows), truncated };
+  return { rows, truncated };
 }
 
 /**
@@ -929,7 +997,7 @@ async function loadShowcaseRows(
   ownerId: string,
   allow: ShowcaseAllowlist,
   locale: Locale,
-): Promise<UnifiedLibraryRow[]> {
+): Promise<LibraryWallRow[]> {
   const orderWhere = showcaseOrderWhere(ownerId, allow);
   const [orders, batchJobs, contentPosts] = await Promise.all([
     orderWhere
@@ -962,26 +1030,70 @@ async function loadShowcaseRows(
     .map((row) => withShowcaseTitle(row, locale));
 }
 
-export async function loadUnifiedLibrary(
+/** 商家点过「满意」的那些片（按 brief 认）。评价表还没建就当没有。 */
+async function loadLikedBriefIds(userId: string): Promise<Set<string>> {
+  const liked = await db.videoFeedback
+    .findMany({ where: { userId, rating: "up" }, select: { videoBriefId: true } })
+    .catch((error: unknown) => {
+      if (!isMissingTableError(error)) throw error;
+      return [];
+    });
+  return new Set(liked.map((feedback) => feedback.videoBriefId));
+}
+
+/**
+ * 成品库那面墙：本人的片在前，白名单里的样片在后（白名单默认空：新账号看到的是真实空态）。
+ * 没做成的也在里面（墙的最后一栏，看过了也还找得到）；自己取消、又没留下能放的片的不列——那是商家自己的决定，不是待办。
+ */
+export async function loadLibraryWall(
   userId: string,
   {
     locale = "zh-CN",
     showcaseSamples = SHOWCASE_SAMPLES,
   }: { locale?: Locale; showcaseSamples?: readonly ShowcaseSample[] } = {},
-): Promise<UnifiedLibraryResult> {
+): Promise<LibraryWall> {
   const showcase = await resolveShowcaseFor(userId, showcaseSamples);
-  const [own, samples] = await Promise.all([
+  const [own, samples, liked, workspace] = await Promise.all([
     loadRowsForOwner(userId, locale),
-    showcase
-      ? loadShowcaseRows(showcase.ownerId, showcase.allow, locale)
-      : Promise.resolve([] as UnifiedLibraryRow[]),
+    showcase ? loadShowcaseRows(showcase.ownerId, showcase.allow, locale) : Promise.resolve([] as LibraryWallRow[]),
+    loadLikedBriefIds(userId),
+    db.workspace.findUnique({ where: { ownerId: userId }, select: { failuresAckedAt: true } }),
   ]);
-  // 访问者本人成片在前，白名单里的 SunnyShutter 客户样片在后（白名单默认空：新账号看到的是真实空态）。
   return {
-    rows: [...own.rows, ...samples],
+    rows: [...own.rows.filter((row) => row.status !== "cancelled" || Boolean(row.videoUrl)), ...samples].map((row) => ({
+      ...row,
+      liked: !row.isShowcase && row.briefId !== null && liked.has(row.briefId),
+    })),
+    failuresSince: needsAttentionSince(new Date(), workspace?.failuresAckedAt),
     truncated: own.truncated,
     perSourceLimit: LIBRARY_ROWS_PER_SOURCE,
   };
+}
+
+/** 这个月还能拍几条（新拍和重拍用的是同一份总量）：重拍那一栏按下去之前先说。 */
+export async function loadFilmingLeft(userId: string): Promise<number> {
+  const { meters } = await getUsageSummary(userId);
+  return meters.find((meter) => meter.resource === "SEEDANCE_SEGMENT")?.remaining ?? 0;
+}
+
+/** 店名（注册时填的）：片尾落款第一次打开时先填它。 */
+export async function loadShopName(userId: string): Promise<string> {
+  const workspace = await db.workspace.findUnique({ where: { ownerId: userId }, select: { name: true } });
+  return workspace?.name ?? "";
+}
+
+/** 写好了还没拍的脚本，带上画好的第一张开场画面（没画好就是商品照片）。 */
+export async function loadWaitingScripts(userId: string): Promise<Array<PendingStoryboardSummary & { frameUrl: string | null }>> {
+  const rounds = await listPendingStoryboardsForUser(userId);
+  if (rounds.length === 0) return [];
+  const frames = await db.storyboardFrame.findMany({
+    where: { storyboardRunId: { in: rounds.map((round) => round.id) }, isCurrent: true, status: "SUCCEEDED", outputUrl: { not: null } },
+    orderBy: { ordinal: "desc" },
+    select: { storyboardRunId: true, outputUrl: true },
+  });
+  /// 倒着排再逐个盖：留下的是序号最小的那一张
+  const frameByRound = new Map(frames.map((frame) => [frame.storyboardRunId, frame.outputUrl]));
+  return rounds.map((round) => ({ ...round, frameUrl: customerSafeFinalVideoUrl(frameByRound.get(round.id) ?? null) }));
 }
 
 /**
@@ -1014,6 +1126,7 @@ export async function getUnifiedLibraryItem(
   orderId: string,
   showcaseSamples: readonly ShowcaseSample[] = SHOWCASE_SAMPLES,
 ) {
+  if (!isPathId(orderId)) return null;
   const own = await db.deliveryOrder.findFirst({
     where: {
       id: orderId,

@@ -1,5 +1,8 @@
+import { isPathId } from "@/lib/api/path-id";
 import { db } from "@/lib/db";
-import { readStoredDirectorScript } from "@/lib/video-generation/director-line";
+import type { FinishingValue } from "@/lib/create/finishing-value";
+import { postProductionPlanSchema } from "@/lib/schemas/unified-input";
+import { directorScriptStyleId, readStoredDirectorScript } from "@/lib/video-generation/director-line";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
@@ -17,6 +20,10 @@ export interface CreateRetryPrefill {
   aspectRatio: "9:16" | "16:9" | "1:1" | null;
   /** 那条片的台词语言；没有存过脚本的旧片 → null，由创作页照常去猜 */
   spokenLanguage: SpokenLanguage | null;
+  /** 那条片按哪种风格写的；由写手定的或旧片 = null */
+  styleTemplateId: string | null;
+  /** 那条片画面上加了什么（字幕、Logo、落款、「AI 生成」小字）；读不到 = null */
+  finishing: Omit<FinishingValue, "platform"> | null;
   productAssets: Array<{
     id: string;
     url: string;
@@ -35,7 +42,7 @@ export async function loadCreateRetryPrefill(
   userId: string,
 ): Promise<CreateRetryPrefill | null> {
   const id = orderId.trim();
-  if (!id || id.length > 200) return null;
+  if (!isPathId(id)) return null;
   const order = await db.deliveryOrder.findFirst({
     where: { id, createdById: userId, productCategory: "unified_input" },
     select: {
@@ -54,6 +61,7 @@ export async function loadCreateRetryPrefill(
                   durationSec: true,
                   targetDurationSec: true,
                   aspectRatio: true,
+                  finalVideo: { select: { postProduction: true } },
                   storyboardRun: {
                     select: {
                       userId: true,
@@ -111,7 +119,16 @@ export async function loadCreateRetryPrefill(
     );
 
   if (!prompt && productAssets.length === 0) return null;
-  return { orderId: order.id, prompt, durationSec, aspectRatio, spokenLanguage, productAssets };
+  return {
+    orderId: order.id,
+    prompt,
+    durationSec,
+    aspectRatio,
+    spokenLanguage,
+    styleTemplateId: directorScriptStyleId(storyboard?.visualReference),
+    finishing: finishingFrom(brief?.finalVideo?.postProduction),
+    productAssets,
+  };
 }
 
 /** 创作页「接着拍这些商品」的一格：点了就是 /app/create?retry=<orderId>。 */
@@ -190,6 +207,24 @@ export async function listRecentCreateSources(userId: string, limit = 4): Promis
       firstAssetId: candidate.assetIds[0],
       imageCount: candidate.assetIds.length,
     }));
+}
+
+/** 成片的后期快照 → 创作页上那几个开关。快照读不懂（很老的片）→ null，用平时的起点。 */
+function finishingFrom(postProduction: unknown): CreateRetryPrefill["finishing"] {
+  const parsed = postProductionPlanSchema.safeParse(postProduction);
+  if (!parsed.success) return null;
+  const { captions, signoff, cornerLogo, aiLabel } = parsed.data;
+  return {
+    captionsEnabled: captions.enabled,
+    captionStyle: captions.style,
+    captionPosition: captions.position,
+    cornerLogo: cornerLogo === true,
+    signoffEnabled: signoff?.enabled === true,
+    signoffBrand: signoff?.brandName ?? "",
+    signoffCta: signoff?.cta ?? "",
+    signoffLogo: signoff?.logo === true,
+    aiLabel: aiLabel === true,
+  };
 }
 
 function rawPromptFrom(productInput: unknown): string | null {

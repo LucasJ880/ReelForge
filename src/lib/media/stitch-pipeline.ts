@@ -36,7 +36,12 @@ import {
   type SpokenWord,
 } from "@/lib/video-generation/audio-post-production";
 import { measureSpeechSafeTailTrim } from "@/lib/video-generation/tail-trim";
-import { aiBadgeGeometry, aiBadgeText, renderAiBadgeAss, shouldBurnAiBadge } from "@/lib/compliance/ai-generated-badge";
+import {
+  aiBadgeText,
+  renderAiBadgeAss,
+  shouldBurnAiBadge,
+  type BurnedAiBadge,
+} from "@/lib/compliance/ai-generated-badge";
 import {
   buildSignoffLogoFilter,
   renderSignoffAss,
@@ -50,7 +55,7 @@ import {
   type SignoffLogoGeometry,
   type SignoffLogoPlate,
 } from "@/lib/video-generation/brand-signoff";
-import { cornerLogoGeometry } from "@/lib/video-generation/director-plan";
+import { topCornersBottom } from "@/lib/video-generation/corner-logo";
 import { probeMedia, runFfmpeg, type MediaProbe } from "./ffmpeg-bin";
 import { pickStitchFrameRate } from "./frame-rate";
 import { ensureMediaFonts } from "./media-fonts";
@@ -591,6 +596,8 @@ export interface ComposeTimelineInput {
    *（见 compliance/ai-generated-badge 的 shouldBurnAiBadge）。快照里 aiLabel 开着（商家自己勾的）一定烧。
    */
   aiBadge?: boolean;
+  /** 送来的片子自己已经烧着一个别的语言的角标：这里补的那个排到它下面 */
+  aiBadgeClearOf?: BurnedAiBadge | null;
   workDir: string;
   /** 强制帧率（b-roll：30）；不传 = 主片（第一段）源帧率 */
   frameRate?: string;
@@ -731,25 +738,6 @@ async function collectSpeechWords(args: {
     console.warn("[captions] speech alignment skipped:", error instanceof Error ? error.message : String(error));
     return null;
   }
-}
-
-/** 左上的「AI 生成」角标、右上的 Logo 占到画面多高的地方：顶部字幕从它们下面排起。 */
-function topCornersBottom(args: {
-  badge: Parameters<typeof aiBadgeGeometry>[0] | null;
-  cornerLogoAspect: number | null | undefined;
-  width: number;
-  height: number;
-}): number {
-  const bottoms: number[] = [];
-  if (args.badge) {
-    const { y, fontSize, padding } = aiBadgeGeometry(args.badge);
-    bottoms.push(y + fontSize + padding);
-  }
-  if (args.cornerLogoAspect) {
-    const { y, logoHeight } = cornerLogoGeometry(args.width, args.height, "top-right", args.cornerLogoAspect);
-    bottoms.push(y + logoHeight);
-  }
-  return bottoms.length > 0 ? Math.max(...bottoms) + Math.round(args.height * 0.01) : 0;
 }
 
 /** 编码之前先听一遍有多响（LUFS；只解码音轨，很快）。量不出来返回 null：响度不对总比不出片好，照常往下做。 */
@@ -935,6 +923,7 @@ export async function composeTimeline(
     height,
     platform: input.platform,
     text: aiBadgeText({ platform: input.platform, language: postProduction?.captions.language }),
+    clearOf: input.aiBadgeClearOf,
   };
 
   // ---- 字幕（时长在编码前就已确定：按帧量化后的总长 / 字幕窗口） ----

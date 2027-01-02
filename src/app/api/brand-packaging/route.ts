@@ -19,8 +19,9 @@ import { readBatchPostProductionFromSnapshot } from "@/lib/library/batch-post-pr
 import type { PostProductionPlan } from "@/types/video-generation";
 import {
   findWorkspaceBrandPackageForUser,
-  listWorkspaceBrandPackagesForUser,
-  upsertWorkspaceBrandPackageForUser,
+  listShopBrands,
+  removeShopBrand,
+  saveShopBrand,
 } from "@/lib/services/workspace-brand-package-service";
 import { canUseGlobalBrandPackages } from "@/lib/brand/global-brand-access";
 import {
@@ -68,31 +69,40 @@ const requestSchema = z.object({
   aspectRatio: z.enum(["9:16", "16:9"]).optional(),
 });
 
-const packageSchema = z.object({
+/// 字数上限由服务层按片尾落款的规则查（看写的是什么字），这里只挡离谱的长度
+const brandSchema = z.object({
   id: z.string().min(1).optional(),
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().max(80).nullish(),
   brandName: z.string().trim().min(1).max(120),
-  slogan: z.string().trim().max(160).nullish(),
-  cta: z.string().trim().max(160).nullish(),
-  contactLines: z.array(z.string().trim().min(1).max(160)).max(3).optional(),
-  website: z.string().trim().max(160).nullish(),
-  logoAssetId: z.string().min(1),
-  endCardAssetId: z.string().min(1).nullish(),
+  closingLine: z.string().trim().max(160).nullish(),
+  logoAssetId: z.string().min(1).nullish(),
   isDefault: z.boolean().optional(),
 }).strict();
 
+const removeSchema = z.object({ id: z.string().min(1) }).strict();
+
 /// 原始报错只进日志：里面会有文件路径、合成工具的输出，客户看了也不知道该做什么。
-async function customerFailure(code: CustomerErrorTextCode, status: number): Promise<NextResponse> {
-  return NextResponse.json({ code, error: CUSTOMER_ERROR_COPY[await getServerLocale()][code] }, { status });
+async function customerFailure(code: CustomerErrorTextCode, status: number, reason?: string): Promise<NextResponse> {
+  return NextResponse.json({ code, ...(reason ? { reason } : {}), error: CUSTOMER_ERROR_COPY[await getServerLocale()][code] }, { status });
 }
 
-/// 品牌包服务抛的是内部说法；商家自己能处理的几种换成对应的话，其余按「这边出了问题」说。
-const SAVE_FAILURE_CODES = new Map<string, CustomerErrorTextCode>([
-  ["owned image logo required", "ASSET_MISSING"],
-  ["owned end-card asset required", "ASSET_MISSING"],
-  ["brand package not found", "NOT_FOUND"],
-  ["Global brand packages are read-only", "FORBIDDEN"],
+/// 品牌服务抛的是内部说法；商家自己能处理的几种换成对应的码，其余按「这边出了问题」说。
+/// Logo 的两种毛病另带 reason：品牌页在 Logo 那一格用自己的话说。
+const SAVE_FAILURES = new Map<string, { code: CustomerErrorTextCode; reason?: string }>([
+  ["owned image logo required", { code: "ASSET_MISSING" }],
+  ["brand package not found", { code: "NOT_FOUND" }],
+  ["Global brand packages are read-only", { code: "FORBIDDEN" }],
+  ["brand text does not fit the end card", { code: "VALIDATION_FAILED" }],
+  ["too many brands", { code: "VALIDATION_FAILED" }],
+  ["logo unreadable", { code: "FILE_DAMAGED", reason: "LOGO_UNREADABLE" }],
+  ["logo animated", { code: "FILE_TYPE_NOT_SUPPORTED", reason: "LOGO_ANIMATED" }],
 ]);
+
+async function saveFailure(action: string, error: unknown): Promise<NextResponse> {
+  console.error(`[brand-packaging] ${action} failed`, error);
+  const known = error instanceof Error ? SAVE_FAILURES.get(error.message) : undefined;
+  return customerFailure(known?.code ?? "INTERNAL_ERROR", 400, known?.reason);
+}
 
 /// 鉴权一律走 requireAuth（查库复核停用）：裸 getServerSession 只吃 jwt 回调的 5 分钟缓存，
 /// 停用账号在别的实例上还能继续写品牌包、跑 ffmpeg 渲染（A4 5.1）。
@@ -100,29 +110,36 @@ export async function GET(): Promise<NextResponse> {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const session = auth.session;
-  return NextResponse.json({
-    packages: await listWorkspaceBrandPackagesForUser(session.user.id),
-  });
+  return NextResponse.json({ brands: await listShopBrands(session.user.id) });
 }
 
 export async function PUT(request: Request): Promise<NextResponse> {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const session = auth.session;
-  const parsed = packageSchema.safeParse(await request.json().catch(() => null));
+  const parsed = brandSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return customerFailure("VALIDATION_FAILED", 400);
   }
   try {
-    const brandPackage = await upsertWorkspaceBrandPackageForUser({
-      userId: session.user.id,
-      ...parsed.data,
-    });
-    return NextResponse.json({ brandPackage });
+    const brand = await saveShopBrand({ userId: session.user.id, ...parsed.data });
+    /// 存一个会动到别的（谁是新视频用的那个）：整张列表一起给回去
+    return NextResponse.json({ brand, brands: await listShopBrands(session.user.id) });
   } catch (error) {
-    console.error("[brand-packaging] save failed", error);
-    const code = error instanceof Error ? SAVE_FAILURE_CODES.get(error.message) : undefined;
-    return customerFailure(code ?? "INTERNAL_ERROR", 400);
+    return saveFailure("save", error);
+  }
+}
+
+export async function DELETE(request: Request): Promise<NextResponse> {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const parsed = removeSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return customerFailure("VALIDATION_FAILED", 400);
+  try {
+    await removeShopBrand(auth.session.user.id, parsed.data.id);
+    return NextResponse.json({ brands: await listShopBrands(auth.session.user.id) });
+  } catch (error) {
+    return saveFailure("remove", error);
   }
 }
 
@@ -275,6 +292,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     const brief = await db.videoBrief.findFirst({
       where: {
         id: body.briefId,
+        /// 下架的片不再给它的主人封装出一份新的
+        takedownAt: null,
         contentAngle: {
           round: { deliveryOrder: { createdById: session.user.id } },
         },

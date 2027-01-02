@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isPathId } from "@/lib/api/path-id";
 import { requireAuth } from "@/lib/api-auth";
 import { rateLimitedResponse } from "@/lib/api-rate-limit";
 import { checkAdLawCopy } from "@/lib/compliance/ad-law-terms";
@@ -37,9 +38,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!guard.ok) return guard.response;
   const userId = guard.session.user.id;
   const { id } = await params;
-  if (!id || id.length > 64) {
-    return NextResponse.json({ ok: false, code: "VALIDATION_FAILED", error: "参数不合法" }, { status: 400 });
-  }
   const parsed = douyinKitRequestSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
@@ -47,7 +45,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       { status: 400 },
     );
   }
-  const context = await loadDouyinKitContext(userId, id);
+  const context = isPathId(id) ? await loadDouyinKitContext(userId, id) : null;
   if (!context) {
     return NextResponse.json(
       { ok: false, code: "NOT_FOUND", error: "成片不存在、不属于当前账号，或还没有成片" },

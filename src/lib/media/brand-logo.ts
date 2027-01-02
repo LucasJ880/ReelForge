@@ -1,8 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import { downloadToFile } from "@/lib/media/clip-download";
-import { runStitchStep, StitchBudgetExceededError, type MediaBudget } from "@/lib/media/stitch-pipeline";
-import { cornerLogoMask, type CornerLogoMask } from "@/lib/video-generation/director-plan";
+import { StitchBudgetExceededError, type MediaBudget } from "@/lib/media/stitch-pipeline";
+import { cornerLogoMask, type CornerLogoMask } from "@/lib/video-generation/corner-logo";
 
 /**
  * 合成要用的品牌 Logo（片尾落款、右上角标）：先变成一张小的、摆正了的 PNG，量好宽高，再交给合成。
@@ -24,32 +25,54 @@ const MAX_SIDE = 1000;
 /// 再大的图不解：三万像素见方的一张 PNG，光解开就要三个多 GB 内存
 const MAX_PIXELS = 80_000_000;
 const SAMPLE_SIDE = 128;
-/// 文件没有扩展名，按内容认；只认这几种图，别的格式（会去读别的文件的那些）一概不开
-const PICTURE_FORMATS = "png_pipe,jpeg_pipe,webp_pipe";
+/// 按内容认，只认这几种；SVG 之类会去读别的文件的格式一概不开
+const PICTURE_FORMATS: ReadonlyArray<string | undefined> = ["png", "jpeg", "webp"];
+
+/** 这张图当不了 Logo：读不了（坏了、不是图、太大），或者是会动的（落款和角标是一张静止的图）。 */
+export type BrandLogoProblem = "unreadable" | "animated";
+
+class BrandLogoError extends Error {
+  constructor(readonly problem: BrandLogoProblem) {
+    super(`brand logo ${problem}`);
+    this.name = "BrandLogoError";
+  }
+}
+
+/** 一张图（文件或字节）→ 摆正、缩小的 PNG，外加一小块取样。方向标记三种格式都认。 */
+async function prepareBrandLogo(source: string | Buffer) {
+  try {
+    const picture = sharp(source, { limitInputPixels: MAX_PIXELS, pages: -1 });
+    const { format, pages = 1 } = await picture.metadata();
+    if (!PICTURE_FORMATS.includes(format)) throw new BrandLogoError("unreadable");
+    if (pages > 1) throw new BrandLogoError("animated");
+    const logo = await picture
+      .rotate()
+      .resize(MAX_SIDE, MAX_SIDE, { fit: "inside", withoutEnlargement: true })
+      .png()
+      .toBuffer({ resolveWithObject: true });
+    const sample = await sharp(logo.data).resize(SAMPLE_SIDE, SAMPLE_SIDE, { fit: "fill" }).ensureAlpha().raw().toBuffer();
+    return { png: logo.data, width: logo.info.width, height: logo.info.height, mask: cornerLogoMask(sample, SAMPLE_SIDE) };
+  } catch (error) {
+    throw error instanceof BrandLogoError ? error : new BrandLogoError("unreadable");
+  }
+}
+
+/** 存品牌包之前问一句：这张图合成时用得上吗。用得上 → null。和合成走同一条路，所以答案不会两样。 */
+export async function brandLogoProblem(bytes: Buffer): Promise<BrandLogoProblem | null> {
+  try {
+    await prepareBrandLogo(bytes);
+    return null;
+  } catch (error) {
+    return (error as BrandLogoError).problem;
+  }
+}
 
 /** 本地的一张图 → 小 PNG。读不了就抛错。 */
-export async function readBrandLogo(source: string, workDir: string, name: string, budget?: MediaBudget): Promise<BrandLogo> {
-  const logo = path.join(workDir, `${name}.png`);
-  const sample = path.join(workDir, `${name}.rgba`);
-  const fitted = `scale=w='min(iw,${MAX_SIDE})':h='min(ih,${MAX_SIDE})':force_original_aspect_ratio=decrease:flags=area`;
-  await runStitchStep(
-    [
-      "-y", "-loglevel", "error", "-format_whitelist", PICTURE_FORMATS, "-max_pixels", String(MAX_PIXELS), "-i", source,
-      "-filter_complex",
-      `[0:v]format=rgba,${fitted},split[logo][small];[small]scale=${SAMPLE_SIDE}:${SAMPLE_SIDE}:flags=area[sample]`,
-      "-map", "[logo]", "-frames:v", "1", logo,
-      "-map", "[sample]", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", sample,
-    ],
-    { step: "probe", label: name, mediaSec: 1, budget },
-  );
-  /// PNG 的宽高固定写在文件头的第 16 和第 20 个字节
-  const header = await readFile(logo);
-  return {
-    path: logo,
-    width: header.readUInt32BE(16),
-    height: header.readUInt32BE(20),
-    mask: cornerLogoMask(await readFile(sample), SAMPLE_SIDE),
-  };
+export async function readBrandLogo(source: string, workDir: string, name: string): Promise<BrandLogo> {
+  const { png, ...logo } = await prepareBrandLogo(source);
+  const file = path.join(workDir, `${name}.png`);
+  await writeFile(file, png);
+  return { path: file, ...logo };
 }
 
 /** 按地址取来再准备好；地址失效、图读不了都返回 null 并记一条日志。 */
@@ -60,7 +83,7 @@ export async function fetchBrandLogo(
   const source = path.join(args.workDir, `${args.name}.source`);
   try {
     await downloadToFile(url, source, { index: 0, budget: args.budget, once: true });
-    return await readBrandLogo(source, args.workDir, args.name, args.budget);
+    return await readBrandLogo(source, args.workDir, args.name);
   } catch (error) {
     if (error instanceof StitchBudgetExceededError) throw error;
     console.warn(`[stitch] ${args.name} not usable; composing without it`, {

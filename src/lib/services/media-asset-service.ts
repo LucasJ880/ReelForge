@@ -113,10 +113,9 @@ async function imageDimensions(
     .catch(() => {
       throw new UnreadableImageError();
     });
-  return {
-    width: metadata.width ?? null,
-    height: metadata.height ?? null,
-  };
+  /// 还靠标记摆正的图（上传时转不了的、以前传的）：记看上去的宽高，不记存着的
+  const [width, height] = (metadata.orientation ?? 1) >= 5 ? [metadata.height, metadata.width] : [metadata.width, metadata.height];
+  return { width: width ?? null, height: height ?? null };
 }
 
 export async function createOwnedMediaAsset(

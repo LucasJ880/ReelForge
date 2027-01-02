@@ -73,7 +73,7 @@ export function decideBriefAccess(args: {
 
 /**
  * IO 版：从 db 取 brief 的 owner，再交给 decideBriefAccess。
- * 没有 brief / 路径异常 → allowed=false reason="not-found"。
+ * 没有 brief / 路径异常 / 已下架 → allowed=false reason="not-found"（内部员工除外）。
  */
 export async function checkBriefAccess(
   briefId: string,
@@ -84,6 +84,7 @@ export async function checkBriefAccess(
       where: { id: briefId },
       select: {
         id: true,
+        takedownAt: true,
         contentAngle: {
           select: {
             round: {
@@ -110,6 +111,7 @@ export async function checkBriefAccess(
   return decideBriefAccess({
     callerUserId: session.user.id,
     callerRole: session.user.role,
-    ownerUserId: brief.contentAngle?.round?.deliveryOrder?.createdById ?? null,
+    /// 被下架的片对它的主人来说就是没有了：地址不再给、也不能再合成一份新的。内部员工照常看得到（处理举报要用）
+    ownerUserId: brief.takedownAt ? null : (brief.contentAngle?.round?.deliveryOrder?.createdById ?? null),
   });
 }

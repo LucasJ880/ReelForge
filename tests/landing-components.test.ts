@@ -3,13 +3,13 @@ import test from "node:test";
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AiGeneratedLabel } from "../src/components/compliance/ai-generated-label";
-import { HeroReel } from "../src/components/landing/hero-reel";
+import { HeroDesk } from "../src/components/landing/hero-desk";
 import { ShowFilm } from "../src/components/landing/show-film";
 import { PilotApplicationForm } from "../src/components/leads/pilot-application-form";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { I18nProvider } from "../src/i18n/I18nProvider";
-import { LANDING_HERO_SCENES, LANDING_SCRIPT_SAMPLE } from "../src/lib/config/landing-media";
+import { LANDING_HERO, LANDING_SCRIPT_SAMPLE, torontoSeason } from "../src/lib/config/landing-media";
 
 /** 公开首页的几个零件：打开页面那一刻的 HTML（脚本还没跑，爬虫和慢手机看到的就是这一份）。 */
 const render = (locale: Locale, children: ReactNode) =>
@@ -31,23 +31,34 @@ test("AI 标签：眼睛看到两个字母，读屏听到全文，都是访客�
   }
 });
 
-test("首屏视频：先只挂两镜，没露面之前不下载片子，手机另有小文件；谁都能停", () => {
-  const scenes = LANDING_HERO_SCENES.map(({ scene, ...media }) => ({ ...media, label: scene }));
+test("首屏的木桌：打开那一刻就是一张完整的图；手机里的广告是访客的语言，片子没露面之前不下载；谁都能停", () => {
   const pause: Record<Locale, RegExp> = { "en-US": /aria-label="Pause /, "fr-CA": /aria-label="Mettre /, "zh-CN": /aria-label="暂停/ };
-  for (const locale of LOCALES) {
-    const html = render(locale, createElement(HeroReel, { scenes, sceneLabel: "AI" }));
-    assert.equal(count(html, /<video/g), 2, "第三、第四镜轮到了再下载");
-    assert.equal(count(html, /preload="none"/g), 2);
-    assert.doesNotMatch(html, /autoplay/i);
-    assert.match(html, /media="\(min-width: 641px\)"/);
-    assert.ok(html.includes(LANDING_HERO_SCENES[0].phoneVideo));
+  for (const locale of LOCALES) for (const season of ["winter", "summer"] as const) {
+    const { heroAlt, sceneLabel } = getGrowthCopy(locale).landing.showroom;
+    const html = render(locale, createElement(HeroDesk, { alt: heroAlt, note: sceneLabel, season })).replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
+    assert.ok(html.includes(`alt="${heroAlt}"`), `${locale}：读屏听得到画面里有什么`);
+    const picture = LANDING_HERO.picture[season];
+    for (const file of [picture.avif, picture.jpg, LANDING_HERO.film[locale].video]) assert.ok(html.includes(`"${file}"`), `${locale} ${file}`);
+    assert.equal(count(html, /<video/g), 1);
+    for (const part of ["muted", "playsInline", 'preload="none"']) assert.ok(html.includes(part), `${locale} ${part}`);
+    assert.doesNotMatch(html, /autoplay/i, "由脚本来放：系统要求减少动态时不放");
+    assert.ok(html.includes(`<span>${sceneLabel}</span>`), `${locale}：哪些是 AI 生成的，写在画面上`);
     assert.match(html, pause[locale]);
+    assert.match(html, /<img [^>]*fetchPriority="high"/, "首屏最大的一张图先下载");
+    assert.match(html, /<noscript><style>[^<]*\.show-phone video[^<]*button[^<]*display: none/, "没有脚本就放不了片子：不留一颗按了没反应的按钮");
   }
-  /// 登录页没有手机版（窄屏不显示这一块）：只有一个来源，不带屏幕条件
-  const [{ video, poster }] = LANDING_HERO_SCENES;
-  const single = render("en-US", createElement(HeroReel, { scenes: [{ video, poster, label: "x" }], sceneLabel: "AI" }));
-  assert.equal(count(single, /<source/g), 1);
-  assert.doesNotMatch(single, /media=/);
+  /// 登录页窄屏上整块藏掉：藏着就不下载照片
+  const gate = render("en-US", createElement(HeroDesk, { alt: "", note: "", season: "winter", lazy: true }));
+  assert.match(gate, /<img [^>]*loading="lazy"/);
+  assert.doesNotMatch(gate, /fetchPriority/);
+});
+
+test("窗外的季节照多伦多的月份走：12 月到 3 月有雪", () => {
+  const season = (iso: string) => torontoSeason(new Date(iso));
+  assert.deepEqual(["2027-01-02T12:00:00Z", "2027-03-31T12:00:00Z", "2027-04-01T12:00:00Z", "2027-11-30T12:00:00Z", "2027-12-01T12:00:00Z"].map(season), ["winter", "winter", "summer", "summer", "winter"]);
+  /// 月份按多伦多的日历算：UTC 已经是 4 月 1 日，那边还是 3 月 31 日晚上
+  assert.equal(season("2027-04-01T03:00:00Z"), "winter");
+  assert.equal(season("2027-04-01T05:00:00Z"), "summer");
 });
 
 test("样片：有播放条、有封面、先不下载；每种语言放自己的那一份", () => {
@@ -64,7 +75,7 @@ test("英文、法文样片的字幕烧在画面里：脚本上写的台词要�
   const burned: Partial<Record<Locale, Array<string | null>>> = {
     "en-US": [
       "One touch and you're hooked!",
-      "Velvety smooth, and it doesn't shed.",
+      "Velvety smooth on one side.",
       "Flip it over: it's sherpa.",
       null,
       "Wrap up and the sofa turns into a nest.",
@@ -72,7 +83,7 @@ test("英文、法文样片的字幕烧在画面里：脚本上写的台词要�
     ],
     "fr-CA": [
       "La toucher, c'est l'adopter!",
-      "Poil fin, tout doux, zéro peluche.",
+      "D'un côté, tout velours.",
       "De l'autre côté\u00a0: du sherpa.",
       null,
       "Emmitouflez-vous, le sofa devient un nid.",

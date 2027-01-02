@@ -209,9 +209,9 @@ test("试点申请路由：过了全局繁忙线照收，但不排通知（servi
   }
 });
 
-test("首页：未登录渲染展厅首页、已登录仍按身份直达工作台；首屏不放读数", () => {
+test("首页：未登录渲染公开首页、已登录仍按身份直达工作台；首屏不放读数", () => {
   const page = readFileSync("src/app/page.tsx", "utf8");
-  /// 2026-10-28：首页换成「展厅」（学 Seedance 2.5 官网）——首屏只有视频、一句标题、一句话和三个胶囊，
+  /// 2026-10-28 起首屏只有画面、一句标题、一段说明和按钮，
   /// 不再读模板库计数（Taste DNA：The hero speaks once, at the bottom），也就不再查库。
   assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} accountEmail=\{session\?\.user\.email \?\? null\} \/>/);
   assert.doesNotMatch(page, /listActiveStyleTemplates|PilotLanding/);

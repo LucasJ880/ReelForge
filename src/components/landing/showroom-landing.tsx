@@ -8,19 +8,19 @@ import { quoted } from "@/i18n/format";
 import { getGrowthCopy } from "@/i18n/growth-copy";
 import { publicHref } from "@/i18n/public-address";
 import { getPublicAddress } from "@/i18n/server";
-import { LANDING_HERO_SCENES, LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE } from "@/lib/config/landing-media";
-import { HeroReel } from "./hero-reel";
+import { LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE, torontoSeason } from "@/lib/config/landing-media";
+import { HeroDesk } from "./hero-desk";
 import { ShowFilm } from "./show-film";
 
 /**
- * 公开首页「展厅」。一屏之内要说清三件事：这是做什么的、在加拿大设计开发、怎么试。
+ * 公开首页。一屏之内要说清三件事：这是做什么的、在加拿大设计开发、怎么试。
  *
- *  - 第一幕：全屏静音视频（AI 生成的氛围镜头，右下角写明）上压一句话标题、一段说明和三个胶囊
- *    （免费试做 → 注册 / 看样片 / 申请试点）。
- *  - 第二幕（浅灰）：先看片（给关联方 SunnyShutter 做的三条），再讲四步怎么做、一个从商品图到成片的真实例子，
+ *  - 第一屏：窗边的一张木桌（AI 画的，画面边上写明），桌上的手机放着用 Aivora 做的广告；
+ *    旁边一句话标题、一段说明和两颗按钮（免费试做 → 注册 / 看样片）。
+ *  - 画廊（浅色）：先看片（给关联方 SunnyShutter 做的三条），再讲四步怎么做、一个从商品图到成片的真实例子，
  *    最后把该知道的说清楚（在哪里开发和处理、用了哪些模型、AI 会出错、东西归谁）。
- *  - 第三幕：申请 30 天试点的表单 + 页脚。
- * 界面是灰的，颜色只来自片子；毛玻璃只给压在视频上的控件（.on-media）。
+ *  - 最后（深色）：申请 30 天试点的表单 + 页脚。
+ * 界面只有墨色和白，颜色留给照片和片子。
  */
 export async function ShowroomLanding({
   locale,
@@ -37,10 +37,6 @@ export async function ShowroomLanding({
   const sample = show.scriptSample;
   /// 站内链接跟着当前地址的语言走（/fr 上的「隐私政策」去 /fr/privacy）
   const address = await getPublicAddress();
-  const scenes = LANDING_HERO_SCENES.map(({ scene, ...media }) => ({
-    ...media,
-    label: `${show.sceneLabel} · ${copy.heroScenes[scene]}`,
-  }));
 
   return (
     <div className="showroom min-h-screen">
@@ -49,49 +45,47 @@ export async function ShowroomLanding({
           <Logo size={28} />
           <span className="show-wordmark">AIVORA</span>
         </Link>
-        {/* 法文的三个胶囊，加上语言和登录，要 790px 才排得下 */}
-        <nav aria-label={show.nav.label} className="hidden items-center gap-2 min-[800px]:flex">
-          <a href="#samples" className="show-nav-pill">
+        {/* 页内的跳转也用 Link：原生的锚点会留下一条 Next 不认的历史记录，去了登录页再按返回就停在原地。
+            法文的三个链接，加上语言和登录，要 790px 才排得下 */}
+        <nav aria-label={show.nav.label} className="hidden items-center min-[800px]:flex">
+          <Link href="#samples" className="show-nav-link">
             {show.nav.samples}
-          </a>
-          <a href="#how" className="show-nav-pill">
+          </Link>
+          <Link href="#how" className="show-nav-link">
             {show.nav.how}
-          </a>
-          <a href="#pilot-apply" className="show-nav-pill">
+          </Link>
+          <Link href="#pilot-apply" className="show-nav-link">
             {show.nav.apply}
-          </a>
+          </Link>
         </nav>
         <div className="flex shrink-0 items-center gap-2">
           {/* 手机上只留地球图标，名字在 aria-label 里 */}
-          <LanguageSwitcher className="show-nav-pill w-auto gap-2 max-sm:[&>span]:hidden" />
-          <Link href={accountEmail ? "/app/library" : "/login"} className="show-nav-pill">
+          <LanguageSwitcher className="show-nav-link w-auto gap-2 max-sm:[&>span]:hidden" />
+          <Link href={accountEmail ? "/app/library" : "/login"} className="show-nav-link" data-filled="true">
             {accountEmail ? copy.backToVideos : copy.signIn}
           </Link>
         </div>
       </header>
 
       <main>
-        <section className="show-hero on-media" aria-labelledby="hero-title">
+        <section className="show-hero" aria-labelledby="hero-title">
           <div className="show-hero-copy">
             <h1 id="hero-title" className="show-title">
               {show.heroTitle}
             </h1>
             <p className="show-lead">{show.heroLead}</p>
-            <p className="show-hero-note">{show.heroNote}</p>
             <div className="show-cta-row">
-              {/* 全页唯一实心主行动（LENS-10）：白色实心胶囊；另两个是视频上的玻璃胶囊 */}
-              <Link href="/register" className="show-glass" data-primary="true">
+              {/* 全页唯一的实心主行动（LENS-10） */}
+              <Link href="/register" className="show-button" data-primary="true">
                 {copy.trial}
               </Link>
-              <a href="#samples" className="show-glass">
+              <Link href="#samples" className="show-button">
                 {show.ctaSamples}
-              </a>
-              <a href="#pilot-apply" className="show-glass">
-                {copy.apply}
-              </a>
+              </Link>
             </div>
+            <p className="show-hero-note">{show.heroNote}</p>
           </div>
-          <HeroReel scenes={scenes} sceneLabel={show.sceneLabel} />
+          <HeroDesk alt={show.heroAlt} note={show.sceneLabel} season={torontoSeason()} />
         </section>
 
         <div className="show-canvas">

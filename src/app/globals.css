@@ -316,18 +316,17 @@
 }
 
 /*
- * 公开首页「展厅」（原型是 2026-10-28 学的 Seedance 2.5 官网，2027-01-01 按三种语言重排）。
- * 第一幕：全屏静音视频，上面压一句话标题、一段说明和三个胶囊。首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
- * 第二幕：浅灰画廊，片子和字分开放，字不压在片子上。
- * 毛玻璃只允许出现在 .on-media 作用域内（视频之上），门禁测试守着。
+ * 公开首页。第一屏：窗边的一张木桌（12 月到 3 月窗外有雪，其余月份是绿树），桌上的手机放着 Aivora 做的广告；
+ * 旁边那面白墙上放一句话标题、一段说明和两颗按钮。首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
+ * 往下是浅色画廊，片子和字分开放，字不压在片子上；最后的申请表和页脚是深色。
  */
 .showroom {
-  /* 左右留白；--edge 让顶栏、首屏文字、各节和页脚对齐同一条左边线（内容最宽 1216px） */
+  /* 左右留白；--show-edge 让顶栏、首屏文字、各节和页脚对齐同一条左边线（内容最宽 1216px） */
   --gutter: clamp(16px, 5.5vw, 80px);
-  --edge: max(var(--gutter), (100% - 1216px) / 2);
+  --show-edge: max(var(--gutter), (100% - 1216px) / 2);
   position: relative;
   background: var(--show-field);
-  color: var(--show-on-media);
+  color: var(--show-on-field);
   font-size: var(--show-text-body);
   line-height: 1.55;
 }
@@ -338,51 +337,208 @@
   overflow-wrap: anywhere;
 }
 
-/* 不设 display：登录页在窄屏上用工具类把这一块整个藏掉 */
+/*
+ * 首屏三种排法，条件互不重叠：
+ *  - 缺省：照片在上、字在下。竖着的和接近方的窗口、登录页左半屏都是它；
+ *  - 横着的窗口：照片和窗口一样高、靠右，字放在左边的白墙上；
+ *  - 又横又矮（横放的手机）：照片按窗口的宽来放，字比窗口高，往下滚。
+ * 照片的大小只由 --show-scene-height 决定：宽是它的 1.791 倍，手机屏幕、圆角、透视都按它算。
+ * 缺省排法里先给字留 --show-hero-text（法文长，多留一截），手机上主按钮不用滚就看得到，剩下的都给照片。
+ * 不设 display：登录页在窄屏上用工具类把这一块整个藏掉。宽度用 cqw：登录页里是左半屏的宽，首页是窗口的宽。
+ */
 .show-hero {
+  --show-hero-text: 372px;
+  --show-scene-top: 12px;
+  --show-scene-height: clamp(240px, 100svh - var(--show-hero-text), 125cqw);
+  --show-scene-shift: 0px;
   position: relative;
   isolation: isolate;
   min-height: 100svh;
   overflow: hidden;
-  background: var(--show-field);
+  background: var(--show-plaster);
+  color: var(--show-ink);
 }
 
-.show-hero-video {
+.showroom .show-hero {
+  --show-hero-text: 336px;
+  --show-text-title: clamp(34px, 6cqw, 60px);
+}
+
+.showroom:lang(fr) .show-hero {
+  --show-hero-text: 432px;
+  --show-text-title: clamp(32px, 5.4cqw, 54px);
+}
+
+/* 中文字面满，同样的字号看着更重：小一档，行距松一点 */
+.showroom:lang(zh) .show-hero {
+  --show-text-title: clamp(32px, 5.6cqw, 56px);
+}
+
+.show-hero:lang(zh) .show-title {
+  line-height: 1.18;
+}
+
+/* 登录、注册、找回密码的左半屏：同一张桌子，按半屏的宽度排 */
+.show-gate {
+  --show-edge: clamp(28px, 3.6vw, 64px);
+  container-type: inline-size;
+}
+
+.show-desk {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+/* 手机摆在六成宽的地方；照片比窗口窄时贴着右边，左沿渐渐化进墙的颜色里 */
+.show-desk-scene {
+  position: absolute;
+  top: var(--show-scene-top);
+  left: max(60cqw - var(--show-scene-height) * 1.286, 100cqw - var(--show-scene-height) * 1.791);
+  width: calc(var(--show-scene-height) * 1.791);
+  height: var(--show-scene-height);
+}
+
+.show-desk-scene img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transform: scale(1.04);
-  transition:
-    opacity var(--reveal-slow) var(--ease-cinema),
-    transform 8s linear;
+  /* 照片没到时，说明文字只给读屏用，不印在墙上 */
+  color: transparent;
+  mask-image: linear-gradient(to right, transparent, black 12%), linear-gradient(to bottom, transparent, black 14%, black 89%, transparent 97%);
+  mask-composite: intersect;
 }
 
-.show-hero-video[data-active="true"] {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.show-hero-scrim {
+/*
+ * 片子铺在照片里那块屏幕上，和照片同一个镜头看过去。位置是量出来的：换了照片要重新量。
+ * 照片里那块屏幕上已经印着片子的第一帧：片子没到之前画面也是完整的。
+ */
+.show-phone {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: var(--show-scrim-top), var(--show-scrim-side), var(--show-scrim-bottom);
+  left: 65.42%;
+  top: 20.35%;
+  width: 13.72%;
+  height: 53.29%;
+  overflow: hidden;
+  border-radius: calc(var(--show-scene-height) * 0.032);
+  transform-origin: calc(var(--show-scene-height) * -0.2762) calc(var(--show-scene-height) * 0.2965);
+  transform: perspective(calc(var(--show-scene-height) * 2.49)) rotateY(-28.62deg) rotateX(-1.2deg) rotateZ(2.13deg);
 }
 
-/* 上边留给顶栏，下边留给「AI 画面 + 暂停」那一条 */
+.show-phone video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 前置镜头 */
+.show-phone::after {
+  content: "";
+  position: absolute;
+  top: 1.9%;
+  left: 50%;
+  width: 5%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--show-phone);
+  transform: translateX(-50%);
+}
+
 .show-hero-copy {
-  position: relative;
-  z-index: 2;
   display: flex;
-  min-height: 100svh;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
-  padding: 96px var(--edge) 72px;
+  padding: calc(var(--show-scene-top) + var(--show-scene-height) * 0.97 + 8px) var(--show-edge) 12px;
+}
+
+/* 哪些是 AI 生成的：排在首屏最后一行；停 / 放那颗按钮压在照片的右下角 */
+.show-reel-bar {
+  padding: 0 var(--show-edge) 24px;
+  color: var(--show-ink-2);
+  font-size: var(--show-text-chip);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.show-reel-bar .show-button {
+  position: absolute;
+  top: calc(var(--show-scene-top) + var(--show-scene-height) * 0.9 - 52px);
+  right: var(--show-edge);
+}
+
+@media (aspect-ratio >= 6/5) and ((width >= 800px) or (height <= 560px)) {
+  .showroom .show-hero {
+    --show-scene-top: 0px;
+    --show-scene-height: 100svh;
+    /* 窗口没那么宽时照片再往右让一点，把白墙留给字 */
+    --show-scene-shift: clamp(0px, 155svh - 100vw, 16svh);
+    --show-text-title: clamp(34px, min(4.4vw, 6.9svh), 84px);
+    --show-text-lead: clamp(16px, min(1.3vw, 2.1svh), 20px);
+  }
+
+  .showroom:lang(fr) .show-hero {
+    --show-text-title: clamp(32px, min(3.9vw, 6.2svh), 76px);
+  }
+
+  .showroom:lang(zh) .show-hero {
+    --show-text-title: clamp(32px, min(4.1vw, 6.4svh), 78px);
+  }
+
+  /* 大屏幕：顶栏和首屏往两边展开 */
+  .showroom :is(.show-hero, .show-nav) {
+    --show-edge: max(var(--gutter), min((100% - 1216px) / 2, 112px), (100% - 1600px) / 2);
+  }
+
+  .showroom .show-desk-scene {
+    right: calc(-1 * var(--show-scene-shift));
+    left: auto;
+  }
+
+  .showroom .show-desk-scene img {
+    mask-image: linear-gradient(to right, transparent, black 12%);
+  }
+
+  /* 字最宽到手机左边为止，居中在毛毯上面那块墙里；窗口矮就往下多用一点 */
+  .showroom .show-hero-copy {
+    min-height: 100svh;
+    justify-content: center;
+    padding: 76px calc(var(--show-scene-height) * 0.652 + 24px - var(--show-scene-shift)) calc(50svh - 105px) var(--show-edge);
+  }
+
+  .showroom .show-reel-bar {
+    position: absolute;
+    right: var(--show-edge);
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    color: var(--show-ink);
+  }
+
+  .showroom .show-reel-bar .show-button {
+    position: static;
+  }
+}
+
+@media (aspect-ratio >= 6/5) and (height <= 560px) {
+  .showroom .show-hero {
+    --show-scene-height: min(55.83vw, 560px);
+    --show-scene-shift: 0px;
+    --show-text-title: 34px;
+    min-height: calc(var(--show-scene-height) + 32px);
+  }
+
+  .showroom .show-desk-scene img {
+    mask-image: linear-gradient(to right, transparent 46%, black 66%), linear-gradient(to bottom, black 84%, transparent 98%);
+  }
+
+  .showroom .show-hero-copy {
+    padding-block: 72px;
+  }
 }
 
 .show-title {
@@ -391,7 +547,8 @@
   font-size: var(--show-text-title);
   font-weight: 600;
   line-height: 1.04;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
 }
 
 .show-lead {
@@ -400,11 +557,11 @@
   font-size: var(--show-text-lead);
   line-height: 1.5;
   text-wrap: pretty;
-  color: var(--show-on-media-2);
+  color: var(--show-ink-2);
 }
 
 .show-hero-note {
-  margin-top: 12px;
+  margin-top: 14px;
   font-size: var(--show-text-ui);
 }
 
@@ -412,64 +569,53 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: 28px;
 }
 
-.on-media .show-glass {
+.show-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 48px;
   padding: 12px 24px;
+  border: 1px solid var(--show-chip-line);
   border-radius: var(--radius-pill);
-  background: var(--show-glass);
-  box-shadow: var(--show-pill-shadow);
-  -webkit-backdrop-filter: var(--show-glass-blur);
-  backdrop-filter: var(--show-glass-blur);
-  color: var(--show-on-media);
+  background: var(--show-chip);
+  color: var(--show-ink);
   font-size: var(--show-text-body);
   font-weight: 500;
   white-space: nowrap;
   transition: background-color var(--motion-base) var(--ease-out);
 }
 
-.on-media .show-glass:hover {
-  background: var(--show-glass-hover);
+.show-button:hover {
+  background: var(--show-chip-hover);
 }
 
-.on-media .show-glass[data-shape="icon"] {
+.show-button[data-shape="icon"] {
+  flex: none;
   width: 44px;
   min-height: 44px;
   padding: 0;
 }
 
-.show-glass[data-primary="true"] {
+.show-button[data-primary="true"] {
+  border-color: transparent;
   background: var(--show-primary);
+  box-shadow: var(--show-button-shadow);
   color: var(--show-primary-ink);
 }
 
-.show-glass[data-primary="true"]:hover {
+.show-button[data-primary="true"]:hover {
   background: var(--show-primary-hover);
 }
 
-.on-media .show-glass:focus-visible,
+.show-button:focus-visible,
 .show-home:focus-visible,
-.show-nav-pill:focus-visible {
-  outline: 2px solid var(--show-on-media);
+.show-nav-link:focus-visible {
+  outline: 2px solid var(--show-ink);
   outline-offset: 2px;
-}
-
-.show-reel-bar {
-  position: absolute;
-  right: 20px;
-  bottom: 16px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--show-on-media-2);
-  font-size: var(--show-text-chip);
 }
 
 .show-nav {
@@ -478,10 +624,13 @@
   top: 0;
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px var(--edge);
+  gap: 4px 16px;
+  padding: 12px var(--show-edge) 32px;
+  background: var(--show-veil);
+  color: var(--show-ink);
 }
 
 .show-home {
@@ -498,25 +647,30 @@
   letter-spacing: 0.14em;
 }
 
-.show-nav-pill {
+/* 顶栏只放字，指到才有底；「登录」是唯一带底的 */
+.show-nav-link {
   display: inline-flex;
   align-items: center;
   height: 36px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
-  background: var(--show-nav-pill);
-  color: var(--show-on-media);
+  color: var(--show-ink);
   font-size: var(--show-text-ui);
+  font-weight: 500;
   white-space: nowrap;
   transition: background-color var(--motion-base) var(--ease-out);
 }
 
-.show-nav-pill:hover {
-  background: var(--show-nav-pill-hover);
+.show-nav-link[data-filled="true"] {
+  background: var(--show-chip);
+}
+
+.show-nav-link:hover {
+  background: var(--show-chip-hover);
 }
 
 .show-section {
-  padding: clamp(64px, 8vw, 104px) var(--edge) 0;
+  padding: clamp(64px, 8vw, 104px) var(--show-edge) 0;
 }
 
 .show-section-title {
@@ -695,7 +849,7 @@
   display: grid;
   gap: 12px;
   margin-block: 24px;
-  color: var(--show-on-media-2);
+  color: var(--show-on-field-2);
 }
 
 .show-apply li {
@@ -704,7 +858,11 @@
 }
 
 .show-apply li > span {
-  color: var(--show-on-media);
+  color: var(--show-on-field);
+}
+
+.show-apply .show-lead {
+  color: var(--show-on-field-2);
 }
 
 .show-link {
@@ -713,25 +871,15 @@
   text-underline-offset: 4px;
 }
 
-/* 登录门：压在视频上的口号（比首页标题小一档，中文两行） */
-.show-gate-title {
-  font-family: var(--font-display-family);
-  font-size: var(--show-text-gate-title);
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  color: var(--show-on-media);
-}
-
 .show-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 32px;
-  margin-inline: var(--edge);
+  margin-inline: var(--show-edge);
   padding-block: 20px 32px;
-  border-top: 1px solid var(--show-nav-pill-hover);
-  color: var(--show-on-media-2);
+  border-top: 1px solid var(--show-on-field-line);
+  color: var(--show-on-field-2);
   font-size: var(--show-text-chip);
   text-wrap: pretty;
 }
@@ -746,7 +894,7 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  color: var(--show-on-media);
+  color: var(--show-on-field);
 }
 
 .show-foot a:hover {
@@ -790,24 +938,21 @@
 }
 
 @media (max-width: 1023px), (pointer: coarse) {
-  .show-nav-pill {
+  .show-nav-link {
     height: 44px;
   }
 }
 
 @media (max-width: 640px) {
-  .show-hero-scrim {
-    background: var(--show-scrim-phone);
-  }
-
-  .show-hero-copy {
-    padding-top: 80px;
-  }
-
+  /* 两颗按钮排得下就并排，法文排不下就各占一行 */
   .show-cta-row {
-    flex-direction: column;
     align-self: stretch;
     margin-top: 20px;
+  }
+
+  .show-cta-row > .show-button {
+    flex: 1 1 auto;
+    padding-inline: 16px;
   }
 
   .show-example-pics {
@@ -988,10 +1133,5 @@ a.studio-card:hover {
   /* 减少动态：光束退成一圈静止的信号青细线 */
   .x-beam::before {
     background: var(--accent-line);
-  }
-
-  /* 展厅：不推镜，视频只留首帧海报（hero-reel 不自动播放） */
-  .show-hero-video {
-    transform: none;
   }
 }

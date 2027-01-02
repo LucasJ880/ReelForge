@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T00:57:27.876Z",
+  "generatedAt": "2027-01-02T02:46:40.734Z",
   "package": {
     "name": "aivora",
     "version": "0.2.0"
@@ -31,9 +31,9 @@
     "bcryptjs (^3.0.3)"
   ],
   "fileTotals": {
-    "total": 1344,
+    "total": 1343,
     "byType": {
-      "unknown": 187,
+      "unknown": 186,
       "doc": 198,
       "workflow": 4,
       "config": 9,
@@ -53,7 +53,7 @@
       "test": 347
     },
     "byArea": {
-      "unknown": 343,
+      "unknown": 342,
       "media-processing": 46,
       "config": 12,
       "shared": 306,

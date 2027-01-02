@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T00:57:27.887Z",
+  "generatedAt": "2027-01-02T02:46:40.744Z",
   "entries": [
     {
       "file": ".claude/skills/impeccable/reference/optimize.md",
@@ -1915,9 +1915,9 @@
         "@/components/ui/card",
         "@/components/ui/logo",
         "@/components/layout/language-switcher",
-        "@/components/landing/hero-reel",
-        "@/components/auth/pilot-cta",
+        "@/components/landing/hero-desk",
         "@/lib/config/landing-media",
+        "@/components/auth/pilot-cta",
         "@/i18n/auth-copy",
         "@/i18n/growth-copy",
         "@/i18n/config",
@@ -1928,9 +1928,9 @@
         "@/components/ui/card",
         "@/components/ui/logo",
         "@/components/layout/language-switcher",
-        "@/components/landing/hero-reel",
-        "@/components/auth/pilot-cta",
+        "@/components/landing/hero-desk",
         "@/lib/config/landing-media",
+        "@/components/auth/pilot-cta",
         "@/i18n/auth-copy",
         "@/i18n/growth-copy",
         "@/i18n/config",
@@ -4870,16 +4870,18 @@
       "externalImports": []
     },
     {
-      "file": "src/components/landing/hero-reel.tsx",
+      "file": "src/components/landing/hero-desk.tsx",
       "imports": [
         "react",
         "lucide-react",
         "@/i18n/I18nProvider",
-        "@/i18n/config"
+        "@/i18n/config",
+        "@/lib/config/landing-media"
       ],
       "localImports": [
         "@/i18n/I18nProvider",
-        "@/i18n/config"
+        "@/i18n/config",
+        "@/lib/config/landing-media"
       ],
       "externalImports": [
         "react",
@@ -4913,7 +4915,7 @@
         "@/i18n/public-address",
         "@/i18n/server",
         "@/lib/config/landing-media",
-        "./hero-reel",
+        "./hero-desk",
         "./show-film"
       ],
       "localImports": [
@@ -4927,7 +4929,7 @@
         "@/i18n/public-address",
         "@/i18n/server",
         "@/lib/config/landing-media",
-        "./hero-reel",
+        "./hero-desk",
         "./show-film"
       ],
       "externalImports": [
@@ -7097,16 +7099,6 @@
       "externalImports": []
     },
     {
-      "file": "src/lib/ai/types.ts",
-      "imports": [
-        "@/lib/providers/openai"
-      ],
-      "localImports": [
-        "@/lib/providers/openai"
-      ],
-      "externalImports": []
-    },
-    {
       "file": "src/lib/api-auth.ts",
       "imports": [
         "next-auth",
@@ -8036,11 +8028,13 @@
       "file": "src/lib/providers/openai.ts",
       "imports": [
         "openai",
+        "@/lib/ai/types",
         "@/lib/config/dry-run",
         "@/lib/services/capability-status-service",
         "@/lib/providers/openai-vision-inline"
       ],
       "localImports": [
+        "@/lib/ai/types",
         "@/lib/config/dry-run",
         "@/lib/services/capability-status-service",
         "@/lib/providers/openai-vision-inline"
@@ -14072,7 +14066,7 @@
         "react",
         "react-dom/server",
         "../src/components/compliance/ai-generated-label",
-        "../src/components/landing/hero-reel",
+        "../src/components/landing/hero-desk",
         "../src/components/landing/show-film",
         "../src/components/leads/pilot-application-form",
         "../src/i18n/config",
@@ -14082,7 +14076,7 @@
       ],
       "localImports": [
         "../src/components/compliance/ai-generated-label",
-        "../src/components/landing/hero-reel",
+        "../src/components/landing/hero-desk",
         "../src/components/landing/show-film",
         "../src/components/leads/pilot-application-form",
         "../src/i18n/config",

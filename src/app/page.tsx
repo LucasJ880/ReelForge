@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Routing matrix（1025 起）:
- *  - 未登录 → 公开首页「展厅」：主行动「免费试做 3 条」→ 注册 → /app/welcome；次行动「看样片」/「申请 30 天试点」→ 本页锚点。
+ *  - 未登录 → 公开首页：主行动「免费试做 3 条」→ 注册 → /app/welcome；次行动「看样片」/「申请 30 天试点」→ 本页锚点。
  *    标题和说明由根布局给（site-metadata.ts：全站缺省就是首页这一份）
  *  - userType=BUSINESS → /business
  *  - userType=PERSONAL → /personal

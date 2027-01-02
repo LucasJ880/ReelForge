@@ -123,9 +123,9 @@ test("不是状态的标签（样例 / 草案 / 攒样本 / 样片待补）用�
     assert.match(source, pattern, file);
     assert.doesNotMatch(source, /StatusTick/, `${file} 不该再用状态记号`);
   }
-  /// C1：登录门上墙的是 AI 生成的商品广告镜头（2026-10-28 前是上门服务场景），写明 AI 生成（不是模板样片，也不借状态记号）。
-  /// 2027-01-01：这句话在暂停钮旁边，和首页首屏同一个组件；口号上面那枚重复的小标签去掉了
+  /// C1：登录门上墙的画面是 AI 生成的，写明白（不是模板样片，也不借状态记号）。
+  /// 这句话在暂停钮旁边，和首页首屏同一个组件（2027-01-02 起是窗边的木桌，手机里放用 Aivora 做的广告）
   const gate = readFileSync("src/app/(auth)/layout.tsx", "utf8");
-  assert.match(gate, /<HeroReel scenes=\{scenes\} sceneLabel=\{landing\.showroom\.sceneLabel\} \/>/);
+  assert.match(gate, /<HeroDesk alt=\{landing\.showroom\.heroAlt\} note=\{landing\.showroom\.sceneLabel\} season=\{torontoSeason\(\)\} lazy \/>/);
   assert.doesNotMatch(gate, /StatusTick/);
 });

@@ -24,7 +24,7 @@ npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + �
 | 位置 | 内容 |
 |---|---|
 | `src/app/(platform)/` | 客户自助面 —— 新定位的主战场。要登录的页面都放在 `/app` 下面：登录守卫、不让搜索引擎收录都按这个前缀认 |
-| `src/app/page.tsx` · `(public)/` · `(auth)/` | 公开首页「展厅」/ 隐私政策、条款、成片邮件的退订页 / 登录、注册、找回密码。前三页各有固定的语言地址（`/en`、`/fr`、`/zh`，见 `src/i18n/public-address.ts`）|
+| `src/app/page.tsx` · `(public)/` · `(auth)/` | 公开首页 / 隐私政策、条款、成片邮件的退订页 / 登录、注册、找回密码。前三页各有固定的语言地址（`/en`、`/fr`、`/zh`，见 `src/i18n/public-address.ts`）|
 | `src/app/l/[slug]` · `src/app/t/[code]` | 商家询盘页（匿名可访问）/ 追踪链接跳转（`route.ts`） |
 | `src/app/api/` | 路由只做鉴权 + 参数校验，业务委托 `src/lib/services/` |
 | `src/lib/services/` | 业务层（60 多个文件），Provider 层封装外部 API |
@@ -168,13 +168,13 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 把命令输出贴出来。失败就说失败，不要用「应该没问题」代替证据。
 `next.config.ts`、合成或字体有改动时再跑一次 `npm run build`，看合成那个函数打包多大（上限 250 MB；`node scripts/check-function-packages.mjs` 会量，也查出图要用的库有没有漏带，见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)）。
 
-## 6. 界面：纯黑工作台 + 展厅首页（2026-11-10 对着代码核过）
+## 6. 界面：纯黑工作台 + 亮色首页（2026-11-10 对着代码核过，首页 2027-01-02 换过首屏）
 
 完整规矩见根目录 **`DESIGN.md`**；它叠着三段历史（10-24 Exchange、10-28 白天 LibTV、10-28 晚 Runway），
 **以顶部「现行规矩速览」为准**。逆向参考在 `docs/reference/taste/`。速记：
 
 - 工作区是纯黑场（`--bg #000`）+ 冷调蓝灰不透明面板（`.x-panel`，下沉面 `.x-well`，结构条 `.x-pane`），白 8% 发丝线，没有工程网格。
-  公开首页是「展厅」（全屏视频 + 浅灰画廊，token 以 `--show-*` 开头）。**不做毛玻璃、不铺光晕**，只有视频之上的 `.on-media` 规则例外，
+  公开首页是亮的（窗边木桌，手机里放真广告 + 浅色画廊，token 以 `--show-*` 开头；换首屏的照片或片子看 `landing-media.ts`）。**不做毛玻璃、不铺光晕**，
   有门禁测试守着（`backdrop-filter`、`#ff4d00`、glass/editorial 材质名一律禁止回流）。
 - 主行动是电光蓝紫实底白字（`--primary-fill`），一屏一个。颜色只来自数据与媒体：长春花蓝 `--accent`（实时/当前/链接/焦点）、
   成片绿 `--success`、赢家金 `--gold`（赢家与需要你处理的数字）、失败玫红 `--danger`、AI 鸢尾紫 `--iris`（只做标注）。

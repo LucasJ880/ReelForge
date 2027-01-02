@@ -14,7 +14,7 @@ const NOTICES: Record<Locale, Record<PlanningStage, string>> = {
     shot_cards: "AI couldn't plan how to shoot each frame this time, so frames follow a standard rhythm and actions may not carry over between shots. Redo any frame you don't like before approving.",
     story_english: "AI couldn't translate your description for the video model this time, so your original wording is used and the video may follow it less closely.",
     presenter_reference: "AI couldn't load your presenter photo this time, so the first frame was drawn without it and the person may not match your photo.",
-    frame_prompt: "AI couldn't take in everything asked of one frame this time: the instructions were too long and got shortened, so it may miss some details. Redo any frame you don't like before approving.",
+    frame_prompt: "AI couldn't take in everything asked of one frame this time: the instructions were too long and got shortened, so it may miss some details. Redraw any frame you don't like before you make the video.",
     director_script: "AI couldn't finish the full shot script this time, so the video is made frame by frame and the pacing will be slower. Cancel and try again later for the fast-cut version.",
   },
   "fr-CA": {
@@ -23,9 +23,9 @@ const NOTICES: Record<Locale, Record<PlanningStage, string>> = {
     consistency_bible: "Cette fois, l'IA n'a pas pu fixer l'allure de la personne, du lieu et du produit\u00a0: elle utilise une description générale, et les plans pourraient mal s'accorder.",
     segment_prompts: "Cette fois, l'IA n'a pas pu écrire le détail des plans\u00a0: un modèle standard est utilisé.",
     shot_cards: "Cette fois, l'IA n'a pas pu prévoir chaque image\u00a0: elles suivent un rythme standard, et les gestes pourraient ne pas s'enchaîner d'un plan à l'autre. Refaites celles qui ne vous plaisent pas avant d'approuver.",
-    story_english: "Cette fois, l'IA n'a pas pu traduire votre description pour le modèle vidéo\u00a0: vos mots sont utilisés tels quels, et la vidéo pourrait s'en éloigner un peu.",
+    story_english: "Cette fois, l'IA n'a pas pu traduire votre description\u00a0: vos mots sont utilisés tels quels, et la vidéo pourrait s'en éloigner un peu.",
     presenter_reference: "Cette fois, l'IA n'a pas pu ouvrir la photo de la personne choisie\u00a0: la première image a été faite sans elle, et la personne pourrait être différente.",
-    frame_prompt: "Cette fois, l'IA n'a pas pu tenir compte de tout pour l'une des images\u00a0: les consignes étaient trop longues et ont été raccourcies, alors il peut manquer des détails. Refaites celles qui ne vous plaisent pas avant d'approuver.",
+    frame_prompt: "Cette fois, l'IA n'a pas pu tenir compte de tout pour l'une des images\u00a0: les consignes étaient trop longues et ont été raccourcies, alors il peut manquer des détails. Refaites celles qui ne vous plaisent pas avant de créer la vidéo.",
     director_script: "Cette fois, l'IA n'a pas pu terminer le scénario plan par plan\u00a0: la vidéo est faite image par image, et le rythme sera plus lent. Annulez et réessayez plus tard pour avoir la version rapide.",
   },
   "zh-CN": {
@@ -35,8 +35,8 @@ const NOTICES: Record<Locale, Record<PlanningStage, string>> = {
     segment_prompts: "这次 AI 没写成详细的镜头安排，改用通用模板。",
     shot_cards: "这次 AI 没写成每一帧的拍法，分镜按通用节奏出图，前后镜头的动作可能接不上。确认前可以重做不满意的帧。",
     story_english: "这次 AI 没把你的描述译成英文，出片时直接用了原话，画面对描述的理解可能会差一些。",
-    presenter_reference: "这次 AI 没拿到你选的出镜人物照片，第一帧没带人物参考，出镜的人可能和照片不一样。",
-    frame_prompt: "这次 AI 画其中一帧时，画面要求太长被截短了，这一帧可能漏掉部分要求。确认前可以重做不满意的帧。",
+    presenter_reference: "这次 AI 没拿到你选的出镜人物照片，第一张画面没能照着画，出镜的人可能和照片不一样。",
+    frame_prompt: "这次 AI 画其中一张时，画面要求太长、被截短了，这一张可能漏掉一些要求。不满意的，生成视频之前可以重画。",
     director_script: "这次 AI 没能写出完整的镜头脚本，改用了按故事分帧的常规做法：镜头节奏会慢一些。想要快节奏的版本，可以取消这一轮稍后再试。",
   },
 };

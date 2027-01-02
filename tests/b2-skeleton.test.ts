@@ -56,7 +56,7 @@ test("B2.1 WorkspacePage：标题只能是导航名（从字典取），不接�
   assert.match(page, /getDictionary\(locale\)\.shell\.platformNav\[nav\]/);
   assert.equal(workspaceNavTitle("library", "zh-CN"), "成品库");
   assert.equal(workspaceNavTitle("brands", "zh-CN"), "品牌");
-  assert.equal(workspaceNavTitle("create", "zh-CN"), "创作");
+  assert.equal(workspaceNavTitle("create", "zh-CN"), "新建视频");
   /// 2027-01-01：英文页名改成手机底栏和指南里一直用的 Library / Brand（原来是 Video library / Brands）
   assert.equal(workspaceNavTitle("library", "en-US"), "Library");
   assert.equal(workspaceNavTitle("brands", "en-US"), "Brand");
@@ -86,7 +86,7 @@ test("B2.1 一级区页面都用 WorkspacePage 开场，口号进副标题", () 
   assert.equal(count(create, "<h1"), 1);
   assert.match(create, /<h1 id="create-title" class="x-display[^"]*">今天想拍什么？<\/h1>/);
   /// 2027-01-01：那一行读数挪到表单下面，只给出过成片的商家看；口径照旧写在悬停提示里
-  assert.match(tagOf(create, 'data-testid="create-readings"'), /^<dl aria-label="创作读数" title="统计口径：/);
+  assert.match(tagOf(create, 'data-testid="create-readings"'), /^<dl aria-label="创作读数" title="只算你自己的视频/);
   assert.ok(create.indexOf('data-testid="create-readings"') > create.indexOf('data-testid="streamlined-generate-bar"'));
   assert.ok(!renderCreatePage("zh-CN").includes('data-testid="create-readings"'));
   assert.doesNotMatch(createPageSource(), /<QuoteHeader\b|CreateModeTabs|PRODUCT_IMAGE_STUDIO_ENTRY_ENABLED/);
@@ -183,15 +183,15 @@ test("B2.6 登录门：口号与首页同一定位（不再「赛出赢家」）
   const fr = getAuthCopy("fr-CA");
   assert.doesNotMatch(`${zh.titleLead}${zh.titleAccent.join("")}${zh.subtitle}`, /赛出赢家|加仓|赢家/);
   assert.doesNotMatch(`${en.titleLead}${en.titleAccent.join(" ")}`, /Race|winner/i);
-  assert.equal(`${en.titleLead} ${en.titleAccent.join(" ")}`, "One product photo, one ad ready to post.");
-  assert.equal(`${fr.titleLead} ${fr.titleAccent.join(" ")}`, "Une photo de produit, une publicité prête à publier.");
+  assert.equal(`${en.titleLead} ${en.titleAccent.join(" ")}`, "Turn product photos into a video ad");
+  assert.equal(`${fr.titleLead} ${fr.titleAccent.join(" ")}`, "De vos photos à la pub vidéo.");
   /// 2027-01-01：只承诺约个电话。以前写「我们陪你把第一周跑起来」，没有人做这件事
   for (const copy of [zh, en, fr]) assert.doesNotMatch(copy.pilotHint, /第一周|first week|première semaine/i);
   /// 2026-10-28 询盘入口下线：登录门口号与首页同一句定位
-  assert.equal(`${zh.titleLead}${zh.titleAccent.join("")}`, "一张商品图，拍成一条能直接发的广告。");
+  assert.equal(`${zh.titleLead}${zh.titleAccent.join("")}`, "把你的商品照片，做成视频广告。");
   // 宣言后半句按意群分段、各段不折行
   assert.match(read("src/app/(auth)/layout.tsx"), /copy\.titleAccent\.map\(\(part, index\) => \([\s\S]*?<span className="inline-block">\{part\}<\/span>/);
-  assert.equal(zh.pilotCta, "申请试点");
+  assert.equal(zh.pilotCta, "一起试 30 天");
   const layout = read("src/app/(auth)/layout.tsx");
   assert.match(layout, /<PilotCta label=\{copy\.pilotCta\} hint=\{copy\.pilotHint\} \/>/);
   const cta = read("src/components/auth/pilot-cta.tsx");

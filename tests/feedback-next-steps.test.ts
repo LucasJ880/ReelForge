@@ -49,7 +49,7 @@ test("详情页把下一步接到页内真实的位置；评价面板只在记�
     assert.deepEqual(Object.keys(copy.nextSteps).sort(), ["make_another", "redo_segment", "restitch"]);
   }
   /// 只重新合成是不扣额度的：按钮上写明，商家才敢点
-  const free = { "en-US": /free/, "fr-CA": /gratuit/, "zh-CN": /不扣额度/ };
+  const free = { "en-US": /free/, "fr-CA": /gratuit/, "zh-CN": /不算条数/ };
   for (const locale of LOCALES) assert.match(getPlatformCopy(locale).library.feedback.nextSteps.restitch, free[locale]);
 });
 

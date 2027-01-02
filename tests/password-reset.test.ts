@@ -1105,7 +1105,7 @@ test("申请页的回执是中性的：不说「没找到账号」，也不说�
     );
   }
   assert.match(getPasswordResetCopy("en-US").forgot.sent, /^If that email has an Aivora account/);
-  assert.match(getPasswordResetCopy("fr-CA").forgot.sent, /^Si ce courriel correspond à un compte Aivora/);
+  assert.match(getPasswordResetCopy("fr-CA").forgot.sent, /^Si cette adresse correspond à un compte Aivora/);
   assert.match(getPasswordResetCopy("zh-CN").forgot.sent, /^如果这个邮箱注册过 Aivora/);
 });
 

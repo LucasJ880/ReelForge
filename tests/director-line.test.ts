@@ -634,7 +634,7 @@ test("建故事板：写手没写成 → 明说、不建 run、不退回老的�
 
   await assert.rejects(
     createStoryboardRun({ ...RUN_INPUT, idempotencyKey: "other-template", styleTemplateId: "commerce-food-sizzle" }),
-    (error: unknown) => error instanceof StoryboardRequestError && error.code === "VALIDATION_FAILED" && /模板已经下线/.test(error.message),
+    (error: unknown) => error instanceof StoryboardRequestError && error.code === "VALIDATION_FAILED" && /风格已经下线/.test(error.message),
   );
   assert.equal(writerCalls, 1, "下线的老模板当场拒绝，不叫写手");
 });

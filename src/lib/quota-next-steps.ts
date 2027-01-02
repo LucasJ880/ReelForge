@@ -24,22 +24,22 @@ type QuotaNextStepsCopy = {
 
 export const QUOTA_NEXT_STEPS: Record<Locale, QuotaNextStepsCopy> = {
   "en-US": {
-    lead: "Need more videos?",
-    pilot: "Apply for the 30-day pilot",
+    lead: "If you need more before then:",
+    pilot: "Work with our team for 30 days",
     contact: "Contact us",
     mailSubject: "Aivora · I've used all my videos for this month",
   },
   "fr-CA": {
-    lead: "Besoin de plus de vidéos?",
-    pilot: "Participer au projet pilote de 30\u00a0jours",
+    lead: "Pour en créer plus d'ici là\u00a0:",
+    pilot: "Demander un projet pilote de 30\u00a0jours",
     contact: "Nous écrire",
     mailSubject: "Aivora · J'ai utilisé toutes mes vidéos du mois",
   },
   "zh-CN": {
-    lead: "想继续出片：",
-    pilot: "申请 30 天试点",
-    contact: "联系我们",
-    mailSubject: "Aivora · 本月额度已用完",
+    lead: "想现在就接着做：",
+    pilot: "一起试 30 天",
+    contact: "写信给我们",
+    mailSubject: "Aivora · 本月条数用完了",
   },
 };
 

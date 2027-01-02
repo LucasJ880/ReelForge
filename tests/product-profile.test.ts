@@ -264,8 +264,8 @@ test("创作页：?product= 带入商品图和那段话；「接着拍」先放�
   const initial = { prompt: "奶油色保温杯。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS };
   const loaded = (locale: "zh-CN" | "en-US") =>
     textOf(renderCreatePage(locale, { origin: "product:p1", loadedFrom: { kind: "product", name: "$& 保温杯" }, initial }));
-  assert.match(loaded("zh-CN"), /已载入「\$& 保温杯」的 1 张商品图。接着写这次想怎么拍。/);
-  assert.match(loaded("en-US"), /We brought in 1 photo of “\$& 保温杯”\. Now describe the video you want this time\./);
+  assert.match(loaded("zh-CN"), /「\$& 保温杯」的 1 张商品图和存好的介绍都带过来了。这次想怎么拍，有想法就加上，没有也行。/);
+  assert.match(loaded("en-US"), /We brought in 1 photo of “\$& 保温杯” and what you saved about it\. Add your idea for this video if you have one\./);
   /// 一张图都没带进来就不说「已载入」
   assert.doesNotMatch(
     renderCreatePage("zh-CN", { origin: "product:p1", loadedFrom: { kind: "product", name: "保温杯" }, initial: { ...initial, photos: [] } }),

@@ -32,8 +32,8 @@ const COPY: Record<Locale, EndCardCopy> = {
     clean: "Just the video",
     cleanHint: "No logo and no contact card",
     withCard: "{brand} · contact card",
-    none: "You don't have a brand package yet. You can go on with just the video.",
-    setUp: "Set up a brand package",
+    none: "You don't have a brand kit yet. You can go on with just the video.",
+    setUp: "Set up a brand kit",
   },
   "fr-CA": {
     title: "Carte de coordonnées à la fin (facultatif)",
@@ -41,8 +41,8 @@ const COPY: Record<Locale, EndCardCopy> = {
     clean: "La vidéo seule",
     cleanHint: "Sans logo ni carte de coordonnées",
     withCard: "{brand} · carte de coordonnées",
-    none: "Vous n'avez pas encore de trousse de marque. Vous pouvez continuer avec la vidéo seule.",
-    setUp: "Créer une trousse de marque",
+    none: "Vous n'avez pas encore enregistré de marque. Vous pouvez continuer avec la vidéo seule.",
+    setUp: "Ajouter une marque",
   },
 };
 

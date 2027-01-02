@@ -4,8 +4,8 @@ import type { Locale } from "@/i18n/config";
  * 状态词典：「实体 × 状态 → 一个词 + 一个记号」的唯一一张表（1025 · B1.3），每种界面语言一栏。
  *
  * 以前几份词表各写各的，同一条任务一处写「排队中」、另一处写「准备中」；现在一律从这里取词与记号：
- *   排队中 / 生成中 / 已暂停 / 已成片 / 失败 / 已取消。
- * 「成交」只留给询盘（lead.WON），视频侧一律「已成片」。
+ *   排队中 / 正在做 / 已暂停 / 做好了 / 没做成 / 已取消。
+ * 「成交」只留给询盘（lead.WON），视频侧一律「做好了」。
  * 法语的词跟着它说的那样东西变性：vidéo、demande、étape 都是阴性（Prête、Annulée、Reçue）。
  *
  * 纯数据 + 纯函数，不引任何服务端模块：'use client' 组件与服务端页面都能安全 import。
@@ -21,9 +21,9 @@ function entry(tone: TickTone, zh: string, en: string, fr: string): VocabEntry {
 }
 
 /** 生产侧共用的词（视频与开场画面同一套）。 */
-const QUEUED = entry("queued", "排队中", "Queued", "En attente");
-const GENERATING = entry("live", "生成中", "Generating", "En création");
-const FAILED = entry("fault", "失败", "Failed", "Échec");
+const QUEUED = entry("queued", "排队中", "Waiting", "En attente");
+const GENERATING = entry("live", "正在做", "Being made", "En création");
+const FAILED = entry("fault", "没做成", "Failed", "Échec");
 
 export const STATE_VOCAB = {
   /** 一条视频：成片页、成品库的一行。 */
@@ -31,7 +31,7 @@ export const STATE_VOCAB = {
     queued: QUEUED,
     generating: GENERATING,
     paused: entry("idle", "已暂停", "Paused", "En pause"),
-    done: entry("filled", "已成片", "Ready", "Prête"),
+    done: entry("filled", "做好了", "Ready", "Prête"),
     failed: FAILED,
     cancelled: entry("void", "已取消", "Cancelled", "Annulée"),
   },
@@ -74,8 +74,8 @@ export const STATE_VOCAB = {
    * 暂停是供应商侧故障（额度、权限、宕机），用失败记号；未开通是配置，用叉。
    */
   capability: {
-    available: entry("filled", "正常", "Operational", "En service"),
-    degraded: entry("partial", "不稳定", "Unstable", "Instable"),
+    available: entry("filled", "正常", "Working", "En service"),
+    degraded: entry("partial", "不稳定", "Having trouble", "Instable"),
     unavailable: entry("fault", "暂停", "Paused", "En pause"),
     not_configured: entry("void", "未开通", "Not set up", "Pas encore en service"),
   },
@@ -99,7 +99,7 @@ export function stateTone<E extends VocabEntity>(entity: E, state: VocabState<E>
 
 export type LibraryStatusKey = "planning" | "generating" | "assembling" | "ready" | "failed" | "paused" | "cancelled";
 
-/** 成品库行：准备中（还没提交给供应商）按排队算，合成中仍是生成中。 */
+/** 成品库行：准备中（还没提交给供应商）按排队算，合成中仍是「正在做」。 */
 const LIBRARY_STATE: Record<LibraryStatusKey, ItemState> = {
   planning: "queued",
   generating: "generating",

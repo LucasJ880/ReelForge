@@ -230,7 +230,7 @@ test("内容审核整套删除：目录不在了，没有活代码还 import 它
 test("举报内容是独立功能（商家举报 → ContentReport 行），不随内容审核删除：按钮、接口、表都在", () => {
   assert.equal(existsSync("src/components/library/report-content-button.tsx"), true);
   assert.equal(existsSync("src/app/api/reports/route.ts"), true);
-  assert.match(read("src/components/library/report-content-button.tsx"), /举报内容/);
+  assert.match(read("src/components/library/report-content-button.tsx"), /举报这条视频/);
   assert.match(read("src/app/(platform)/app/library/[id]/page.tsx"), /<ReportContentButton/);
   assert.match(read("prisma/schema.prisma"), /^model ContentReport \{/m);
 });

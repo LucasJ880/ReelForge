@@ -64,10 +64,9 @@ test("提交时额度用完：每种界面语言都写事实、给出下一步�
 test("入口组件：申请试点链到首页的申请表，叫法和首页那个按钮对得上；有邮箱才出「联系我们」，不猜地址", () => {
   for (const locale of LOCALES) {
     const words = QUOTA_NEXT_STEPS[locale];
-    /// 首页那个按钮说的是「30 天试点」，这里也得是同一样东西
-    const homeButton = getGrowthCopy(locale).landing.showroom.nav.apply;
-    assert.match(words.pilot, /30/, locale);
-    assert.ok(words.pilot.toLowerCase().includes(homeButton.toLowerCase()), `${locale}: ${words.pilot} / ${homeButton}`);
+    /// 首页申请表的标题怎么叫这 30 天，这里就怎么叫
+    const offer = { "en-US": "Work with our team for 30 days", "fr-CA": "projet pilote de 30\u00a0jours", "zh-CN": "一起试 30 天" }[locale];
+    for (const text of [words.pilot, getGrowthCopy(locale).landing.applyTitle]) assert.ok(text.includes(offer), `${locale}: ${text}`);
 
     const withEmail = renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale, contactEmail: " founder@aivora.test " })).replaceAll("&#x27;", "'");
     assert.ok(withEmail.includes(`href="${PILOT_APPLY_HREF}"`), locale);
@@ -84,7 +83,7 @@ test("入口组件：申请试点链到首页的申请表，叫法和首页那�
   }
   assert.equal(
     quotaContactHref("founder@aivora.test", "zh-CN"),
-    `mailto:founder@aivora.test?subject=${encodeURIComponent("Aivora · 本月额度已用完")}`,
+    `mailto:founder@aivora.test?subject=${encodeURIComponent("Aivora · 本月条数用完了")}`,
   );
 });
 

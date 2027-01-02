@@ -151,7 +151,7 @@ test("🔴 新询盘用商家账号的语言写：主题、标签、来源都是
     },
     "zh-CN": {
       subject: "新询盘：Jeanne Roy · Toile motorisée",
-      lines: ["Sunny Shutter 收到一条新询盘", "电话：+1 416 555 0100", "方便时间：工作日晚上", "自报来源：Instagram", "来源：追踪链接 · Bio · IG 主页", "直接回复这封邮件，会发到客人的邮箱 jeanne@example.com。"],
+      lines: ["Sunny Shutter 收到一条新询盘", "电话：+1 416 555 0100", "方便的时间：工作日晚上", "从哪里知道你：Instagram", "来源：追踪链接 · Bio · IG 主页", "直接回复这封邮件，会发到客人的邮箱 jeanne@example.com。"],
     },
   };
   for (const locale of LOCALES) {

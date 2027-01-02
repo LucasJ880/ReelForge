@@ -27,17 +27,17 @@ test("首启引导弹层：共享 Dialog（Esc 关闭 = 跳过、焦点陷阱）
   const en = getPlatformCopy("en-US").create;
   assert.equal(zh.flowSteps.length, 5);
   assert.equal(en.flowSteps.length, zh.flowSteps.length);
-  assert.equal(zh.onboarding.title.replace("{n}", String(zh.flowSteps.length)), "5 步出第一条成片");
+  assert.equal(zh.onboarding.title.replace("{n}", String(zh.flowSteps.length)), "5 步做出第一条视频");
   assert.equal(en.onboarding.title.replace("{n}", String(en.flowSteps.length)), "5 steps to your first video");
-  assert.equal(zh.onboarding.keepHints, "在页面保留简短的新手提示");
+  assert.equal(zh.onboarding.keepHints, "在页面上留着新手提示");
   assert.equal(en.onboarding.keepHints, "Keep short hints on the page");
   assert.equal(zh.onboarding.skip, "跳过");
-  assert.equal(zh.onboarding.start, "开始创作");
+  assert.equal(zh.onboarding.start, "去放照片");
 });
 
 /// 2027-01-01：界面拆进各自的文件，这里直接看渲染出来的字
 test("创作流程步数处处一致：提示条写五步、流程条与弹窗同源、表单不另编 01–06", () => {
-  for (const [locale, title] of [["zh-CN", "第一次使用，顺着五步完成"], ["en-US", "Follow five clear steps"]] as const) {
+  for (const [locale, title] of [["zh-CN", "第一次做，照这五步来"], ["en-US", "Your first video in five steps"]] as const) {
     const titles = getPlatformCopy(locale).create.flowSteps.map((step) => step.title);
     const page = renderCreatePage(locale);
     const guide = page.slice(page.indexOf('data-testid="streamlined-first-use-guide"'));

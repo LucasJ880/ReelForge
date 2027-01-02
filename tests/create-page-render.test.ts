@@ -271,9 +271,9 @@ test("大按钮和它旁边那句话：每一步写的都是按下去真会发�
   assert.match(bar({ step: { kind: "missing", item: "photos" } }), /Write the script$/);
   assert.match(bar({ step: { kind: "film", frameId: "f0" }, round: "open" }), /Use this frame and make the video$/);
   /// 画面选定之后提交没成：按钮只剩提交这一步
-  assert.match(bar({ step: { kind: "submit" }, round: "approved" }), /Generate video$/);
-  assert.equal(bar({ step: { kind: "redraw", frameId: "f0" }, round: "open" }), "Redrawing doesn't count toward your monthly videos. Redraw this frame");
-  assert.equal(bar({ step: { kind: "restart" }, round: "open" }), "Starting again doesn't count toward your monthly videos. Your photos and description stay. Start a new script");
+  assert.match(bar({ step: { kind: "submit" }, round: "approved" }), /Make the video$/);
+  assert.equal(bar({ step: { kind: "redraw", frameId: "f0" }, round: "open" }), "Redrawing doesn't use up a video. Redraw this frame");
+  assert.equal(bar({ step: { kind: "restart" }, round: "open" }), "Starting again doesn't use up a video. Your photos and description stay. Start a new script");
   /// 正在写：写明要多久、别关页面、能取消；断线了换一句，不叫人再点
   const writing = bar({ step: { kind: "wait", what: "storyboard" } });
   assert.match(writing, /usually takes 1 to 3 minutes\. Please keep this page open\. Cancel$/);

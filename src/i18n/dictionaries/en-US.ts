@@ -49,7 +49,7 @@ export const enUS: Dictionary = {
   shell: {
     signOut: "Sign out",
     platformNav: {
-      create: "Create",
+      create: "New video",
       library: "Library",
       products: "Products",
       brands: "Brand",

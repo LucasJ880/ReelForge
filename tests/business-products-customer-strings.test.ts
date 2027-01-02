@@ -22,7 +22,7 @@ test("统一成品列表只展示安全 URL，失败态提供重试和支持", a
   assert.match(page, /<RetryVideoButton/);
   assert.match(page, /\{film\.problem\.contact\}/);
   const { retry, change, contact } = getFilmPageCopy("zh-CN").problem;
-  assert.deepEqual([retry, change, contact], ["照原脚本再试一次", "改描述，重新来", "联系我们"]);
+  assert.deepEqual([retry, change, contact], ["照原脚本再试一次", "改照片或描述，重新来", "联系我们"]);
 });
 
 test("统一详情按 session owner 查询，历史 persona 不触发跨路由重定向", async () => {

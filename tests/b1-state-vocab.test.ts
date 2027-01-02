@@ -32,10 +32,10 @@ test("定稿词：一条视频 6 个状态，三种语言各一个词", () => {
   const item = Object.fromEntries(Object.keys(STATE_VOCAB.item).map((state) => [state, stateWord("item", state as never, "zh-CN")]));
   assert.deepEqual(item, {
     queued: "排队中",
-    generating: "生成中",
+    generating: "正在做",
     paused: "已暂停",
-    done: "已成片",
-    failed: "失败",
+    done: "做好了",
+    failed: "没做成",
     cancelled: "已取消",
   });
   assert.equal(stateWord("item", "done", "en-US"), "Ready");

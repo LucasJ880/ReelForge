@@ -96,7 +96,7 @@ test("P05-A：重做这一帧带 body——可选补充要求（≤1000 字）�
   assert.match(panel, /maxLength=\{STORYBOARD_FRAME_DIRECTION_MAX\}/);
   assert.match(panel, /STORYBOARD_FRAME_SOURCE_ASSETS_MAX/);
   assert.match(panel, /aria-pressed=\{pressed\}/);
-  assert.match(panel, /重做前补充要求/);
+  assert.match(panel, /想怎么改（选填）/);
   // 共享上限来自纯数据模块，'use client' 面板不引服务端 service
   assert.doesNotMatch(panel, /storyboard-service/);
 });

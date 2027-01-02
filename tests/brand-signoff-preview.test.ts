@@ -75,6 +75,6 @@ test("品牌表单：预览吃的是正在填的草稿；如实写明哪些字�
   const manager = readFileSync("src/components/brand/brand-package-manager.tsx", "utf8");
   assert.match(manager, /<SignoffPreview brandName=\{draft\.brandName\} cta=\{draft\.cta\} logoUrl=\{draft\.logoUrl\} copy=\{copy\.preview\} \/>/);
   assert.match(manager, /data-testid="brand-fields-usage"/);
-  assert.match(manager, /口号、联系方式、网站和尾卡目前只存档/);
+  assert.match(manager, /口号、联系方式、网站和片尾图片目前只是存着/);
   assert.doesNotMatch(manager, /每条视频都能直接套用/);
 });

@@ -24,7 +24,7 @@ test("再做一条 / 重新生成带回的商品图，不说成「从产品图�
   /// 2027-01-01：直接看渲染出来的那句话；英文一张和几张各写各的
   const notice = (locale: Locale) =>
     textOf(renderCreatePage(locale, { origin: "retry:order-1:", loadedFrom: { kind: "film" }, initial }));
-  assert.match(notice("zh-CN"), /已载入那条视频的 1 张商品图和描述，改一改就能再拍一条。/);
+  assert.match(notice("zh-CN"), /那条视频的 1 张商品图和描述都带过来了，改一改就能再做一条。/);
   assert.match(notice("en-US"), /We brought in 1 photo and the description from that video\./);
   for (const locale of LOCALES) assert.doesNotMatch(notice(locale), /产品图工作台|image studio/i);
 });

@@ -8,7 +8,7 @@ import { customerApiErrorCodes } from "../src/lib/contracts/customer-api";
 test("失败的说法跟着界面语言走，绝不把服务端的原话摆出来", () => {
   const payload = { ok: false, code: "DIRECTOR_SCRIPT_FAILED", error: "AI 这次没能写出镜头脚本" };
   assert.match(customerErrorText(payload, "en-US", "x"), /^The AI director couldn't finish/);
-  assert.match(customerErrorText(payload, "zh-CN", "x"), /没有扣额度/);
+  assert.match(customerErrorText(payload, "zh-CN", "x"), /不算条数/);
   assert.equal(customerErrorText({ code: "SOMETHING_NEW", error: "中文" }, "en-US", "Not saved."), "Not saved.");
   assert.equal(customerErrorText(null, "en-US", "Not saved."), "Not saved.");
   assert.equal(customerErrorText({ code: "toString" }, "en-US", "Not saved."), "Not saved.");

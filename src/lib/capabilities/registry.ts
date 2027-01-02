@@ -126,59 +126,59 @@ const VIDEO_MODEL = "Seedance 2.5";
  */
 export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
   text: {
-    label: { "en-US": "AI writing", "fr-CA": "Écriture par IA", "zh-CN": "AI 写作" },
+    label: { "en-US": "AI writing", "fr-CA": "Écriture par IA", "zh-CN": "写脚本" },
     messages: {
       available: {
-        "en-US": "AI writing is on: our AI director writes your shot scripts.",
+        "en-US": "AI writing is on: our AI director writes your scripts.",
         "fr-CA": "L'écriture par IA fonctionne\u00a0: notre réalisateur IA écrit vos scénarios.",
-        "zh-CN": "AI 写作正常：镜头脚本由 AI 导演撰写。",
+        "zh-CN": "写脚本正常。",
       },
       degraded: {
         "en-US":
-          "AI writing is unstable: a script may take longer, or fail now and then. A failed try doesn't count toward your monthly videos; just try again.",
+          "AI writing is having trouble: a script may take longer, or fail now and then. If one fails, try again; it doesn't use up a video.",
         "fr-CA":
-          "L'écriture par IA est instable\u00a0: un scénario peut prendre plus de temps, ou échouer à l'occasion. Un essai raté ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
-        "zh-CN": "AI 写作不稳定：写镜头脚本可能变慢或偶尔写不成；写不成不扣额度，再点一次就行。",
+          "L'écriture par IA est instable\u00a0: un scénario peut prendre plus de temps, ou échouer à l'occasion. Un essai qui échoue ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
+        "zh-CN": "写脚本不稳定：可能慢一些，偶尔写不成；写不成不算条数，再点一次就行。",
       },
       unavailable: {
-        "en-US": "AI writing is paused: scripts can't be written right now. It resumes automatically.",
-        "fr-CA": "L'écriture par IA est en pause\u00a0: aucun scénario ne peut être écrit pour l'instant. Elle reprendra toute seule.",
-        "zh-CN": "AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。",
+        "en-US": "AI writing is paused: scripts can't be written right now. It will come back on its own.",
+        "fr-CA": "L'écriture par IA est en pause\u00a0: aucun scénario ne peut être écrit pour l'instant. Revenez un peu plus tard.",
+        "zh-CN": "写脚本暂停：现在写不了，恢复后就能用。",
       },
       not_configured: {
         "en-US": "AI writing isn't set up yet, so scripts can't be written.",
         "fr-CA": "L'écriture par IA n'est pas encore configurée\u00a0: aucun scénario ne peut être écrit.",
-        "zh-CN": "AI 写作尚未开通：还写不了镜头脚本。",
+        "zh-CN": "写脚本未开通。",
       },
     },
   },
   vision: {
-    label: { "en-US": "AI photo reading", "fr-CA": "Analyse des photos par IA", "zh-CN": "AI 看图" },
+    label: { "en-US": "AI photo reading", "fr-CA": "Analyse des photos par IA", "zh-CN": "看商品图" },
     messages: {
       /// 只写现在真在用的事：写镜头脚本之前看商品图。
       available: {
         "en-US": "Photo reading is on: the AI looks at your product photos before it writes, so the script describes your product.",
-        "fr-CA": "L'analyse des photos fonctionne\u00a0: l'IA regarde les photos de votre produit avant d'écrire, et le scénario le décrit.",
-        "zh-CN": "AI 看图正常：写镜头脚本时会看你的商品图，把商品的样子写进每个镜头。",
+        "fr-CA": "L'analyse des photos fonctionne\u00a0: l'IA regarde les photos de votre produit avant d'écrire le scénario.",
+        "zh-CN": "看商品图正常：写脚本之前，AI 会先看你的照片。",
       },
       degraded: {
         "en-US":
-          "Photo reading is unstable: now and then your photos can't be read and the script fails. A failed try doesn't count toward your monthly videos; just try again.",
+          "Photo reading is having trouble: now and then your photos can't be read and the script fails. If that happens, try again; it doesn't use up a video.",
         "fr-CA":
-          "L'analyse des photos est instable\u00a0: il arrive que vos photos ne puissent pas être lues et que le scénario échoue. Un essai raté ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
-        "zh-CN": "AI 看图不稳定：写镜头脚本时偶尔看不成商品图，脚本可能写不成；写不成不扣额度，再点一次就行。",
+          "L'analyse des photos est instable\u00a0: il arrive que vos photos ne puissent pas être lues et que le scénario échoue. Un essai qui échoue ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
+        "zh-CN": "看商品图不稳定：偶尔看不成，脚本也就写不成；不算条数，再点一次就行。",
       },
       unavailable: {
         "en-US":
-          "Photo reading is paused: scripts are written from your product photos, so they can't be written right now. It resumes automatically, and finished videos aren't affected.",
+          "Photo reading is paused: scripts are written from your product photos, so they can't be written right now. It will come back on its own, and finished videos aren't affected.",
         "fr-CA":
-          "L'analyse des photos est en pause. Comme le scénario s'écrit à partir de vos photos, aucun ne peut être écrit pour l'instant. Elle reprendra toute seule, et vos vidéos terminées ne sont pas touchées.",
-        "zh-CN": "AI 看图暂停：写镜头脚本要先看商品图，现在写不了；恢复后自动启用，已经做好的成片不受影响。",
+          "L'analyse des photos est en pause. Comme le scénario s'écrit à partir de vos photos, aucun ne peut être écrit pour l'instant. Revenez un peu plus tard; vos vidéos terminées ne sont pas touchées.",
+        "zh-CN": "看商品图暂停：脚本也写不了，恢复后就能用。做好的视频不受影响。",
       },
       not_configured: {
         "en-US": "Photo reading isn't set up yet, so scripts can't be written.",
         "fr-CA": "L'analyse des photos n'est pas encore configurée\u00a0: aucun scénario ne peut être écrit.",
-        "zh-CN": "AI 看图未开通：写镜头脚本要先看商品图，现在还写不了。",
+        "zh-CN": "看商品图未开通，现在写不了脚本。",
       },
     },
   },
@@ -186,29 +186,29 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
     label: {
       "en-US": `Opening frames (${OPENING_FRAME_MODEL})`,
       "fr-CA": `Images d'ouverture (${OPENING_FRAME_MODEL})`,
-      "zh-CN": `开场画面出图（${OPENING_FRAME_MODEL}）`,
+      "zh-CN": `画开场画面（${OPENING_FRAME_MODEL}）`,
     },
     messages: {
       available: {
         "en-US": "Opening frames are being made as usual.",
         "fr-CA": "La création des images d'ouverture fonctionne normalement.",
-        "zh-CN": "开场画面出图正常。",
+        "zh-CN": "画开场画面正常。",
       },
       degraded: {
-        "en-US": "Opening frames are unstable: they may take longer, or fail now and then. A frame that fails can be made again on its own.",
+        "en-US": "Opening frames are having trouble: they may take longer, or fail now and then. You can redraw a frame that fails.",
         "fr-CA":
-          "La création des images d'ouverture est instable\u00a0: elles peuvent prendre plus de temps, ou échouer à l'occasion. Une image ratée peut être refaite seule.",
-        "zh-CN": "开场画面出图不稳定：可能变慢或个别失败，失败的那一帧可以单独重出。",
+          "La création des images d'ouverture est instable\u00a0: elles peuvent prendre plus de temps, ou échouer à l'occasion. Une image qui échoue peut être refaite seule.",
+        "zh-CN": "画开场画面不稳定：可能慢一些，或者有一张画不成；没画成的那张可以单独重画。",
       },
       unavailable: {
-        "en-US": "Opening frames are paused. The ones you already have are kept, and this resumes automatically.",
-        "fr-CA": "La création des images d'ouverture est en pause. Celles que vous avez déjà sont conservées, et elle reprendra toute seule.",
-        "zh-CN": "开场画面出图暂停：已出的帧都保留，恢复后自动启用。",
+        "en-US": "Opening frames are paused, and the ones you already have are kept. This will come back on its own.",
+        "fr-CA": "La création des images d'ouverture est en pause. Celles que vous avez déjà sont conservées. Revenez un peu plus tard.",
+        "zh-CN": "画开场画面暂停：画好的都留着，恢复后就能接着画。",
       },
       not_configured: {
         "en-US": "Opening frames aren't set up yet.",
         "fr-CA": "La création des images d'ouverture n'est pas encore configurée.",
-        "zh-CN": "开场画面出图未开通。",
+        "zh-CN": "画开场画面未开通。",
       },
     },
   },
@@ -221,15 +221,15 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
         "zh-CN": "Logo 生成正常：Logo 由 AI 出图。",
       },
       degraded: {
-        "en-US": "Logo making is unstable and may take longer. Logos you already have are kept.",
+        "en-US": "Logo making is having trouble and may take longer. Logos you already have are kept.",
         "fr-CA": "La création de logos est instable et peut prendre plus de temps. Ceux que vous avez déjà sont conservés.",
         "zh-CN": "Logo 生成不稳定：可能变慢；已出的 Logo 都保留。",
       },
       unavailable: {
         "en-US":
-          "Logo making is paused. For now, you can upload a logo you already have on the Brand page. It resumes automatically; scripts, opening frames and videos aren't affected.",
+          "Logo making is paused. For now, you can upload a logo you already have on the Brand page. Scripts, opening frames and videos aren't affected.",
         "fr-CA":
-          "La création de logos est en pause. En attendant, vous pouvez téléverser un logo existant dans la page Marque. Elle reprendra toute seule; les scénarios, les images d'ouverture et les vidéos ne sont pas touchés.",
+          "La création de logos est en pause. En attendant, vous pouvez téléverser un logo existant dans la page Marque. Les scénarios, les images d'ouverture et les vidéos ne sont pas touchés.",
         "zh-CN":
           "Logo 生成暂停：可以先在品牌页上传现有 Logo；已出的 Logo 都保留，恢复后自动启用。脚本、开场画面和视频不受影响。",
       },
@@ -244,33 +244,33 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
     label: {
       "en-US": `Video creation (${VIDEO_MODEL})`,
       "fr-CA": `Création de vidéos (${VIDEO_MODEL})`,
-      "zh-CN": `视频生成（${VIDEO_MODEL}）`,
+      "zh-CN": `做视频（${VIDEO_MODEL}）`,
     },
     messages: {
       available: {
         "en-US": "Videos are being made as usual.",
         "fr-CA": "La création de vidéos fonctionne normalement.",
-        "zh-CN": "视频生成正常。",
+        "zh-CN": "做视频正常。",
       },
       /// 不承诺「已切换备用线路」（生产没有可切的备用套餐），也不承诺「正在自动重试」：没做成的片自动再做一次的开关缺省是关的。
       degraded: {
         "en-US":
-          "Video creation is unstable: a video may take longer, not start, or fail. One that doesn't get made doesn't count toward your monthly videos; try again in a few minutes. Finished videos aren't affected.",
+          "Video creation is having trouble: a video may take longer, not start, or fail. One that doesn't get made doesn't count toward your videos this month; try again in a few minutes. Finished videos aren't affected.",
         "fr-CA":
           "La création de vidéos est instable\u00a0: une vidéo peut prendre plus de temps, ne pas démarrer ou échouer. Une vidéo qui n'a pas pu être créée ne compte pas dans vos vidéos du mois; réessayez dans quelques minutes. Vos vidéos terminées ne sont pas touchées.",
-        "zh-CN": "视频生成不稳定：可能变慢、开不了拍或偶尔做不成；没做成的不扣额度，过几分钟再试一次。已完成的成片不受影响。",
+        "zh-CN": "做视频不稳定：可能慢一些、开始不了，或者做不成；没做成的不算条数，过几分钟再试一次。做好的视频不受影响。",
       },
       unavailable: {
         "en-US":
-          "Video creation is paused: new videos can't be started right now. It resumes automatically, and finished videos aren't affected.",
+          "Video creation is paused: new videos can't be started right now. It will come back on its own, and finished videos aren't affected.",
         "fr-CA":
-          "La création de vidéos est en pause\u00a0: aucune nouvelle vidéo ne peut être lancée pour l'instant. Elle reprendra toute seule, et vos vidéos terminées ne sont pas touchées.",
-        "zh-CN": "视频生成暂停：暂时无法提交新视频；已完成的成片不受影响，恢复后自动启用。",
+          "La création de vidéos est en pause\u00a0: aucune nouvelle vidéo ne peut être lancée pour l'instant. Revenez un peu plus tard; vos vidéos terminées ne sont pas touchées.",
+        "zh-CN": "做视频暂停：现在开始不了新的，恢复后就能用。做好的视频不受影响。",
       },
       not_configured: {
         "en-US": "Video creation isn't set up yet.",
         "fr-CA": "La création de vidéos n'est pas encore configurée.",
-        "zh-CN": "视频生成未开通。",
+        "zh-CN": "做视频未开通。",
       },
     },
   },
@@ -284,19 +284,19 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
         "zh-CN": "邮件通知正常：片子做好了、有新询盘都会发邮件提醒。",
       },
       degraded: {
-        "en-US": "Email alerts are unstable: some may arrive late. The counters in the menu stay up to date.",
+        "en-US": "Email alerts are having trouble: some may arrive late. The counters in the menu stay up to date.",
         "fr-CA": "Les alertes par courriel sont instables\u00a0: certaines peuvent arriver en retard. Les compteurs du menu, eux, restent à jour.",
-        "zh-CN": "邮件通知不稳定：个别提醒可能延迟，站内角标照常更新。",
+        "zh-CN": "邮件通知不稳定：有的会晚到，菜单上的数字照常更新。",
       },
       unavailable: {
         "en-US": "Email alerts are paused: no emails are going out right now. The counters in the menu still show what's new.",
         "fr-CA": "Les alertes par courriel sont en pause\u00a0: aucun courriel ne part pour l'instant. Les compteurs du menu montrent toujours ce qu'il y a de nouveau.",
-        "zh-CN": "邮件通知暂停：眼下发不出邮件，站内角标照常提醒。",
+        "zh-CN": "邮件通知暂停：现在发不出邮件，菜单上的数字照常提醒。",
       },
       not_configured: {
         "en-US": "Email alerts aren't set up yet. The counters in the menu show what's new.",
         "fr-CA": "Les alertes par courriel ne sont pas encore configurées. Les compteurs du menu montrent ce qu'il y a de nouveau.",
-        "zh-CN": "邮件通知未开通：有新消息只在站内角标提醒。",
+        "zh-CN": "邮件通知未开通：有新消息，看菜单上的数字。",
       },
     },
   },
@@ -327,7 +327,7 @@ export const FEATURES: Record<FeatureKey, FeatureSpec> = {
   scriptWriting: {
     /// 写脚本是一次「看图 + 写作」的调用：两样缺一样都写不成
     needs: ["text", "vision"],
-    label: { "en-US": "Scripts", "fr-CA": "Scénarios", "zh-CN": "镜头脚本" },
+    label: { "en-US": "Scripts", "fr-CA": "Scénarios", "zh-CN": "脚本" },
   },
   logo: {
     needs: ["graphics"],
@@ -339,7 +339,7 @@ export const FEATURES: Record<FeatureKey, FeatureSpec> = {
   },
   videoGeneration: {
     needs: ["video"],
-    label: { "en-US": "Video creation", "fr-CA": "Création de vidéos", "zh-CN": "视频生成" },
+    label: { "en-US": "Video creation", "fr-CA": "Création de vidéos", "zh-CN": "做视频" },
   },
   leadEmail: {
     needs: ["email"],

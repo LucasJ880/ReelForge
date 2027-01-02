@@ -178,7 +178,7 @@ test("创作页接线：空白页才摆最近的商品；进度分段跟着真�
   /// 导演线路（11-17 起唯一的出片方式）只有两段：写镜头脚本 → 出开场画面；老线路的三段随它一起删了
   const writing = renderActionBar({ step: { kind: "wait", what: "storyboard" } });
   const stages = writing.slice(writing.indexOf('data-testid="storyboard-stages"'), writing.indexOf("</ol>"));
-  assert.match(stages, /aria-current="step"[^>]*>写镜头脚本（约 1–3 分钟）<\/li>.*出开场画面<\/li>/);
+  assert.match(stages, /aria-current="step"[^>]*>写脚本（约 1–3 分钟）<\/li>.*画开场画面<\/li>/);
   assert.equal(count(stages, "<li"), 2);
   const components = readdirSync("src/components/video-generation").map((name) => readFileSync(`src/components/video-generation/${name}`, "utf8"));
   assert.doesNotMatch(components.join("\n"), /排镜头（约 40–60 秒）|写口播稿/);

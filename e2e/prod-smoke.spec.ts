@@ -256,13 +256,13 @@ test.describe("已登录（专用 QA 账号）", () => {
     await page.close();
   });
 
-  test("创意模板等原生下拉：每个选项底色不透明、字底对比度 ≥ 4.5:1", async () => {
+  test("风格等原生下拉：每个选项底色不透明、字底对比度 ≥ 4.5:1", async () => {
     const page = await context.newPage();
     await page.goto("/app/create");
     /// 收在「更多设置」里，没展开也在页面上；计算样式不受收起影响
-    const template = page.getByLabel("创意模板", { exact: true });
-    await expect(template, "创作页上找不到「创意模板」下拉").toHaveCount(1);
-    expect((await readOptionColors(template)).length, "创意模板下拉没有可选项").toBeGreaterThan(1);
+    const template = page.getByLabel("风格", { exact: true });
+    await expect(template, "创作页上找不到「风格」下拉").toHaveCount(1);
+    expect((await readOptionColors(template)).length, "风格下拉没有可选项").toBeGreaterThan(1);
 
     /// 全站原生下拉共用一套颜色规则，页面上别的下拉一起查，零成本
     const problems: string[] = [];

@@ -230,7 +230,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       information: {
         title: "Ce que nous recueillons",
         body: paragraphs(
-          "- Votre compte\u00a0: votre courriel, votre nom si vous le donnez, votre mot de passe sous une forme brouillée que personne ne peut lire, votre langue, vos choix de courriels et la date à laquelle vous avez accepté les conditions.",
+          "- Votre compte\u00a0: votre adresse courriel, votre nom si vous le donnez, votre mot de passe sous une forme brouillée que personne ne peut lire, votre langue, vos préférences pour les courriels et la date à laquelle vous avez accepté les conditions.",
           "- Votre commerce\u00a0: nom, secteur, ville, site Web, logo, produits et texte de votre page de demandes.",
           "- Ce que vous téléversez et créez\u00a0: photos, fichiers vidéo et audio, descriptions, scénarios, images d'ouverture, vidéos terminées, évaluations et commentaires. Des personnes peuvent apparaître sur ces photos et dans ces vidéos. Nous retirons les données de localisation des photos au moment du téléversement; les vidéos peuvent encore en contenir.",
           "- Votre utilisation du service\u00a0: les vidéos créées, leur nombre par mois et des journaux techniques, qui peuvent contenir votre adresse IP.",
@@ -241,7 +241,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       purpose: {
         title: "Pourquoi nous les utilisons",
         body: paragraphs(
-          "Ces renseignements servent à vous connecter, à créer et à livrer vos vidéos, à transmettre les demandes au commerce concerné, à vous écrire au sujet de votre compte et de vos vidéos, à compter ce que vous avez utilisé, à prévenir les abus, à régler les problèmes et à répondre à vos questions. Vous pouvez arrêter les courriels sur vos vidéos.",
+          "Ces renseignements servent à vous connecter, à créer et à livrer vos vidéos, à transmettre les demandes au commerce concerné, à vous écrire au sujet de votre compte et de vos vidéos, à compter ce que vous avez utilisé, à prévenir les abus, à régler les problèmes et à répondre à vos questions. Vous pouvez cesser de recevoir les courriels au sujet de vos vidéos.",
           "Les renseignements laissés sur une page de demandes ou dans un formulaire de projet pilote servent uniquement à traiter cette demande ou cette candidature.",
           "Nous ne vendons pas ces renseignements et nous ne les utilisons pas à des fins publicitaires.",
         ),
@@ -285,7 +285,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       },
       complaints: {
         title: "Si vous avez une plainte",
-        body: "Écrivez-nous d'abord à {contact} et nous examinerons la situation. Vous pouvez aussi porter plainte, au Québec, auprès de la [Commission d'accès à l'information](https://www.cai.gouv.qc.ca) ou auprès du [Commissariat à la protection de la vie privée du Canada](https://www.priv.gc.ca).",
+        body: "Écrivez-nous d'abord à {contact} et nous examinerons la situation. Vous pouvez aussi porter plainte auprès du [Commissariat à la protection de la vie privée du Canada](https://www.priv.gc.ca) ou, au Québec, auprès de la [Commission d'accès à l'information](https://www.cai.gouv.qc.ca).",
       },
       cookies: {
         title: "Témoins (cookies)",
@@ -351,7 +351,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "Fin du service et droit applicable",
         body: paragraphs(
           "Vous pouvez cesser d'utiliser le service ou fermer votre compte en tout temps, et nous pouvons aussi y mettre fin. Vous pourrez encore demander une copie ou la suppression de vos données, comme le prévoit la politique de confidentialité.",
-          "Ces conditions sont régies par les lois de l'Ontario, au Canada. Si vous avez signé une entente écrite distincte avec nous, cette entente a priorité.",
+          "Ces conditions sont régies par les lois de l'Ontario, au Canada. Si vous avez signé une entente écrite distincte avec nous, cette entente prévaut.",
         ),
       },
       language: {

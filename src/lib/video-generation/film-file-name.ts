@@ -1,6 +1,6 @@
 import { libraryHeadline } from "@/lib/library/display-title";
 
-const FALLBACK = "aivora-film";
+const FALLBACK = "aivora-video";
 
 /** 去掉重音、转成小写字母和连字符：「L’érable & Cie」→「l-erable-cie」，「Kate’s」→「kates」。 */
 function plainLetters(text: string): string {

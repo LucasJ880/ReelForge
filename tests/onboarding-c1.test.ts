@@ -155,7 +155,7 @@ test("首页媒体：首屏那张图和样片随仓库带、够小；证明片�
   assert.ok((landing.match(/<AiGeneratedLabel compact \/>/g) ?? []).length >= 4, "每张成片卡都有 AI 标注");
   /// 关联方写明关系，也写明不算第三方评价（原来分两处写，现在合成样片标题下面的一段）
   const samples = (locale: (typeof LOCALES)[number]) => getGrowthCopy(locale).landing.showroom.samplesBody;
-  assert.match(samples("zh-CN"), /关联方 SunnyShutter[\s\S]*不算第三方评价/);
+  assert.match(samples("zh-CN"), /SunnyShutter 是我们的关联公司[\s\S]*不算第三方评价/);
   assert.match(samples("en-US"), /affiliate SunnyShutter[\s\S]*isn't an independent review/);
   assert.match(samples("fr-CA"), /SunnyShutter[\s\S]*nous est affiliée[\s\S]*pas un avis indépendant/);
 });

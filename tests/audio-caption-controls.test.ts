@@ -21,7 +21,7 @@ const studio = [
 test("声音设置只剩一个可不填的输入框：台词由 AI 导演写，商家想自己定就写在这里", () => {
   assert.match(source, /data-testid="director-script-input"/);
   assert.match(source, /<Textarea/);
-  assert.match(source, /你自己的口播稿（可不填）/);
+  assert.match(source, /你自己的口播稿（选填）/);
   /// 老线路的「原生口播」开关、声音风格、按模板 / AI 起口播稿、曲库都不在了
   assert.doesNotMatch(source, /VOICE_OPTIONS|<BgmPicker|generateVoiceoverScript|onRegenerate|RefreshCw|voiceoverToggleLocked/);
   assert.doesNotMatch(studio, /\/api\/video-generation\/voiceover-draft|generateVoiceoverScript|autoVoiceoverScript|PlanPreviewCard|\/api\/video-generation\/plan/);

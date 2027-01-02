@@ -88,7 +88,7 @@ test("故事板出来之后：不改画面的设置照样能改，改了不丢�
   const before = settings({ scriptWritten: false });
   const after = settings({ scriptWritten: true });
   /// 字幕、右上角 Logo、AI 标注、片尾落款（连同它的品牌名、行动指引、Logo）一直能改
-  for (const kept of ["把字幕烧进成片", "streamlined-corner-logo", "ai-label", "streamlined-signoff", "create-signoff-brand", "create-signoff-cta", "streamlined-signoff-logo"]) {
+  for (const kept of ["视频里带字幕", "streamlined-corner-logo", "ai-label", "streamlined-signoff", "create-signoff-brand", "create-signoff-cta", "streamlined-signoff-logo"]) {
     assert.ok(before.includes(kept) && after.includes(kept), kept);
   }
   assert.doesNotMatch(after, /disabled=""/, "一样都没锁");

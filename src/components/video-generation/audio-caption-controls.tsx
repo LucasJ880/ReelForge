@@ -58,8 +58,8 @@ interface ControlsCopy {
 
 const COPY: Record<Locale, ControlsCopy> = {
   "en-US": {
-    script: "Your own voiceover script (optional)",
-    scriptPlaceholder: "Leave it empty and the AI writes one line per shot from your description.",
+    script: "Your own voice-over script (optional)",
+    scriptPlaceholder: "Leave it empty, and the AI director writes the lines from your photos and description.",
     length: { word: { one: "{n} word", other: "{n} words" }, character: { one: "{n} character", other: "{n} characters" } },
     fits: {
       ok: "{length}. That fits in {sec} seconds.",
@@ -78,7 +78,7 @@ const COPY: Record<Locale, ControlsCopy> = {
   },
   "fr-CA": {
     script: "Votre propre texte de narration (facultatif)",
-    scriptPlaceholder: "Laissez vide et l'IA écrira une réplique par plan à partir de votre description.",
+    scriptPlaceholder: "Si vous laissez ce champ vide, l'IA écrit les répliques à partir de vos photos et de votre description.",
     length: { word: { one: "{n}\u00a0mot", other: "{n}\u00a0mots" }, character: { one: "{n}\u00a0caractère", other: "{n}\u00a0caractères" } },
     fits: {
       ok: "{length}. Bonne longueur pour {sec}\u00a0secondes.",
@@ -96,8 +96,8 @@ const COPY: Record<Locale, ControlsCopy> = {
     srt: "Ajouter un fichier de sous-titres à télécharger (SRT)",
   },
   "zh-CN": {
-    script: "你自己的口播稿（可不填）",
-    scriptPlaceholder: "不填的话，AI 会按你的描述给每个镜头写一句台词。",
+    script: "你自己的口播稿（选填）",
+    scriptPlaceholder: "不填，台词就由 AI 按你的描述写。",
     length: { word: { other: "{n} 词" }, character: { other: "{n} 字" } },
     fits: {
       ok: "{length}，{sec} 秒说得完。",
@@ -107,12 +107,12 @@ const COPY: Record<Locale, ControlsCopy> = {
     captions: "字幕设置",
     show: "展开",
     hide: "收起",
-    burn: "把字幕烧进成片",
+    burn: "视频里带字幕",
     burnHint: "每句台词跟着它所在的镜头出现。",
     style: "字幕样式",
     position: "字幕位置",
     positions: { bottom: "底部", center: "居中", top: "顶部" },
-    srt: "同时提供可下载的 SRT 文件",
+    srt: "另外给一份字幕文件（SRT），可以下载",
   },
 };
 

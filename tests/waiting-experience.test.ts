@@ -148,7 +148,7 @@ test("新手弹窗谁都不自动弹；出过成片的账号连五步提示也�
 
 test("故事板出帧：写明一般多久，排队的帧不说「正在绘制」", async () => {
   const panel = await readFile("src/components/video-generation/storyboard-workflow-panel.tsx", "utf8");
-  assert.match(panel, /一般两三分钟出齐/);
+  assert.match(panel, /一般两三分钟画齐/);
   assert.match(panel, /frame\?\.status === "QUEUED" && !regenerating/);
   assert.match(panel, /排队中，马上开始/);
 });
@@ -165,7 +165,7 @@ test("出图比平时慢：按等得最久的那一帧算分钟，四分钟起�
   assert.equal(slowestPendingFrameMinutes([frame("PROCESSING", undefined)]), null, "旧响应没带等待时间：不提示，不瞎猜");
   const panel = await readFile("src/components/video-generation/storyboard-workflow-panel.tsx", "utf8");
   assert.match(panel, /data-testid="storyboard-slow-notice"/);
-  assert.match(panel, /取消不扣额度/);
+  assert.match(panel, /怎么选都不算条数/);
   assert.doesNotMatch(panel, /Date\.now\(\)|setInterval/, "面板不拿客户端的钟算等待时间");
   const service = await readFile("src/lib/video-generation/storyboard-service.ts", "utf8");
   assert.match(service, /waitedSec: frameWaitedSec\(frame, viewedAt\),/);

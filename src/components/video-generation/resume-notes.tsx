@@ -40,7 +40,7 @@ const COPY: Record<Locale, ResumeCopy> = {
     startOver: "重新开始",
     library: {
       filmed: "你上一条视频已经提交好了，在成品库里。",
-      closed: "那份脚本已经不在了：可能拍成了片、放弃了，或者放得太久。拍过的在成品库，也可以在这里重新写一份。",
+      closed: "那份脚本已经不在了：可能已经做成视频、放弃了，或者放得太久。做过的在成品库，也可以在这里重新写一份。",
     },
     openLibrary: "去成品库看",
   },
@@ -51,8 +51,8 @@ const COPY: Record<Locale, ResumeCopy> = {
       APPROVED: "You have a script with its opening frame picked. The video hasn't been started yet.",
       FAILED: "You have an unfinished script: an opening frame didn't come out. The rest is kept.",
     },
-    offerHint: "Picking it up brings back its photos and description, and replaces what you've entered here.",
-    apply: "Pick it up",
+    offerHint: "Its photos and description will replace what you've entered here.",
+    apply: "Continue that script",
     dismiss: "No thanks",
     restored: "We brought back what you were working on.",
     lostPhotos: {
@@ -61,7 +61,7 @@ const COPY: Record<Locale, ResumeCopy> = {
     },
     startOver: "Start over",
     library: {
-      filmed: "Your last video was submitted. You'll find it in your library.",
+      filmed: "Your last video was started. You'll find it in your library.",
       closed: "That script is no longer open. It was made into a video, discarded, or left too long. Finished videos are in your library. You can also start a new script here.",
     },
     openLibrary: "Open your library",
@@ -76,7 +76,7 @@ const COPY: Record<Locale, ResumeCopy> = {
     offerHint: "Si vous le reprenez, ses photos et sa description reviennent et remplacent ce que vous avez entré ici.",
     apply: "Reprendre ce scénario",
     dismiss: "Non merci",
-    restored: "Nous avons repris votre travail là où vous l'aviez laissé.",
+    restored: "Nous avons retrouvé votre travail là où vous l'aviez laissé.",
     lostPhotos: {
       one: "{n}\u00a0photo n'était pas encore téléversée; ajoutez-la de nouveau.",
       other: "{n}\u00a0photos n'étaient pas encore téléversées; ajoutez-les de nouveau.",

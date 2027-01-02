@@ -49,7 +49,7 @@ export const zhCN: Dictionary = {
   shell: {
     signOut: "退出登录",
     platformNav: {
-      create: "创作",
+      create: "新建视频",
       library: "成品库",
       products: "商品",
       brands: "品牌",
@@ -59,7 +59,7 @@ export const zhCN: Dictionary = {
     platformShell: {
       primaryNav: "平台主导航",
       search: "搜索成品",
-      accountSignOut: "账户菜单",
+      accountSignOut: "账号菜单",
     },
   },
   language: {

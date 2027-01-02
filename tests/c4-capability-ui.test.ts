@@ -105,7 +105,7 @@ test("创作页：服务端读好能力状态传给创作台；实拍图库线�
 test("创作页：写作暂停时写明现在写不了脚本；正常时不摆这一行，也没有「质检暂停」的说明", () => {
   const notice = /data-testid="create-capability-notice">([^<]+)</;
   const paused = view([{ key: "text", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() }]);
-  assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了脚本.*恢复后自动启用/);
+  assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了脚本.*恢复后就能用/);
   assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /scripts can't be written right now/);
   for (const locale of LOCALES) {
     assert.doesNotMatch(renderCreatePage(locale, { capabilities: view([]) }), notice, locale);
@@ -127,7 +127,7 @@ test("壳层：状态栏挂能力提示（首屏用服务端值）；layout 传�
   assert.match(layout, /initialCapabilities=\{capabilities\}/);
 
   const paused = renderToStaticMarkup(React.createElement(CapabilityIndicator, { initial: PRODUCTION_1025, locale: "zh-CN" }));
-  assert.match(paused, /部分 AI 能力暂停/);
+  assert.match(paused, /部分 AI 功能暂停/);
   assert.match(paused, /href="\/app\/status"/);
   assert.match(paused, /tabular-nums[^>]*>3</, "暂停 3 项：写作、看图、配图（同一个账户）");
   assert.equal(renderToStaticMarkup(React.createElement(CapabilityIndicator, { initial: ALL_GOOD, locale: "zh-CN" })), "");
@@ -137,7 +137,7 @@ test("壳层：状态栏挂能力提示（首屏用服务端值）；layout 传�
       locale: "en-US",
     }),
   );
-  assert.match(unstable, /Some AI features unstable/);
+  assert.match(unstable, /AI features having trouble/);
 });
 
 test("状态页：视频不稳定不承诺备用线路，也不承诺自动重试（缺省是关的）——限流 / 上游抖动都说能做什么（P03-K）", () => {
@@ -148,7 +148,7 @@ test("状态页：视频不稳定不承诺备用线路，也不承诺自动重�
         locale: "zh-CN",
       }),
     );
-    assert.match(zh, /视频生成不稳定.*没做成的不扣额度，过几分钟再试一次/, reason);
+    assert.match(zh, /做视频不稳定.*没做成的不算条数，过几分钟再试一次/, reason);
     assert.doesNotMatch(zh, /备用线路|备用套餐|自动重试/, reason);
     const en = renderToStaticMarkup(
       React.createElement(CapabilityBoard, {
@@ -190,14 +190,14 @@ test("状态页：六项能力各一格；看图那一格照常显示、但没�
   );
   const cell = (key: string) => rows.find((row) => row[1] === key)?.[2] ?? "";
   /// 看图跟着同一个账户暂停：这一格的一句话照常写，只是没有功能再依赖它
-  assert.match(cell("vision"), /AI 看图暂停：写镜头脚本要先看商品图/);
+  assert.match(cell("vision"), /看商品图暂停：脚本也写不了/);
   /// 写脚本是「看图 + 写作」一次调用：看图这一格也影响镜头脚本
-  assert.match(cell("vision"), /影响[\s\S]*镜头脚本/);
+  assert.match(cell("vision"), /影响[\s\S]*脚本/);
   /// 其余各格的「影响」照列
-  assert.match(cell("text"), /影响[\s\S]*镜头脚本/);
+  assert.match(cell("text"), /影响[\s\S]*脚本/);
   assert.doesNotMatch(html, /口播稿起草|按模板/, "口播稿起草已删；写不成没有模板退路，不许再这么说");
   assert.match(cell("image"), /影响[\s\S]*开场画面/);
-  assert.match(cell("video"), /影响[\s\S]*视频生成/);
+  assert.match(cell("video"), /影响[\s\S]*做视频/);
   assert.match(cell("graphics"), /影响[\s\S]*Logo 生成/);
 });
 
@@ -206,15 +206,15 @@ test("状态页：行情头读数（零就写零）+ 每个能力一格（Status
 
   const html = renderToStaticMarkup(React.createElement(CapabilityBoard, { capabilities: PRODUCTION_1025, locale: "zh-CN" }));
   assert.match(html, /data-testid="capability-board"/);
-  assert.match(html, /<h1 class="x-display">能力状态<\/h1>/);
+  assert.match(html, /<h1 class="x-display">服务状态<\/h1>/);
   assert.match(html, /x-wall/);
   // 读数墙四格：正常 / 不稳定 / 暂停 / 未开通（状态词从词典取）
   /// 读数：「正常」永远在，其余是零就不占格（2026-11-17）
   assert.match(html, />正常</);
   assert.match(html, /data-state="unavailable"/);
-  assert.match(html, /AI 写作暂停：现在写不了镜头脚本；恢复后自动启用。/);
+  assert.match(html, /写脚本暂停：现在写不了，恢复后就能用。/);
   assert.match(html, /影响/);
-  assert.match(html, /镜头脚本/);
+  assert.match(html, /脚本/);
   assert.doesNotMatch(html, /实拍图库|AI 配音|图库素材|链接抓取|产品抠图/, "已删的线路不再出现在状态页");
   assert.doesNotMatch(html, /周计划|图文配图|产品图|配图与 Logo/, "已删的功能（周计划 / 图文配图 / 产品图）不再出现在状态页");
   assert.match(html, /tabular-nums/);

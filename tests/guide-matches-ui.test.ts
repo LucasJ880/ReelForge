@@ -22,22 +22,22 @@ const BRAND_PAGE = ["src/components/brand/brand-package-manager.tsx"];
 
 // 法语通读改了两处：「帮我写」不说写的是什么就听不懂，改成 Rédiger；Logo 是「显示」在角上（Afficher），Garder 会读成「留着」
 const CREATE_NAMES: ReadonlyArray<Record<Locale, string>> = [
-  { "zh-CN": "帮我写", "en-US": "Write it for me", "fr-CA": "Rédiger pour moi" },
+  { "zh-CN": "帮我写", "en-US": "Write it for me", "fr-CA": "Rédiger avec l'IA" },
   { "zh-CN": "帮我润色", "en-US": "Polish my words", "fr-CA": "Améliorer mon texte" },
   { "zh-CN": "台词语言", "en-US": "Spoken language", "fr-CA": "Langue de la narration" },
   { "zh-CN": "时长", "en-US": "Length", "fr-CA": "Durée" },
   { "zh-CN": "画幅", "en-US": "Shape", "fr-CA": "Format" },
   { "zh-CN": "发到哪里", "en-US": "Where you'll post it", "fr-CA": "Pour publier sur" },
-  { "zh-CN": "生成脚本", "en-US": "Write the script", "fr-CA": "Écrire le scénario" },
+  { "zh-CN": "生成脚本", "en-US": "Write the script", "fr-CA": "Obtenir le scénario" },
   { "zh-CN": "更多设置", "en-US": "More options", "fr-CA": "Plus d'options" },
-  { "zh-CN": "创意模板", "en-US": "Creative template", "fr-CA": "Style de vidéo" },
-  { "zh-CN": "自动匹配", "en-US": "Auto match", "fr-CA": "Choix automatique" },
-  { "zh-CN": "换个开头", "en-US": "Change the opening", "fr-CA": "Changer l'ouverture" },
+  { "zh-CN": "风格", "en-US": "Video style", "fr-CA": "Style de vidéo" },
+  { "zh-CN": "自动匹配", "en-US": "Let the AI director decide", "fr-CA": "Choix automatique" },
+  { "zh-CN": "换个开头", "en-US": "Change the opening", "fr-CA": "Début de la vidéo" },
   { "zh-CN": "商品尺寸", "en-US": "Product size", "fr-CA": "Dimensions du produit" },
-  { "zh-CN": "你自己的口播稿", "en-US": "Your own voiceover script", "fr-CA": "Votre propre texte de narration" },
+  { "zh-CN": "你自己的口播稿", "en-US": "Your own voice-over script", "fr-CA": "Votre propre texte de narration" },
   { "zh-CN": "全程在右上角挂上 Logo", "en-US": "Keep your logo in the top-right corner", "fr-CA": "Afficher votre logo dans le coin supérieur droit" },
-  { "zh-CN": "用这一张", "en-US": "Use this one", "fr-CA": "Utiliser celle-ci" },
-  { "zh-CN": "重做这一帧", "en-US": "Redraw", "fr-CA": "Refaire" },
+  { "zh-CN": "选这一张", "en-US": "Use this one", "fr-CA": "Utiliser celle-ci" },
+  { "zh-CN": "重画这一张", "en-US": "Redraw", "fr-CA": "Refaire" },
   { "zh-CN": "改台词", "en-US": "Edit line", "fr-CA": "Modifier" },
   { "zh-CN": "保存", "en-US": "Save", "fr-CA": "Enregistrer" },
   { "zh-CN": "放弃这份脚本", "en-US": "Discard this script", "fr-CA": "Abandonner ce scénario" },
@@ -46,7 +46,7 @@ const CREATE_NAMES: ReadonlyArray<Record<Locale, string>> = [
 ];
 
 const BRAND_NAMES: ReadonlyArray<Record<Locale, string>> = [
-  { "zh-CN": "默认用这个品牌包", "en-US": "Use this package by default", "fr-CA": "Utiliser cette trousse par défaut" },
+  { "zh-CN": "默认用这个品牌包", "en-US": "Use this kit by default", "fr-CA": "Utiliser cette marque par défaut" },
 ];
 
 /// 界面上写的时间，指南里说的是同一个：写脚本、出片、更新成片各要多久

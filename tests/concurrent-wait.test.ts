@@ -38,5 +38,5 @@ test("详情页：数字用壳层同一个「生成中」读数，只在这条�
   assert.doesNotMatch(getPlatformCopy("en-US").library.waitingConcurrent, /one after another|queue/i);
   assert.doesNotMatch(getPlatformCopy("fr-CA").library.waitingConcurrent, /l'une après l'autre|file d'attente/i);
   assert.match(getPlatformCopy("zh-CN").library.waitingConcurrent, /各做各的/);
-  assert.match(getPlatformCopy("zh-CN").library.waitingConcurrent, /不影响其它几条/);
+  assert.match(getPlatformCopy("zh-CN").library.waitingConcurrent, /不影响其他几条/);
 });

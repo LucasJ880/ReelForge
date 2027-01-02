@@ -306,5 +306,5 @@ test("[douyin-kit] 接线：导出素材挂在已打包 ffmpeg 的 /api/brand-pa
   assert.doesNotMatch(panel, /@\/lib\/services\/|@\/lib\/db|douyin-matrix-access|@\/lib\/providers\//);
   assert.match(panel, /matrixAccount: boolean/);
   const copy = readFileSync("src/i18n/douyin-kit-copy.ts", "utf8");
-  assert.match(copy, /发布时请勾选『内容由 AI 生成』声明/);
+  assert.match(copy, /发布时勾选「内容由 AI 生成」/);
 });

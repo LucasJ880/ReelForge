@@ -24,8 +24,8 @@ test("创作首页直接进入单页生成流程，不再强制先和 Agent 对�
 test("单页工作流提供中英文五步首用提示，并可持久隐藏", () => {
   const zh = renderCreatePage("zh-CN");
   const en = renderCreatePage("en-US");
-  assert.match(textOf(zh), /第一次使用，顺着五步完成/);
-  assert.match(textOf(en), /Follow five clear steps for your first video/);
+  assert.match(textOf(zh), /第一次做，照这五步来/);
+  assert.match(textOf(en), /Your first video in five steps/);
   for (const html of [zh, en]) assert.ok(html.includes('data-testid="streamlined-first-use-guide"'));
   assert.match(zh, /<button[^>]*aria-label="知道了，隐藏提示"/);
   assert.match(en, /<button[^>]*aria-label="Got it, hide this guide"/);

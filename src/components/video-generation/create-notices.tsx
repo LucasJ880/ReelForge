@@ -11,19 +11,19 @@ import { sessionExpiredLoginUrl } from "@/lib/exchange/pulse";
 
 const COPY: Record<Locale, { videosUsedUp: string; signIn: string; library: string; contact: string }> = {
   "zh-CN": {
-    videosUsedUp: "这个月的视频条数用完了。",
+    videosUsedUp: "这个月的条数用完了，下个月 1 日重新开始算。",
     signIn: "重新登录",
     library: "去成品库看",
     contact: "写信给我们",
   },
   "en-US": {
-    videosUsedUp: "You have no videos left this month.",
+    videosUsedUp: "You've used all your videos for this month. You get new ones on the 1st.",
     signIn: "Sign in again",
     library: "Open your library",
     contact: "Email us",
   },
   "fr-CA": {
-    videosUsedUp: "Il ne vous reste aucune vidéo ce mois-ci.",
+    videosUsedUp: "Vous avez utilisé toutes vos vidéos du mois. Vous en aurez de nouvelles le 1er\u00a0du mois prochain.",
     signIn: "Se reconnecter",
     library: "Ouvrir votre bibliothèque",
     contact: "Nous écrire",

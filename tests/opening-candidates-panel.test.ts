@@ -23,7 +23,7 @@ test("两张候选：一张画好一张在画 → 两格都在，画好的那张
   assert.equal(count(html, 'data-chosen="true"'), 0);
   assert.match(html, /一张开场画面已经画好，另一张还在画/);
   /// 还没画好的那一格也有名字，读屏听得出是第几张
-  assert.match(html, /<article aria-label="开场画面 · 候选 2"/);
+  assert.match(html, /<article aria-label="第 2 张开场画面"/);
 
   const picked = render({ status: "GENERATING", frames }, { pickedOrdinal: 0 });
   assert.equal(count(picked, 'data-chosen="true"'), 1);
@@ -45,7 +45,7 @@ test("两张候选：一张都没画好 → 没有能选的", () => {
   assert.equal(count(html, 'data-testid="opening-candidate"'), 2);
   assert.equal(count(html, 'data-testid="opening-candidate-pick"'), 0);
   assert.equal(count(html, 'data-chosen="true"'), 0);
-  assert.match(html, /两张开场画面正在画、供你挑一张/);
+  assert.match(html, /两张开场画面正在画，一般一两分钟，画好了你挑一张/);
 });
 
 test("没画成的三种说法：能重画的给重画；在核对的说不用管；都不能重画的请商家重新写一份", () => {
@@ -62,13 +62,13 @@ test("没画成的三种说法：能重画的给重画；在核对的说不用�
   assert.equal(count(again, 'id="create-redraw-'), 2);
 
   const checking = board("FRAME_CHECKING", true);
-  assert.match(checking, /We're still checking on the opening frames\. Nothing to do; this page updates by itself\./);
+  assert.match(checking, /We're still checking on the opening frames\. The page will update\./);
   assert.equal(count(checking, 'id="create-redraw-'), 0, "说了不用管，就不摆重画按钮");
   /// 以前每张下面还挂着「Pending billing check」，手机上截成半截：我们在核对的是画好没有，不是商家的钱
   assert.doesNotMatch(checking, /billing|>Failed</i);
 
   const stuck = board("BILLING_STATE_UNCONFIRMED", false);
-  assert.match(stuck, /Please start a new script\. Your photos and description stay, and this doesn't count toward your monthly videos\./);
+  assert.match(stuck, /Start a new script\. Your photos and description stay, and this doesn't use up a video\./);
   assert.equal(count(stuck, 'id="create-redraw-'), 0);
   for (const html of [again, checking, stuck]) assert.match(html, /data-testid="discard-round"/, "哪一种都退得出去");
 });
@@ -102,5 +102,5 @@ test("选定之后只剩一张：留下的是第 2 张候选（序号 1）也照
 test("11-17 之前的轮次（响应里没有候选张数）：按一张开场画面显示", () => {
   const html = render({ status: "AWAITING_APPROVAL", openingCandidates: undefined, frames: [frame({})] });
   assert.equal(count(html, 'data-testid="opening-candidate"'), 0);
-  assert.match(html, /成片从这一帧开始/);
+  assert.match(html, /成片从这一张开始/);
 });

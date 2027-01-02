@@ -12,27 +12,27 @@ import type { Locale } from "@/i18n/config";
 export const HOOK_ANGLES = [
   {
     id: "pain",
-    "en-US": { label: "Open on the problem", direction: "Open on the hassle of not having it (one small, visible awkward moment), then bring the product in to fix it." },
-    "fr-CA": { label: "Ouvrir sur le problème", direction: "On montre d'abord ce qui cloche sans le produit (un petit moment gênant, bien visible), puis il arrive et règle le problème." },
-    "zh-CN": { label: "痛点开场", direction: "开头先拍没有它时的麻烦（一个看得见的小窘境），再让商品出场解决。" },
+    "en-US": { label: "Start with the problem", direction: "Open on the hassle of not having it (one small, visible awkward moment), then bring the product in to fix it." },
+    "fr-CA": { label: "Commencer par le problème", direction: "On montre d'abord ce qui cloche sans le produit (un petit moment gênant, bien visible), puis il arrive et règle le problème." },
+    "zh-CN": { label: "先拍问题", direction: "开头先拍没有它时的麻烦（一个看得见的小窘境），再让商品出场解决。" },
   },
   {
     id: "result",
-    "en-US": { label: "Result first", direction: "Make the very first shot the result after using it, then go back and show how it got there." },
+    "en-US": { label: "Start with the result", direction: "Make the very first shot the result after using it, then go back and show how it got there." },
     "fr-CA": { label: "Le résultat d'abord", direction: "La toute première image montre le résultat, puis on revient en arrière pour voir comment on y est arrivé." },
-    "zh-CN": { label: "结果前置", direction: "开头第一个画面就是用完之后的效果，再回头交代是怎么做到的。" },
+    "zh-CN": { label: "先看结果", direction: "开头第一个画面就是用完之后的效果，再回头交代是怎么做到的。" },
   },
   {
     id: "detail",
-    "en-US": { label: "Open on a detail", direction: "Open on a close-up of the product's most tactile detail, hold a beat, then pull back to show who is using it and where." },
-    "fr-CA": { label: "Ouvrir sur un détail", direction: "On commence par un gros plan du plus beau détail du produit, on s'y arrête un instant, puis on recule pour voir qui s'en sert, et où." },
-    "zh-CN": { label: "细节特写开场", direction: "开头先给商品最有质感的一个细节特写，停一拍，再拉开交代是谁在什么场合用它。" },
+    "en-US": { label: "Start with a close-up", direction: "Open on a close-up of the product's most tactile detail, hold a beat, then pull back to show who is using it and where." },
+    "fr-CA": { label: "Commencer par un détail", direction: "On commence par un gros plan du plus beau détail du produit, on s'y arrête un instant, puis on recule pour voir qui s'en sert, et où." },
+    "zh-CN": { label: "先看细节", direction: "开头先给商品最有质感的一个细节特写，停一拍，再拉开交代是谁在什么场合用它。" },
   },
   {
     id: "contrast",
     "en-US": { label: "Before and after", direction: "Open by putting before and after side by side so the difference is obvious at a glance, then show it in use." },
-    "fr-CA": { label: "Avant et après", direction: "On place l'avant et l'après côte à côte dès le début, pour qu'on voie la différence d'un coup d'œil, puis on montre le produit en action." },
-    "zh-CN": { label: "前后对比开场", direction: "开头把用之前和用之后放在一起对比，一眼看出差别，再展示使用过程。" },
+    "fr-CA": { label: "Avant et après", direction: "La même scène deux fois, d'abord sans votre produit, puis avec lui. Pour la beauté et la santé, on ne compare jamais un visage ou un corps." },
+    "zh-CN": { label: "先看前后对比", direction: "开头把用之前和用之后放在一起对比，一眼看出差别，再展示使用过程。" },
   },
 ] as const satisfies ReadonlyArray<{ id: string } & Record<Locale, { label: string; direction: string }>>;
 

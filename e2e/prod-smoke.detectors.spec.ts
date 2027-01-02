@@ -19,7 +19,7 @@ function selectFieldPage(optionCss: string): string {
     body { background: #000; color: #fff; }
     ${optionCss}
   </style></head><body><main>
-    <label for="template">创意模板</label>
+    <label for="template">风格</label>
     <select id="template" style="appearance: none; background: transparent; color: inherit;">
       <option value="auto">自动匹配（推荐）</option>
       <option value="unboxing">开箱上手</option>
@@ -30,7 +30,7 @@ function selectFieldPage(optionCss: string): string {
 
 async function templateOptionProblems(page: Page, optionCss: string): Promise<Array<string | null>> {
   await page.setContent(selectFieldPage(optionCss));
-  return (await readOptionColors(page.getByLabel("创意模板", { exact: true }))).map(optionColorProblem);
+  return (await readOptionColors(page.getByLabel("风格", { exact: true }))).map(optionColorProblem);
 }
 
 test.describe("探测器自检（离线）", () => {

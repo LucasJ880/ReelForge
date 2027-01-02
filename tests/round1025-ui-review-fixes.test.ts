@@ -143,7 +143,7 @@ test("LENS-7 手工登记表单用商家口吻的字段名，不借访客表单�
   const zh = getGrowthCopy("zh-CN").leads;
   const en = getGrowthCopy("en-US").leads;
   for (const label of [zh.manualName, zh.manualService, zh.manualSource]) {
-    assert.match(label, /客户/);
+    assert.match(label, /客人/);
     assert.doesNotMatch(label, /称呼你|看到我们/);
   }
   for (const label of [en.manualName, en.manualService, en.manualSource]) {
@@ -159,9 +159,9 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   const usage = { used: 12, limit: 30 };
   const film = { kind: "film", frameId: "f0" } as const;
   /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成脚本」（方案在里面一并出）
-  assert.match(textOf(renderActionBar({ usage })), /不占额度.*本月已用 12 \/ 30 条。 生成脚本$/);
-  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't count toward your monthly videos.*You've used 12 of 30 videos this month\. Write the script$/);
-  assert.match(textOf(renderActionBar({ usage, step: film, round: "open" })), /^提交时预占 1 条额度，失败与取消自动返还：本月已用 12 \/ 30 条。 用这一张，生成视频$/);
+  assert.match(textOf(renderActionBar({ usage })), /不算条数.*本月已用 12 \/ 30 条。 生成脚本$/);
+  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't use up a video.*You've used 12 of 30 videos this month\. Write the script$/);
+  assert.match(textOf(renderActionBar({ usage, step: film, round: "open" })), /^这一步会用掉 1 条，本月已用 12 \/ 30 条。没做成，或者你取消了，就退给你。 用这一张，生成视频$/);
   assert.match(
     textOf(renderActionBar({ usage, step: film, round: "open", locale: "en-US" })),
     /^This uses 1 of your 30 videos this month \(12 used so far\)\. You get it back if it fails or you cancel\. Use this frame and make the video$/,
@@ -176,7 +176,7 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   const counted = {
     "en-US": [/including those being made/, /fail or that you cancel don't count/],
     "fr-CA": [/y compris celles en création/, /échouent ou que vous annulez ne comptent pas/],
-    "zh-CN": [/含生成中/, /失败与取消返还/],
+    "zh-CN": [/正在做的也算在内/, /没做成的、你取消的都不算/],
   };
   for (const locale of LOCALES) for (const rule of counted[locale]) assert.match(READINGS.monthlyQuota.formula[locale], rule);
 });

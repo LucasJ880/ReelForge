@@ -18,9 +18,9 @@ test("用成品库里那个短标题：去重音、不截半个词", () => {
 
 test("中文标题写不成字母：用落款的品牌名，没有就用统一的名字", () => {
   assert.equal(named("珊瑚绒口水巾，六层纱布", "NORDA"), "norda-15s");
-  assert.equal(named("珊瑚绒口水巾，六层纱布"), "aivora-film-15s");
-  assert.equal(named("夏季新款 T恤", "枫叶"), "aivora-film-15s", "只剩一个字母不算名字");
-  assert.equal(named(null), "aivora-film-15s");
+  assert.equal(named("珊瑚绒口水巾，六层纱布"), "aivora-video-15s");
+  assert.equal(named("夏季新款 T恤", "枫叶"), "aivora-video-15s", "只剩一个字母不算名字");
+  assert.equal(named(null), "aivora-video-15s");
 });
 
 test("标题里的符号、斜杠进不了地址", () => {

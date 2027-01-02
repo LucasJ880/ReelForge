@@ -42,7 +42,7 @@ interface PhotoCopy {
 const ZH: PhotoCopy = {
   title: "商品图",
   count: "{count} / {max} 张",
-  hint: "至少一张。正面、侧面、细节各来一张最好。",
+  hint: "至少一张。正面、侧面、细节各来一张最好；一条视频只放一款商品，混着放 AI 会把它们拼在一起。",
   onlyFirst: "只会用到前 {max} 张。用不上的可以先移除，后面的会往前补。",
   addFirst: "添加商品图",
   addMore: "再加几张",
@@ -56,14 +56,14 @@ const ZH: PhotoCopy = {
   othersFine: "其余的都在。",
   leftOut: { other: "商品图最多 {max} 张，多出的 {n} 张没有收下。" },
   rights: "只用你有权使用的照片，照片里有人也要得到对方同意。",
-  missing: "先加至少一张商品实拍图：片子里的商品照着它拍。",
+  missing: "先加至少一张商品照片：片子里的商品是照着它做的。",
   pending: "照片还在上传，等传完再点一次就行。",
 };
 
 const EN: PhotoCopy = {
   title: "Product photos",
   count: "{count} of {max}",
-  hint: "Add at least one. Front, side and a close-up work best.",
+  hint: "Add at least one. Front, side and a close-up work best. One product per video.",
   onlyFirst: "Only the first {max} photos are used. Remove any you don't need and the next ones move up.",
   addFirst: "Add product photos",
   addMore: "Add more",
@@ -76,15 +76,15 @@ const EN: PhotoCopy = {
   failed: { one: "{n} photo didn't upload.", other: "{n} photos didn't upload." },
   othersFine: "The other photos are fine.",
   leftOut: { one: "You can use up to {max} photos. {n} was left out.", other: "You can use up to {max} photos. {n} were left out." },
-  rights: "Only use photos you have the right to use, including the people in them.",
+  rights: "Only use photos you have the right to use. Anyone you can recognize in them must have agreed.",
   missing: "Add at least one photo of your product. Your video is made from it.",
-  pending: "Your photos are still uploading. Tap again when they're done.",
+  pending: "Your photos are still uploading. Press the button again when they're done.",
 };
 
 const FR: PhotoCopy = {
   title: "Photos du produit",
   count: "{count} sur {max}",
-  hint: "Ajoutez-en au moins une. De face, de côté et de près, c'est l'idéal.",
+  hint: "Ajoutez-en au moins une. De face, de côté et de près, c'est l'idéal. Un seul produit par vidéo.",
   onlyFirst: "Seules les {max}\u00a0premières photos servent. Retirez celles dont vous n'avez pas besoin, et les suivantes prendront leur place.",
   addFirst: "Ajouter des photos du produit",
   addMore: "En ajouter",
@@ -101,7 +101,7 @@ const FR: PhotoCopy = {
     other: "Vous pouvez utiliser jusqu'à {max}\u00a0photos. {n} ont été laissées de côté.",
   },
   rights: "N'utilisez que des photos que vous avez le droit d'utiliser, avec l'accord des personnes qu'on y voit.",
-  missing: "Ajoutez au moins une photo de votre produit. C'est la base de votre vidéo.",
+  missing: "Ajoutez au moins une photo de votre produit. La vidéo est créée à partir de vos photos.",
   pending: "Vos photos sont encore en cours de téléversement. Appuyez de nouveau quand elles seront prêtes.",
 };
 

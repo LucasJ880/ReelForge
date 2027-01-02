@@ -9,8 +9,8 @@ test("brand manager separates reusable global and editable workspace packs", asy
     "src/components/brand/brand-package-manager.tsx",
     "utf8",
   );
-  assert.match(source, /全局品牌包/);
-  assert.match(source, /工作区品牌包/);
+  assert.match(source, /现成的品牌包/);
+  assert.match(source, /我的品牌包/);
   assert.match(source, /LogoGeneratorDialog/);
   assert.match(source, /canEdit/);
   assert.match(source, /scope === "global"/);

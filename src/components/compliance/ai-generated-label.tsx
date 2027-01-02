@@ -36,7 +36,7 @@ export function AiGeneratedLabel({
           <span className="sr-only">{copy.full}</span>
         </>
       ) : (
-        `${copy.full} · Aivora`
+        copy.full
       )}
     </span>
   );

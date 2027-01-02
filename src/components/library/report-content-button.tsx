@@ -24,25 +24,25 @@ const COPY: Record<Locale, {
   failed: string;
 }> = {
   "zh-CN": {
-    open: "举报内容",
-    title: "举报这支视频",
-    hint: "请选择原因。举报会交给我们的团队，核实后可以下架这支视频；举报记录会保留。",
+    open: "举报这条视频",
+    title: "举报这条视频",
+    hint: "选一个原因。举报会交给我们的团队，核实后可以下架这条视频；举报记录会保留。",
     reason: "原因",
     reasons: {
       QUALITY_FAILURE: "严重质量问题",
       UNSAFE_CONTENT: "不安全内容",
-      IP_OR_BRAND: "知识产权或品牌",
+      IP_OR_BRAND: "侵犯版权或商标",
       PRIVACY: "隐私问题",
-      MISLEADING: "误导性内容",
+      MISLEADING: "会误导人",
       OTHER: "其他",
     },
-    details: "说明（可选）",
+    details: "说明（选填）",
     submit: "提交举报",
     submitted: "已经交给我们的团队。事情紧急的话，请直接写信到 {contact}。",
-    failed: "提交失败，请稍后再试。",
+    failed: "没交上去，请再试一次。",
   },
   "en-US": {
-    open: "Report content",
+    open: "Report this video",
     title: "Report this video",
     hint: "Choose a reason. The report goes to our team, who can take the video down. The report itself is kept.",
     reason: "Reason",
@@ -60,7 +60,7 @@ const COPY: Record<Locale, {
     failed: "That didn't send. Try again.",
   },
   "fr-CA": {
-    open: "Signaler un contenu",
+    open: "Signaler cette vidéo",
     title: "Signaler cette vidéo",
     hint: "Choisissez une raison. Le signalement est transmis à notre équipe, qui peut retirer la vidéo. Le signalement, lui, est conservé.",
     reason: "Raison",

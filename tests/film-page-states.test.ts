@@ -96,7 +96,7 @@ test("没做成：一句发生了什么、额度退回、主按钮是照原脚�
 
 /// 额度退过一次，再试时又算上：以前哪一页都没写，商家月底才发现少了一条
 test("再试一次要算额度：没做成那一页写在按钮底下，成品库写在那一栏的说明里，一栏只说一遍", () => {
-  const counts = { "zh-CN": /算 1 条额度.*退回/u, "en-US": /counts (?:as one of|toward) your videos/u, "fr-CA": /compte dans vos vidéos du mois/u };
+  const counts = { "zh-CN": /算 1 条.*没做成就不算/u, "en-US": /counts (?:as one of|toward) your videos/u, "fr-CA": /compte dans vos vidéos du mois/u };
   for (const locale of LOCALES) {
     assert.match(getFilmPageCopy(locale).problem.retryCost, counts[locale]);
     assert.match(getPlatformCopy(locale).library.sectionFailedHint, counts[locale]);
@@ -268,7 +268,7 @@ test("英文、法文页面上没有中文；哪种语言都不提供应商的�
 });
 
 test("换成另一种官方语言再做一条：每种界面语言都写明再做哪一种、多算一条；台词重新写，不说成翻译", () => {
-  const counted = { "en-US": /uses one more of your videos this month/u, "fr-CA": /compte comme une vidéo de plus ce mois-ci/u, "zh-CN": /多用掉本月的一条额度/u };
+  const counted = { "en-US": /uses one more of your videos this month/u, "fr-CA": /compte comme une vidéo de plus ce mois-ci/u, "zh-CN": /多用掉本月的 1 条/u };
   const named = {
     "en-US": { "en-CA": /English/u, "fr-CA": /French/u },
     "fr-CA": { "en-CA": /anglaise/u, "fr-CA": /française/u },
@@ -455,9 +455,9 @@ test("重拍之前说清还能做几条：剩得不多时写在说明下面，�
       }),
     );
   const said: Record<Locale, readonly [string, string]> = {
-    "zh-CN": ["这个月还能做 1 条，新做和重做都算。", "这个月还能做 2 条，新做和重做都算。"],
+    "zh-CN": ["这个月还能拍 1 条，新拍和重拍都算。", "这个月还能拍 2 条，新拍和重拍都算。"],
     "en-US": ["You can make 1 more video this month, new ones and remakes together.", "You can make 2 more videos this month, new ones and remakes together."],
-    "fr-CA": ["Il vous reste 1\u00a0vidéo à créer ce mois-ci, nouvelles et refaites confondues.", "Il vous reste 2\u00a0vidéos à créer ce mois-ci, nouvelles et refaites confondues."],
+    "fr-CA": ["Vous pouvez encore créer 1\u00a0vidéo ce mois-ci, nouvelles et refaites confondues.", "Vous pouvez encore créer 2\u00a0vidéos ce mois-ci, nouvelles et refaites confondues."],
   };
   for (const locale of LOCALES) {
     const { redoLeft } = getPlatformCopy(locale).library;

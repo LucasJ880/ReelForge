@@ -227,9 +227,9 @@ test("没做成：额度退回满 5 分钟才发，写明没有用掉额度、�
   await tick(35, fetchImpl);
   await tick(36, fetchImpl);
   assert.equal(mails.length, 1);
-  assert.match(mails[0].subject, /^Your video could not be made: /);
+  assert.match(mails[0].subject, /^We couldn't make your video: /);
   /// 2027-01-01：套餐按「每月几条视频」算，信里也这么说，不再说 credit
-  assert.match(mails[0].text, /doesn't count toward your monthly videos/);
+  assert.match(mails[0].text, /doesn't count toward your videos this month/);
   assert.match(mails[0].text, /see what you can do next/);
   assert.equal(mails[0].key, "aivora-film-b-FAILED-0");
 });

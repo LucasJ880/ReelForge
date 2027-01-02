@@ -109,7 +109,7 @@ const COPY: Record<Locale, PhotoCopy> = {
     added: { one: "{n}\u00a0photo ajoutée.", other: "{n}\u00a0photos ajoutées." },
     removed: "Photo retirée. {count} sur {max}.",
     problems: {
-      FILE_EMPTY: "Ce fichier est vide\u00a0: il n’a sans doute pas été téléchargé au complet. Choisissez-le de nouveau, ou prenez une autre photo.",
+      FILE_EMPTY: "Ce fichier est vide\u00a0: il n’a sans doute pas été téléchargé au complet. Choisissez-le de nouveau, ou choisissez une autre photo.",
       FILE_TOO_LARGE: "Ce fichier dépasse {mb}\u00a0Mo. Essayez une version plus légère.",
     },
   },

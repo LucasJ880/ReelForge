@@ -232,7 +232,7 @@ const frCA: ErrorCopy = {
   PERSON_REFERENCE_NOT_SUPPORTED:
     "Pour l’instant, nous travaillons seulement à partir de photos de produits. Retirez la photo de la personne, puis réessayez.",
   FILE_HEIC:
-    "C’est une photo HEIC d’iPhone, que nous ne pouvons pas lire. Faites-en une capture d’écran et téléversez-la, ou exportez la photo en JPG. Sur un Mac\u00a0: ouvrez-la dans Aperçu, puis Fichier, Exporter, et choisissez JPEG. Pour photographier en JPG dorénavant\u00a0: Réglages, Appareil photo, Formats, Le plus compatible.",
+    "C’est une photo HEIC d’iPhone, que nous ne pouvons pas lire. Faites-en une capture d’écran et téléversez-la, ou exportez la photo en JPG. Sur un Mac\u00a0: ouvrez-la dans Aperçu, puis Fichier, Exporter, et choisissez JPEG. Pour photographier en JPG dorénavant\u00a0: Réglages, Caméra, Formats, Le plus compatible.",
   UPLOAD_QUOTA_EXCEEDED:
     "Vous avez utilisé tout votre espace de téléversement du mois. Vous pouvez continuer avec les photos déjà téléversées; écrivez-nous s’il vous en faut plus.",
   REDO_NOT_AVAILABLE:

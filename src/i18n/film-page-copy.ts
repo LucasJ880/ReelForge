@@ -140,7 +140,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
       labels: [
         { platform: "TikTok", how: "发布前打开「AI-generated content」。如果是在卖东西，推广内容那一项也要打开。", source: LABEL_SOURCES.tiktok },
         { platform: "Instagram、Facebook", how: "发布时加上 AI 标签。", source: LABEL_SOURCES.meta },
-        { platform: "YouTube Shorts", how: "在 YouTube Studio 的 Attributes 里，把「AI use」选成 Yes。", source: LABEL_SOURCES.youtube },
+        { platform: "YouTube Shorts", how: "在 YouTube 工作室的「属性」里，把「AI 使用情况」选成「是」。", source: LABEL_SOURCES.youtube },
       ],
       source: "官方说明",
     },
@@ -303,11 +303,11 @@ const COPY: Record<Locale, FilmPageCopy> = {
       copyFailed: "La copie n’a pas fonctionné. Maintenez le doigt sur le texte pour le copier vous-même.",
       labelTitle: "Activez la mention IA au moment de publier",
       labelHint: "Ces applications demandent d’indiquer qu’une vidéo réaliste a été faite avec l’IA.",
-      /// 核过原文的是这几个平台的英文页面：法语界面里叫什么没核过，所以先说要做什么，再附上英文的选项名
+      /// YouTube 的选项名照它自己的法语（加拿大）帮助页；TikTok 只核过英文页面，所以先说要做什么，再附上英文的选项名
       labels: [
         { platform: "TikTok", how: "Avant de publier, indiquez que le contenu est généré par l’IA (l’option «\u00a0AI-generated content\u00a0» en anglais). Si vous vendez quelque chose, indiquez aussi que la vidéo est promotionnelle.", source: LABEL_SOURCES.tiktok },
         { platform: "Instagram et Facebook", how: "Ajoutez la mention IA au moment de publier.", source: LABEL_SOURCES.meta },
-        { platform: "YouTube Shorts", how: "Dans YouTube Studio, parmi les attributs de la vidéo, indiquez que l’IA a été utilisée (l’option «\u00a0AI use\u00a0» en anglais).", source: LABEL_SOURCES.youtube },
+        { platform: "YouTube Shorts", how: "Dans YouTube Studio, sous Attributs, choisissez Oui pour «\u00a0Utilisation de l’IA\u00a0».", source: LABEL_SOURCES.youtube },
       ],
       source: "Page officielle",
     },

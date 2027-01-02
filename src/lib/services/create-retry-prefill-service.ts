@@ -2,7 +2,7 @@ import { isPathId } from "@/lib/api/path-id";
 import { db } from "@/lib/db";
 import type { FinishingValue } from "@/lib/create/finishing-value";
 import { postProductionPlanSchema } from "@/lib/schemas/unified-input";
-import { directorScriptStyleId, readStoredDirectorScript } from "@/lib/video-generation/director-line";
+import { directorScriptOwnLines, directorScriptStyleId, readStoredDirectorScript } from "@/lib/video-generation/director-line";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
@@ -22,8 +22,10 @@ export interface CreateRetryPrefill {
   spokenLanguage: SpokenLanguage | null;
   /** 那条片按哪种风格写的；由写手定的或旧片 = null */
   styleTemplateId: string | null;
-  /** 那条片画面上加了什么（字幕、Logo、落款、「AI 生成」小字）；读不到 = null */
-  finishing: Omit<FinishingValue, "platform"> | null;
+  /** 那条片商家自己写的口播稿；没写过的、2027-01 之前的片 = "" */
+  voiceoverScript: string;
+  /** 那条片画面上加了什么（字幕、Logo、落款、「AI 生成」小字）、是不是发抖音的；读不到 = null */
+  finishing: FinishingValue | null;
   productAssets: Array<{
     id: string;
     url: string;
@@ -48,6 +50,7 @@ export async function loadCreateRetryPrefill(
     select: {
       id: true,
       productInput: true,
+      targetPlatform: true,
       rounds: {
         orderBy: { roundIndex: "desc" },
         take: 5,
@@ -126,7 +129,8 @@ export async function loadCreateRetryPrefill(
     aspectRatio,
     spokenLanguage,
     styleTemplateId: directorScriptStyleId(storyboard?.visualReference),
-    finishing: finishingFrom(brief?.finalVideo?.postProduction),
+    voiceoverScript: directorScriptOwnLines(storyboard?.visualReference),
+    finishing: finishingFrom(brief?.finalVideo?.postProduction, order.targetPlatform === "douyin" ? "douyin" : null),
     productAssets,
   };
 }
@@ -209,8 +213,11 @@ export async function listRecentCreateSources(userId: string, limit = 4): Promis
     }));
 }
 
-/** 成片的后期快照 → 创作页上那几个开关。快照读不懂（很老的片）→ null，用平时的起点。 */
-function finishingFrom(postProduction: unknown): CreateRetryPrefill["finishing"] {
+/**
+ * 成片的后期快照 → 创作页上那几个开关。快照读不懂（很老的片）→ null，用平时的起点。
+ * 发抖音的片，快照里的「AI 生成」小字是平台要求带上的，不是商家自己开的：开关不带过来，选了抖音照样会加上。
+ */
+function finishingFrom(postProduction: unknown, platform: FinishingValue["platform"]): CreateRetryPrefill["finishing"] {
   const parsed = postProductionPlanSchema.safeParse(postProduction);
   if (!parsed.success) return null;
   const { captions, signoff, cornerLogo, logoAssetId, aiLabel } = parsed.data;
@@ -224,7 +231,8 @@ function finishingFrom(postProduction: unknown): CreateRetryPrefill["finishing"]
     signoffCta: signoff?.cta ?? "",
     signoffLogo: signoff?.logo === true,
     ...(logoAssetId ? { logoAssetId } : {}),
-    aiLabel: aiLabel === true,
+    aiLabel: aiLabel === true && platform === null,
+    platform,
   };
 }
 

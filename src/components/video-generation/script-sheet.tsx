@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { Check } from "lucide-react";
+import { FINISHING_END_CARD_ID } from "@/components/finishing/finishing";
 import { lineKey, type LineAt, type StoryboardRound } from "@/components/video-generation/use-storyboard-round";
 import type { Locale } from "@/i18n/config";
 import { plural, type PluralForms } from "@/i18n/format";
@@ -24,6 +25,11 @@ export const lineFieldId = (at: LineAt) => `create-line-${lineKey(at)}`;
 interface ScriptCopy {
   title: string;
   hint: string;
+  /** 台词不是界面这种语言时，在台词上面说一句 */
+  spokenIn: Partial<Record<SpokenLanguage, string>>;
+  /** 最后一句台词太长：{link} 换成去片尾落款的链接 */
+  whereToBuy: string;
+  endCard: string;
   scene: string;
   time: string;
   silent: string;
@@ -41,6 +47,9 @@ const COPY: Record<Locale, ScriptCopy> = {
   "en-US": {
     title: "Script",
     hint: "Tap a line to change it. Each line is spoken and shown as a caption. What you see in a shot is set by the AI director; to change that, change the description.",
+    spokenIn: { "fr-CA": "The lines are in French, like the voice-over.", "zh-CN": "The lines are in Mandarin, like the voice-over." },
+    whereToBuy: "Where to buy fits better on the {link} below.",
+    endCard: "end card",
     scene: "Scene: ",
     time: "{from}–{to} s",
     silent: "Nothing is said in this shot.",
@@ -60,7 +69,10 @@ const COPY: Record<Locale, ScriptCopy> = {
   },
   "fr-CA": {
     title: "Scénario",
-    hint: "Touchez une réplique pour la modifier. Chaque réplique est dite à voix haute et affichée en sous-titre. Ce qu’on voit dans un plan est décidé par le réalisateur IA; pour le changer, modifiez la description.",
+    hint: "Chaque réplique se modifie sur place. Elle est dite à voix haute et affichée en sous-titre. Ce qu’on voit dans un plan est décidé par le réalisateur IA; pour le changer, modifiez la description.",
+    spokenIn: { "en-CA": "Les répliques sont en anglais, comme la narration.", "zh-CN": "Les répliques sont en mandarin, comme la narration." },
+    whereToBuy: "L’endroit où acheter a mieux sa place sur la {link}, plus bas.",
+    endCard: "carte de fin",
     scene: "Scène\u00a0: ",
     time: "{from}–{to}\u00a0s",
     silent: "Rien n’est dit dans ce plan.",
@@ -81,6 +93,9 @@ const COPY: Record<Locale, ScriptCopy> = {
   "zh-CN": {
     title: "脚本",
     hint: "点一句台词就能改。每一句都会念出来，也会做成字幕。每个镜头拍什么由 AI 导演定，想换拍法就改描述。",
+    spokenIn: { "en-CA": "台词是英语的，念出来也是英语。", "fr-CA": "台词是法语的，念出来也是法语。" },
+    whereToBuy: "去哪里买，写在下面的{link}上更合适。",
+    endCard: "片尾落款",
     scene: "场景：",
     time: "{from}–{to} 秒",
     silent: "这个镜头没有台词。",
@@ -121,12 +136,15 @@ export function ScriptSheet({
 }) {
   const copy = COPY[locale];
   const language = script.spokenLanguage;
+  /// 最后一句台词常常想写去哪里买，可最后一个镜头只有两三秒
+  const lastSpoken = script.shots.findLast((shot) => shot.lines.length > 0)?.index;
   const scene = script.scenario ? [script.scenario.who, script.scenario.where, script.scenario.moment].filter(Boolean).join("\u00a0· ") : "";
   return (
     <section aria-labelledby="create-script-title" data-testid="script-sheet" className="x-panel p-5 sm:p-8">
       <h2 id="create-script-title" tabIndex={-1} className="text-title font-semibold text-foreground outline-none">{copy.title}</h2>
       {scene ? <p className="mt-1 max-w-[64ch] text-pretty text-meta text-muted-foreground">{copy.scene}{scene}</p> : null}
       {editable ? <p className="mt-1 max-w-[64ch] text-pretty text-meta text-muted-foreground">{copy.hint}</p> : null}
+      {copy.spokenIn[language] ? <p className="mt-1 max-w-[64ch] text-pretty text-meta text-foreground" data-testid="script-language">{copy.spokenIn[language]}</p> : null}
       <ol className="mt-5 divide-y divide-border" data-testid="script-shots">
         {script.shots.map((shot) => (
           <li key={shot.index} className="grid gap-x-4 gap-y-1 py-4 first:pt-0 last:pb-0 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
@@ -145,6 +163,7 @@ export function ScriptSheet({
                     note={lines.notes[lineKey(at)]}
                     locale={locale}
                     disabled={disabled}
+                    closing={shot.index === lastSpoken}
                     onType={(text) => lines.type(at, text)}
                     onLeave={() => void lines.commit(at)}
                     onRevert={() => lines.revert(at)}
@@ -172,6 +191,7 @@ function LineField({
   note,
   locale,
   disabled,
+  closing,
   onType,
   onLeave,
   onRevert,
@@ -184,6 +204,8 @@ function LineField({
   note: StoryboardRound["lines"]["notes"][string] | undefined;
   locale: Locale;
   disabled: boolean;
+  /** 最后一个有台词的镜头 */
+  closing: boolean;
   onType: (text: string) => void;
   onLeave: () => void;
   onRevert: () => void;
@@ -205,6 +227,7 @@ function LineField({
   const problem = draft === undefined ? null : spokenLineProblem(draft, language, seconds);
   const verdict = draft === undefined ? null : problem === "empty" ? "empty" : spokenLineFit(draft, language, seconds);
   const failed = typeof note === "object" ? note.error : null;
+  const [beforeEndCard, afterEndCard] = copy.whereToBuy.split("{link}");
   return (
     <div className="group">
       <label htmlFor={id} className="sr-only">{interpolate(copy.field, { shot: at.shot })}</label>
@@ -248,6 +271,15 @@ function LineField({
               {copy.verdict[verdict]}
             </span>
             {verdict !== "ok" && /\d/u.test(draft ?? "") ? <span>{copy.price}</span> : null}
+            {verdict === "too_long" && closing ? (
+              <span data-testid="line-end-card">
+                {beforeEndCard}
+                <a href={`#${FINISHING_END_CARD_ID}`} className="rounded-(--radius-sm) text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  {copy.endCard}
+                </a>
+                {afterEndCard}
+              </span>
+            ) : null}
           </>
         )}
         {note === "saving" ? <span>{copy.saving}</span> : null}

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StoredPicture } from "@/components/ui/stored-picture";
+import { LibraryLink } from "@/components/video-generation/create-notices";
 import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import type { NextStep } from "@/lib/create/next-step";
@@ -117,6 +118,11 @@ export function MakeBar({
   const copy = COPY[locale];
   const repair = step.kind === "redraw" || step.kind === "restart";
   const busy = step.kind === "wait";
+  const stop = usedUp ? (
+    <p className="min-w-0 flex-1 text-pretty text-meta text-gold" data-testid="make-bar-used-up">
+      {usedUp} <LibraryLink locale={locale} />
+    </p>
+  ) : null;
   return (
     <div
       role="group"
@@ -137,10 +143,12 @@ export function MakeBar({
           </p>
         ) : step.kind === "look" ? (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <p className="min-w-0 text-pretty text-meta tabular-nums text-muted-foreground">{interpolate(copy.drawing, frames)}</p>
-            <Button type="button" id={MAKE_BUTTON_ID} size="lg" onClick={onAct} className="h-auto min-h-12 w-full whitespace-normal px-6 py-2 sm:w-auto">
-              {copy.choose}
-            </Button>
+            <p className="min-w-0 shrink-0 text-pretty text-meta tabular-nums text-muted-foreground">{interpolate(copy.drawing, frames)}</p>
+            {stop ?? (
+              <Button type="button" id={MAKE_BUTTON_ID} size="lg" onClick={onAct} className="h-auto min-h-12 w-full whitespace-normal px-6 py-2 sm:w-auto">
+                {copy.choose}
+              </Button>
+            )}
           </div>
         ) : repair ? (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -168,9 +176,7 @@ export function MakeBar({
                 )}
               </p>
             </div>
-            {usedUp ? (
-              <p className="min-w-0 flex-1 text-pretty text-meta text-gold" data-testid="make-bar-used-up">{usedUp}</p>
-            ) : (
+            {stop ?? (
               <Button
                 type="button"
                 id={MAKE_BUTTON_ID}

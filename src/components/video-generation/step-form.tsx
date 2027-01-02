@@ -50,7 +50,7 @@ export function StepForm({
   bar: Omit<ComponentProps<typeof WriteBar>, "locale">;
   onDraft: () => void;
 }) {
-  const stepBack = cn("transition-opacity duration-base motion-reduce:transition-none", locked && "opacity-60");
+  const stepBack = cn("transition-opacity duration-base motion-reduce:transition-none", locked && "opacity-80");
   return (
     <div className="max-w-[44rem] space-y-8 pair:max-w-none pair:space-y-6" data-testid="create-form">
       <div className="space-y-2 text-pretty text-meta text-muted-foreground empty:hidden">{notes}</div>

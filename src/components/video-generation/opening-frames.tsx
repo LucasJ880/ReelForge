@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Check, ImageOff, Loader2, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -49,6 +49,8 @@ interface FramesCopy {
   queued: string;
   drawingOne: string;
   frameFailed: string;
+  unloaded: string;
+  loadAgain: string;
   look: string;
   compare: string;
   redraw: string;
@@ -84,6 +86,8 @@ const COPY: Record<Locale, FramesCopy> = {
     queued: "In line, starting soon",
     drawingOne: "Being drawn",
     frameFailed: "This frame didn’t come out.",
+    unloaded: "This picture didn’t load.",
+    loadAgain: "Try again",
     look: "Look closer",
     compare: "Compare the opening frames",
     redraw: "Redraw",
@@ -117,6 +121,8 @@ const COPY: Record<Locale, FramesCopy> = {
     queued: "En attente, ça commence bientôt",
     drawingOne: "En création",
     frameFailed: "Cette image n’a pas pu être créée.",
+    unloaded: "L’image ne s’est pas chargée.",
+    loadAgain: "Réessayer",
     look: "Voir de près",
     compare: "Comparer les images d’ouverture",
     redraw: "Refaire",
@@ -153,6 +159,8 @@ const COPY: Record<Locale, FramesCopy> = {
     queued: "排队中，马上开始",
     drawingOne: "正在画",
     frameFailed: "这张没画成。",
+    unloaded: "这张图没加载出来。",
+    loadAgain: "再试一次",
     look: "放大看",
     compare: "比一比开场画面",
     redraw: "重画",
@@ -189,8 +197,16 @@ export function openingFramesAnnouncement(run: StoryboardRunView, locale: Locale
 const ASPECT: Record<string, string> = { "9:16": "aspect-[9/16]", "16:9": "aspect-video", "1:1": "aspect-square" };
 /// 横着拿的手机：两张并排也要一眼看得全，每张最高占窗口的四分之三
 const LOW: Record<string, string> = { "9:16": "squat:max-w-[84svh]", "1:1": "squat:max-w-[150svh]" };
+/// 放大看的图照自己的比例摆，四周不垫深色
+const SHAPE: Record<string, { width: number; height: number }> = {
+  "9:16": { width: 1080, height: 1920 },
+  "16:9": { width: 1920, height: 1080 },
+  "1:1": { width: 1080, height: 1080 },
+};
+/** 放大看打开时，把她点的那一张摆到中间。函数不换，所以只在打开时滚一次：之后她划到哪张就停在哪张。 */
+const centre = (node: HTMLElement | null) => node?.scrollIntoView({ inline: "center", block: "nearest" });
 const redrawButtonId = (ordinal: number) => `create-redraw-${ordinal}`;
-/** 第几张画面上那颗「选它」：底下那条说「挑一张」时，焦点带到第一张画好的上面 */
+/** 第几张画面上那颗「选它」（图没加载出来时是「再试一次」）：底下那条说「挑一张」时，焦点带到第一张画好的上面 */
 export const framePickId = (ordinal: number) => `create-frame-pick-${ordinal}`;
 
 /**
@@ -221,6 +237,8 @@ export function OpeningFrames({
   const [redrawing, setRedrawing] = useState<number | null>(null);
   /// 放大看的是第几张：打开时先给她看点的那一张
   const [comparing, setComparing] = useState<number | null>(null);
+  /// 画好了、但这台设备没取到的那几张（地址）
+  const [unloaded, setUnloaded] = useState<readonly string[]>([]);
   const approved = run.status === "APPROVED";
   const choosing = choosingOpeningFrame(run);
   const total = expectedFrames(run);
@@ -257,6 +275,8 @@ export function OpeningFrames({
           const done = frameDone(frame) && !regenerating;
           const failed = frame?.status === "FAILED" && !regenerating;
           const pressed = choosing && pickedOrdinal === ordinal && done;
+          const picture = done ? frame?.imageUrl : null;
+          const shown = Boolean(picture) && !unloaded.includes(picture!);
           return (
             <article key={frame?.id ?? ordinal} aria-label={label(ordinal)} data-testid={choosing ? "opening-candidate" : "opening-frame"} data-chosen={pressed ? "true" : undefined} className="min-w-0">
               <div
@@ -270,7 +290,25 @@ export function OpeningFrames({
                   pressed && "ring-3 ring-accent ring-offset-2 ring-offset-background",
                 )}
               >
-                {done && frame?.imageUrl ? (
+                {picture && !shown ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-pretty text-meta text-secondary-foreground" data-testid="frame-unloaded">
+                    <ImageOff className="size-5" aria-hidden />
+                    <p>{copy.unloaded}</p>
+                    <Button
+                      type="button"
+                      id={framePickId(ordinal)}
+                      variant="outline"
+                      size="sm"
+                      aria-label={`${copy.loadAgain} · ${label(ordinal)}`}
+                      onClick={() => {
+                        setUnloaded((current) => current.filter((url) => url !== picture));
+                        reveal(framePickId(ordinal), { focus: true, block: "nearest" });
+                      }}
+                    >
+                      {copy.loadAgain}
+                    </Button>
+                  </div>
+                ) : picture ? (
                   <>
                     <button
                       type="button"
@@ -283,7 +321,13 @@ export function OpeningFrames({
                       id={framePickId(ordinal)}
                       data-testid={choosing ? "opening-candidate-pick" : "opening-frame-look"}
                     >
-                      <FramePicture src={frame.imageUrl} alt={label(ordinal)} waiting={copy.drawingOne} />
+                      <FramePicture
+                        key={picture}
+                        src={picture}
+                        alt={label(ordinal)}
+                        waiting={copy.drawingOne}
+                        onFailed={() => setUnloaded((current) => [...current, picture])}
+                      />
                     </button>
                     {choosing ? (
                       <button
@@ -313,7 +357,7 @@ export function OpeningFrames({
                 <p role="status" className="mt-2 text-pretty text-meta text-gold" data-testid="redraw-failed">{copy.redrawFailed}</p>
               ) : null}
               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                {choosing && done ? (
+                {choosing && shown ? (
                   /// 看得见的这颗和图是同一件事：键盘和读屏走图上那一颗，这里不再停一次
                   <Button type="button" variant="outline" size="sm" aria-hidden tabIndex={-1} aria-pressed={pressed} disabled={locked} onClick={() => onPick(ordinal)}>
                     {pressed ? <Check aria-hidden /> : null}
@@ -376,24 +420,26 @@ export function OpeningFrames({
       ) : null}
 
       <Dialog open={comparing !== null} onOpenChange={(open) => (open ? undefined : setComparing(null))}>
-        <DialogContent className="flex h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-3 p-4 sm:max-w-5xl" data-testid="compare-frames">
-          <DialogTitle className="shrink-0 py-1 pr-10 text-subhead font-semibold">{total > 1 ? copy.compare : copy.titleOne}</DialogTitle>
-          {/* 手机上一张占大半屏、旁边那张露个边，左右划着比；电脑上两张并排 */}
-          <ul className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] gap-3 p-5 sm:max-w-5xl" data-testid="compare-frames">
+          <DialogTitle className="py-1 pr-10 text-subhead font-semibold">{total > 1 ? copy.compare : copy.titleOne}</DialogTitle>
+          {/* 手机上一张占大半屏、旁边那张露个边，左右划着比；电脑上两张并排。图最高到上下那几行还留在窗口里为止，窗口跟着图走 */}
+          <ul className="flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto">
             {frames.filter(({ frame }) => frameDone(frame) && frame?.imageUrl).map(({ ordinal, frame }) => {
               const pressed = pickedOrdinal === ordinal;
               return (
                 <li
                   key={frame!.id}
-                  ref={(node) => {
-                    if (ordinal === comparing) node?.scrollIntoView({ inline: "center", block: "nearest" });
-                  }}
-                  className={cn("flex min-w-0 shrink-0 snap-center flex-col gap-2 sm:shrink sm:basis-0 sm:grow", total > 1 ? "basis-[88%]" : "basis-full")}
+                  ref={ordinal === comparing ? centre : undefined}
+                  className={cn("flex min-w-0 shrink-0 snap-center flex-col gap-2 sm:shrink sm:basis-0 sm:grow", total > 1 ? "basis-[80%]" : "basis-full")}
                 >
-                  <p className="shrink-0 text-meta font-medium text-muted-foreground">{total > 1 ? interpolate(copy.optionOf, { n: ordinal + 1, total }) : copy.titleOne}</p>
-                  <div className="relative min-h-0 flex-1 rounded-(--radius-lg) bg-stage">
-                    <StoredPicture src={frame!.imageUrl!} alt={label(ordinal)} fill sizes="(min-width: 640px) 50vw, 100vw" className="object-contain" />
-                  </div>
+                  <p className="text-meta font-medium text-muted-foreground">{total > 1 ? interpolate(copy.optionOf, { n: ordinal + 1, total }) : copy.titleOne}</p>
+                  <StoredPicture
+                    src={frame!.imageUrl!}
+                    alt={label(ordinal)}
+                    {...(SHAPE[run.aspectRatio] ?? SHAPE["1:1"])}
+                    sizes="(min-width: 640px) 50vw, 80vw"
+                    className="mx-auto h-auto max-h-[calc(100dvh-12.5rem)] w-auto max-w-full rounded-(--radius-lg)"
+                  />
                   {choosing ? (
                     <Button
                       type="button"
@@ -424,10 +470,15 @@ export function OpeningFrames({
  * 一张画好的开场画面。图真的到了才换上来，淡进来；到之前还是那块「正在画」，不闪一下空白。
  * 宽度：手机上半屏，电脑上右栏的一半（右栏最宽 34rem）。
  */
-function FramePicture({ src, alt, waiting }: { src: string; alt: string; waiting: string }) {
+function FramePicture({ src, alt, waiting, onFailed }: { src: string; alt: string; waiting: string; onFailed: () => void }) {
   const [arrived, setArrived] = useState(false);
+  /// 图要是赶在页面接上之前就到了，那一声 onLoad 会丢，画好的图就一直盖着「正在画」：接上时自己看一眼
+  const look = useCallback((box: HTMLElement | null) => {
+    const picture = box?.querySelector("img");
+    if (picture?.complete && picture.naturalWidth > 0) setArrived(true);
+  }, []);
   return (
-    <>
+    <span ref={look} className="contents">
       {arrived ? null : (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-meta text-secondary-foreground">
           <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -441,9 +492,10 @@ function FramePicture({ src, alt, waiting }: { src: string; alt: string; waiting
         sizes="(min-width: 1280px) 17rem, (min-width: 1024px) 10rem, 50vw"
         loading="eager"
         onLoad={() => setArrived(true)}
+        onFailed={onFailed}
         className={cn("object-contain transition-opacity duration-base motion-reduce:transition-none", arrived ? "opacity-100" : "opacity-0")}
       />
-    </>
+    </span>
   );
 }
 

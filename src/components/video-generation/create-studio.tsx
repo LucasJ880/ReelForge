@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { FINISHING_BRAND_NAME_ID, FINISHING_CTA_ID } from "@/components/finishing/finishing";
 import { chosenLogo, finishingProblem, finishingSummary, type FinishingBrand } from "@/components/finishing/finishing-value";
+import { buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { reveal } from "@/components/ui/reveal";
 import { CREATE_COPY, type CreateCopy } from "@/components/video-generation/create-copy";
@@ -24,7 +25,7 @@ import { forgetFilmOrder, storedFilmOrder, useFilmOrder } from "@/components/vid
 import { useScriptWriting } from "@/components/video-generation/use-script-writing";
 import { useStoryboardRound } from "@/components/video-generation/use-storyboard-round";
 import { WRITE_BUTTON_ID, writingAnnouncement } from "@/components/video-generation/write-bar";
-import { plural } from "@/i18n/format";
+import { plural, quoted } from "@/i18n/format";
 import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -38,6 +39,7 @@ import { markStoryboardRunDismissed, unmarkStoryboardRunDismissed } from "@/lib/
 import { nextCreateStep, type MissingItem } from "@/lib/create/next-step";
 import { productPhotoAsset, type StoredPhoto } from "@/lib/create/product-photo";
 import { approveRound, cancelRound, lookBack, RequestRefused, type LastTime, type RoundContext } from "@/lib/create/round-request";
+import { UNFINISHED_KEPT_DAYS } from "@/lib/create/unfinished-kept";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
 import { cn } from "@/lib/utils";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
@@ -230,6 +232,8 @@ export function CreateStudio({
   const missing = step.kind === "missing" && step.item === askedFor ? step.item : null;
   const locked = writing !== null || busy === "dispatch";
   const failedPhotos = form.photos.slots.filter((slot) => slot.problem).length;
+  /// 脚本也用完了（条数先用完时，usedUp 说的是条数）：这句话站在「写脚本」的位置上
+  const noScripts = usedUp && scripts?.left === 0 ? usedUpText({ kind: "scripts", limit: scripts.limit, newOn: usedUp.newOn }, locale) : null;
 
   /** 这份脚本到此为止（不要了，或者已经拿去出片）：这台设备不再提它。 */
   function closeRound(runId: string) {
@@ -241,6 +245,8 @@ export function CreateStudio({
 
   /** 按钮：永远做下一步（见 next-step.ts）。 */
   function act() {
+    /// 按钮不在了，描述框里的 Ctrl/⌘+回车也不该写得动
+    if (run === null && noScripts) return;
     setNotice(null);
     setFlash(null);
     switch (step.kind) {
@@ -544,7 +550,7 @@ export function CreateStudio({
         <StepsLine current={run === null ? 1 : step.kind === "film" || step.kind === "submit" || busy === "dispatch" ? 3 : 2} locale={locale} />
       </header>
 
-      {usedUp ? <UsedUpNotice usedUp={usedUp} locale={locale} contactEmail={contactEmail} /> : null}
+      {usedUp ? <UsedUpNotice usedUp={usedUp} canWrite={noScripts === null} locale={locale} contactEmail={contactEmail} /> : null}
 
       {run?.director ? (
         <StepScript
@@ -622,7 +628,7 @@ export function CreateStudio({
                   }
                 : { kind: "ready" },
             usedUp: usedUp !== null && usedUp.kind !== "scripts",
-            scripts: usedUp?.kind === "scripts" ? { left: 0, limit: usedUp.limit, none: usedUpText(usedUp, locale) } : scripts && scripts.left <= FEW_SCRIPTS_LEFT ? scripts : null,
+            scripts: scripts && scripts.left <= FEW_SCRIPTS_LEFT ? { ...scripts, none: noScripts ?? undefined } : null,
             onWrite: act,
             onCancel: cancelWriting,
           }}
@@ -635,7 +641,7 @@ export function CreateStudio({
                 </p>
               ) : aside ? (
                 <p data-testid="create-kept">
-                  {copy.kept} <NoteLink href={`/app/create?resume=${encodeURIComponent(aside.kept)}`}>{copy.keptBack}</NoteLink>
+                  {interpolate(copy.kept, { days: UNFINISHED_KEPT_DAYS })} <NoteLink href={`/app/create?resume=${encodeURIComponent(aside.kept)}`}>{copy.keptBack}</NoteLink>
                 </p>
               ) : null}
               {waiting.length > 0 && form.empty ? (
@@ -654,7 +660,7 @@ export function CreateStudio({
                   {broughtIn === 0
                     ? null
                     : loadedFrom.kind === "product"
-                      ? interpolate(plural(locale, broughtIn, copy.loadedProduct), { name: loadedFrom.name })
+                      ? interpolate(plural(locale, broughtIn, copy.loadedProduct), { name: quoted(locale, loadedFrom.name) })
                       : plural(locale, broughtIn, copy.loadedFilm)}
                   {loadedFrom.kind === "film" && loadedFrom.newLanguage ? ` ${copy.spokenIn[content.spokenLanguage]}` : null}
                 </p>
@@ -688,7 +694,10 @@ function NoteButton({ onClick, disabled, children }: { onClick: () => void; disa
   return <button type="button" onClick={onClick} disabled={disabled} className={NOTE_ACTION}>{children}</button>;
 }
 
-/** 空白页上的一行：一份脚本在等就叫出它的名字，点了接着做；不止一份就是一条去成品库的链接，不摆一排小链接。 */
+/**
+ * 空白页上的一行：一份脚本在等就叫出它的名字，旁边一颗真按钮接着做（下面那格同名的商品卡是另写一份，不能让它先被看见）；
+ * 不止一份就是一条去成品库的链接，不摆一排小链接。
+ */
 function WaitingScripts({ scripts, count, copy, locale }: { scripts: readonly WaitingScript[]; count: number; copy: CreateCopy; locale: Locale }) {
   const link = cn(NOTE_ACTION, "inline-flex min-h-11 items-center desk:min-h-0");
   const [only] = scripts;
@@ -697,8 +706,14 @@ function WaitingScripts({ scripts, count, copy, locale }: { scripts: readonly Wa
       {count === 1 && only ? (
         <>
           {copy.waitingOne}
-          <Link href={`/app/create?resume=${encodeURIComponent(only.id)}`} prefetch={false} aria-label={interpolate(copy.waitingOpen, { title: only.title })} className={link}>
-            {only.title}
+          <span className="font-medium text-foreground">{only.title}</span>
+          <Link
+            href={`/app/create?resume=${encodeURIComponent(only.id)}`}
+            prefetch={false}
+            aria-label={interpolate(copy.waitingOpen, { title: only.title })}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-3 align-middle")}
+          >
+            {copy.waitingGo}
           </Link>
         </>
       ) : (

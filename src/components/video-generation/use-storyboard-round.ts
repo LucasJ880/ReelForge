@@ -176,11 +176,19 @@ export function useStoryboardRound({
   const lookAgainId = run && !pollId && !paused && savingLines === 0 && busyFrameId === null ? run.id : null;
   useEffect(() => {
     if (!lookAgainId) return;
+    /// 问的这会儿她改了一句、或者点了重画：迟到的回答是旧的，不能盖上去
+    let stopped = false;
     const onVisible = () => {
-      if (document.visibilityState === "visible") void readRound<StoryboardRunView>(lookAgainId).then(onPolled, () => undefined);
+      if (document.visibilityState !== "visible") return;
+      void readRound<StoryboardRunView>(lookAgainId).then((next) => {
+        if (!stopped) onPolled(next);
+      }, () => undefined);
     };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [lookAgainId]);
 
   const choosing = run !== null && choosingOpeningFrame(run);

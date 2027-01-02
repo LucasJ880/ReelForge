@@ -7,6 +7,7 @@ export interface CreateCopy {
   title: string;
   machineTask: string;
   loadedFilm: PluralForms;
+  /** {name} 是带好引号的商品名 */
   loadedProduct: PluralForms;
   /** 从「做一条法语版」进来的：这条新片用哪种语言念 */
   spokenIn: Record<SpokenLanguage, string>;
@@ -23,6 +24,7 @@ export interface CreateCopy {
   /** 不止一份：一条去成品库的链接 */
   waitingMany: PluralForms;
   waitingOpen: string;
+  waitingGo: string;
   kept: string;
   keptBack: string;
   opening: string;
@@ -53,8 +55,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
       other: "{n} photos, the description and the settings of that video are here. Change what you like.",
     },
     loadedProduct: {
-      one: "{n} photo of “{name}” and what you saved about it are here. Add your idea for this video if you have one.",
-      other: "{n} photos of “{name}” and what you saved about it are here. Add your idea for this video if you have one.",
+      one: "{n} photo of {name} and what you saved about it are here. Add your idea for this video if you have one.",
+      other: "{n} photos of {name} and what you saved about it are here. Add your idea for this video if you have one.",
     },
     spokenIn: {
       "en-CA": "The new video will be spoken in English.",
@@ -72,7 +74,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
     waitingOne: "A script is waiting: ",
     waitingMany: { one: "{n} script is waiting", other: "{n} scripts are waiting" },
     waitingOpen: "Continue · {title}",
-    kept: "That script is saved in your library for 14 days.",
+    waitingGo: "Continue",
+    kept: "That script is saved in your library for {days} days.",
     keptBack: "Go back to it",
     opening: "Opening your script…",
     filmed: "Your last video was started. You’ll find it in your library.",
@@ -100,8 +103,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
       other: "{n}\u00a0photos, la description et les réglages de cette vidéo sont ici. Changez ce que vous voulez.",
     },
     loadedProduct: {
-      one: "{n}\u00a0photo de «\u00a0{name}\u00a0» et sa description sont ici. Ajoutez votre idée pour cette vidéo si vous en avez une.",
-      other: "{n}\u00a0photos de «\u00a0{name}\u00a0» et sa description sont ici. Ajoutez votre idée pour cette vidéo si vous en avez une.",
+      one: "{n}\u00a0photo de {name} et sa description sont ici. Ajoutez votre idée pour cette vidéo si vous en avez une.",
+      other: "{n}\u00a0photos de {name} et sa description sont ici. Ajoutez votre idée pour cette vidéo si vous en avez une.",
     },
     spokenIn: {
       "en-CA": "La narration de la nouvelle vidéo sera en anglais.",
@@ -119,7 +122,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
     waitingOne: "Un scénario vous attend\u00a0: ",
     waitingMany: { one: "{n}\u00a0scénario vous attend", other: "{n}\u00a0scénarios vous attendent" },
     waitingOpen: "Continuer · {title}",
-    kept: "Ce scénario est gardé 14\u00a0jours dans votre bibliothèque.",
+    waitingGo: "Continuer",
+    kept: "Ce scénario est gardé {days}\u00a0jours dans votre bibliothèque.",
     keptBack: "Y retourner",
     opening: "Ouverture de votre scénario…",
     filmed: "Votre dernière vidéo est lancée. Vous la trouverez dans votre bibliothèque.",
@@ -143,7 +147,7 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
     title: "新建视频",
     machineTask: "这个任务已经存好，还没有开拍。看过脚本、挑好开场画面，再生成视频。",
     loadedFilm: { other: "那条视频的 {n} 张照片、描述和设置都带过来了，想改就改。" },
-    loadedProduct: { other: "「{name}」的 {n} 张照片和存好的介绍都带过来了。这次想怎么拍，有想法就加上。" },
+    loadedProduct: { other: "{name}的 {n} 张照片和存好的介绍都带过来了。这次想怎么拍，有想法就加上。" },
     spokenIn: { "en-CA": "新片的台词用英语。", "fr-CA": "新片的台词用法语。", "zh-CN": "新片的台词用普通话。" },
     scriptPaused: "现在写不了脚本，恢复后就能用，不用你动手。",
     draftNeedsInput: "先放一张商品照片，或者写几个字，AI 才知道写什么。",
@@ -156,7 +160,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
     waitingOne: "有一份脚本在等你：",
     waitingMany: { other: "有 {n} 份脚本在等你" },
     waitingOpen: "接着做 · {title}",
-    kept: "刚才那份脚本存在成品库里，留 14 天。",
+    waitingGo: "接着做",
+    kept: "刚才那份脚本存在成品库里，留 {days} 天。",
     keptBack: "回去接着做",
     opening: "正在打开你的脚本…",
     filmed: "你上一条视频已经提交好了，在成品库里。",

@@ -133,13 +133,15 @@ export default async function PlatformCreatePage({
     spokenLanguage: newLanguage ?? retryPrefill?.spokenLanguage ?? machinePrefill?.spokenLanguage ?? null,
     /// 换个开头再做一条；没点名要的，认出旧描述末尾带着的那句「开头怎么拍」。都放进单独那一格，描述里只留商家自己的话
     openingAngle: (retryPrefill && HOOK_ANGLE_IDS.find((id) => id === hook)) || detectHookAngle(described),
-    voiceoverScript: machinePrefill?.voiceoverScript ?? "",
+    voiceoverScript: newLanguage ? "" : retryPrefill?.voiceoverScript ?? machinePrefill?.voiceoverScript ?? "",
     /// 存过品牌的店，新片一开始就带片尾落款；右上角 Logo 等他自己开
     signoffEnabled: ownBrand !== null,
     signoffBrand: ownBrand?.brandName ?? "",
     signoffCta: ownBrand?.cta ?? "",
     /// 照着一条成片再做：它画面上加的那几样原样带来
     ...retryPrefill?.finishing,
+    /// 换了语言就是发到别处去的另一条：抖音的版式、那边要求的「AI 生成」小字都不跟过去
+    ...(newLanguage ? { platform: null, aiLabel: false } : null),
   };
   const origin = resume
     ? `resume:${resume}`

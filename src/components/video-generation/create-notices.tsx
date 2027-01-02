@@ -6,6 +6,7 @@ import { AlertCircle } from "lucide-react";
 import { QuotaNextSteps } from "@/components/quota/quota-next-steps";
 import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
+import { UNFINISHED_KEPT_DAYS, UNFINISHED_KEPT_MS } from "@/lib/create/unfinished-kept";
 import type { CreateNotice } from "@/lib/create/create-notice";
 import { sessionExpiredLoginUrl } from "@/lib/exchange/pulse";
 
@@ -21,10 +22,10 @@ interface NoticeCopy {
 
 const COPY: Record<Locale, NoticeCopy> = {
   "zh-CN": {
-    usedUp: "这个月的 {limit} 条用完了，{date} 会有新的 {limit} 条。做好的视频都在成品库里。",
-    filmingUsedUp: "这个月新做和重拍的次数用完了，{date} 又有新的。做好的视频都在成品库里。",
-    scriptsUsedUp: "这个月的 {limit} 份脚本用完了，{date} 会有新的 {limit} 份。做好的视频和写好的脚本都在成品库里。",
-    prepare: "现在可以先把脚本备好，它会留 14 天。",
+    usedUp: "这个月的 {limit} 条用完了，{date}会有新的 {limit} 条。做好的视频都在成品库里。",
+    filmingUsedUp: "这个月新做和重拍的次数用完了，{date}又有新的。做好的视频都在成品库里。",
+    scriptsUsedUp: "这个月的 {limit} 份脚本用完了，{date}会有新的 {limit} 份。做好的视频和写好的脚本都在成品库里。",
+    prepare: "现在可以先把脚本备好，它会留 {days} 天。",
     signIn: "重新登录",
     library: "去成品库看",
     contact: "写信给我们",
@@ -33,7 +34,7 @@ const COPY: Record<Locale, NoticeCopy> = {
     usedUp: "You’ve used your {limit} videos for this month. On {date} you get {limit} more. Your finished videos stay in your library.",
     filmingUsedUp: "You’ve reached this month’s limit for new videos and remakes together. It starts over on {date}. Your finished videos stay in your library.",
     scriptsUsedUp: "You’ve used your {limit} scripts for this month. On {date} you get {limit} more. Your videos and the scripts you have are in your library.",
-    prepare: "You can get a script ready now. It is kept for 14 days.",
+    prepare: "You can get a script ready now. It is kept for {days} days.",
     signIn: "Sign in again",
     library: "Open your library",
     contact: "Email us",
@@ -42,7 +43,7 @@ const COPY: Record<Locale, NoticeCopy> = {
     usedUp: "Vous avez utilisé vos {limit}\u00a0vidéos du mois. Le {date}, vous en aurez {limit} de plus. Vos vidéos terminées restent dans votre bibliothèque.",
     filmingUsedUp: "Vous avez atteint la limite du mois, vidéos refaites comprises. Le compte repart le {date}. Vos vidéos terminées restent dans votre bibliothèque.",
     scriptsUsedUp: "Vous avez utilisé vos {limit}\u00a0scénarios du mois. Le {date}, vous en aurez {limit} de plus. Vos vidéos et vos scénarios sont dans votre bibliothèque.",
-    prepare: "Vous pouvez préparer un scénario dès maintenant. Il est gardé 14\u00a0jours.",
+    prepare: "Vous pouvez préparer un scénario dès maintenant. Il est gardé {days}\u00a0jours.",
     signIn: "Se reconnecter",
     library: "Ouvrir votre bibliothèque",
     contact: "Nous écrire",
@@ -62,12 +63,17 @@ export function CreateNotices({ notice, locale, contactEmail }: { notice: Create
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-pretty">{notice.text}</p>
         {notice.help === "sign_in" ? <SignInLink label={copy.signIn} /> : null}
-        {notice.help === "library" ? <Link href="/app/library" className={LINK_CLASS}>{copy.library}</Link> : null}
+        {notice.help === "library" ? <LibraryLink locale={locale} /> : null}
         {notice.help === "contact" && contactEmail ? <a href={`mailto:${contactEmail}`} className={LINK_CLASS}>{copy.contact}</a> : null}
         {notice.help === "plan" ? <QuotaNextSteps locale={locale} contactEmail={contactEmail} /> : null}
       </div>
     </div>
   );
+}
+
+/** 去成品库的那条链接：这一步做不下去时的出路（脚本开着时，手机底部那排导航是收起来的）。 */
+export function LibraryLink({ locale }: { locale: Locale }) {
+  return <Link href="/app/library" className={LINK_CLASS}>{COPY[locale].library}</Link>;
 }
 
 /** 这个月一条也开不了拍了。先用完的是视频条数，还是能拍的总量（重拍也算）。 */
@@ -87,16 +93,33 @@ export function usedUpText(usedUp: UsedUp, locale: Locale): string {
   return interpolate(copy[USED_UP_SENTENCE[usedUp.kind]], { limit: usedUp.limit, date });
 }
 
+/** 现在备一份脚本，留到新的条数来的那天还在不在。 */
+export function scriptKeepsUntil(newOn: string, now = Date.now()): boolean {
+  return new Date(newOn).getTime() - now <= UNFINISHED_KEPT_MS;
+}
+
 /**
  * 这个月不能再开拍了：一进来就在最上面说清楚，哪天有新的、现在还能做什么。
  * 不让人写完脚本、挑好画面，才在最后一颗按钮上撞墙。
  */
-export function UsedUpNotice({ usedUp, locale, contactEmail }: { usedUp: UsedUp; locale: Locale; contactEmail: string | null }) {
+export function UsedUpNotice({
+  usedUp,
+  canWrite,
+  locale,
+  contactEmail,
+}: {
+  usedUp: UsedUp;
+  /** 这个月还写得了脚本 */
+  canWrite: boolean;
+  locale: Locale;
+  contactEmail: string | null;
+}) {
+  const prepare = canWrite && scriptKeepsUntil(usedUp.newOn);
   return (
     <div className="space-y-2 border-l-2 border-gold pl-4" data-testid="used-up-notice">
       <p className="max-w-[64ch] text-pretty text-body text-foreground">
         {usedUpText(usedUp, locale)}
-        {usedUp.kind === "scripts" ? null : ` ${COPY[locale].prepare}`}
+        {prepare ? ` ${interpolate(COPY[locale].prepare, { days: UNFINISHED_KEPT_DAYS })}` : null}
       </p>
       <QuotaNextSteps locale={locale} contactEmail={contactEmail} />
     </div>

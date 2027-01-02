@@ -3,6 +3,7 @@ import type { FinishingValue } from "@/lib/create/finishing-value";
 import type { DeviceStorage } from "@/lib/create/device-storage";
 import { HOOK_ANGLE_IDS, type HookAngleId } from "@/lib/create/hook-angles";
 import { MAX_PRODUCT_IMAGES, type StoredPhoto } from "@/lib/create/product-photo";
+import { UNFINISHED_KEPT_MS } from "@/lib/create/unfinished-kept";
 import { SPOKEN_LANGUAGES, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 import type { AspectRatio } from "@/types/video-generation";
 
@@ -11,11 +12,10 @@ import type { AspectRatio } from "@/types/video-generation";
  * - 草稿：每个入口一份（空白页、每件商品、每条「再做一条」），几个标签页各写各的，互不覆盖；
  * - 一份脚本上的选择：挑了哪张开场画面、画面上加什么。离开、刷新、从成品库接着做都还在；
  * - 上一条片的选择：下一条从它开始。
- * 两周没动的都当作不要了（和服务端留着脚本的时间一样长）。
+ * 两周没动的都当作不要了（unfinished-kept.ts）。
  *
  * 客户端安全：纯函数，存储由调用方传进来。
  */
-export const CREATE_DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60_000;
 /// 口播稿最多写这么多
 export const VOICEOVER_SCRIPT_MAX = 2000;
 
@@ -129,7 +129,7 @@ function readBook<Entry extends { savedAt: number }>(
     const book: Record<string, Entry> = {};
     for (const [name, value] of Object.entries(raw)) {
       const parsed = schema.safeParse(value);
-      if (parsed.success && now - parsed.data.savedAt <= CREATE_DRAFT_MAX_AGE_MS) book[name] = parsed.data;
+      if (parsed.success && now - parsed.data.savedAt <= UNFINISHED_KEPT_MS) book[name] = parsed.data;
     }
     return book;
   } catch {
@@ -148,9 +148,38 @@ function writeBook<Entry extends { savedAt: number }>(storage: DeviceStorage, ke
   }
 }
 
+/**
+ * 2027-01 之前的版本每个账号只有一份草稿，存在另一格里。发布那天所有人都要重新登录，写到一半的人回来得接得上：
+ * 接一次，旧的那一格不管接没接上都拿掉。已经写成脚本的那份不接（脚本在服务端等着）；
+ * 机器任务的那份只回它自己的入口，别的入口的都可以回到空白页（旧版本的规矩）。
+ * 2027-01-20 之后旧草稿都过了两周：这一段和它的测试可以删。
+ */
+const OLD_DRAFT_PREFIX = "aivora.create-draft.v1:";
+const oldDraftSchema = draftSchema.extend({ origin: z.string().min(1), roundId: z.string().nullable().catch(null) });
+
+function takeOldDraft(storage: DeviceStorage, userId: string, origin: string, now: number): CreateDraft | null {
+  try {
+    const raw = storage.getItem(OLD_DRAFT_PREFIX + userId);
+    if (raw === null) return null;
+    storage.removeItem(OLD_DRAFT_PREFIX + userId);
+    const { origin: from, roundId, ...draft } = oldDraftSchema.parse(JSON.parse(raw));
+    const here = from === origin || (origin === "blank" && !from.startsWith("machine:"));
+    return here && roundId === null && now - draft.savedAt <= UNFINISHED_KEPT_MS ? draft : null;
+  } catch {
+    // 存储不可用或内容坏了：当作没有
+    return null;
+  }
+}
+
 /** 这个入口的草稿；没有、过期了 → null。别的入口的草稿不拿来用。 */
 export function loadCreateDraft(storage: DeviceStorage, userId: string, origin: string, now = Date.now()): CreateDraft | null {
-  return readBook(storage, DRAFTS_PREFIX + userId, draftSchema, now)[origin] ?? null;
+  const book = readBook(storage, DRAFTS_PREFIX + userId, draftSchema, now);
+  const old = takeOldDraft(storage, userId, origin, now);
+  if (old && !book[origin]) {
+    book[origin] = old;
+    writeBook(storage, DRAFTS_PREFIX + userId, book, KEEP_DRAFTS);
+  }
+  return book[origin] ?? null;
 }
 
 /** 没写字也没有照片就不留：光有几个选项，下次打开不值得说一句「已恢复」。每次存之前先读，别的标签页刚存的那几份才不会丢。 */

@@ -125,6 +125,13 @@ export function directorScriptStyleId(value: unknown): string | null {
   return typeof id === "string" && directorStyle(id) ? id : null;
 }
 
+/** 商家自己写的口播稿原文（存在脚本记录的 `merchantScript` 里；没写的或 2027-01 之前的记录 = ""）。 */
+export function directorScriptOwnLines(value: unknown): string {
+  if (!isStoredDirectorScript(value)) return "";
+  const lines = (value as Record<string, unknown>).merchantScript;
+  return typeof lines === "string" ? lines : "";
+}
+
 /** 只看是不是脚本（不解析）：判「这一轮该有几帧」这类每次读 run 都要问的地方用。 */
 export function isStoredDirectorScript(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;

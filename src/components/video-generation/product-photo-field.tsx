@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { ImagePlus, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reveal } from "@/components/ui/reveal";
@@ -194,6 +194,7 @@ export function ProductPhotoField({
   dragOver?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const isOnline = useSyncExternalStore(online.subscribe, online.now, online.onServer);
   const copy = COPY[locale];
   const { slots } = photos;
@@ -207,9 +208,24 @@ export function ProductPhotoField({
   /// 「去掉」「再试一次」按完自己就没了：焦点交给「加照片」，不掉回页面最上面
   const focusAdd = () => reveal(ADD_PHOTOS_ID, { focus: true, block: "nearest" });
   const pick = () => inputRef.current?.click();
+  /// 放进第一张照片（或者唯一的一张没传上去），「加照片」是换了一颗按钮：焦点原来在它身上的接到新的那颗上，一次放满了就接到照片上。
+  /// 不滚动；人在别处、页面自己放回草稿时都不动他
+  const empty = shown.length === 0;
+  const addHadFocus = useRef(false);
+  useEffect(() => {
+    if (addHadFocus.current && document.activeElement === document.body) (document.getElementById(ADD_PHOTOS_ID) ?? listRef.current)?.focus({ preventScroll: true });
+  }, [empty]);
 
   return (
-    <section id={PHOTOS_ID} aria-labelledby="create-photos-title" data-testid="create-photos" className="scroll-mt-24 space-y-3">
+    <section
+      id={PHOTOS_ID}
+      aria-labelledby="create-photos-title"
+      data-testid="create-photos"
+      className="scroll-mt-24 space-y-3"
+      onFocus={(event) => {
+        addHadFocus.current = event.target.id === ADD_PHOTOS_ID;
+      }}
+    >
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="create-photos-title" className="text-subhead font-semibold text-foreground">{copy.title}</h2>
         {shown.length > 0 ? (
@@ -235,7 +251,7 @@ export function ProductPhotoField({
         }}
       />
 
-      {shown.length === 0 ? (
+      {empty ? (
         <button
           type="button"
           id={ADD_PHOTOS_ID}
@@ -255,7 +271,7 @@ export function ProductPhotoField({
           </span>
         </button>
       ) : (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 pair:grid-cols-3 pair:gap-3">
+        <ul ref={listRef} tabIndex={-1} aria-labelledby="create-photos-title" className="grid grid-cols-3 gap-2 outline-none sm:grid-cols-6 pair:grid-cols-3 pair:gap-3">
           {shown.map((slot, index) => (
             <PhotoTile
               key={slot.key}

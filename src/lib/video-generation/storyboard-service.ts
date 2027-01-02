@@ -69,6 +69,7 @@ import type { CustomerErrorTextCode } from "@/i18n/error-copy";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 import type { HookAngleId } from "@/lib/create/hook-angles";
 import { readSpokenLanguageNote } from "@/lib/create/spoken-language-note";
+import { UNFINISHED_KEPT_MS } from "@/lib/create/unfinished-kept";
 import { createOpenAiDirectorCompleter } from "@/lib/video-generation/director-writer-openai";
 import {
   giveBackRefundedTrialFrame,
@@ -827,11 +828,13 @@ async function writeStoryboardRun(
         inputImageUrls: source.assets.map((asset) => asset.url),
         personAssetIds: source.personAssetIds,
         planningDegradations: [] as unknown as Prisma.InputJsonValue,
-        /// 脚本记录里顺带记两件事（没加列）：开场画面有几张候选、这一轮是按哪种风格写的（刷新后恢复时带回去）
+        /// 脚本记录里顺带记三件事（没加列）：开场画面有几张候选、这一轮是按哪种风格写的（刷新后恢复时带回去）、
+        /// 商家自己写的口播稿原文（脚本里只有写手排过的版本；取消或再做一条时要把他写的带回去）
         visualReference: {
           ...written.stored,
           openingCandidates: candidates,
           styleTemplateId: input.styleTemplateId?.trim() || null,
+          merchantScript: input.voiceoverScript?.trim() || null,
         } as unknown as Prisma.InputJsonValue,
         frames: {
           /// 候选之间只差序号：同一份提示词、同一组入参，各出各的
@@ -1632,15 +1635,14 @@ export async function getStoryboardRunForUser(
   return storyboardRunView(await reconcileStoryboardRun(runId, userId));
 }
 
-/// 没拍的一轮留两周：小店主常常周一晚上弄一半、周三才回来，以前过一天就找不到了。
-/// 画面没画成的也一样久：脚本还在，重画一张就能接着做，页面上写的也是「脚本还在」。
-export const STORYBOARD_RESUME_WINDOW_MS = 14 * 24 * 60 * 60_000;
-
-/** 还能接着做的那些轮：没交去出片、在保留期内。恢复与成品库的提示用同一个条件。 */
+/**
+ * 还能接着做的那些轮：没交去出片、在保留期内。恢复与成品库的提示用同一个条件。
+ * 画面没画成的也一样久：脚本还在，重画一张就能接着做，页面上写的也是「脚本还在」。
+ */
 function resumableStoryboardWhere(userId: string): Prisma.StoryboardRunWhereInput {
   return {
     userId,
-    updatedAt: { gte: new Date(Date.now() - STORYBOARD_RESUME_WINDOW_MS) },
+    updatedAt: { gte: new Date(Date.now() - UNFINISHED_KEPT_MS) },
     purpose: "single-video-storyboard",
     videoBriefId: null,
     videoJobId: null,
@@ -1665,6 +1667,9 @@ export type PendingStoryboardSummary = {
   photoUrl: string | null;
   readyFrames: number;
   totalFrames: number;
+  /// 台词是哪种语言（记在脚本里；读不懂的旧脚本 = null）、写的是多少秒的片
+  language: SpokenLanguage | null;
+  durationSec: number;
   updatedAt: Date;
 };
 
@@ -1682,6 +1687,8 @@ export async function listPendingStoryboardsForUser(userId: string, limit = 12):
       status: true,
       sourcePrompt: true,
       inputImageUrls: true,
+      durationSec: true,
+      visualReference: true,
       updatedAt: true,
       frames: { where: { isCurrent: true }, select: { status: true } },
     },
@@ -1693,6 +1700,8 @@ export async function listPendingStoryboardsForUser(userId: string, limit = 12):
     photoUrl: run.inputImageUrls[0] ?? null,
     readyFrames: run.frames.filter((frame) => frame.status === "SUCCEEDED").length,
     totalFrames: run.frames.length,
+    language: readStoredDirectorScript(run.visualReference)?.spokenLanguage ?? null,
+    durationSec: run.durationSec,
     updatedAt: run.updatedAt,
   }));
 }

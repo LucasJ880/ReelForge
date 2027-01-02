@@ -28,6 +28,8 @@ import {
 /** 按了按钮、落款还差字时，把焦点带到这两格 */
 export const FINISHING_BRAND_NAME_ID = "finishing-brand-name";
 export const FINISHING_CTA_ID = "finishing-closing-line";
+/** 片尾落款那一块：脚本里最后一句写不下「去哪里买」时，指到这里 */
+export const FINISHING_END_CARD_ID = "finishing-end-card";
 
 /**
  * 开关一栏、画面预览一栏（<PicturePreview> 写在前面：手机上它在开关上面）。电脑上预览那一栏一直留着两幅的位置，
@@ -53,6 +55,7 @@ export function Finishing({
   vertical,
   brands,
   shopName,
+  scriptId,
   aiLabel = "choose",
   checked = false,
   disabled = false,
@@ -68,6 +71,8 @@ export function Finishing({
   brands: readonly FinishingBrand[];
   /** 店名：没存过品牌时，落款的名字先填它 */
   shopName: string;
+  /** 开着的那份脚本：去「品牌」页存 Logo 的链接带着它，存好了回得来 */
+  scriptId?: string;
   /** 视频还没做：可以选。做好之后改不了，只说这条带没带 */
   aiLabel?: "choose" | "carried" | "absent";
   /** 已经按过按钮：没碰过的格子也把差的写出来 */
@@ -180,7 +185,7 @@ export function Finishing({
             <p className="text-body font-medium text-foreground">{copy.cornerLogo.name}</p>
             <p className="text-pretty text-meta text-muted-foreground">
               {noLogoBefore}
-              <Link href="/app/brands" className="rounded-(--radius-sm) text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <Link href={scriptId ? `/app/brands?back=${encodeURIComponent(scriptId)}` : "/app/brands"} className="rounded-(--radius-sm) text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 {copy.brandPage}
               </Link>
               {noLogoAfter}
@@ -189,7 +194,7 @@ export function Finishing({
         )}
       </Part>
 
-      <Part>
+      <Part id={FINISHING_END_CARD_ID}>
         <SwitchRow
           label={copy.endCard.name}
           hint={copy.endCard.hint}
@@ -207,7 +212,7 @@ export function Finishing({
           data-testid="finishing-end-card"
         />
         {value.signoffEnabled ? (
-          <EndCard value={value} onChange={onChange} locale={locale} logoUrl={logoUrl} checked={checked} disabled={disabled} />
+          <EndCard value={value} onChange={onChange} locale={locale} spokenLanguage={spokenLanguage} logoUrl={logoUrl} checked={checked} disabled={disabled} />
         ) : null}
       </Part>
 
@@ -233,8 +238,9 @@ export function Finishing({
   );
 }
 
-function Part({ children }: { children: ReactNode }) {
-  return <div className="py-4 first:pt-0 last:pb-0">{children}</div>;
+function Part({ id, children }: { id?: string; children: ReactNode }) {
+  /// 有 id 的那一块是页内链接的落点：焦点跟过去，下一次 Tab 从这里接着走
+  return <div id={id} tabIndex={id ? -1 : undefined} className="py-4 outline-none first:pt-0 last:pb-0">{children}</div>;
 }
 
 /** 带标签的一格；说明和报错跟着它一起念。 */
@@ -278,6 +284,7 @@ function EndCard({
   value,
   onChange,
   locale,
+  spokenLanguage,
   logoUrl,
   checked,
   disabled,
@@ -285,6 +292,7 @@ function EndCard({
   value: FinishingValue;
   onChange: (patch: Partial<FinishingValue>) => void;
   locale: Locale;
+  spokenLanguage: SpokenLanguage;
   logoUrl: string | null;
   checked: boolean;
   disabled: boolean;
@@ -316,6 +324,7 @@ function EndCard({
         <Field
           id={FINISHING_CTA_ID}
           label={copy.cta}
+          hint={copy.ctaIn[spokenLanguage]}
           error={problem === "cta_too_long" ? copy.ctaTooLong : null}
           aside={
             ctaLength > 0 ? (

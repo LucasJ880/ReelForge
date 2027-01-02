@@ -104,7 +104,7 @@ const COPY: Record<Locale, DescriptionCopy> = {
   },
   "zh-CN": {
     label: "说说你的商品",
-    placeholder: "婴儿纱布口水巾，三条一包。宝宝吃辅食总漏一身，戴上它，米糊落在口水巾上，衣服干干净净。39 元。",
+    placeholder: "婴儿纱布口水巾，三条一包。宝宝吃辅食总漏一身，戴上它，米糊落在口水巾上，衣服干干净净。18 加元。",
     missing: "再多写几个字：这是什么、谁在用。",
     write: "帮我写",
     polish: "帮我润色",

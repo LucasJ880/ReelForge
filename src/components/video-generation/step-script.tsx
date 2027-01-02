@@ -114,6 +114,7 @@ export function StepScript({
             vertical={vertical}
             brands={brands}
             shopName={shopName}
+            scriptId={run.id}
             checked={pressed}
             disabled={locked}
           />

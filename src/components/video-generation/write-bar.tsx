@@ -55,7 +55,7 @@ const COPY: Record<Locale, WriteCopy> = {
   },
   "fr-CA": {
     write: "Écrire le scénario",
-    cost: "Cette étape ne compte pas dans vos vidéos du mois. Elle prend de 1 à 3\u00a0minutes.",
+    cost: "Ça ne compte pas dans vos vidéos du mois et prend de 1 à 3\u00a0minutes.",
     usedUp: "Cette étape ne compte pas dans vos vidéos du mois.",
     waitingForPhotos: "Commence dès que vos photos sont reçues ({done} sur {total})",
     cancel: "Annuler",

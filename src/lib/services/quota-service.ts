@@ -1,5 +1,4 @@
 import {
-  BatchJobStatus,
   Prisma,
   ProviderSubmissionState,
   VideoDispatchRequestState,
@@ -106,7 +105,6 @@ export interface UsageMeterSnapshot {
 
 export async function getUsageSummary(userId: string): Promise<{
   plan: QuotaPlanId;
-  periodKey: string;
   meters: UsageMeterSnapshot[];
 }> {
   const plan = await resolveQuotaPlan(userId);
@@ -130,21 +128,20 @@ export async function getUsageSummary(userId: string): Promise<{
     };
   });
 
-  return { plan, periodKey, meters };
+  return { plan, meters };
 }
 
 /**
- * 检查配额；enforce=true 时原子扣减并写 UsageLog。
+ * 检查配额；要计量时原子扣减并写 UsageLog。
  */
 export async function consumeUsage(params: {
   userId: string;
   resource: UsageResource;
   amount?: number;
-  enforce?: boolean;
   metadata?: Record<string, unknown>;
 }): Promise<UsageMeterSnapshot> {
   const amount = params.amount ?? 1;
-  const enforce = params.enforce ?? isQuotaEnforced();
+  const enforce = isQuotaEnforced();
   const plan = await resolveQuotaPlan(params.userId);
   const periodKey = currentUsagePeriodKey();
   const limit = getLimitForResource(plan, params.resource);
@@ -220,14 +217,12 @@ export async function assertQuotaForSession(
   session: Session,
   resource: UsageResource,
   amount = 1,
-  metadata?: Record<string, unknown>,
 ): Promise<void> {
   if (isQuotaExemptSession(session)) return;
   await consumeUsage({
     userId: session.user.id,
     resource,
     amount,
-    metadata,
   });
 }
 
@@ -348,13 +343,6 @@ export async function assertQuotaBatchForSession(
       if (!isQuotaSerializationConflict(error) || attempt >= SERIALIZABLE_RETRIES) throw error;
       await conflictPause(attempt);
     }
-  }
-}
-
-export class BatchQuotaAuthorizationError extends Error {
-  constructor(message = "批次额度授权状态已变化，请刷新后重试") {
-    super(message);
-    this.name = "BatchQuotaAuthorizationError";
   }
 }
 
@@ -780,125 +768,6 @@ export async function compensateDirectDispatchQuota(
 }
 
 /**
- * Atomically authorizes a newly expanded batch and consumes its monthly
- * entitlement exactly once. Until this commits the BatchJob remains
- * EXPANDING and processBatchTick refuses every provider submission.
- */
-export async function authorizeBatchQuotaForSession(
-  session: Session,
-  batchId: string,
-): Promise<{ authorized: true; replayed: boolean }> {
-  const userId = session.user.id;
-  const enforce = isQuotaEnforced() && !isQuotaExemptSession(session);
-  const plan = enforce ? await resolveQuotaPlan(userId) : null;
-  const periodKey = currentUsagePeriodKey();
-
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await db.$transaction(
-        async (tx) => {
-          const batch = await tx.batchJob.findFirst({
-            where: { id: batchId, userId },
-          });
-          if (!batch) {
-            throw new BatchQuotaAuthorizationError("批次不存在或无权访问");
-          }
-          if (batch.quotaConsumedAt) {
-            return { authorized: true as const, replayed: true };
-          }
-
-          const items: Array<{ resource: UsageResource; amount: number }> = [
-            { resource: "VIDEO_DISPATCH", amount: batch.requestedCount },
-            { resource: "SEEDANCE_SEGMENT", amount: batch.requestedCount },
-          ];
-          if (enforce && plan) {
-            for (const item of items) {
-              const limit = getLimitForResource(plan, item.resource);
-              const existing = await tx.userUsagePeriod.findUnique({
-                where: {
-                  userId_periodKey_resource: {
-                    userId,
-                    periodKey,
-                    resource: item.resource,
-                  },
-                },
-              });
-              const used = existing?.amount ?? 0;
-              if (used + item.amount > limit) {
-                throw new QuotaExceededError({
-                  resource: item.resource,
-                  used,
-                  limit,
-                  periodKey,
-                });
-              }
-            }
-          }
-
-          const activated = await tx.batchJob.updateMany({
-            where: {
-              id: batchId,
-              userId,
-              status: BatchJobStatus.EXPANDING,
-              quotaConsumedAt: null,
-            },
-            data: {
-              status: BatchJobStatus.RUNNING,
-              quotaConsumedAt: new Date(),
-              statusReason: "额度已确认，批次进入生成队列",
-            },
-          });
-          if (activated.count !== 1) {
-            const replay = await tx.batchJob.findFirst({
-              where: { id: batchId, userId },
-              select: { quotaConsumedAt: true },
-            });
-            if (replay?.quotaConsumedAt) {
-              return { authorized: true as const, replayed: true };
-            }
-            throw new BatchQuotaAuthorizationError();
-          }
-
-          if (enforce) {
-            for (const item of items) {
-              await tx.userUsagePeriod.upsert({
-                where: {
-                  userId_periodKey_resource: {
-                    userId,
-                    periodKey,
-                    resource: item.resource,
-                  },
-                },
-                create: {
-                  userId,
-                  periodKey,
-                  resource: item.resource,
-                  amount: item.amount,
-                },
-                update: { amount: { increment: item.amount } },
-              });
-              await tx.usageLog.create({
-                data: {
-                  userId,
-                  resource: item.resource,
-                  amount: item.amount,
-                  metadata: { batchId, phase: "batch_authorization" },
-                },
-              });
-            }
-          }
-          return { authorized: true as const, replayed: false };
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-    } catch (error) {
-      if (!isQuotaSerializationConflict(error) || attempt >= SERIALIZABLE_RETRIES) throw error;
-      await conflictPause(attempt);
-    }
-  }
-}
-
-/**
  * 注册限流：访客网段每小时 + 邮箱每天。桶键只放单向哈希，库里不留原始 IP 与邮箱。
  */
 export async function assertRegisterRateLimit(params: {
@@ -948,7 +817,6 @@ export type AuthenticatedRateLimitedAction = keyof typeof AUTHENTICATED_ACTION_R
 export async function assertAuthenticatedActionRateLimit(params: {
   action: AuthenticatedRateLimitedAction;
   userId: string;
-  maxPerHour?: number;
 }): Promise<void> {
   if (!isQuotaEnforced() && process.env.NODE_ENV !== "production") return;
 
@@ -958,7 +826,7 @@ export async function assertAuthenticatedActionRateLimit(params: {
     10,
   );
   const fallback = Number.isFinite(configured) ? configured : policy.fallback;
-  const max = Math.max(1, Math.min(params.maxPerHour ?? fallback, 100));
+  const max = Math.max(1, Math.min(fallback, 100));
   await bumpRateLimit(
     `${params.action}:user:${params.userId}`,
     hourlyWindowKey(),
@@ -990,8 +858,5 @@ export function userMessageForQuota(
 
 export const __test__ = {
   currentUsagePeriodKey,
-  hourlyWindowKey,
-  dailyWindowKey,
-  isQuotaEnforced,
   isQuotaExemptSession,
 };

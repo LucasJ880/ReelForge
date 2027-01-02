@@ -49,8 +49,7 @@ export function sessionExpiredLoginUrl(pathname: string, search = ""): string {
 }
 
 /**
- * 让壳层马上重读脉搏：批次提交 / 取消、单条派发成功后调一下。
- * 壳层不在（比如大屏）时这是空操作。
+ * 让壳层马上重读脉搏：派发、取消这类动作成功后调一下。壳层不在时这是空操作。
  */
 export function requestPulseRefresh(): void {
   if (typeof window === "undefined") return;

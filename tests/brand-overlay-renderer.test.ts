@@ -18,9 +18,6 @@ const {
   isInsideRoot,
   pickExt,
   toCustomerSafeWarning,
-  extractBrandOverlayConfig,
-  isOverlayPlacement,
-  isOverlayDurationMode,
   DEFAULT_OPACITY,
   DEFAULT_LOGO_WIDTH_RATIO,
   DEFAULT_MARGIN_PX,
@@ -210,14 +207,6 @@ test("brand-overlay: assertSafeOverlayPath rejects empty strings", () => {
   assert.throws(() => assertSafeOverlayPath("   "), UnsafeOverlayPathError);
 });
 
-test("brand-overlay: assertSafeOverlayPath honors extraRoots option", () => {
-  const extra = "/some/sandbox";
-  assert.throws(() => assertSafeOverlayPath(`${extra}/logo.png`), UnsafeOverlayPathError);
-  assert.doesNotThrow(() =>
-    assertSafeOverlayPath(`${extra}/logo.png`, { extraRoots: [extra] }),
-  );
-});
-
 test("brand-overlay: isInsideRoot ignores parent-dir traversal", () => {
   assert.equal(isInsideRoot("/safe/foo/bar", "/safe"), true);
   assert.equal(isInsideRoot("/safe", "/safe"), true);
@@ -317,90 +306,17 @@ test("brand-overlay: customer warnings do not leak banned internal terms", () =>
   }
 });
 
-// ---------- extractBrandOverlayConfig ----------
+// ---------- SunnyShutter ----------
 
-test("brand-overlay: extractBrandOverlayConfig returns null for non-objects", () => {
-  assert.equal(extractBrandOverlayConfig(null), null);
-  assert.equal(extractBrandOverlayConfig(undefined), null);
-  assert.equal(extractBrandOverlayConfig("nope"), null);
-  assert.equal(extractBrandOverlayConfig(42), null);
-});
-
-test("brand-overlay: extractBrandOverlayConfig returns null when brandKit.overlay missing", () => {
-  assert.equal(extractBrandOverlayConfig({}), null);
-  assert.equal(extractBrandOverlayConfig({ brandKit: {} }), null);
-  assert.equal(
-    extractBrandOverlayConfig({ brandKit: { logoUrl: "https://x/l.png" } }),
-    null,
-  );
-});
-
-test("brand-overlay: extractBrandOverlayConfig defaults enabled=false when flag absent", () => {
-  const r = extractBrandOverlayConfig({
-    brandKit: { overlay: { placement: "bottom-right" } },
-  });
-  assert.equal(r?.enabled, false);
-  assert.equal(r?.placement, "bottom-right");
-});
-
-test("brand-overlay: extractBrandOverlayConfig parses full config", () => {
-  const r = extractBrandOverlayConfig({
-    brandKit: {
-      overlay: {
-        enabled: true,
-        placement: "top-left",
-        opacity: 0.7,
-        logoWidthRatio: 0.2,
-        marginPx: 24,
-        durationMode: "first_3s",
-      },
-    },
-  });
-  assert.deepEqual(r, {
-    enabled: true,
-    placement: "top-left",
-    opacity: 0.7,
-    logoWidthRatio: 0.2,
-    marginPx: 24,
-    durationMode: "first_3s",
-  });
-});
-
-test("brand-overlay: SunnyShutter corner watermark stays off even if overlay asks for it (0805)", () => {
-  /// 0805 印上式决策：SunnyShutter 一律 enabled=false，显式请求也不放行。
-  const r = extractBrandOverlayConfig({
-    brandKit: {
+test("brand-overlay: SunnyShutter corner watermark stays off even if overlay asks for it (0805)", async () => {
+  /// 0805 决策：SunnyShutter 一律不盖角标，显式请求也不放行；没有写角标设置时同样不盖。
+  for (const config of [{ enabled: true, placement: "bottom-right" } as const, null]) {
+    const r = await applyBrandOverlayIfConfigured({
+      sourceVideoUrl: "https://example.com/video.mp4",
+      logoUrl: "https://example.com/logo.png",
       brandName: "SUNNY Shutters",
-      overlay: { enabled: true, placement: "bottom-right" },
-    },
-  });
-  assert.equal(r?.enabled, false);
-});
-
-test("brand-overlay: SunnyShutter without overlay JSON resolves to disabled watermark (0805)", () => {
-  const r = extractBrandOverlayConfig({
-    brandKit: { brandName: "Sunny Shutter" },
-  });
-  assert.equal(r?.enabled, false);
-});
-
-test("brand-overlay: extractBrandOverlayConfig drops invalid placement / mode", () => {
-  const r = extractBrandOverlayConfig({
-    brandKit: {
-      overlay: {
-        enabled: true,
-        placement: "center" /* invalid */,
-        durationMode: "always" /* invalid */,
-      },
-    },
-  });
-  assert.equal(r?.placement, undefined);
-  assert.equal(r?.durationMode, undefined);
-});
-
-test("brand-overlay: type guards reject unknown placement / duration values", () => {
-  assert.equal(isOverlayPlacement("center"), false);
-  assert.equal(isOverlayPlacement("top-right"), true);
-  assert.equal(isOverlayDurationMode("always"), false);
-  assert.equal(isOverlayDurationMode("last_5s"), true);
+      config,
+    });
+    assert.deepEqual(r, { overlayUrl: null, applied: false, warnings: [] });
+  }
 });

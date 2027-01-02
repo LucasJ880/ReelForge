@@ -3,7 +3,7 @@ process.env.LLM_FORCE_MOCK = "true";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { hashMachineVideoRequest, machineVideoCreateRequestSchema } from "../src/lib/contracts/machine-video-api";
-import { applyHookAngle, detectHookAngle } from "../src/lib/create/hook-angles";
+import { detectHookAngle } from "../src/lib/create/hook-angles";
 import { readSpokenLanguageNote, withSpokenLanguageNote } from "../src/lib/create/spoken-language-note";
 import { db } from "../src/lib/db";
 import { unifiedVideoGenerationRequestSchema } from "../src/lib/schemas/unified-input";
@@ -16,6 +16,7 @@ import {
 import { buildMachineDispatchRequest } from "../src/lib/video-generation/machine-dispatch-request";
 import { SPOKEN_LANGUAGES } from "../src/lib/video-generation/spoken-language";
 import { __test__ as storyboardTest, createStoryboardRun } from "../src/lib/video-generation/storyboard-service";
+import { withOldOpeningSentence } from "./helpers/old-opening-sentence";
 
 /**
  * 机器任务指定台词语言（2026-12-31）：任务表没有放它的列，记在描述最后一行；写脚本、派发、创作页预填各自认出来拿掉，
@@ -48,7 +49,7 @@ test("那一行记号：写上、认出、拿掉；没有的原样返回；商�
     assert.deepEqual(readSpokenLanguageNote(plain), { description: plain, spokenLanguage: null });
   }
   /// 描述末尾还带着「换个开头」那一句：拿掉记号之后照样认得出
-  const opened = withSpokenLanguageNote(applyHookAngle(TASK.prompt, "result", "en"), "fr-CA");
+  const opened = withSpokenLanguageNote(withOldOpeningSentence(TASK.prompt, "result", "en"), "fr-CA");
   assert.equal(detectHookAngle(readSpokenLanguageNote(opened).description), "result");
 });
 

@@ -18,7 +18,7 @@ export interface CustomerGenerationError {
 /**
  * 读旧记录用：成片画面质检（2026-11-16 整套删除）拦下一段时写进 VideoJob.errorMessage 的前缀。
  * 现在没有任何代码再写它；库里带这个前缀的失败行仍按「产物已判废、重试就是重新生成」处理
- *（本文件的报错文案、video-service 的单条重试、batch-service 的批量重试）。
+ *（本文件的报错文案、video-service 的单条重试）。
  */
 export const FRAME_QA_ERROR_PREFIX = "[frame-qa]";
 

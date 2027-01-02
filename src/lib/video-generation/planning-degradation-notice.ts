@@ -1,11 +1,9 @@
 /**
- * 出方案降级的客户面提示（2026-10-29）：只告诉商家这次哪一步 AI 没用上、画面可能差在哪；
- * 原因原文（供应商报错）只进方案 JSON 与运维日志，不给商家看。只引类型：客户端组件也从这里取文案。
+ * 降级的客户面提示（2026-10-29）：只告诉商家这次哪一步 AI 没用上、画面可能差在哪；
+ * 原因原文（供应商报错）只进库与运维日志，不给商家看。只引类型：客户端组件也从这里取文案。
  */
 import type { Locale } from "@/i18n/config";
 import type { PlanningStage } from "@/types/video-generation";
-
-const ISSUE_CODE_PREFIX = "planning_degraded_";
 
 const NOTICES: Record<Locale, Record<PlanningStage, string>> = {
   "en-US": {
@@ -43,19 +41,7 @@ const NOTICES: Record<Locale, Record<PlanningStage, string>> = {
   },
 };
 
-/** 一步一句。质量评审存进方案 JSON 的那一份固定写英文，不跟界面语言走。 */
+/** 一步一句。 */
 export function planningDegradationNotice(stage: PlanningStage, locale: Locale): string {
   return NOTICES[locale][stage];
-}
-
-/** 质量评审里这类提醒的 code：一步一个。 */
-export function planningDegradationIssueCode(stage: PlanningStage): string {
-  return `${ISSUE_CODE_PREFIX}${stage}`;
-}
-
-/** 质量评审 code → 是哪一步降级；不是这类提醒 → null。 */
-export function planningStageFromIssueCode(code: string): PlanningStage | null {
-  if (!code.startsWith(ISSUE_CODE_PREFIX)) return null;
-  const stage = code.slice(ISSUE_CODE_PREFIX.length);
-  return Object.hasOwn(NOTICES["en-US"], stage) ? (stage as PlanningStage) : null;
 }

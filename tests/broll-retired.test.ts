@@ -7,7 +7,6 @@ import {
   extractBrollClaimSegments,
   prepareRestitch,
   prepareSegmentRedoStitch,
-  restitchReadyFinalVideo,
 } from "../src/lib/services/stitch-service";
 import { toUnifiedLibraryRow } from "../src/lib/services/unified-library-service";
 import { brollSegmentDurationSec, buildBrollComposeArgs } from "../src/lib/video-generation/broll-segment-compose";
@@ -119,35 +118,15 @@ test("认出旧的 b-roll 成片：每一段都带 broll.ttsAudioUrl 才算；�
 test("🔴 只重拼：旧 b-roll 成片在预检就被拒绝——带类型的 INVALID_STATE、一句客户看得懂的话、零写入", async (t) => {
   forbidWrites(t);
   const patch = { bgm: { trackId: "wholesome", volume: 0.2 } };
-  for (const attempt of [() => prepareRestitch("fv-broll", patch), () => restitchReadyFinalVideo("fv-broll", patch)]) {
-    await assert.rejects(attempt(), (err: unknown) => {
-      assert.ok(err instanceof RestitchRejectedError, "必须是路由认得的拒绝类型（映射成 409），不是裸 Error（那会变成 500）");
-      assert.equal(err.code, "INVALID_STATE");
-      assert.equal(err.message, BROLL_ROUTE_RETIRED_MESSAGE);
-      return true;
-    });
-  }
+  await assert.rejects(prepareRestitch("fv-broll", patch), (err: unknown) => {
+    assert.ok(err instanceof RestitchRejectedError, "必须是路由认得的拒绝类型（映射成 409），不是裸 Error（那会变成 500）");
+    assert.equal(err.code, "INVALID_STATE");
+    assert.equal(err.message, BROLL_ROUTE_RETIRED_MESSAGE);
+    return true;
+  });
   assert.match(BROLL_ROUTE_RETIRED_MESSAGE, /实拍图库线路/);
   assert.match(BROLL_ROUTE_RETIRED_MESSAGE, /照常可以看和下载/, "说清楚成片本身没事");
   assert.match(BROLL_ROUTE_RETIRED_MESSAGE, /再做一条/, "失败不能只说不行：给下一步");
-});
-
-test("只重拼的拒绝先于限频与扣费：beforeCommit（路由在这里做账号限频）一次都不会被调到", async (t) => {
-  forbidWrites(t);
-  let reached = 0;
-  await assert.rejects(
-    restitchReadyFinalVideo(
-      "fv-broll",
-      { bgm: { trackId: "wholesome", volume: 0.2 } },
-      {
-        beforeCommit: async () => {
-          reached += 1;
-        },
-      },
-    ),
-    RestitchRejectedError,
-  );
-  assert.equal(reached, 0);
 });
 
 test("重做某一段：旧 b-roll 成片照旧被拒绝（段不是 AI 生成的）", async (t) => {

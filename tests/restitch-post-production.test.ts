@@ -9,7 +9,6 @@ import { __test__ as authTest } from "../src/lib/auth";
 import {
   claimStitchTask,
   finishStitchTask,
-  restitchReadyFinalVideo,
   rollbackRestitch,
 } from "../src/lib/services/stitch-service";
 import { __test__ as sweepTest, type SweepResult } from "../src/lib/services/sweep-service";
@@ -28,6 +27,7 @@ import {
 import { POST as renderRetry } from "../src/app/api/briefs/[id]/render-retry/route";
 import { bgmAttributionFor } from "../src/lib/video-generation/bgm-attribution";
 import type { PostProductionPlan } from "../src/types/video-generation";
+import { restitchReadyFinalVideo } from "./helpers/restitch";
 
 /**
  * P05-B（链 T）只重拼：READY 成片换字幕样式 / BGM。

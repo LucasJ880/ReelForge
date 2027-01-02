@@ -18,20 +18,18 @@ export function EmptyState({
   body,
   action,
   compact = false,
-  className,
   ...props
 }: {
   title?: React.ReactNode;
   body: React.ReactNode;
   action?: EmptyStateAction | null;
-  /** 嵌在区块里的小空态（品牌页三块、成品库分区）：更紧的内边距。 */
+  /** 嵌在区块里的小空态（品牌页）：更紧的内边距。 */
   compact?: boolean;
-  className?: string;
-} & Omit<React.ComponentProps<"section">, "title" | "children">) {
+} & Omit<React.ComponentProps<"section">, "title" | "children" | "className">) {
   return (
     <section
       data-slot="empty-state"
-      className={cn("x-panel", compact ? "px-5 py-6" : "px-6 py-10", className)}
+      className={cn("x-panel", compact ? "px-5 py-6" : "px-6 py-10")}
       {...props}
     >
       {title ? <h3 className="text-subhead font-medium text-foreground">{title}</h3> : null}

@@ -127,7 +127,7 @@ export default async function PlatformLibraryPage({
   const readyPostRows = rows.filter((row) => row.status === "ready" && isPost(row));
   const nothing = rows.length === 0 && failures.length === 0 && rounds.length === 0;
 
-  /* 持仓读数墙：这页在整条生产线里的位置，名字与口径来自读数注册表，与壳层同源；能去的格子整格可点。 */
+  /* 持仓读数墙：这页在整条生产线里的位置，名字与口径来自读数注册表，与壳层同源。 */
   const workflow: QuoteStat[] = [
     { label: readingName("generating", locale), caption: readingFormula("generating", locale), value: production.generating, tone: production.generating > 0 ? "live" : "neutral" },
     { label: readingName("finished", locale), caption: readingFormula("finished", locale), value: finished, tone: finished > 0 ? "filled" : "neutral" },

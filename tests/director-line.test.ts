@@ -34,7 +34,6 @@ import {
   DIRECTOR_FEATURED_STYLE_IDS,
   DIRECTOR_STYLES,
   DIRECTOR_STYLE_GROUPS,
-  directorLineApplies,
   directorLineBlocker,
   directorStyle,
   directorStyleText,
@@ -44,7 +43,6 @@ import { buildVideoPrompt, cornerLogoFilter, parseDirectorJob } from "../src/lib
 import { buildPlan } from "../src/lib/video-generation/generation-supervisor";
 import { mapPlanToDirectorPlan } from "../src/lib/video-generation/plan-to-director";
 import { parseDirectorPlan } from "../src/lib/schemas/director-plan";
-import { readStoredVisualReference } from "../src/lib/video-generation/visual-reference-analysis";
 import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { PLANNING_FALLBACK_BY_STAGE } from "../src/lib/video-generation/planning-degradation";
 import { selectAuditedImagePlan, parseShuyuCatalog } from "../src/lib/providers/shuyu-catalog";
@@ -153,9 +151,8 @@ function stored(durationSec: 15 | 30 = 15) {
 test("导演线路做得了的：有实拍图的 15 / 30 秒片，风格是自动匹配或风格卡里的一种", () => {
   const base = { durationSec: 15, productImageCount: 2, styleTemplateId: null };
   assert.equal(directorLineBlocker(base), null);
-  assert.equal(directorLineApplies(base), true);
-  assert.equal(directorLineApplies({ ...base, durationSec: 30 }), true);
-  assert.equal(directorLineApplies({ ...base, styleTemplateId: "" }), true);
+  assert.equal(directorLineBlocker({ ...base, durationSec: 30 }), null);
+  assert.equal(directorLineBlocker({ ...base, styleTemplateId: "" }), null);
   for (const style of DIRECTOR_STYLES) {
     assert.equal(directorLineBlocker({ ...base, styleTemplateId: style.id }), null, style.id);
   }
@@ -226,7 +223,7 @@ test("风格卡：二十来种分五组，id 不重复，每种界面语言都�
 // 脚本怎么存、怎么读
 // ---------------------------------------------------------------------------
 
-test("脚本存进故事板那一列再读回来是同一份；旧的视觉盘点和脚本互不误读", () => {
+test("脚本存进故事板那一列再读回来是同一份；旧的视觉盘点不会被当成脚本", () => {
   const record = stored();
   assert.equal(record.kind, DIRECTOR_SCRIPT_KIND);
   assert.equal(isStoredDirectorScript(record), true);
@@ -237,8 +234,7 @@ test("脚本存进故事板那一列再读回来是同一份；旧的视觉盘�
   assert.equal(read.model, "gpt-5.6-sol");
   assert.equal(read.attempts, 2);
   assert.equal(read.scenario?.where, "家里的餐椅上");
-  /// 同一列里以前放的是视觉盘点：按盘点读脚本 → null；按脚本读盘点 → null
-  assert.equal(readStoredVisualReference(record), null);
+  /// 同一列里以前放的是视觉盘点：按脚本读盘点 → null
   const inventory = { photoCount: 2, productDescription: "a gauze bib", isRealLocation: false };
   assert.equal(isStoredDirectorScript(inventory), false);
   assert.equal(readStoredDirectorScript(inventory), null);

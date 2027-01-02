@@ -46,7 +46,6 @@ test("图文帖的标题就是商家自己那句话：不拼中文的形态名�
   for (const format of ["TEXT", "SINGLE_IMAGE", "CAROUSEL", "VIDEO"]) {
     const row = toContentPostLibraryRow(post({ format, copyHook: "Three things to check before you buy" }))!;
     assert.equal(row.title, "Three things to check before you buy");
-    assert.equal(row.postFormat, format);
   }
 });
 

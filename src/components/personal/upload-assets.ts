@@ -5,14 +5,13 @@ import type { AssetRole, UploadedAsset } from "@/types/video-generation";
 
 /**
  * 共享上传管线（创作页、品牌页、欢迎页共用）：
- * 直传对象存储并登记（uploadBlobWithProgress）→ 读媒体元数据 → 资产分类，产出 UploadedAsset。
+ * 直传对象存储并登记（uploadBlobWithProgress）→ 读媒体元数据，产出 UploadedAsset。
  * 第一张失败就抛出：要「坏一张不影响其它」的页面一张一张地调（创作页就是这样）。
  */
 export async function uploadFilesToAssets(
   files: File[],
   opts?: {
     forceRole?: AssetRole;
-    skipAiClassification?: boolean;
     signal?: AbortSignal;
     /// 当前这个文件传了百分之几（0–100）
     onProgress?: (percent: number) => void;
@@ -36,42 +35,6 @@ export async function uploadFilesToAssets(
 
     const { width, height, durationSeconds } = await readMediaMetadata(file);
 
-    let inferredRole: AssetRole = "unknown";
-    let roleConfidence = 0.3;
-    let suggestedUse: string | null = null;
-    let warnings: string[] = [];
-    if (!opts?.skipAiClassification) try {
-      const classifyRes = await fetch("/api/video-generation/classify-asset", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          url: asset.url,
-          mimeType: file.type,
-          fileName: file.name,
-          width,
-          height,
-          durationSeconds,
-          fileSizeBytes: file.size,
-        }),
-      });
-      if (classifyRes.ok) {
-        const j = (await classifyRes.json()) as {
-          classification: {
-            inferredRole: AssetRole;
-            roleConfidence: number;
-            suggestedUse: string;
-            warnings: string[];
-          };
-        };
-        inferredRole = j.classification.inferredRole;
-        roleConfidence = j.classification.roleConfidence;
-        suggestedUse = j.classification.suggestedUse;
-        warnings = j.classification.warnings;
-      }
-    } catch {
-      /* 分类失败不阻塞上传 */
-    }
-
     const type: UploadedAsset["type"] = file.type.startsWith("video/")
       ? "VIDEO"
       : file.type.startsWith("audio/")
@@ -82,16 +45,16 @@ export async function uploadFilesToAssets(
       id: asset.id,
       assetId: asset.id,
       type,
-      inferredRole,
-      roleConfidence,
+      inferredRole: "unknown",
+      roleConfidence: 0.3,
       url: asset.url,
       mimeType: asset.mimeType,
       fileName: file.name,
       width: asset.width ?? width ?? null,
       height: asset.height ?? height ?? null,
       durationSeconds: durationSeconds ?? null,
-      suggestedUse,
-      warnings,
+      suggestedUse: null,
+      warnings: [],
       userAssignedRole: opts?.forceRole ?? null,
     });
   }

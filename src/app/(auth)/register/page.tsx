@@ -33,7 +33,7 @@ const ERROR_CODES = new Set<string>([
 
 /**
  * 自助注册 = 首页「免费试做 3 条」的入口（1025 整合轮 C1）。
- * 店名与行业必填（推荐模板、尾卡、询盘页都用它），城市选填，条款同意必勾；
+ * 店名与行业必填（尾卡、询盘页都用它），城市选填，条款同意必勾；
  * 错误按服务端 code 出当前语言的文案。注册成功自动登录，进 /app/welcome 上手向导。
  */
 export default function RegisterPage() {

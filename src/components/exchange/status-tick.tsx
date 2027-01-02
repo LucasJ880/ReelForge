@@ -8,8 +8,6 @@ import {
 } from "@/lib/exchange/state-vocab";
 import { cn } from "@/lib/utils";
 
-export type { TickTone } from "@/lib/exchange/state-vocab";
-
 const TONE_CLASS: Record<TickTone, string> = {
   live: "text-accent",
   filled: "text-success",
@@ -57,7 +55,7 @@ export function TickGlyph({ tone, className }: { tone: TickTone; className?: str
 
 /**
  * 行情状态：一个记号 + 一个状态词，都从状态词典（state-vocab）取，颜色与形状成对出现。
- * 只接收「实体 × 状态」，不接收自由文本——不是状态的标签（样例、草案、攒样本）用 MonoTag。
+ * 只接收「实体 × 状态」，不接收自由文本——不是状态的标签（样片、话题）用 MonoTag。
  */
 export function StatusTick<E extends VocabEntity>({
   entity,

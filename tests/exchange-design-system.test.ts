@@ -46,7 +46,7 @@ test("工作区壳层（2026-10-28 学 LibTV）：240px 分组侧栏 + 细顶栏
     read("src/app/globals.css"),
   ]);
   assert.match(shell, /className="desk-theme/);
-  assert.match(shell, /<aside className="studio-side sticky top-0 z-20 hidden h-dvh w-60 [^"]*overflow-y-auto/);
+  assert.match(shell, /<aside className="sticky top-0 z-20 hidden h-dvh w-60 [^"]*overflow-y-auto/);
   assert.match(shell, /<header className="sticky top-0 z-30 flex h-\(--shell-bar\)/);
   assert.match(shell, /data-testid="sidebar-new-video"/);
   assert.match(shell, /shell\.navGroups\[group\.id\]/);
@@ -55,7 +55,7 @@ test("工作区壳层（2026-10-28 学 LibTV）：240px 分组侧栏 + 细顶栏
   assert.match(shell, /const live = pulse\.generating > 0/);
   assert.doesNotMatch(shell, /<Tape |ExchangeTape|function Clock|<kbd/);
   assert.match(globals, /:root:has\(\.desk-theme\)\s*\{\s*overscroll-behavior-y:\s*none/);
-  assert.match(globals, /--shell-top:\s*calc\(var\(--shell-bar\) \+ 1px\)/);
+  assert.match(globals, /--shell-bar:\s*3\.5rem;/);
   assert.match(globals, /\.x-live/);
   // 不铺光晕；毛玻璃只给首页展厅压在视频上的控件（.on-media，2026-10-28 学 Seedance 2.5 官网）
   assert.doesNotMatch(globals, /radial-gradient/);

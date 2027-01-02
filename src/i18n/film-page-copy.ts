@@ -323,13 +323,12 @@ export function filmCreditText(locale: Locale, film: FilmCredit, now: Date = new
 export function filmProblemText(
   locale: Locale,
   film: FilmCredit & { cause: FilmFailureCause; retryBlocked: FilmRetryBlock | null },
-  now?: Date,
 ): { happened: string; credit: string | null; startOver: string; contactUs: boolean } {
   const copy = COPY[locale].problem;
   return {
     happened: film.retryBlocked === "retired_route" ? copy.retiredRoute : copy.happened[film.cause],
-    credit: filmCreditText(locale, film, now),
-    contactUs: film.retryBlocked !== null || isCreditLate(film, now),
+    credit: filmCreditText(locale, film),
+    contactUs: film.retryBlocked !== null || isCreditLate(film),
     startOver:
       film.cause === "photo_missing"
         ? copy.changePhotos

@@ -26,7 +26,6 @@ export interface MediaAssetRecord {
 
 export interface CreateOwnedMediaAssetInput {
   userId: string;
-  workspaceId?: string | null;
   storageKey: string;
   url: string;
   mimeType: string;
@@ -128,7 +127,7 @@ export async function createOwnedMediaAsset(
   return repository().create({
     data: {
       userId: input.userId,
-      workspaceId: input.workspaceId ?? null,
+      workspaceId: null,
       storageKey: input.storageKey,
       url: input.url,
       mimeType: input.mimeType,
@@ -157,8 +156,8 @@ export class MediaAssetNotFoundError extends Error {
 }
 
 export class MediaAssetTypeError extends Error {
-  constructor(message = "Media asset must be an image") {
-    super(message);
+  constructor() {
+    super("Media asset must be an image");
     this.name = "MediaAssetTypeError";
   }
 }

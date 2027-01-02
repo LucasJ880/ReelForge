@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { __test__ } from "../src/lib/services/stitch-service";
-
-const { resolveAspectResolution } = __test__;
+import { resolveAspectResolution } from "../src/lib/media/stitch-pipeline";
 
 test("stitch-service: 9:16 → 1080x1920（vertical TikTok / Reels）", () => {
   const r = resolveAspectResolution("9:16");

@@ -195,7 +195,7 @@ test("服务端中转：存的、登记的都是去掉拍摄地点的那一份�
           uploadFile: async (_bucket: string, file: Blob, options: { contentType?: string }) => {
             stored = file;
             assert.equal(options.contentType, "image/jpeg");
-            return { key: TICKET_PATH, url: state.url(TICKET_PATH), absolute: true };
+            return { key: TICKET_PATH, url: state.url(TICKET_PATH) };
           },
         }) as never,
       assertQuotaForSession: async (_session, _resource, amount) => void state.charged.push(amount ?? 1),
@@ -239,7 +239,7 @@ test("机器上传：存去掉拍摄地点的那一份；同键再传同一张�
           isConfigured: () => true,
           uploadBuffer: async (_bucket, bytes, { key }) => {
             state.objects.set(key, bytes);
-            return { key, url: state.url(key), absolute: true };
+            return { key, url: state.url(key) };
           },
           deleteObject: async () => undefined,
         }),

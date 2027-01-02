@@ -66,7 +66,6 @@ export interface PublishRegistrationRow {
   accountLabel: string | null;
   status: PublishStatus;
   publishUrl: string | null;
-  externalPostId: string | null;
   operatorNote: string | null;
   publishedAt: Date | null;
   createdAt: Date;
@@ -116,7 +115,6 @@ export interface PublishRegistrationTx {
     accountLabel: string;
     status: PublishStatus;
     publishUrl: string | null;
-    externalPostId: string | null;
     operatorNote: string | null;
     publishedById: string | null;
     publishedAt: Date | null;
@@ -127,7 +125,6 @@ export interface PublishRegistrationTx {
       accountLabel?: string;
       status?: PublishStatus;
       publishUrl?: string | null;
-      externalPostId?: string | null;
       operatorNote?: string | null;
       publishedById?: string | null;
       publishedAt?: Date | null;
@@ -141,7 +138,6 @@ const registrationSelect = {
   accountLabel: true,
   status: true,
   publishUrl: true,
-  externalPostId: true,
   operatorNote: true,
   publishedAt: true,
   createdAt: true,
@@ -194,7 +190,6 @@ export async function registerPlatformPublish(
     platform: string;
     accountLabel: string;
     publishUrl?: string | null;
-    externalPostId?: string | null;
     operatorNote?: string | null;
     publishedById?: string | null;
     now?: Date;
@@ -209,7 +204,6 @@ export async function registerPlatformPublish(
     throw new PublishRegistrationInputError(`账号标签不能超过 ${ACCOUNT_LABEL_MAX} 个字。`);
   }
   const publishUrl = params.publishUrl?.trim() || null;
-  const externalPostId = params.externalPostId?.trim() || null;
   const operatorNote = params.operatorNote?.trim() || null;
   /// 给了作品链接 = 已经发出去了；只登记账号 = 已上传待确认
   const status = publishUrl ? PublishStatus.PUBLISHED : PublishStatus.UPLOADED;
@@ -227,7 +221,6 @@ export async function registerPlatformPublish(
         accountLabel,
         status,
         publishUrl,
-        externalPostId,
         operatorNote,
         publishedById: params.publishedById ?? null,
         /// 已有发布时间的不往后改
@@ -241,7 +234,6 @@ export async function registerPlatformPublish(
       accountLabel,
       status,
       publishUrl,
-      externalPostId,
       operatorNote,
       publishedById: params.publishedById ?? null,
       publishedAt,
@@ -255,7 +247,7 @@ export async function registerPlatformPublish(
  * 返回被撤销的行数（0 = 本来就没有有效登记，幂等）。
  */
 export async function cancelPlatformPublish(
-  params: { videoBriefId: string; platform: string; reason?: string | null },
+  params: { videoBriefId: string; platform: string },
   store: PublishRegistrationStore = prismaPublishRegistrationStore,
 ): Promise<{ cancelled: number }> {
   return store.withBriefLock(params.videoBriefId, params.platform, async (tx) => {
@@ -263,10 +255,7 @@ export async function cancelPlatformPublish(
       ACTIVE_PUBLISH_STATUSES.includes(row.status),
     );
     for (const row of active) {
-      await tx.update(row.id, {
-        status: PublishStatus.CANCELLED,
-        ...(params.reason?.trim() ? { operatorNote: params.reason.trim() } : {}),
-      });
+      await tx.update(row.id, { status: PublishStatus.CANCELLED });
     }
     return { cancelled: active.length };
   });

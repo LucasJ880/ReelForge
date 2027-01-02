@@ -38,22 +38,6 @@ test("director tier: 默认走最强档（不可退到 mini）", () => {
   );
 });
 
-test("script tier: 默认走最强档（修复 wizard-script-service.ts 历史硬编码 mini）", () => {
-  withEnv({ OPENAI_SCRIPT_MODEL: undefined }, () => {
-    const model = resolveModelForTier("script");
-    assert.doesNotMatch(model, /mini/);
-    assert.equal(model, "gpt-5.6-sol");
-  });
-});
-
-test("videoPrompt tier: 默认走最强档", () => {
-  withEnv({ OPENAI_VIDEO_PROMPT_MODEL: undefined }, () => {
-    const model = resolveModelForTier("videoPrompt");
-    assert.doesNotMatch(model, /mini/);
-    assert.equal(model, "gpt-5.6-sol");
-  });
-});
-
 test("director tier: env 覆盖优先（OPENAI_DIRECTOR_MODEL）", () => {
   withEnv({ OPENAI_DIRECTOR_MODEL: "gpt-5.5-preview" }, () => {
     assert.equal(resolveModelForTier("director"), "gpt-5.5-preview");
@@ -69,20 +53,6 @@ test("director tier fallback chain: 永远不退到 mini", () => {
     /// 备用只放这把密钥真能用的：原来的 gpt-5.5 / gpt-4.1 都用不了，换成 gpt-6-astra
     assert.deepEqual(chain, ["gpt-5.6-sol", "gpt-6-astra"]);
   });
-});
-
-test("script tier fallback chain: 永远不退到 mini", () => {
-  const chain = resolveFallbackChain("script");
-  for (const m of chain) {
-    assert.doesNotMatch(m, /mini/);
-  }
-});
-
-test("videoPrompt tier fallback chain: 永远不退到 mini", () => {
-  const chain = resolveFallbackChain("videoPrompt");
-  for (const m of chain) {
-    assert.doesNotMatch(m, /mini/);
-  }
 });
 
 test("fast tier 仍可使用 mini（用于分类/抽取）", () => {

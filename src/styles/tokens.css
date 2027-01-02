@@ -7,19 +7,6 @@
  * 文字白 / #a1afc5 / #818a9d（偏蓝的灰，不是中性灰）；主行动是唯一的电光蓝紫 #2c22fa 白字；
  * 实时 / 当前 / 链接的信号色从信号青换成长春花蓝 #7497fc（黑底对比 7.6:1）；圆角放柔到 6 / 8 / 12，卡片 20。
  * 成片绿 / 赢家金 / 失败玫红 / AI 鸢尾紫的语义不变。
- *
- * 以下为 LibTV 那一轮的说明（中性近黑已被上面的冷调蓝灰取代）：
- * 场与面板换成中性近黑（#111 / #141414 / #1a1a1a，白 8% 发丝线），去掉冷蓝色调与工程网格：
- * 界面是灰的，颜色只来自成片与数据信号（信号青 / 成片绿 / 赢家金 / 失败玫红 / AI 鸢尾紫保留）。
- *
- * 以下为 2026-10-24 Aivora Exchange 的原说明（信号色语义沿用，冷蓝场已退役）：
- *
- * 2026-10-24 起取代 Aivora Glass（暖石墨 + 品牌橙 + 毛玻璃，已整体退役）：
- *   一块冷蓝近黑的交易大厅（Abyss）上铺一层极淡的工程网格；
- *   面板是不透明的 hull，1px 冷蓝接缝拼成一面行情墙；
- *   颜色只来自数据与媒体：信号青（实时 / 当前 / 主行动）、成交绿（已完成）、
- *   赢家金（赢家与需要你处理的数字）、失败玫红、AI 鸢尾紫（只做标注）。
- *   光只出现在边缘与「正在生成」的那一格，不铺在背景里。数字一律 tabular-nums。
  */
 :root {
   color-scheme: dark;
@@ -37,7 +24,6 @@
   --border: rgb(255 255 255 / 0.08);
   --border-strong: rgb(255 255 255 / 0.14);
   --border-bright: rgb(255 255 255 / 0.26);
-  --grid-line: transparent;
   --content-max-width: 88rem;
 
   --text-primary: #ffffff;
@@ -52,16 +38,10 @@
   /* 主行动：Runway 的电光蓝紫，一屏只给一个主按钮；白字对比约 7.7:1 */
   --primary-fill: #2c22fa;
   --primary-fill-hover: #4339ff;
-  /* 侧栏选中项：Runway rgba(207,213,255,0.118) */
-  --nav-selected: rgb(207 213 255 / 0.12);
-  --azure: #4d8dff;
-  --azure-soft: rgb(77 141 255 / 0.15);
   --iris: #a08cff;
-  --iris-soft: rgb(160 140 255 / 0.14);
   --gold: #ffc542;
   --gold-soft: rgb(255 197 66 / 0.14);
   --success: #2fe39b;
-  --success-soft: rgb(47 227 155 / 0.13);
   --warning: #ffc542;
   --danger: #ff5577;
   --danger-soft: rgb(255 85 119 / 0.14);
@@ -71,14 +51,10 @@
   --edge: inset 0 1px 0 rgb(255 255 255 / 0.04);
   /* 生成光束：沿边流动的那道光（只给「正在生成」） */
   --beam: conic-gradient(from var(--beam-angle, 0deg), transparent 0 64%, rgb(116 151 252 / 0.15) 74%, var(--accent) 86%, var(--accent-strong) 92%, transparent 100%);
-  --sweep: linear-gradient(90deg, transparent, rgb(116 151 252 / 0.55), transparent);
-  /* 媒体底部的读数遮罩：让叠在成片上的标签可读 */
-  --scrim: linear-gradient(180deg, transparent 45%, rgb(0 0 0 / 0.82));
   /* 遮罩用的实心墨（mask 只看 alpha） */
   --mask-ink: #000;
 
-  /* 非 DOM 渲染与输入示例；由 scripts/generate-design-tokens.ts 派生为 JSON。 */
-  --brand-input-color-example: #1E40AF;
+  /* 非 DOM 渲染用的颜色；由 scripts/generate-design-tokens.ts 派生为 JSON。 */
   --media-end-card-slate-from: #0f172a;
   --media-end-card-slate-to: #1e293b;
   --media-end-card-indigo-from: #1e1b4b;
@@ -118,11 +94,6 @@
     0 0 0 1px var(--border-strong),
     0 24px 64px -24px rgb(0 0 0 / 0.85);
   --shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.5);
-  --glow-accent:
-    0 0 0 1px var(--accent-line),
-    0 0 22px -6px rgb(116 151 252 / 0.55);
-  --glow-success: 0 0 16px -6px rgb(47 227 155 / 0.6);
-  --glow-gold: 0 0 18px -6px rgb(255 197 66 / 0.55);
   --motion-fast: 120ms;
   --motion-base: 200ms;
   --motion-slow: 300ms;
@@ -188,12 +159,9 @@
   --font-size-subhead: 18px;
   --font-size-title: 24px;
   --font-size-section: 32px;
-  --text-display: clamp(40px, 5.2vw, 76px);
-  --text-figure: clamp(30px, 3vw, 46px);
   --text-data: 11px;
   --text-micro: 10px;
   --leading-body: 1.6;
-  --leading-display: 1.04;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -204,7 +172,6 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
-  --space-16: 64px;
 
   /* shadcn/Base UI 语义桥接 */
   --background: var(--bg);
@@ -220,23 +187,10 @@
   --secondary-foreground: var(--text-primary);
   --muted: var(--surface-sunken);
   --muted-foreground: var(--text-secondary);
-  --accent-foreground: var(--text-primary);
   --destructive: var(--danger);
   --input: var(--border-strong);
   --ring: var(--accent);
   --sidebar: var(--bg-deep);
-  --sidebar-foreground: var(--text-secondary);
-  --sidebar-primary: var(--primary-fill);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--nav-selected);
-  --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--accent);
-  --chart-1: var(--accent);
-  --chart-2: var(--success);
-  --chart-3: var(--gold);
-  --chart-4: var(--danger);
-  --chart-5: var(--iris);
 }
 
 /*
@@ -256,10 +210,7 @@
   --font-size-subhead: 15px;
   --font-size-title: 20px;
   --font-size-section: 26px;
-  --text-display: clamp(34px, 3.8vw, 60px);
-  --text-figure: clamp(26px, 2.4vw, 38px);
   --leading-body: 1.5;
-  --leading-display: 1.04;
 
   --content-max-width: 96rem;
   --control-height: 36px;
@@ -272,7 +223,6 @@
   --space-8: 24px;
   --space-10: 32px;
   --space-12: 32px;
-  --space-16: 48px;
 }
 
 @theme inline {
@@ -285,7 +235,6 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-fill-hover);
-  --color-nav-selected: var(--nav-selected);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -294,14 +243,9 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-line: var(--accent-line);
   --color-accent-strong: var(--accent-strong);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-azure: var(--azure);
-  --color-azure-soft: var(--azure-soft);
   --color-iris: var(--iris);
-  --color-iris-soft: var(--iris-soft);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
-  --color-success-soft: var(--success-soft);
   --color-danger-soft: var(--danger-soft);
   /* 2026-11-17：之前漏了这一条，写 bg-surface 的五处（主创作卡、更多设置、接着拍的小卡、商品页小卡、贴底操作条）
      其实没有底色，直接露出纯黑场。面板色是 --surface，这是规矩里「不透明面板」本来的样子。 */
@@ -321,18 +265,6 @@
   --color-danger: var(--danger);
   --color-overlay: var(--overlay);
   --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
 
   --font-sans: var(--font-body-family);
   --font-heading: var(--font-display-family);
@@ -341,9 +273,7 @@
   --text-body: var(--font-size-body);
   --text-subhead: var(--font-size-subhead);
   --text-title: var(--font-size-title);
-  --text-section: var(--font-size-section);
-  --text-figure: var(--text-figure);
-  /* 行情数据字阶：表格、代码、计数、成交带 */
+  /* 数据字阶：表格、代码、计数 */
   --text-data: var(--text-data);
   --text-data--line-height: 1.35;
   --text-micro: var(--text-micro);

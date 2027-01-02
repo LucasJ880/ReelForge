@@ -11,10 +11,7 @@
  * 路由做 outputFileTracingIncludes），运行时在可写的 tmp 目录生成 fonts.conf，
  * 设置 FONTCONFIG_FILE（同时作用于本进程的 sharp 与 ffmpeg 子进程）。
  *
- * 字体查找顺序：
- *   1. MEDIA_CJK_FONT_FILE（运维显式指定）
- *   2. assets/fonts/ 下仓库内置的 Noto Sans SC（若之后改为直接入库）
- *   3. @expo-google-fonts/noto-sans-sc 的 400Regular 静态 TTF（OFL-1.1）
+ * 先看 MEDIA_CJK_FONT_FILE（运维显式指定），没有就用 @expo-google-fonts/noto-sans-sc 的 400Regular 静态 TTF（OFL-1.1）。
  * 粗体（700Bold）在 Regular 旁边的目录里，一起交给 fontconfig：字幕、落款、角标都是粗体，
  * 只有 Regular 时 libass 会拿它描粗，字发虚。
  * 运维已经自己设置 FONTCONFIG_FILE 时尊重它，不覆盖。
@@ -40,12 +37,9 @@ const FAMILY_ALIASES = [
   "sans-serif",
 ];
 
-/** 相对项目根（Vercel 上即 /var/task）的候选字体文件，按优先级排列 */
-export const BUNDLED_CJK_FONT_CANDIDATES = [
-  "assets/fonts/NotoSansSC-Regular.otf",
-  "assets/fonts/NotoSansSC-Regular.ttf",
-  "node_modules/@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf",
-] as const;
+/** 随包带的字体文件，相对项目根（Vercel 上即 /var/task） */
+export const BUNDLED_CJK_FONT_FILE =
+  "node_modules/@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf";
 
 /** 粗体所在的目录，相对 Regular 的目录；文件由 next.config.ts 一起打包 */
 const BOLD_FONT_DIR = "../700Bold";
@@ -77,11 +71,8 @@ export function resolveCjkFontFile(
   if (explicit && exists(/*turbopackIgnore: true*/ explicit)) {
     return { file: explicit, source: "env" };
   }
-  for (const rel of BUNDLED_CJK_FONT_CANDIDATES) {
-    const abs = path.join(/*turbopackIgnore: true*/ cwd, rel);
-    if (exists(/*turbopackIgnore: true*/ abs)) return { file: abs, source: "bundled" };
-  }
-  return null;
+  const bundled = path.join(/*turbopackIgnore: true*/ cwd, BUNDLED_CJK_FONT_FILE);
+  return exists(/*turbopackIgnore: true*/ bundled) ? { file: bundled, source: "bundled" } : null;
 }
 
 function escapeXml(value: string): string {
@@ -96,9 +87,8 @@ function escapeXml(value: string): string {
 export function buildFontconfigXml(args: {
   fontDirs: string[];
   cacheDir: string;
-  family?: string;
 }): string {
-  const family = escapeXml(args.family ?? CJK_FONT_FAMILY);
+  const family = escapeXml(CJK_FONT_FAMILY);
   const dirs = args.fontDirs.map((dir) => `  <dir>${escapeXml(dir)}</dir>`);
   const aliases = FAMILY_ALIASES.map(
     (alias) =>

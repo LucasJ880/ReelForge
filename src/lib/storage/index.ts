@@ -42,10 +42,4 @@ export function __resetStorageProviderForTests(): void {
   cached = null;
 }
 
-export type {
-  StorageProvider,
-  StorageObjectInfo,
-  StorageUploadOptions,
-  StorageBucketKind,
-  StorageSignedUrlOptions,
-} from "./types";
+export type { StorageProvider } from "./types";

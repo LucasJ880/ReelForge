@@ -18,7 +18,7 @@ npm run context:find -- "关键词1 关键词2"   # 0.3s，输出 top 10 + 建�
 2. **`ai-context/` 索引**（`npm run codemap:build` 重建）：
    - `area-map.json` —— 按功能域列文件。域名：`video-generation` / `media-processing` /
      `ffmpeg` / `ai-providers` / `blob-storage` / `publishing` / `payments` / `auth` /
-     `admin` / `demo` / `real-footage-ads` / `wizard` / `i18n` / `metrics` / `upload`。
+     `admin` / `wizard` / `i18n` / `metrics` / `upload` 等，以文件里列的为准。
    - `dependency-map.json` —— 「动这个文件会牵连谁」。改 service 前必查。
    - `route-map.json` —— 路由与 API endpoint 清单，别去扫 `src/app`。
    - `file-summary-map.json` —— 单文件的 exports / notes。
@@ -33,8 +33,8 @@ npm run context:find -- "关键词1 关键词2"   # 0.3s，输出 top 10 + 建�
 
 ```
 route (src/app/api/**)      鉴权 + zod 校验 + 调 service，不写业务逻辑、不直接 Prisma
-service (src/lib/services)  业务逻辑与事务；40+ 个，改前查 dependency-map
-provider (src/lib/providers) 外部 API 封装（openai / seedance / shuyu …）
+service (src/lib/services)  业务逻辑与事务；60 多个，改前查 dependency-map
+provider (src/lib/providers) 外部 API 封装（openai / shuyu）
 contract (src/lib/contracts) 对外契约与 zod schema —— 跨系统的字段定义放这里
 ```
 
@@ -46,12 +46,12 @@ contract (src/lib/contracts) 对外契约与 zod schema —— 跨系统的字�
 2. 机器鉴权用 `src/lib/machine-auth.ts` 的 `machineAuthFailure(req)` —— fail-closed，
    必须在解析入参、碰任何 service/DB **之前** return 它。
 3. 路由放 `src/app/api/<name>/route.ts`，只做「鉴权 → 校验 → service → 序列化」。
-4. 配一个 `tests/<name>-contract.test.ts`，参考 `tests/batch-api-contract.test.ts`。
+4. 配一个 `tests/<name>-contract.test.ts`，参考 `tests/content-report-contract.test.ts`。
 
 ### 改数据库
 
 ```bash
-npm run db:migrate          # ⚠️ dotenv -e .env.local = 直连生产库
+npm run db:migrate:deploy   # 迁移唯一正路：owner 角色直连生产库；先迁移、再合并
 ```
 
 - **只加列 / 加表，不 DROP。** 新列一律 nullable 或带默认值，否则线上写入会炸。
@@ -63,8 +63,8 @@ npm run db:migrate          # ⚠️ dotenv -e .env.local = 直连生产库
 - `'use client'` 文件**不得引用服务端 service 的模块级值**——会把 OpenAI SDK 打进客户端
   bundle，整页 500。有 `client-bundle-safety` 回归测试守着，别绕过它。
 - 新界面按 `DESIGN.md` 顶部「现行规矩速览」：纯黑场 + 冷调蓝灰面板、蓝紫主按钮白字、只来自数据的信号色、
-  `WorkspacePage` / `QuoteHeader` / `StatusTick` / `FillBar`（`src/components/exchange/`）、圆角 6/8/12（卡片 20）、
-  数字 tabular-nums、不做毛玻璃。读数只放能驱动行动的数字，没有就不放；`.x-wall` 是现行的卡片网格（名字是旧的），`.x-beam` / `.x-hatch` 只表示「生成中」「已取消」。
+  `WorkspacePage` / `QuoteHeader` / `StatusTick`（`src/components/exchange/`）、圆角 6/8/12（卡片 20）、
+  数字 tabular-nums、不做毛玻璃。读数只放能驱动行动的数字，没有就不放；`.x-wall` 是现行的卡片网格（名字是旧的），`.x-beam` 只表示「生成中」。
 
 ## 三、交付门：先验证，再说完成
 
@@ -78,7 +78,7 @@ npm run db:migrate          # ⚠️ dotenv -e .env.local = 直连生产库
 | 端到端 | 发布后冒烟 `e2e/prod-smoke`（每次生产部署自动跑）；一键验收脚本 `acceptance:mock` 在 2026-11-16 瘦身时删了 |
 | 视觉 | preview 里截图自查（旧的视觉基线测试 2026-11-17 瘦身时删了） |
 
-`npm test` = `node --import tsx --test tests/*.test.ts`，约 360 个测试文件、一分钟内跑完，跑单个用
+`npm test` = `node --import tsx --test tests/*.test.ts`，约 330 个测试文件、一两分钟跑完，跑单个用
 `node --import tsx --test tests/<file>.test.ts`。**要 Node 22+**（`pretest` 会核对）：Node 20 下有 5 条假失败，
 本机默认是 20 时用 `PATH=/opt/homebrew/bin:$PATH npm test`。加 `--test-reporter=tap` 便于 grep `^not ok`。
 
@@ -98,7 +98,7 @@ npm run db:migrate          # ⚠️ dotenv -e .env.local = 直连生产库
 | PR 显示 MERGED，代码却不在 main | 叠着开的 PR（base 是另一个 PR 的分支）：前一个先合并后，后一个被合进了已经用完的分支（11-09 的 #34） | 每个 PR 都直接对 `main` 开；有依赖就等前一个合并再开，或推到同一个 PR。合并后用 `git merge-base --is-ancestor <提交> origin/main` 核对 |
 | `db:migrate:deploy` 说「没有待执行的迁移」，但 PR 明明带了迁移 | 迁移文件在 PR 的分支上，本地是 `main` | 切到 PR 分支再跑；**先迁移、后合并**。`/api/health` 的 `schema` 字段与发布后冒烟会拦住「代码比库新」 |
 | Vercel 上加了环境变量却不生效 | 环境变量只在部署那一刻读入 | 加完要重新部署；用「变量创建时间 vs 最新生产部署时间」判断是否已生效 |
-| 新加的模型调用上线后更慢 / 只成功一部分 | 没经真机验证就缺省打开（11-09 的合并看图调用：线上首跑只用上三样里的一样、59 秒） | 新的模型调用一律缺省关 + 环境变量开；先用 `npm run eval:shot-cards` 这类只调模型的量测看合格率与耗时，再用真机小实验看成片 |
+| 新加的模型调用上线后更慢 / 只成功一部分 | 没经真机验证就缺省打开（11-09 的合并看图调用：线上首跑只用上三样里的一样、59 秒） | 新的模型调用一律缺省关 + 环境变量开；先用 `npm run director -- draft` 这类只调模型的命令看合格率与耗时，再用真机小实验看成片 |
 | 连续快速合并后冒出一条红色 prod-smoke | 部署成功事件乱序，较新版本的冒烟被较旧版本的取消 | 11-10 已修（`judgeSupersession`：被顶替时改测线上这一版）；看到红灯先读日志里它等的是哪个版本 |
 | 测试「在 main 上本来就红」 | 多半是本机 Node 版本低于 22 造成的假失败 | 换 Node 22+ 重跑再下结论，别把假失败记成基线 |
 | 商家说「功能没生效」（例：勾了片尾落款重拼后没看到） | 先别怀疑合成逻辑：11-10 那次重拼 22 秒就成功了，是详情页重拼后不刷新、一直放旧成片 | 先查库里这条记录的状态与快照，再从产物里抽帧看；确认是页面问题再改页面 |

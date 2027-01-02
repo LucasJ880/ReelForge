@@ -1,6 +1,5 @@
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
-import { cn } from "@/lib/utils";
 import { QuoteHeader, type QuoteHeaderProps } from "./quote-header";
 
 /** 导轨上的一级区（与 platform-shell 的导航同一组 id）。 */
@@ -16,7 +15,7 @@ export function workspaceNavTitle(nav: WorkspaceNavId, locale: Locale): string {
  *
  * 规则写进类型里，不靠记性：
  *  - 标题只能是导航名（传 `nav`，不接收自由文本标题）；口号进副标题。
- *  - 主行动是必填插槽，没有就写 `null`；模式切换单独一个插槽。
+ *  - 主行动是必填插槽，没有就写 `null`。
  *  - 读数墙与统计口径必填（零就写零）。
  *
  * 纯展示组件：不引服务端模块，server page 与 'use client' 组件都能用。
@@ -25,18 +24,16 @@ export function WorkspacePage({
   nav,
   locale,
   children,
-  className,
   testId,
   ...header
-}: Omit<QuoteHeaderProps, "title" | "className"> & {
+}: Omit<QuoteHeaderProps, "title"> & {
   nav: WorkspaceNavId;
   locale: Locale;
   children?: React.ReactNode;
-  className?: string;
   testId?: string;
 }) {
   return (
-    <div className={cn("x-stack min-w-0", className)} data-workspace-page={nav} data-testid={testId}>
+    <div className="x-stack min-w-0" data-workspace-page={nav} data-testid={testId}>
       <QuoteHeader title={workspaceNavTitle(nav, locale)} {...header} />
       {children}
     </div>

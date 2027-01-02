@@ -19,7 +19,6 @@ export class UploadFailure extends CustomerFacingError {
 
 export interface BlobUploadOptions {
   file: File;
-  endpoint?: string;
   prefix?: string;
   signal?: AbortSignal;
   onProgress?: (progress: number) => void;
@@ -41,19 +40,18 @@ interface AssetPayload {
 }
 
 /**
- * 全站素材上传的唯一入口（创作页、品牌包、上手引导、批量、商品锚点、产品图共用）。
+ * 全站素材上传的唯一入口（创作页、品牌页、欢迎页、商品页共用）。
  *
  * 10-30 CEO 演示翻车：手机原图 3–8MB，而 Vercel 函数请求体上限是 4.5MB——文件只要
  * 穿过 /api/upload/blob，平台就直接回 413 FUNCTION_PAYLOAD_TOO_LARGE，我们的代码根本
  * 没被调用；本地 next dev 没有这个上限，所以本地怎么测都是好的。现在文件不经过函数：
- *   1. POST {endpoint}/ticket   只报类型与大小，换一张限定路径 / 类型 / 大小的写入凭证
+ *   1. POST /api/upload/blob/ticket   只报类型与大小，换一张限定路径 / 类型 / 大小的写入凭证
  *   2. 浏览器直接 PUT 到 Vercel Blob（100MB 以内都行）
- *   3. POST {endpoint}/complete 服务端验签名、扣额度、登记资产，返回资产 ID
- * 文件永远不退回去穿过函数：旧的 multipart 中转（POST {endpoint}）在 Vercel 上收不了 4.5MB 以上。
+ *   3. POST /api/upload/blob/complete 服务端验签名、扣额度、登记资产，返回资产 ID
+ * 文件永远不退回去穿过函数：旧的 multipart 中转（POST /api/upload/blob）在 Vercel 上收不了 4.5MB 以上。
  */
 export async function uploadBlobWithProgress({
   file,
-  endpoint = "/api/upload/blob",
   prefix = "unified-input",
   signal,
   onProgress,
@@ -61,7 +59,7 @@ export async function uploadBlobWithProgress({
   if (signal?.aborted) throw abortError();
   const contentType = await uploadContentType(file);
   const ticket = await postJson<UploadTicketResponse>(
-    `${endpoint}/ticket`,
+    "/api/upload/blob/ticket",
     { contentType, size: file.size, prefix },
     signal,
   );
@@ -112,7 +110,7 @@ export async function uploadBlobWithProgress({
   }
 
   const completed = await postJson<AssetPayload>(
-    `${endpoint}/complete`,
+    "/api/upload/blob/complete",
     { ticket: ticket.ticket },
     signal,
   );

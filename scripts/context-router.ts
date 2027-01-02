@@ -13,16 +13,14 @@
  *   - 提示用户合理的阅读顺序，避免 token 浪费
  *
  * 使用示例：
- *   npm run context:find -- "real footage ad demo video generation"
  *   npm run context:find -- "ffmpeg stitching audio loudness"
- *   npm run context:find -- "Prisma demo leads"
+ *   npm run context:find -- "Prisma leads"
  *   npm run context:find -- "Vercel Blob generated video URL"
- *   npm run context:find -- "Sunny Shutter commercial prompt"
  *
  * 可选参数：
  *   --json         以 JSON 格式输出（给程序解析）
  *   --top=20       改变返回条数（默认 10）
- *   --area=demo    只在某个 area 内匹配
+ *   --area=upload  只在某个 area 内匹配
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -112,18 +110,16 @@ const SYNONYMS: Record<string, string[]> = {
   video: ["video", "videojob", "seedance", "render"],
   generation: ["generation", "generate", "render", "synthesis"],
   // demo
-  demo: ["demo", "showcase", "walkthrough", "real-footage", "real_footage", "realfootage"],
-  walkthrough: ["walkthrough", "demo", "real-footage"],
-  "sunny-shutter": ["sunny-shutter", "sunny", "shutter", "real-footage-ads"],
-  "real-footage": ["real-footage", "real_footage", "realfootage", "real-footage-ads"],
+  demo: ["demo", "showcase"],
+  "sunny-shutter": ["sunny-shutter", "sunny", "shutter"],
   // 数据
   prisma: ["prisma", "db", "schema", "model"],
   db: ["db", "prisma", "database"],
-  leads: ["leads", "waitlist", "lead"],
+  leads: ["leads", "lead"],
   blob: ["blob", "@vercel/blob", "vercel-blob", "uploadblob"],
   storage: ["storage", "blob", "@vercel/blob"],
   // 其他
-  commercial: ["commercial", "advertisement", "ad-plan", "ad-render", "ad-edit"],
+  commercial: ["commercial", "advertisement"],
   prompt: ["prompt", "prompt-intelligence", "prompts"],
   ai: ["ai", "openai", "llm", "gpt"],
   openai: ["openai", "gpt", "llm"],
@@ -369,7 +365,7 @@ function main() {
   const cli = parseArgs(process.argv.slice(2));
   if (!cli.query) {
     console.error(`用法：npm run context:find -- "<关键词>"`);
-    console.error(`     可选：--json, --top=20, --area=demo`);
+    console.error(`     可选：--json, --top=20, --area=upload`);
     process.exit(1);
   }
 

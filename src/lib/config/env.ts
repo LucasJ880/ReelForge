@@ -39,23 +39,11 @@ export interface AppEnv {
 export type VideoGenerationRuntimeUnavailableReason =
   | "environment_invalid"
   | "production_mock_forbidden"
-  | "shuyu_key_missing"
-  | "shuyu_insufficient_balance"
-  | "shuyu_unavailable";
+  | "shuyu_key_missing";
 
 export type VideoGenerationRuntimeReadiness =
   | { ok: true }
   | { ok: false; reason: VideoGenerationRuntimeUnavailableReason };
-
-export class VideoGenerationRuntimeUnavailableError extends Error {
-  readonly code = "VIDEO_RUNTIME_UNAVAILABLE" as const;
-  readonly httpStatus = 503 as const;
-
-  constructor(readonly reason: VideoGenerationRuntimeUnavailableReason) {
-    super(`video generation runtime unavailable: ${reason}`);
-    this.name = "VideoGenerationRuntimeUnavailableError";
-  }
-}
 
 const AI_PROVIDER_VALUES: AiProviderId[] = ["openai"];
 const STORAGE_PROVIDER_VALUES: StorageProviderId[] = ["vercel_blob"];
@@ -86,12 +74,10 @@ function parseEnum<T extends string>(
   return normalized;
 }
 
-function parseBool(raw: string | undefined, fallback: boolean): boolean {
-  if (raw == null) return fallback;
+function parseBool(raw: string | undefined): boolean {
+  if (raw == null) return false;
   const v = raw.trim().toLowerCase();
-  if (v === "true" || v === "1" || v === "yes" || v === "on") return true;
-  if (v === "false" || v === "0" || v === "no" || v === "off") return false;
-  return fallback;
+  return v === "true" || v === "1" || v === "yes" || v === "on";
 }
 
 function isExplicitRealVideoEngine(raw: string | undefined): boolean {
@@ -109,7 +95,7 @@ export function isProductionRuntime(
   const vercelEnv = env.VERCEL_ENV?.trim().toLowerCase();
   if (vercelEnv === "production") return true;
   if (vercelEnv === "preview" || vercelEnv === "development") return false;
-  return env.NODE_ENV === "production" && !parseBool(env.AIVORA_DRY_RUN, false);
+  return env.NODE_ENV === "production" && !parseBool(env.AIVORA_DRY_RUN);
 }
 
 /** Mirrors the provider's safe default: anything except an explicit false/0/no is mock. */
@@ -119,16 +105,14 @@ export function isMockVideoRuntime(
   const app = parseAppEnv(env);
   return (
     app.videoProvider === "mock" ||
-    parseBool(env.AIVORA_DRY_RUN, false) ||
+    parseBool(env.AIVORA_DRY_RUN) ||
     !isExplicitRealVideoEngine(env.VIDEO_ENGINE_MOCK)
   );
 }
 
 /** Runtime backstop for every mock submission/status path, not just /api/health. */
-export function assertMockVideoRuntimeAllowed(
-  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
-): void {
-  if (isProductionRuntime(env)) {
+export function assertMockVideoRuntimeAllowed(): void {
+  if (isProductionRuntime()) {
     throw new Error(
       "production runtime 禁止 mock 视频 provider；请在 preview/rehearsal 使用 mock，或显式配置真实 provider",
     );
@@ -151,7 +135,7 @@ export function videoGenerationRuntimeReadiness(
 
   const mock =
     app.videoProvider === "mock" ||
-    parseBool(env.AIVORA_DRY_RUN, false) ||
+    parseBool(env.AIVORA_DRY_RUN) ||
     !isExplicitRealVideoEngine(env.VIDEO_ENGINE_MOCK);
   if (isProductionRuntime(env) && mock) {
     return { ok: false, reason: "production_mock_forbidden" };
@@ -162,15 +146,6 @@ export function videoGenerationRuntimeReadiness(
   }
 
   return { ok: true };
-}
-
-export function assertVideoGenerationRuntimeReady(
-  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
-): void {
-  const readiness = videoGenerationRuntimeReadiness(env);
-  if (!readiness.ok) {
-    throw new VideoGenerationRuntimeUnavailableError(readiness.reason);
-  }
 }
 
 let cached: AppEnv | null = null;

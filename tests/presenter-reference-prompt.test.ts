@@ -2,7 +2,6 @@
  * P02-C · 主播参考图（AssetRole person）落到文字锚，且**只在开关 STORYBOARD_PERSON_REFS 放行时**生效：
  * - consistency bible 启发式兜底：有 person 图 → 具体人物描述 + 「与主播参考图同一人」；没有 / 开关 off → 原默认
  * - Seedance 段提示词 CHARACTER 行：有 person 参考 → 前缀 "must match the presenter reference photo"
- * - 纯产品模版 + 主播图：主播优先，不写「NO on-camera person」自相矛盾
  * 走 LLM 强制 mock，离线、确定。
  */
 process.env.LLM_FORCE_MOCK = "true";
@@ -14,11 +13,7 @@ import { heuristicBible } from "../src/lib/video-generation/consistency-bible";
 import { buildVideoSegments } from "../src/lib/video-generation/prompt-intelligence";
 import { planUnifiedSegments } from "../src/lib/video-generation/segment-planner-adapter";
 import { presenterReferenceAssets } from "../src/lib/video-generation/storyboard-person-refs";
-import type {
-  CreativeBrief,
-  InputClassification,
-  UploadedAsset,
-} from "../src/types/video-generation";
+import type { CreativeBrief, UploadedAsset } from "../src/types/video-generation";
 
 const brief: CreativeBrief = {
   hook: "A navy roman shade drops into place as morning light softens",
@@ -31,19 +26,6 @@ const brief: CreativeBrief = {
   platformFit: "tiktok 9:16",
   recommendedDurationReason: "15s hook + payoff",
   angleVariants: [],
-};
-
-const classification: InputClassification = {
-  userType: "business",
-  generationMode: "text_to_video_ad",
-  videoGoal: "product_ad",
-  targetPlatform: "tiktok",
-  needsCTA: true,
-  needsBrandPackaging: true,
-  needsUserClipInsertion: false,
-  confidence: 0.9,
-  missingFields: [],
-  warnings: [],
 };
 
 function image(overrides: Partial<UploadedAsset>): UploadedAsset {
@@ -79,9 +61,7 @@ async function aiPrompts(assets: UploadedAsset[]): Promise<string[]> {
     creativeBrief: brief,
     segmentSlots: slots,
     classifiedAssets: assets,
-    classification,
     aspectRatio: "9:16",
-    styleTemplate: null,
   });
   const prompts = segments.filter((segment) => segment.type === "ai_generated_clip").map((s) => s.prompt!);
   assert.ok(prompts.length > 0);
@@ -91,7 +71,6 @@ async function aiPrompts(assets: UploadedAsset[]): Promise<string[]> {
 test("bible 启发式兜底：有主播参考图时保留具体人物描述并追加「与主播参考图同一人」；没有时保持原默认", () => {
   const withPresenter = heuristicBible({
     creativeBrief: brief,
-    classification,
     classifiedAssets: [presenter, image({ id: "prod" })],
     aiSegmentCount: 2,
     language: "zh-CN",
@@ -101,7 +80,6 @@ test("bible 启发式兜底：有主播参考图时保留具体人物描述并�
 
   const without = heuristicBible({
     creativeBrief: brief,
-    classification,
     classifiedAssets: [image({ id: "prod" })],
     aiSegmentCount: 2,
     language: "zh-CN",
@@ -125,7 +103,7 @@ test("开关 off 时，即便素材标了 person，bible 与段提示词都不�
   t.after(() => { process.env.STORYBOARD_PERSON_REFS = "on"; });
   assert.deepEqual(presenterReferenceAssets([presenter]), []);
   const bible = heuristicBible({
-    creativeBrief: brief, classification, classifiedAssets: [presenter], aiSegmentCount: 2, language: "zh-CN",
+    creativeBrief: brief, classifiedAssets: [presenter], aiSegmentCount: 2, language: "zh-CN",
   });
   assert.doesNotMatch(bible.characterProfile, /presenter reference photo/);
   for (const prompt of await aiPrompts([presenter, image({ id: "prod" })])) {

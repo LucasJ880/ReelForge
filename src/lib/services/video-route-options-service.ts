@@ -29,7 +29,7 @@ export type PublicVideoRouteOptionsResponse = z.infer<
  *
  * P03-A1:final 档(1080P)对客户不可见、不可选——只有内部员工
  * (与 requireOperator 同口径:SUPER_ADMIN / OPERATOR)能在清单里看到它。
- * 例外是默认线路(1027 起 Seedance 2.5 · 1080P):它就是默认档,客户可见。
+ * 例外是默认线路(1027 起 Seedance 2.5,可切到 1080P):它就是默认档,客户可见。
  * 默认档与预检成本取默认线路首位(缺席回落 draft 首位),员工与客户一致。
  * 客户绕过清单显式传其它 final planId,由 resolveShuyuVideoPlan 的 allowFinal 闸门拒绝。
  */

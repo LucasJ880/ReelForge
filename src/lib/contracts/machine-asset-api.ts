@@ -19,8 +19,6 @@ export const machineAssetUrlRequestSchema = z
   })
   .strict();
 
-export type MachineAssetUrlRequest = z.infer<typeof machineAssetUrlRequestSchema>;
-
 export const machineAssetUploadResponseSchema = z
   .object({
     ok: z.literal(true),

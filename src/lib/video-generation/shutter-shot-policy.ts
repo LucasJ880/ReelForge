@@ -2,7 +2,7 @@
  * SunnyShutter-only plantation-shutter safe-shot hard gate.
  *
  * Applies to the `sunnyshutter` client lock profile for all of that merchant's
- * products. Other clients must not inherit these motions / preconditions —
+ * products. Other clients must not inherit this gate —
  * onboard a separate lock profile later.
  *
  * Goal: the SunnyShutter pipeline must never *request* suicide shots
@@ -11,34 +11,6 @@
  *
  * Spec: docs/acceptance/shutter-safe-shot-policy.md
  */
-
-export const ALLOWED_SHOT_MOTIONS = [
-  "static_product",
-  "panel_hinge_open",
-  "louver_tilt_no_hands",
-  "presenter_point_only",
-] as const;
-
-export type ShotMotion = (typeof ALLOWED_SHOT_MOTIONS)[number];
-
-export const PRODUCT_MECHANICS_PRECONDITIONS = `PRODUCT MECHANICS PRECONDITIONS (must obey):
-- These are plantation shutters (solid louvers on a hinged panel), NOT a door and NOT curtains.
-- Allowed motions only: (1) whole panel swings open/closed on side hinges like a door; (2) all louvers tilt together slowly as one unit; (3) camera move with shutters static.
-- Forbidden: fingers gripping/twisting the thin vertical tilt bar; broken/discontinuous tilt bar; jagged teeth on the tilt bar; melting hands into wood; inventing hardware; uneven louver spacing; warping frames.
-- The vertical tilt bar, if visible, must remain one continuous straight rod — never split, float, or offset.
-- Keep shutter geometry identical to the reference images: louver width, frame color, panel layout, hinge side.
-- Prefer medium/wide shots. Avoid extreme close-ups of hand-on-tilt-bar.`;
-
-const MOTION_BEAT_HINTS: Record<ShotMotion, string> = {
-  static_product:
-    "MOTION LOCK: shutters stay static; only a gentle camera push or hold is allowed.",
-  panel_hinge_open:
-    "MOTION LOCK: exactly one whole shutter panel slowly swings open/closed on its side hinges like a door. No hand on the tilt bar. No single-louver fingering.",
-  louver_tilt_no_hands:
-    "MOTION LOCK: all louvers tilt together slowly as one unit. No hands in frame. Tilt bar stays one continuous straight rod.",
-  presenter_point_only:
-    "MOTION LOCK: presenter may point at the shutters from a medium/wide shot but must never touch the tilt bar or individual louvers.",
-};
 
 export type UnsafeShutterViolation = {
   code:
@@ -80,10 +52,6 @@ const UNSAFE_PATTERNS: Array<{
   },
 ];
 
-export function isAllowedShotMotion(value: string): value is ShotMotion {
-  return (ALLOWED_SHOT_MOTIONS as readonly string[]).includes(value);
-}
-
 /**
  * Strip prohibition / policy text so "Forbidden: fingers on tilt bar" does not
  * false-positive as a requested suicide shot.
@@ -114,96 +82,3 @@ export function findUnsafeShutterPromptViolations(
   }
   return hits;
 }
-
-export type RenderSafeShutterPromptArgs = {
-  motion: ShotMotion;
-  productName: string;
-  /** Timed storyboard beats (plot direction). */
-  beats: string[];
-  /** Multi-angle product identity lock (reference images are ground truth). */
-  productLock?: string;
-  characterLock?: string;
-  voiceLock?: string;
-  microExpressionLock?: string;
-  aspectHint?: string;
-};
-
-/**
- * Deterministic prompt builder for shutter ads.
- * Callers choose a ShotMotion enum; free-form suicide actions are not expressible.
- */
-export function renderSafeShutterPrompt(
-  args: RenderSafeShutterPromptArgs,
-): string {
-  if (!isAllowedShotMotion(args.motion)) {
-    throw new Error(
-      `Shot motion "${String(args.motion)}" is not an allowed ShotMotion`,
-    );
-  }
-  if (!args.productName.trim()) {
-    throw new Error("productName is required");
-  }
-  if (!args.beats.length || args.beats.every((beat) => !beat.trim())) {
-    throw new Error("at least one storyboard beat is required");
-  }
-
-  const productLock =
-    args.productLock?.trim() ||
-    "Use only the supplied product reference images as visual truth from multiple angles. Preserve louver width, frame color, panel layout, hinge side, material and proportions in every frame. Never redesign the shutters.";
-
-  const lines = [
-    args.aspectHint?.trim() || "9:16 vertical premium home-decor ad segment.",
-    `Product: ${args.productName.trim()}.`,
-    "",
-    PRODUCT_MECHANICS_PRECONDITIONS,
-    "",
-    `PRODUCT IDENTITY LOCK:\n${productLock}`,
-    "",
-    MOTION_BEAT_HINTS[args.motion],
-    "",
-    "PLOT LOCK (follow this storyboard direction exactly; do not invent extra actions):",
-    ...args.beats.map((beat) => `- ${beat.trim()}`).filter(Boolean),
-  ];
-
-  if (args.characterLock?.trim()) {
-    lines.push("", `CHARACTER LOCK:\n${args.characterLock.trim()}`);
-  }
-  if (args.voiceLock?.trim()) {
-    lines.push("", `VOICE/TONE LOCK:\n${args.voiceLock.trim()}`);
-  }
-  if (args.microExpressionLock?.trim()) {
-    lines.push(
-      "",
-      `MICRO-EXPRESSION LOCK:\n${args.microExpressionLock.trim()}`,
-    );
-  }
-
-  lines.push(
-    "",
-    "Style: photorealistic real-footage look, stable camera, medium/wide preferred.",
-    "no on-screen text, no logos, no captions, no URLs, no QR codes, no watermarks.",
-  );
-
-  const prompt = lines.join("\n");
-  const violations = findUnsafeShutterPromptViolations(prompt);
-  if (violations.length > 0) {
-    throw new Error(
-      `renderSafeShutterPrompt produced unsafe content: ${violations
-        .map((v) => v.code)
-        .join(", ")}`,
-    );
-  }
-  return prompt;
-}
-
-/**
- * Client-profile adapter retained as the migration seam for generic commerce
- * templates. Delegation deliberately preserves the legacy prompt byte-for-byte.
- */
-export function renderSafeShutterPromptAdapter(
-  args: RenderSafeShutterPromptArgs,
-): string {
-  return renderSafeShutterPrompt(args);
-}
-
-export const __test__ = { UNSAFE_PATTERNS, MOTION_BEAT_HINTS };

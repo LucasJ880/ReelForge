@@ -13,9 +13,6 @@
  *  - image    = 故事板出图（Shuyu 图像线路）
  *  - graphics = Logo 生成（OpenAI 图像模型，经 getAiProvider().generateImages）——
  *               与 image 分开，是因为两者走不同供应商，一个能用不代表另一个能用。
- *
- * 2026-11-16 收尾：产品图工作台、图文帖配图、周计划随页面一起删了，这里的名字与文案只写还在做的事
- * （image 只剩故事板，graphics 只剩 Logo，text 只剩脚本与口播稿）；键名不变，CapabilityStatus 表里的旧行照用。
  */
 
 export const CAPABILITY_KEYS = [
@@ -29,16 +26,9 @@ export const CAPABILITY_KEYS = [
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
 
 /**
- * 线路精简（2026-11-09）：对外只留 Shuyu（出图 / 出片）与只做出方案的 OpenAI
- * （当时还留着的 Runway 出片备选 2026-11-16 也下线了，代码已删）。
- *
- * 2026-11-16 第 2 批瘦身：配音（voice）、实拍图库（stock）、链接抓取（scrape）、抠图（cutout）四条线路的
- * 代码整段删除，四个键也不再是能力键——CapabilityStatus 表里它们的旧行照旧留着，读的时候
- * 被 isCapabilityKey 过滤掉（rowToCapabilityRecord 返回 null），不进任何页面，也不再有探测去写。
- *
- * 2026-11-17 第 4 批瘦身：内容审核（moderation）一直关着，代码、开关与这个键一并删了；旧行同样被 isCapabilityKey 过滤。
- * 原先为它留的「已下线但还登记着」这一档（RETIRED_CAPABILITY_KEYS）也就没有成员了，概念一起拿掉：
- * 现在登记在册的能力键都是真在用的，状态页全列，状态翻转都发运维告警。
+ * 登记在册的能力键都是真在用的：状态页全列，状态翻转都发运维告警。
+ * CapabilityStatus 表里还有已下线能力的旧行（voice、stock、scrape、cutout、moderation），读的时候
+ * 被 isCapabilityKey 过滤掉（rowToCapabilityRecord 返回 null），不进任何页面。
  */
 
 export const CAPABILITY_STATUSES = ["available", "degraded", "unavailable", "not_configured"] as const;
@@ -165,8 +155,7 @@ export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
   vision: {
     label: { "en-US": "AI photo reading", "fr-CA": "Analyse des photos par IA", "zh-CN": "AI 看图" },
     messages: {
-      /// 只写现在真在用的事。成片画面质检 2026-11-16 整套删除，
-      /// 看图这项能力现在用在出方案时看商品图：把商品的样子写进提示词与镜头卡。
+      /// 只写现在真在用的事：写镜头脚本之前看商品图。
       available: {
         "en-US": "Photo reading is on: the AI looks at your product photos before it writes, so the script describes your product.",
         "fr-CA": "L'analyse des photos fonctionne\u00a0: l'IA regarde les photos de votre produit avant d'écrire, et le scénario le décrit.",
@@ -332,11 +321,9 @@ type FeatureSpec = {
 
 /**
  * 功能 → 能力依赖。Logo 走 OpenAI 图像模型（graphics）；故事板走 Shuyu 图像线路（image）。
- * 周计划撰写、图文配图、产品图三项随页面一起删了（2026-11-16），状态页「影响哪些功能」不再列它们。
  */
 export const FEATURES: Record<FeatureKey, FeatureSpec> = {
   /// 2026-11-17：导演线路是唯一的出片方式，镜头脚本只能由 AI 写——写不了就没法往下走，没有「按模板规划」这条退路了。
-  /// 「口播稿起草」这一项随功能一起删了（台词写在镜头脚本里）。
   scriptWriting: {
     /// 写脚本是一次「看图 + 写作」的调用：两样缺一样都写不成
     needs: ["text", "vision"],
@@ -533,7 +520,6 @@ export function findCapability(
 /* ── 功能闸门 ───────────────────────────────────────────────────────── */
 
 export type FeatureGate = {
-  feature: FeatureKey;
   /** blocked = 有依赖暂停或未开通；degraded = 依赖不稳定但能跑 */
   status: "available" | "degraded" | "blocked";
   blockedBy: CapabilityKey[];
@@ -552,5 +538,5 @@ export function featureGate(capabilities: PublicCapabilities | null | undefined,
   const blockedBy = items.filter((item) => isBlockingStatus(item.status)).map((item) => item.key);
   const degradedBy = items.filter((item) => item.status === "degraded").map((item) => item.key);
   const status = blockedBy.length > 0 ? "blocked" : degradedBy.length > 0 ? "degraded" : "available";
-  return { feature, status, blockedBy, degradedBy };
+  return { status, blockedBy, degradedBy };
 }

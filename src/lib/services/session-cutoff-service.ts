@@ -21,7 +21,8 @@ function toSeconds(date: Date): number {
 }
 
 /** 截止时刻（秒）；null = 没有限制。从不抛错。 */
-export async function loadSessionCutoff(userId: string, now = Date.now()): Promise<number | null> {
+export async function loadSessionCutoff(userId: string): Promise<number | null> {
+  const now = Date.now();
   const cached = cache.get(userId);
   if (cached && now - cached.checkedAt < SESSION_CUTOFF_TTL_MS) return cached.cutoff;
   /// 读不到就沿用上次知道的，没有上次就当没有限制

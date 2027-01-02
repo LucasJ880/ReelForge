@@ -1,7 +1,7 @@
 /**
  * 抖音封面：成片抽帧 + 标题字（2026-11-09 · 抖音发布包）。
  *
- * 与 logo-imprint-compositor 同一个思路：**确定性合成，不过任何生成模型**。
+ * **确定性合成，不过任何生成模型**。
  * 底图是成片里真实的一帧，标题字由 sharp 把 SVG 文字层按像素叠上去（字体走打包的 Noto Sans SC），
  * 同一帧 + 同一标题永远得到同一张封面。
  *
@@ -41,12 +41,9 @@ function unitsOf(chars: readonly string[]): number {
  *   - 超出最大行数时截断加省略号。
  * 标题最多 30 字、最多 3 行，断点组合不过几百种，直接枚举取代价最小的。
  */
-export function coverTitleLines(
-  title: string,
-  options: { unitsPerLine?: number; maxLines?: number } = {},
-): string[] {
-  const unitsPerLine = options.unitsPerLine ?? COVER_TITLE_UNITS_PER_LINE;
-  const maxLines = options.maxLines ?? COVER_TITLE_MAX_LINES;
+export function coverTitleLines(title: string): string[] {
+  const unitsPerLine = COVER_TITLE_UNITS_PER_LINE;
+  const maxLines = COVER_TITLE_MAX_LINES;
   let chars = Array.from(title.replace(/\s+/gu, " ").trim());
   if (chars.length === 0) return [];
   /// 放不下：截到「容量 - 1」再补省略号
@@ -208,8 +205,6 @@ export function buildCoverOverlaySvg(args: {
 
 export interface DouyinCoverResult {
   jpeg: Buffer;
-  width: number;
-  height: number;
   lines: string[];
 }
 
@@ -241,5 +236,5 @@ export async function composeDouyinCover(args: {
     .composite([{ input: overlay, top: 0, left: 0 }])
     .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
     .toBuffer();
-  return { jpeg, width: args.width, height: args.height, lines };
+  return { jpeg, lines };
 }

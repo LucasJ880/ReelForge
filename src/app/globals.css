@@ -10,18 +10,6 @@
   initial-value: 0deg;
 }
 
-@utility x-select {
-  height: var(--control-height);
-  width: 100%;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--input);
-  background: var(--surface-sunken);
-  padding-inline: 0.75rem;
-  color: var(--foreground);
-  font-size: var(--text-body);
-  box-shadow: var(--shadow-well);
-}
-
 @layer base {
   * {
     border-color: var(--border);
@@ -81,15 +69,8 @@
 
 @layer components {
   /*
-   * ── 交易大厅的场 ──
-   * 整站唯一的背景纹理：极淡的 56px 工程网格，固定不随页面滚。
-   * 不做光晕、不做颗粒：光只属于数据与正在生成的那一格。
-   */
-  /* 工程网格 2026-10-28 随冷蓝色调退役（学 LibTV：场就是一块中性近黑实底） */
-
-  /*
    * ── 材质：三种，不发明第四种 ──
-   * pane：结构条（顶部行情条、成交带、导轨、状态栏、移动 tab）。比场更深的实底。
+   * pane：结构条（公开页的品牌条、询盘页的页头页脚）。比场更深的实底。
    * panel：内容面（行情格、卡片、表格容器）。不透明 hull + 1px 接缝 + 顶缘冷光。
    * well：下沉面（输入框、轨道、空档）。
    */
@@ -104,17 +85,6 @@
     border-radius: var(--radius-card);
     background-color: var(--surface);
     box-shadow: var(--shadow-card);
-  }
-
-  .x-panel-interactive {
-    transition:
-      border-color var(--motion-fast) var(--ease-out),
-      background-color var(--motion-fast) var(--ease-out);
-  }
-
-  .x-panel-interactive:hover {
-    border-color: var(--border-strong);
-    background-color: var(--surface-raised);
   }
 
   .x-well {
@@ -157,16 +127,6 @@
     overflow-wrap: break-word;
   }
 
-  /* 读数：等宽数字、实字重 */
-  .x-figure {
-    font-family: var(--font-display-family);
-    font-size: var(--text-figure);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-    line-height: 1.1;
-  }
-
   .x-page {
     margin-inline: auto;
     width: min(100%, var(--content-max-width));
@@ -179,10 +139,6 @@
     gap: var(--space-10);
   }
 
-  .x-hero {
-    position: relative;
-  }
-
   .x-enter {
     animation: x-enter var(--motion-slow) var(--ease-out);
   }
@@ -191,10 +147,8 @@
     background-color: var(--bg);
     color: var(--text-primary);
     color-scheme: dark;
-    /* 壳层几何只在这里定一次（2026-10-28 学 LibTV）：侧栏顶部标识行与内容区顶栏同高，
-       吸顶元素以 --shell-top 为基准；不再有行情条与底部状态栏。 */
+    /* 壳层几何只在这里定一次（2026-10-28 学 LibTV）：侧栏顶部标识行与内容区顶栏同高。 */
     --shell-bar: 3.5rem;
-    --shell-top: calc(var(--shell-bar) + 1px);
   }
 
   /* 触控板回弹会让 sticky 顶栏跟着文档下坠、导轨原地不动：工作区里关掉根滚动的回弹 */
@@ -236,7 +190,7 @@
   .x-beam::before {
     content: "";
     position: absolute;
-    inset: var(--beam-inset, -1px);
+    inset: -1px;
     z-index: -1;
     border-radius: inherit;
     padding: 1px;
@@ -275,107 +229,7 @@
     animation: x-scan 2.4s linear infinite;
   }
 
-  /* 会跳的读数：新值进来时整格底色闪一次（涨绿跌玫红），1.4 秒内退回 */
-  .x-ticker {
-    display: inline-block;
-    border-radius: var(--radius-sm);
-  }
-
-  .x-ticker[data-move="up"] {
-    --ticker-flash: var(--success-soft);
-    animation: x-ticker 1.4s var(--ease-out) 1;
-  }
-
-  .x-ticker[data-move="down"] {
-    --ticker-flash: var(--danger-soft);
-    animation: x-ticker 1.4s var(--ease-out) 1;
-  }
-
-  /* ── 实时成交带：行情墙最上面那条滚动带 ── */
-  .x-tape {
-    position: relative;
-    display: flex;
-    overflow: hidden;
-    mask-image: linear-gradient(90deg, transparent, var(--mask-ink) 4%, var(--mask-ink) 96%, transparent);
-  }
-
-  .x-tape-track {
-    display: flex;
-    flex: none;
-    min-width: 100%;
-    gap: var(--space-8);
-    padding-inline: var(--space-4);
-    animation: x-tape var(--tape-duration, 60s) linear infinite;
-  }
-
-  .x-tape:hover .x-tape-track {
-    animation-play-state: paused;
-  }
-
-  /*
-   * 批次成交梯：每格一条成片。已成交=成交绿；生成中=信号青 + 扫光；
-   * 失败=玫红；排队=空格；取消=斜纹。
-   */
-  .x-fill-strip {
-    display: grid;
-    min-height: 34px;
-    gap: 2px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background-color: var(--surface-sunken);
-    padding: 3px;
-  }
-
-  .x-fill-cell {
-    position: relative;
-    min-width: 3px;
-    overflow: hidden;
-    border-radius: var(--radius-sm);
-    background-color: var(--surface-raised);
-  }
-
-  .x-fill-core {
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-height: 26px;
-    background: transparent;
-  }
-
-  .x-fill-cell[data-state="completed"] {
-    background-color: var(--success);
-    box-shadow: var(--glow-success);
-  }
-
-  .x-fill-cell[data-state="generating"] {
-    background-color: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent-line);
-  }
-
-  .x-fill-cell[data-state="generating"] .x-fill-core {
-    background-image: var(--sweep);
-    background-size: 200% 100%;
-    animation: x-sweep 1.6s linear infinite;
-  }
-
-  .x-fill-cell[data-state="failed"] {
-    background-color: var(--danger);
-  }
-
-  .x-fill-cell[data-state="cancelled"] {
-    background-color: transparent;
-    background-image: repeating-linear-gradient(135deg, var(--border-strong) 0 1px, transparent 1px 5px);
-  }
-
-  /* 分段成交条里的特殊段：生成中带扫光，取消用斜纹 */
-  .x-seg-live {
-    background-color: var(--accent);
-    background-image: var(--sweep);
-    background-size: 200% 100%;
-    animation: x-sweep 1.6s linear infinite;
-  }
-
+  /* 斜纹：还没放 Logo 的占位格（欢迎页品牌那一步） */
   .x-hatch {
     background-image: repeating-linear-gradient(135deg, var(--border-bright) 0 1px, transparent 1px 4px);
   }
@@ -398,41 +252,12 @@
     }
   }
 
-  @keyframes x-sweep {
-    from {
-      background-position: 200% 0;
-    }
-    to {
-      background-position: -200% 0;
-    }
-  }
-
-  @keyframes x-ticker {
-    from {
-      background-color: var(--ticker-flash);
-      box-shadow: 0 0 0 0.12em var(--ticker-flash);
-    }
-    to {
-      background-color: transparent;
-      box-shadow: 0 0 0 0.12em transparent;
-    }
-  }
-
   @keyframes x-scan {
     from {
       background-position: -45% 0, 0 0;
     }
     to {
       background-position: 145% 0, 0 0;
-    }
-  }
-
-  @keyframes x-tape {
-    from {
-      transform: translateX(0);
-    }
-    to {
-      transform: translateX(-100%);
     }
   }
 }
@@ -442,10 +267,7 @@
  * 弹出面一律不透明实底 + 浮空投影；不做 backdrop 模糊。
  */
 [data-slot="dialog-content"],
-[data-slot="dropdown-menu-content"],
-[data-slot="dropdown-menu-sub-content"],
-[data-slot="select-content"],
-[data-slot="sheet-content"] {
+[data-slot="dropdown-menu-content"] {
   background-color: var(--popover);
   box-shadow: var(--shadow-float);
 }
@@ -1100,8 +922,7 @@
     background-color var(--motion-fast) var(--ease-out);
 }
 
-a.studio-card:hover,
-.studio-card[data-interactive="true"]:hover {
+a.studio-card:hover {
   border-color: var(--border-strong);
   background-color: var(--surface-raised);
 }
@@ -1159,22 +980,14 @@ a.studio-card:hover,
 
   .x-enter,
   .x-live,
-  .x-seg-live,
-  .x-tape-track,
   .x-beam::before,
-  [data-beam="row"]::after,
-  .x-ticker[data-move] {
+  [data-beam="row"]::after {
     animation: none;
   }
 
   /* 减少动态：光束退成一圈静止的信号青细线 */
   .x-beam::before {
     background: var(--accent-line);
-  }
-
-  .x-fill-cell[data-state="generating"] .x-fill-core {
-    animation: none;
-    background-image: none;
   }
 
   /* 展厅：不推镜，视频只留首帧海报（hero-reel 不自动播放） */

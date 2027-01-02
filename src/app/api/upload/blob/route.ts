@@ -156,7 +156,7 @@ export function createUploadBlobPostHandler(
   }
 
   /// 用户上传素材走 uploads bucket（与生成视频成品的 renders bucket 隔离）
-  /// access=public：当前业务模型里素材 URL 需要长期可被 AI provider 拉取（Seedance / Ark vision），
+  /// access=public：当前业务模型里素材 URL 需要长期可被 AI provider 拉取，
   /// 不能用短时效 signed URL。
   let result: Awaited<ReturnType<typeof storage.uploadFile>> | null = null;
   let assetPersisted = false;

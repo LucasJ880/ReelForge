@@ -3,10 +3,6 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { fileURLToPath, pathToFileURL } from "url";
-import {
-  resolveClientLockProfile,
-  SUNNYSHUTTER_CLIENT_LOCK_ID,
-} from "@/lib/video-generation/client-lock-profiles";
 import { applySunnyShutterLogoOverlayLock } from "@/lib/video-generation/sunnyshutter-brand-pack";
 import { probeMedia, runFfmpeg } from "@/lib/media/ffmpeg-bin";
 
@@ -75,10 +71,6 @@ export interface BrandOverlayOptions {
   durationMode?: OverlayDurationMode;
   /// Optional override for output dir. Defaults to os.tmpdir()/aivora-brand-overlays.
   outputDir?: string;
-  /// Optional pre-probed video metadata (skip ffprobe).
-  videoDurationSec?: number;
-  videoWidth?: number;
-  videoHeight?: number;
 }
 
 export interface BrandOverlayResult {
@@ -86,9 +78,6 @@ export interface BrandOverlayResult {
   outputPath: string;
   /// file:// URL form (handy for stitch-service downstream).
   outputUrl: string;
-  /// FFmpeg `-filter_complex` graph that was actually used (for debugging).
-  filterGraph: string;
-  warnings: string[];
 }
 
 export interface ResolvedOverlayParams {
@@ -200,11 +189,6 @@ export function computeEnableExpr(
 
 const ALLOWED_LOCAL_ROOTS = [process.cwd(), os.tmpdir(), "/tmp"];
 
-export interface PathSafetyOptions {
-  /// Extra absolute paths that should also be considered safe roots.
-  extraRoots?: string[];
-}
-
 export class UnsafeOverlayPathError extends Error {
   constructor(message: string) {
     super(message);
@@ -218,14 +202,11 @@ export class UnsafeOverlayPathError extends Error {
  * Allowed:
  *   - http://  https://
  *   - file:// pointing under a safe root
- *   - bare absolute / relative path under cwd, os.tmpdir(), /tmp, or extraRoots
+ *   - bare absolute / relative path under cwd, os.tmpdir(), or /tmp
  *
  * Rejected: /etc/* , /var/* , /Users/<other>/* , parent-dir traversals, etc.
  */
-export function assertSafeOverlayPath(
-  raw: string,
-  opts?: PathSafetyOptions,
-): void {
+export function assertSafeOverlayPath(raw: string): void {
   if (typeof raw !== "string" || raw.trim().length === 0) {
     throw new UnsafeOverlayPathError("path is empty");
   }
@@ -236,9 +217,7 @@ export function assertSafeOverlayPath(
   const localPath = raw.startsWith("file://")
     ? safeFileUrlToPath(raw)
     : path.resolve(raw);
-  const allowed = [...ALLOWED_LOCAL_ROOTS, ...(opts?.extraRoots ?? [])].map(
-    (r) => path.resolve(r),
-  );
+  const allowed = ALLOWED_LOCAL_ROOTS.map((r) => path.resolve(r));
   const ok = allowed.some((root) => isInsideRoot(localPath, root));
   if (!ok) {
     throw new UnsafeOverlayPathError(
@@ -274,7 +253,6 @@ function truncate(s: string, n: number): string {
 export interface ProbedVideo {
   durationSec: number;
   width: number;
-  height: number;
 }
 
 export async function probeVideo(localPath: string): Promise<ProbedVideo> {
@@ -285,7 +263,7 @@ export async function probeVideo(localPath: string): Promise<ProbedVideo> {
   if (!w || !h || !Number.isFinite(d) || d <= 0) {
     throw new Error("video metadata probe returned malformed values");
   }
-  return { durationSec: d, width: w, height: h };
+  return { durationSec: d, width: w };
 }
 
 // ---------- Main entry ----------
@@ -308,7 +286,6 @@ export async function applyBrandOverlay(
   assertSafeOverlayPath(opts.logo);
 
   const params = resolveOverlayParams(opts);
-  const warnings: string[] = [];
   const outDir = opts.outputDir ?? DEFAULT_OUTPUT_DIR;
   await mkdir(outDir, { recursive: true });
 
@@ -338,16 +315,7 @@ export async function applyBrandOverlay(
       );
     }
 
-    const probed: ProbedVideo =
-      typeof opts.videoWidth === "number" &&
-      typeof opts.videoHeight === "number" &&
-      typeof opts.videoDurationSec === "number"
-        ? {
-            width: opts.videoWidth,
-            height: opts.videoHeight,
-            durationSec: opts.videoDurationSec,
-          }
-        : await probeVideo(localVideo);
+    const probed = await probeVideo(localVideo);
 
     const filter = buildOverlayFilterGraph({
       videoWidth: probed.width,
@@ -402,8 +370,6 @@ export async function applyBrandOverlay(
     return {
       outputPath,
       outputUrl: pathToFileURL(outputPath).toString(),
-      filterGraph: filter,
-      warnings,
     };
   } finally {
     await rm(work, { recursive: true, force: true });
@@ -427,14 +393,13 @@ export interface ApplyOverlayIfConfiguredArgs {
   config: BrandOverlayConfig | null | undefined;
   /** When brand/client resolves to SunnyShutter, placement is forced top-left. */
   brandName?: string | null;
-  clientLockProfileId?: string | null;
 }
 
 export interface ApplyOverlayIfConfiguredResult {
   /// Non-null only when the overlay file was successfully produced and exists on disk.
   overlayUrl: string | null;
   applied: boolean;
-  /// Customer-safe warning strings (see brand-overlay-customer-strings.ts contract).
+  /// Customer-safe warning strings.
   warnings: string[];
 }
 
@@ -455,7 +420,6 @@ export async function applyBrandOverlayIfConfigured(
   args: ApplyOverlayIfConfiguredArgs,
 ): Promise<ApplyOverlayIfConfiguredResult> {
   const config = applySunnyShutterLogoOverlayLock(args.config, {
-    clientLockProfileId: args.clientLockProfileId,
     brandName: args.brandName,
   });
 
@@ -499,7 +463,7 @@ export async function applyBrandOverlayIfConfigured(
     return {
       overlayUrl: result.outputUrl,
       applied: true,
-      warnings: result.warnings,
+      warnings: [],
     };
   } catch (err) {
     return {
@@ -596,72 +560,6 @@ function stableHash(
     .slice(0, 12);
 }
 
-// ---------- Config extraction (downstream wiring helper) ----------
-
-/**
- * Best-effort extractor for `productInput.brandKit.overlay` JSON config.
- *
- * The overlay layer is opt-in. Returning `null` (or `enabled: false`) means
- * `applyBrandOverlayIfConfigured` will short-circuit and leave the stitched
- * video untouched. Use this from assembly-executor / stitch-service when you
- * want the orchestrator helper to pick up brand-kit settings from the order.
- */
-export function extractBrandOverlayConfig(
-  productInput: unknown,
-): BrandOverlayConfig | null {
-  if (!productInput || typeof productInput !== "object") return null;
-  const root = productInput as Record<string, unknown>;
-  const brandKit = root.brandKit;
-  if (!brandKit || typeof brandKit !== "object") return null;
-  const bk = brandKit as Record<string, unknown>;
-  const brandName = typeof bk.brandName === "string" ? bk.brandName : null;
-  const isSunny =
-    resolveClientLockProfile({ brandName }) === SUNNYSHUTTER_CLIENT_LOCK_ID;
-
-  const overlay = bk.overlay;
-  if (!overlay || typeof overlay !== "object") {
-    /// SunnyShutter always gets a locked top-left watermark config.
-    if (!isSunny) return null;
-    return applySunnyShutterLogoOverlayLock({ enabled: true }, { brandName });
-  }
-  const ov = overlay as Record<string, unknown>;
-
-  const placement = isOverlayPlacement(ov.placement) ? ov.placement : undefined;
-  const durationMode = isOverlayDurationMode(ov.durationMode)
-    ? ov.durationMode
-    : undefined;
-  const opacity = typeof ov.opacity === "number" ? ov.opacity : undefined;
-  const logoWidthRatio =
-    typeof ov.logoWidthRatio === "number" ? ov.logoWidthRatio : undefined;
-  const marginPx = typeof ov.marginPx === "number" ? ov.marginPx : undefined;
-  const enabled = ov.enabled === true;
-
-  return applySunnyShutterLogoOverlayLock(
-    {
-      enabled,
-      placement,
-      opacity,
-      logoWidthRatio,
-      marginPx,
-      durationMode,
-    },
-    { brandName },
-  );
-}
-
-function isOverlayPlacement(v: unknown): v is OverlayPlacement {
-  return (
-    v === "top-right" ||
-    v === "top-left" ||
-    v === "bottom-right" ||
-    v === "bottom-left"
-  );
-}
-
-function isOverlayDurationMode(v: unknown): v is OverlayDurationMode {
-  return v === "full_video" || v === "first_3s" || v === "last_5s";
-}
-
 // ---------- Test exports ----------
 
 export const __test__ = {
@@ -673,10 +571,6 @@ export const __test__ = {
   isInsideRoot,
   pickExt,
   toCustomerSafeWarning,
-  extractBrandOverlayConfig,
-  isOverlayPlacement,
-  isOverlayDurationMode,
-  ALLOWED_LOCAL_ROOTS,
   DEFAULT_OPACITY,
   DEFAULT_LOGO_WIDTH_RATIO,
   DEFAULT_MARGIN_PX,

@@ -13,6 +13,7 @@ import {
   shouldAutomaticallyRetrySubmission,
 } from "../src/lib/video-generation/providers/submission-error";
 import { looksLikeContentRefusal } from "../src/lib/video-generation/refund-auto-retry-policy";
+import { NEGATIVE_CONSTRAINTS_SEPARATOR } from "../src/lib/video-generation/storyboard-beats";
 
 const pricePayload = {
   object: "list",
@@ -90,7 +91,6 @@ test("Shuyu provider sends the exact documented body and persisted Idempotency-K
   /// 夹具价目里唯一审计套餐是 video-plan-02(900 分/条,按条计费)。
   assert.deepEqual(result, {
     providerJobId: "task_opaque-123",
-    providerId: "shuyu",
     providerPlanId: "video-plan-02",
     providerUnitPoints: 900,
   });
@@ -107,8 +107,8 @@ test("Shuyu provider sends the exact documented body and persisted Idempotency-K
     plan_id: "video-plan-02",
     model: "studio-video",
     mode: "image2video",
-    prompt:
-      "Show the product clearly\nNegative constraints: watermark, morphing",
+    /// 重做一段时也按这个分隔符算提示词还装得下多少字（segment-redo.ts）
+    prompt: `Show the product clearly${NEGATIVE_CONSTRAINTS_SEPARATOR}watermark, morphing`,
     duration: 10,
     aspect_ratio: "9:16",
     input_images: ["https://example.com/product.jpg"],
@@ -350,6 +350,7 @@ test("Shuyu submit timeout, 5xx, 409, and malformed success fail closed", async 
         duration: 5,
         aspectRatio: "9:16",
         inputImages: [],
+        planId: "video-plan-02",
       });
     } catch (error) {
       thrown = error;
@@ -569,7 +570,7 @@ test("options.resolution=\"1080p\" 不等于要 final 档:默认仍是最便宜�
   }
 });
 
-test("客户显式选 1080P planId 在适配器层被拒(预检、不可重试、零提交);qualityTier 只是诉求,不是授权", async () => {
+test("客户显式选 1080P planId 在适配器层被拒(预检、不可重试、零提交)", async () => {
   __testVideoPlans__.resetVideoPlanCache();
   try {
     const submissions: Array<Record<string, unknown>> = [];
@@ -592,68 +593,15 @@ test("客户显式选 1080P planId 在适配器层被拒(预检、不可重试�
         }),
       rejectedAsFinal,
     );
-    /// 「请求 final」不推出「准许 final」:qualityTier=final 没有授权(env / 显式)同样被拒。
-    await assert.rejects(
-      () =>
-        provider.createVideoJob({
-          providerRequestKey: "tier-request-final-no-auth-1",
-          prompt: "Show the product.",
-          durationSec: 5,
-          qualityTier: "final",
-        }),
-      rejectedAsFinal,
-    );
     assert.equal(submissions.length, 0, "被拒的 final 选择不得产生任何提交");
   } finally {
     __testVideoPlans__.resetVideoPlanCache();
   }
 });
 
-test("诉求 final + 授权(env):默认取 1080P 档首位;显式 planId 指向 draft 时如实拒绝,不静默降档", async () => {
+test("生产(VERCEL_ENV=production)忽略 SHUYU_ALLOW_FINAL_TIER:显式 1080P planId 照样被拒、零提交", async () => {
   __testVideoPlans__.resetVideoPlanCache();
   try {
-    const submissions: Array<Record<string, unknown>> = [];
-    const provider = new ShuyuVideoProvider("studio-video", {
-      fetchImpl: tieredFetch([DRAFT_FLAT, DRAFT_PER_SECOND, FINAL_1080], [], submissions),
-      env: { SHUYU_API_KEY: "configured", SHUYU_ALLOW_FINAL_TIER: "1" },
-    });
-    const finalDefault = await provider.createVideoJob({
-      providerRequestKey: "tier-final-default-1",
-      prompt: "Show the product.",
-      durationSec: 5,
-      qualityTier: "final",
-    });
-    assert.equal(finalDefault.providerPlanId, "video-plan-13");
-    assert.equal(finalDefault.providerUnitPoints, 240 * 5);
-
-    const explicitFinal = await provider.createVideoJob({
-      providerRequestKey: "tier-final-explicit-1",
-      prompt: "Show the product.",
-      durationSec: 5,
-      providerPlanId: "video-plan-13",
-      qualityTier: "final",
-    });
-    assert.equal(explicitFinal.providerPlanId, "video-plan-13");
-
-    await assert.rejects(
-      () =>
-        provider.createVideoJob({
-          providerRequestKey: "tier-final-but-draft-plan-1",
-          prompt: "Show the product.",
-          durationSec: 5,
-          providerPlanId: "video-plan-01",
-          qualityTier: "final",
-        }),
-      (error: unknown) =>
-        error instanceof ProviderSubmissionError &&
-        error.stage === "preflight" &&
-        error.retryable === false &&
-        /draft tier but a final-tier/.test(error.message),
-    );
-    assert.deepEqual(submissions.map((body) => body.plan_id), ["video-plan-13", "video-plan-13"]);
-
-    /// 生产(VERCEL_ENV=production)忽略 env:同样的显式 1080P 请求被拒、零提交。
-    __testVideoPlans__.resetVideoPlanCache();
     const productionSubmissions: Array<Record<string, unknown>> = [];
     const production = new ShuyuVideoProvider("studio-video", {
       fetchImpl: tieredFetch([DRAFT_FLAT, FINAL_1080], [], productionSubmissions),
@@ -704,79 +652,6 @@ test("脚本路径:SHUYU_ALLOW_FINAL_TIER=1 + 显式 1080P planId → 放行;不
     assert.equal(explicit.providerPlanId, "video-plan-13");
     assert.equal(explicit.providerUnitPoints, 240 * 5);
     assert.deepEqual(submissions.map((body) => body.plan_id), ["video-plan-01", "video-plan-13"]);
-  } finally {
-    __testVideoPlans__.resetVideoPlanCache();
-  }
-});
-
-test("P03-D0:非空参考音频/视频在预检拒绝(不可重试),内容审核与 Shuyu 均零网络请求", async (t) => {
-  let shuyuCalls = 0;
-  let globalCalls = 0;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async () => {
-    globalCalls += 1;
-    throw new Error("must not fetch");
-  }) as typeof fetch;
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-  });
-  const provider = new ShuyuVideoProvider("studio-video", {
-    env: { SHUYU_API_KEY: "configured" },
-    fetchImpl: async () => {
-      shuyuCalls += 1;
-      throw new Error("must not fetch");
-    },
-  });
-  const base = {
-    providerRequestKey: "reference-media-key-1",
-    prompt: "Show the product.",
-    durationSec: 5,
-  };
-  const rejectedPreflight = (pattern: RegExp) => (error: unknown) =>
-    error instanceof ProviderSubmissionError &&
-    error.stage === "preflight" &&
-    error.retryable === false &&
-    error.disposition === "definitely_not_created" &&
-    pattern.test(error.message);
-
-  await assert.rejects(
-    () =>
-      provider.createVideoJob({
-        ...base,
-        referenceAudios: [{ url: "https://cdn.example.test/voice.mp3", durationSec: 8 }],
-      }),
-    rejectedPreflight(/reference audio/),
-  );
-  await assert.rejects(
-    () =>
-      provider.createVideoJob({
-        ...base,
-        referenceVideos: [{ url: "https://cdn.example.test/motion.mp4" }],
-      }),
-    rejectedPreflight(/reference videos/),
-  );
-  assert.equal(shuyuCalls, 0);
-  assert.equal(globalCalls, 0);
-});
-
-test("P03-D0:空数组的参考音频/视频等同未传,照常走到提交", async () => {
-  __testVideoPlans__.resetVideoPlanCache();
-  try {
-    const submissions: Array<Record<string, unknown>> = [];
-    const provider = new ShuyuVideoProvider("studio-video", {
-      fetchImpl: tieredFetch([DRAFT_FLAT], [], submissions),
-      env: { SHUYU_API_KEY: "configured" },
-    });
-    await provider.createVideoJob({
-      providerRequestKey: "reference-media-empty-1",
-      prompt: "Show the product.",
-      durationSec: 5,
-      referenceAudios: [],
-      referenceVideos: [],
-    });
-    assert.equal(submissions.length, 1);
-    assert.equal("reference_audios" in submissions[0]!, false);
-    assert.equal("reference_videos" in submissions[0]!, false);
   } finally {
     __testVideoPlans__.resetVideoPlanCache();
   }

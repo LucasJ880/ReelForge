@@ -100,7 +100,7 @@ const REDO_NOTE_HEADER = "REDO NOTE (the merchant asked to regenerate only this 
 
 /**
  * 重做这一段发给供应商的提示词：**每次都从计划里的这一段重新组装**，不在上一次（候选行或旧行）的提示词上累加。
- * planPrompt = directorPlan.segmentPlan[i].seedancePrompt（派发时已按故事板落地，写回了计划）；
+ * planPrompt = directorPlan.segmentPlan[i].seedancePrompt（派发时由镜头脚本拼成）；
  * note = 本次候选行自己的说明（存在候选行 promptText 上，重试同一候选行时原样带上）。
  * 加上说明会超过供应商上限（含负面提示词尾巴）就拒绝，而不是悄悄截断商家的话。
  */

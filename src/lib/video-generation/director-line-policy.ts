@@ -344,10 +344,6 @@ export function directorLineBlocker(input: DirectorLineRequest): DirectorLineBlo
   return null;
 }
 
-export function directorLineApplies(input: DirectorLineRequest): boolean {
-  return directorLineBlocker(input) === null;
-}
-
 /** 做不了时给商家看的话（服务端拒绝时原样返回）。 */
 export const DIRECTOR_LINE_BLOCKER_MESSAGE: Record<DirectorLineBlocker, string> = {
   no_product_photo: "请先上传至少一张商品实拍图：片子里的商品是照着你的图拍的，没有图就会走样。",

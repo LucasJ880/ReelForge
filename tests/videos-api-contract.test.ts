@@ -11,11 +11,7 @@ import {
 import {
   creativeRecipeSnapshot,
   DEFAULT_BRAND_PLACEMENT,
-  hookTypeFromPattern,
-  templateRecipeKey,
 } from "../src/lib/video-generation/creative-recipe";
-
-const template = { slug: "cinematic", version: 3 };
 
 function validItem() {
   return {
@@ -98,14 +94,9 @@ test("meta 让「拉到 0 条」可诊断", () => {
 
 test("配方快照：拿到什么写什么，拿不到保持 null", () => {
   const full = creativeRecipeSnapshot({
-    template,
-    hookType: "Demo",
     aspectRatio: "9:16",
     brandPlacement: DEFAULT_BRAND_PLACEMENT,
   });
-  assert.equal(full.recipeId, "tpl:cinematic@3");
-  assert.equal(full.templateId, "cinematic@3");
-  assert.equal(full.hookType, "Demo");
   assert.equal(full.aspectRatio, "9:16");
   assert.equal(full.brandPlacement, "corner_badge");
 
@@ -114,31 +105,15 @@ test("配方快照：拿到什么写什么，拿不到保持 null", () => {
   assert.deepEqual(creativeRecipeSnapshot({}), {});
 });
 
-test("脏值不落库：非枚举的钩子/档位直接不写这一列", () => {
+test("脏值不落库：非枚举的档位直接不写这一列", () => {
   const snapshot = creativeRecipeSnapshot({
-    hookType: "随便写的",
     brandPlacement: "sticker",
     aspectRatio: "   ",
   });
   assert.deepEqual(snapshot, {});
 });
 
-test("模板改版即换配方身份 —— 这正是赛马要的分组粒度", () => {
-  assert.equal(templateRecipeKey({ slug: "cinematic", version: 3 }), "cinematic@3");
-  assert.notEqual(
-    templateRecipeKey({ slug: "cinematic", version: 3 }),
-    templateRecipeKey({ slug: "cinematic", version: 4 }),
-  );
-});
-
-test("hookTypeFromPattern 只认枚举内的值", () => {
-  assert.equal(hookTypeFromPattern({ hookType: "POV" }), "POV");
-  assert.equal(hookTypeFromPattern({ hookType: "Unknown" }), undefined);
-  assert.equal(hookTypeFromPattern(null), undefined);
-  assert.equal(hookTypeFromPattern("POV"), undefined);
-});
-
-test("三处 VideoJob 创建点都要落配方快照", () => {
+test("两处 VideoJob 创建点都要落配方快照", () => {
   /// providerUnitPriceUsd 当初就是「列加了、没有写入点」，全代码库统计不出成本。
   /// 这条测试守住配方列不重蹈覆辙。
   const root = process.cwd();
@@ -149,8 +124,8 @@ test("三处 VideoJob 创建点都要落配方快照", () => {
   const briefWrites = video.match(/briefCreativeRecipe\(/g) ?? [];
   assert.equal(
     briefWrites.length,
-    4,
-    "video-service 的单段、多段与段重做候选行（P05-C）三个 create 都要落配方（含函数定义共 4 处）",
+    3,
+    "video-service 的首派与段重做候选行（P05-C）两个 create 都要落配方（含函数定义共 3 处）",
   );
 });
 

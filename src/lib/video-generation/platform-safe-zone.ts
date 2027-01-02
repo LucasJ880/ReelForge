@@ -54,20 +54,6 @@ export function platformSafeZone(platform: string | null | undefined): PlatformS
   return isDouyinPlatform(platform) ? DOUYIN_SAFE_ZONE : VERTICAL_SAFE_ZONE;
 }
 
-/** 导演方案里的安全区说明（DirectorPlan.editingPlan.safeAreaNotes）。 */
-export function safeAreaNotesFor(platform: string | null | undefined): string {
-  if (isDouyinPlatform(platform)) {
-    return (
-      "Keep captions and key product details out of the bottom 20% (Douyin caption and music bar), " +
-      "the right-hand 14% (avatar / like / comment / share button column) and the top 10% (feed tabs)."
-    );
-  }
-  return (
-    "Keep captions and key product details out of the bottom 35% and the top 15% (app captions, buttons and tabs), " +
-    "the right-hand 18% (button column) and the left-hand 6%."
-  );
-}
-
 export interface CaptionMargins {
   marginL: number;
   marginR: number;

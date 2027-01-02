@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T12:52:25.893Z",
+  "generatedAt": "2027-01-02T00:57:27.877Z",
   "files": [
     {
       "path": ".claude/launch.json",
@@ -8,8 +8,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 46,
-      "sizeBytes": 909,
+      "lineCount": 42,
+      "sizeBytes": 801,
       "notes": ""
     },
     {
@@ -31,7 +31,7 @@
       "imports": [],
       "importantSymbols": [],
       "lineCount": 120,
-      "sizeBytes": 10541,
+      "sizeBytes": 10523,
       "notes": "Documentation; area=media-processing"
     },
     {
@@ -3370,7 +3370,7 @@
       "imports": [],
       "importantSymbols": [],
       "lineCount": 92,
-      "sizeBytes": 4554,
+      "sizeBytes": 4549,
       "notes": "area=media-processing"
     },
     {
@@ -3381,7 +3381,7 @@
       "imports": [],
       "importantSymbols": [],
       "lineCount": 0,
-      "sizeBytes": 12790,
+      "sizeBytes": 12432,
       "notes": "area=config"
     },
     {
@@ -3484,28 +3484,6 @@
       "notes": ""
     },
     {
-      "path": ".superpowers/sdd/task-2-report.md",
-      "type": "doc",
-      "area": "unknown",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 264,
-      "sizeBytes": 19236,
-      "notes": "Documentation"
-    },
-    {
-      "path": ".superpowers/sdd/task-3-report.md",
-      "type": "doc",
-      "area": "unknown",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 206,
-      "sizeBytes": 16423,
-      "notes": "Documentation"
-    },
-    {
       "path": ".vercelignore",
       "type": "config",
       "area": "config",
@@ -3523,8 +3501,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 194,
-      "sizeBytes": 33316,
+      "lineCount": 197,
+      "sizeBytes": 33624,
       "notes": "Documentation"
     },
     {
@@ -3545,8 +3523,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 447,
-      "sizeBytes": 32438,
+      "lineCount": 395,
+      "sizeBytes": 26966,
       "notes": "Documentation"
     },
     {
@@ -3622,8 +3600,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 299,
-      "sizeBytes": 16281,
+      "lineCount": 303,
+      "sizeBytes": 16796,
       "notes": "Documentation"
     },
     {
@@ -3644,12 +3622,12 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 273,
-      "sizeBytes": 9739,
+      "lineCount": 230,
+      "sizeBytes": 7811,
       "notes": "Documentation"
     },
     {
-      "path": "docs/AI_VIDEO_DEMO_PAGE_AND_VIDEO_PLAN.md",
+      "path": "docs/archive/AI_VIDEO_DEMO_PAGE_AND_VIDEO_PLAN.md",
       "type": "doc",
       "area": "shared",
       "exports": [],
@@ -3657,6 +3635,318 @@
       "importantSymbols": [],
       "lineCount": 210,
       "sizeBytes": 9599,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/buddy-api-provider-subloop.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 36,
+      "sizeBytes": 2601,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/competitor-template-benchmark.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 49,
+      "sizeBytes": 2276,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/MANUAL_WALKTHROUGH.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 169,
+      "sizeBytes": 7390,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/PHASE_4_REAL_TEST_RUNBOOK.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 241,
+      "sizeBytes": 9240,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-0-bc-branch-inventory.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 80,
+      "sizeBytes": 7495,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-0-completion-audit.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 97,
+      "sizeBytes": 7347,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-0-data-route-and-tos-migration-plan.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 106,
+      "sizeBytes": 10100,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-1-entry-report.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 64,
+      "sizeBytes": 6121,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-1-llm-provider-inventory.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 56,
+      "sizeBytes": 5113,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-1-test-migration-map.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 130,
+      "sizeBytes": 14385,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-3-gate-report.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 62,
+      "sizeBytes": 3215,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-4-gate-report.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 75,
+      "sizeBytes": 4916,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/phase-5a-mock-readiness-report.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 80,
+      "sizeBytes": 5123,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/README.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 8,
+      "sizeBytes": 519,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_60S_DEMO_VIDEO.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [
+        "Rendering"
+      ],
+      "importantSymbols": [],
+      "lineCount": 546,
+      "sizeBytes": 30780,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_CUSTOMER_TRIAL_TEMPLATE.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 107,
+      "sizeBytes": 2418,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_DEMO_CHECKLIST.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 11,
+      "sizeBytes": 433,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_DEMO_SCRIPT.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 118,
+      "sizeBytes": 5897,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_GTM_VALIDATION.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 138,
+      "sizeBytes": 6514,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_INVESTOR_DEMO.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 150,
+      "sizeBytes": 7354,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_MVP_RUNBOOK.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 216,
+      "sizeBytes": 7772,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/REAL_FOOTAGE_AD_AGENT_REFERENCES.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 84,
+      "sizeBytes": 2807,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/RELEASE_HARDENING_CHECKLIST.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [
+        "./src/lib/db.js"
+      ],
+      "importantSymbols": [],
+      "lineCount": 144,
+      "sizeBytes": 4293,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/ROADMAP_STATUS.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 208,
+      "sizeBytes": 11713,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/s5-ceo-video-confirmation-table.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 49,
+      "sizeBytes": 3108,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/SUNNY_SHUTTER_MERCHANT_DEMO.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 46,
+      "sizeBytes": 1615,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/SUNNYSHUTTER_VIDEO_QUALITY_IMPROVEMENT_PLAN.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 84,
+      "sizeBytes": 7831,
+      "notes": "Documentation"
+    },
+    {
+      "path": "docs/archive/ui-craft-v2-report.md",
+      "type": "doc",
+      "area": "shared",
+      "exports": [],
+      "imports": [],
+      "importantSymbols": [],
+      "lineCount": 76,
+      "sizeBytes": 4101,
       "notes": "Documentation"
     },
     {
@@ -3671,28 +3961,6 @@
       "notes": "Documentation"
     },
     {
-      "path": "docs/buddy-api-provider-subloop.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 36,
-      "sizeBytes": 2601,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/competitor-template-benchmark.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 49,
-      "sizeBytes": 2276,
-      "notes": "Documentation"
-    },
-    {
       "path": "docs/compliance-backlog.md",
       "type": "doc",
       "area": "shared",
@@ -3701,17 +3969,6 @@
       "importantSymbols": [],
       "lineCount": 35,
       "sizeBytes": 2951,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/database/rollback-20260713-phase1-workspace-plans.sql",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 11,
-      "sizeBytes": 500,
       "notes": "Documentation"
     },
     {
@@ -3732,8 +3989,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 184,
-      "sizeBytes": 9592,
+      "lineCount": 40,
+      "sizeBytes": 2774,
       "notes": "Documentation"
     },
     {
@@ -3869,17 +4126,6 @@
       "notes": "Documentation"
     },
     {
-      "path": "docs/MANUAL_WALKTHROUGH.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 170,
-      "sizeBytes": 7427,
-      "notes": "Documentation"
-    },
-    {
       "path": "docs/ops/caption-reburn-log.jsonl",
       "type": "doc",
       "area": "shared",
@@ -3924,116 +4170,6 @@
       "notes": "Documentation"
     },
     {
-      "path": "docs/PHASE_4_REAL_TEST_RUNBOOK.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 241,
-      "sizeBytes": 9240,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-0-bc-branch-inventory.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 80,
-      "sizeBytes": 7495,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-0-completion-audit.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 97,
-      "sizeBytes": 7347,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-0-data-route-and-tos-migration-plan.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 106,
-      "sizeBytes": 10100,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-1-entry-report.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 64,
-      "sizeBytes": 6121,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-1-llm-provider-inventory.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 54,
-      "sizeBytes": 4963,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-1-test-migration-map.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 130,
-      "sizeBytes": 14385,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-3-gate-report.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 62,
-      "sizeBytes": 3215,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-4-gate-report.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 75,
-      "sizeBytes": 4916,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/phase-5a-mock-readiness-report.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 80,
-      "sizeBytes": 5119,
-      "notes": "Documentation"
-    },
-    {
       "path": "docs/quality/competitor-template-comparison-20260713.md",
       "type": "doc",
       "area": "shared",
@@ -4042,96 +4178,6 @@
       "importantSymbols": [],
       "lineCount": 44,
       "sizeBytes": 3251,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_60S_DEMO_VIDEO.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [
-        "Rendering"
-      ],
-      "importantSymbols": [],
-      "lineCount": 546,
-      "sizeBytes": 30780,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_CUSTOMER_TRIAL_TEMPLATE.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 107,
-      "sizeBytes": 2418,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_DEMO_CHECKLIST.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 11,
-      "sizeBytes": 433,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_DEMO_SCRIPT.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 118,
-      "sizeBytes": 5897,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_GTM_VALIDATION.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 138,
-      "sizeBytes": 6514,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_INVESTOR_DEMO.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 150,
-      "sizeBytes": 7354,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_MVP_RUNBOOK.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 216,
-      "sizeBytes": 7772,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/REAL_FOOTAGE_AD_AGENT_REFERENCES.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 84,
-      "sizeBytes": 2807,
       "notes": "Documentation"
     },
     {
@@ -4198,30 +4244,6 @@
       "importantSymbols": [],
       "lineCount": 76,
       "sizeBytes": 5761,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/RELEASE_HARDENING_CHECKLIST.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [
-        "./src/lib/db.js"
-      ],
-      "importantSymbols": [],
-      "lineCount": 144,
-      "sizeBytes": 4293,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/ROADMAP_STATUS.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 205,
-      "sizeBytes": 11387,
       "notes": "Documentation"
     },
     {
@@ -4467,39 +4489,6 @@
       "notes": "Documentation"
     },
     {
-      "path": "docs/s5-ceo-video-confirmation-table.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 49,
-      "sizeBytes": 3108,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/SUNNY_SHUTTER_MERCHANT_DEMO.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 46,
-      "sizeBytes": 1615,
-      "notes": "Documentation"
-    },
-    {
-      "path": "docs/SUNNYSHUTTER_VIDEO_QUALITY_IMPROVEMENT_PLAN.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 84,
-      "sizeBytes": 7831,
-      "notes": "Documentation"
-    },
-    {
       "path": "docs/superpowers/plans/2026-07-22-shuyu-creation-workflows.md",
       "type": "doc",
       "area": "shared",
@@ -4666,17 +4655,6 @@
       "notes": "Documentation"
     },
     {
-      "path": "docs/ui-craft-v2-report.md",
-      "type": "doc",
-      "area": "shared",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 76,
-      "sizeBytes": 4101,
-      "notes": "Documentation"
-    },
-    {
       "path": "e2e/prod-smoke-helpers.ts",
       "type": "unknown",
       "area": "unknown",
@@ -4803,8 +4781,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 33,
-      "sizeBytes": 1201,
+      "lineCount": 32,
+      "sizeBytes": 1160,
       "notes": ""
     },
     {
@@ -4852,8 +4830,8 @@
         "securityHeaders",
         "default"
       ],
-      "lineCount": 225,
-      "sizeBytes": 13190,
+      "lineCount": 231,
+      "sizeBytes": 13314,
       "notes": "Build / runtime config; area=media-processing"
     },
     {
@@ -4863,8 +4841,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 84,
-      "sizeBytes": 3745,
+      "lineCount": 79,
+      "sizeBytes": 3439,
       "notes": "Build / runtime config; area=config"
     },
     {
@@ -5578,7 +5556,7 @@
       "imports": [],
       "importantSymbols": [],
       "lineCount": 2693,
-      "sizeBytes": 99433,
+      "sizeBytes": 99478,
       "notes": "Prisma schema (database source of truth); area=prisma"
     },
     {
@@ -5609,39 +5587,6 @@
       "notes": "Documentation"
     },
     {
-      "path": "public/file.svg",
-      "type": "unknown",
-      "area": "unknown",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 0,
-      "sizeBytes": 391,
-      "notes": ""
-    },
-    {
-      "path": "public/mock-clips/README.md",
-      "type": "doc",
-      "area": "media-processing",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 21,
-      "sizeBytes": 697,
-      "notes": "Documentation; area=media-processing"
-    },
-    {
-      "path": "public/next.svg",
-      "type": "unknown",
-      "area": "unknown",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 0,
-      "sizeBytes": 1375,
-      "notes": ""
-    },
-    {
       "path": "public/tiktokspTMDk4tfsdecinKCtSok8lruzVXdLei.txt",
       "type": "unknown",
       "area": "unknown",
@@ -5664,52 +5609,14 @@
       "notes": "Documentation"
     },
     {
-      "path": "qa/certification/check-gate-c0.mjs",
-      "type": "unknown",
-      "area": "unknown",
-      "exports": [],
-      "imports": [
-        "node:fs/promises"
-      ],
-      "importantSymbols": [],
-      "lineCount": 37,
-      "sizeBytes": 899,
-      "notes": ""
-    },
-    {
-      "path": "qa/certification/collect-scheduler-heartbeats.mjs",
-      "type": "unknown",
-      "area": "unknown",
-      "exports": [
-        "SCHEDULER_HEARTBEAT_POLICY",
-        "parseSchedulerHeartbeatLogs",
-        "evaluateSchedulerHeartbeats",
-        "runSchedulerHeartbeatCli"
-      ],
-      "imports": [
-        "node:fs/promises",
-        "node:path",
-        "node:url"
-      ],
-      "importantSymbols": [
-        "SCHEDULER_HEARTBEAT_POLICY",
-        "parseSchedulerHeartbeatLogs",
-        "evaluateSchedulerHeartbeats",
-        "runSchedulerHeartbeatCli"
-      ],
-      "lineCount": 424,
-      "sizeBytes": 12772,
-      "notes": ""
-    },
-    {
       "path": "qa/certification/GATE_C0.md",
       "type": "doc",
       "area": "unknown",
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 39,
-      "sizeBytes": 2969,
+      "lineCount": 41,
+      "sizeBytes": 3332,
       "notes": "Documentation"
     },
     {
@@ -5719,8 +5626,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 336,
-      "sizeBytes": 16368,
+      "lineCount": 324,
+      "sizeBytes": 15804,
       "notes": "Documentation"
     },
     {
@@ -6452,13 +6359,13 @@
     {
       "path": "qa/evidence/phase2/iteration-2.3-provider-billing-safety.md",
       "type": "doc",
-      "area": "payments",
+      "area": "unknown",
       "exports": [],
       "imports": [],
       "importantSymbols": [],
       "lineCount": 31,
       "sizeBytes": 2237,
-      "notes": "Documentation; area=payments"
+      "notes": "Documentation"
     },
     {
       "path": "qa/evidence/phase2/iteration-2.4-historical-quarantine-closure.md",
@@ -6875,7 +6782,7 @@
       "imports": [],
       "importantSymbols": [],
       "lineCount": 304,
-      "sizeBytes": 38772,
+      "sizeBytes": 38952,
       "notes": "Documentation; area=media-processing"
     },
     {
@@ -6899,8 +6806,8 @@
         "node:path"
       ],
       "importantSymbols": [],
-      "lineCount": 888,
-      "sizeBytes": 33495,
+      "lineCount": 878,
+      "sizeBytes": 32316,
       "notes": "Maintenance / one-off script (run via tsx); NextAuth session check; area=media-processing"
     },
     {
@@ -6943,7 +6850,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 316,
-      "sizeBytes": 11036,
+      "sizeBytes": 11027,
       "notes": "Maintenance / one-off script (run via tsx); area=media-processing"
     },
     {
@@ -6992,23 +6899,9 @@
         "node:path"
       ],
       "importantSymbols": [],
-      "lineCount": 425,
-      "sizeBytes": 13170,
+      "lineCount": 421,
+      "sizeBytes": 12763,
       "notes": "Maintenance / one-off script (run via tsx); NextAuth session check; area=media-processing"
-    },
-    {
-      "path": "scripts/decide-historical-dispatch-quarantine.ts",
-      "type": "script",
-      "area": "scripts",
-      "exports": [],
-      "imports": [
-        "../src/lib/db",
-        "../src/lib/services/historical-dispatch-quarantine"
-      ],
-      "importantSymbols": [],
-      "lineCount": 53,
-      "sizeBytes": 1765,
-      "notes": "Maintenance / one-off script (run via tsx); area=scripts"
     },
     {
       "path": "scripts/director/run.ts",
@@ -7058,7 +6951,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 43,
-      "sizeBytes": 1240,
+      "sizeBytes": 1224,
       "notes": "Maintenance / one-off script (run via tsx); area=scripts"
     },
     {
@@ -7252,21 +7145,6 @@
       "notes": "Maintenance / one-off script (run via tsx); area=scripts"
     },
     {
-      "path": "scripts/roadmap.ts",
-      "type": "script",
-      "area": "scripts",
-      "exports": [],
-      "imports": [
-        "node:child_process",
-        "node:fs",
-        "node:path"
-      ],
-      "importantSymbols": [],
-      "lineCount": 106,
-      "sizeBytes": 2988,
-      "notes": "Maintenance / one-off script (run via tsx); area=scripts"
-    },
-    {
       "path": "scripts/rotate-leaked-passwords.ts",
       "type": "script",
       "area": "scripts",
@@ -7312,8 +7190,8 @@
         "buildRunnerNormalizeArgs",
         "requireCaptionFontDir"
       ],
-      "lineCount": 819,
-      "sizeBytes": 26534,
+      "lineCount": 818,
+      "sizeBytes": 26488,
       "notes": "Maintenance / one-off script (run via tsx); area=ffmpeg"
     },
     {
@@ -7323,8 +7201,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 114,
-      "sizeBytes": 4812,
+      "lineCount": 102,
+      "sizeBytes": 4061,
       "notes": ""
     },
     {
@@ -7400,7 +7278,7 @@
         "default"
       ],
       "lineCount": 81,
-      "sizeBytes": 3892,
+      "sizeBytes": 3862,
       "notes": "Next.js App Router layout; area=auth"
     },
     {
@@ -7529,7 +7407,7 @@
         "default"
       ],
       "lineCount": 235,
-      "sizeBytes": 7959,
+      "sizeBytes": 7944,
       "notes": "Next.js App Router page; NextAuth session check; client component; area=auth"
     },
     {
@@ -7708,7 +7586,7 @@
         "default"
       ],
       "lineCount": 201,
-      "sizeBytes": 11247,
+      "sizeBytes": 11238,
       "notes": "Next.js App Router page; NextAuth session check"
     },
     {
@@ -7791,7 +7669,7 @@
         "default"
       ],
       "lineCount": 56,
-      "sizeBytes": 2422,
+      "sizeBytes": 2419,
       "notes": "Next.js App Router layout; NextAuth session check"
     },
     {
@@ -7998,8 +7876,8 @@
         "generateMetadata",
         "default"
       ],
-      "lineCount": 474,
-      "sizeBytes": 28588,
+      "lineCount": 473,
+      "sizeBytes": 28542,
       "notes": "Next.js App Router page; NextAuth session check"
     },
     {
@@ -8089,7 +7967,7 @@
         "default"
       ],
       "lineCount": 485,
-      "sizeBytes": 30858,
+      "sizeBytes": 30828,
       "notes": "Next.js App Router page; NextAuth session check"
     },
     {
@@ -8109,7 +7987,7 @@
         "default"
       ],
       "lineCount": 16,
-      "sizeBytes": 540,
+      "sizeBytes": 516,
       "notes": "Next.js App Router page"
     },
     {
@@ -8233,7 +8111,7 @@
         "default"
       ],
       "lineCount": 27,
-      "sizeBytes": 1247,
+      "sizeBytes": 1244,
       "notes": "Next.js App Router page; NextAuth session check"
     },
     {
@@ -8342,7 +8220,7 @@
         "default"
       ],
       "lineCount": 6,
-      "sizeBytes": 168,
+      "sizeBytes": 154,
       "notes": "Next.js App Router page; area=marketing-site"
     },
     {
@@ -8764,8 +8642,8 @@
         "dynamic",
         "maxDuration"
       ],
-      "lineCount": 41,
-      "sizeBytes": 2023,
+      "lineCount": 39,
+      "sizeBytes": 1775,
       "notes": "Next.js API route handler"
     },
     {
@@ -8825,8 +8703,8 @@
         "maxDuration",
         "createPollVideosHandler"
       ],
-      "lineCount": 155,
-      "sizeBytes": 7187,
+      "lineCount": 153,
+      "sizeBytes": 6866,
       "notes": "Next.js API route handler"
     },
     {
@@ -8854,8 +8732,8 @@
         "dynamic",
         "maxDuration"
       ],
-      "lineCount": 163,
-      "sizeBytes": 5337,
+      "lineCount": 157,
+      "sizeBytes": 5210,
       "notes": "Next.js API route handler; area=ffmpeg"
     },
     {
@@ -8971,7 +8849,7 @@
         "dynamic"
       ],
       "lineCount": 28,
-      "sizeBytes": 1193,
+      "sizeBytes": 1121,
       "notes": "Next.js API route handler"
     },
     {
@@ -9155,7 +9033,6 @@
       ],
       "imports": [
         "next/server",
-        "next-auth",
         "zod",
         "@/lib/api-auth",
         "@/lib/contracts/customer-api",
@@ -9171,8 +9048,8 @@
         "internalError",
         "requireSuperAdmin"
       ],
-      "lineCount": 89,
-      "sizeBytes": 2859,
+      "lineCount": 88,
+      "sizeBytes": 2775,
       "notes": ""
     },
     {
@@ -9584,8 +9461,8 @@
         "runtime",
         "dynamic"
       ],
-      "lineCount": 40,
-      "sizeBytes": 1472,
+      "lineCount": 39,
+      "sizeBytes": 1399,
       "notes": "Next.js API route handler"
     },
     {
@@ -9839,7 +9716,7 @@
         "createUploadBlobPostHandler"
       ],
       "lineCount": 215,
-      "sizeBytes": 7788,
+      "sizeBytes": 7761,
       "notes": "Next.js API route handler; area=blob-storage"
     },
     {
@@ -9891,7 +9768,7 @@
         "POST"
       ],
       "lineCount": 49,
-      "sizeBytes": 1784,
+      "sizeBytes": 1790,
       "notes": "Next.js API route handler; area=video-generation"
     },
     {
@@ -9914,8 +9791,8 @@
         "POST",
         "maxDuration"
       ],
-      "lineCount": 70,
-      "sizeBytes": 2743,
+      "lineCount": 63,
+      "sizeBytes": 2444,
       "notes": "Next.js API route handler; area=video-generation"
     },
     {
@@ -10037,7 +9914,7 @@
         "maxDuration"
       ],
       "lineCount": 84,
-      "sizeBytes": 3115,
+      "sizeBytes": 3100,
       "notes": "Next.js API route handler; area=video-generation"
     },
     {
@@ -10184,8 +10061,8 @@
         "../styles/tokens.css"
       ],
       "importantSymbols": [],
-      "lineCount": 1185,
-      "sizeBytes": 27491,
+      "lineCount": 998,
+      "sizeBytes": 22768,
       "notes": "Stylesheet"
     },
     {
@@ -10233,7 +10110,7 @@
         "default"
       ],
       "lineCount": 173,
-      "sizeBytes": 8126,
+      "sizeBytes": 8114,
       "notes": "Next.js App Router page"
     },
     {
@@ -10293,7 +10170,7 @@
         "default"
       ],
       "lineCount": 27,
-      "sizeBytes": 1028,
+      "sizeBytes": 1016,
       "notes": "Next.js App Router page"
     },
     {
@@ -10402,7 +10279,7 @@
         "AuthRouteError"
       ],
       "lineCount": 11,
-      "sizeBytes": 459,
+      "sizeBytes": 447,
       "notes": "React component; area=auth"
     },
     {
@@ -10422,7 +10299,7 @@
         "AuthRouteLoading"
       ],
       "lineCount": 35,
-      "sizeBytes": 1138,
+      "sizeBytes": 1126,
       "notes": "React component; area=auth"
     },
     {
@@ -10577,8 +10454,8 @@
         "BrandPackageManager",
         "draftProblems"
       ],
-      "lineCount": 729,
-      "sizeBytes": 28475,
+      "lineCount": 728,
+      "sizeBytes": 28439,
       "notes": "React component; client component"
     },
     {
@@ -10722,14 +10599,13 @@
         "@/components/capabilities/use-capabilities",
         "@/i18n/config",
         "@/i18n/platform-copy",
-        "@/lib/capabilities/registry",
-        "@/lib/utils"
+        "@/lib/capabilities/registry"
       ],
       "importantSymbols": [
         "CapabilityIndicator"
       ],
-      "lineCount": 44,
-      "sizeBytes": 1750,
+      "lineCount": 41,
+      "sizeBytes": 1658,
       "notes": "React component; client component"
     },
     {
@@ -10790,8 +10666,8 @@
         "EmptyStateAction",
         "EmptyState"
       ],
-      "lineCount": 55,
-      "sizeBytes": 1914,
+      "lineCount": 53,
+      "sizeBytes": 1858,
       "notes": "React component"
     },
     {
@@ -10830,7 +10706,7 @@
         "MonoTag"
       ],
       "lineCount": 19,
-      "sizeBytes": 697,
+      "sizeBytes": 676,
       "notes": "React component"
     },
     {
@@ -10845,8 +10721,6 @@
         "QuoteHeader"
       ],
       "imports": [
-        "next/link",
-        "lucide-react",
         "@/lib/utils"
       ],
       "importantSymbols": [
@@ -10856,8 +10730,8 @@
         "QuoteHeaderProps",
         "QuoteHeader"
       ],
-      "lineCount": 134,
-      "sizeBytes": 6108,
+      "lineCount": 105,
+      "sizeBytes": 4530,
       "notes": "React component"
     },
     {
@@ -10873,8 +10747,8 @@
       "importantSymbols": [
         "SectionHead"
       ],
-      "lineCount": 49,
-      "sizeBytes": 1522,
+      "lineCount": 46,
+      "sizeBytes": 1406,
       "notes": "React component"
     },
     {
@@ -10896,8 +10770,8 @@
         "StatusTick",
         "tickToneClass"
       ],
-      "lineCount": 84,
-      "sizeBytes": 2906,
+      "lineCount": 82,
+      "sizeBytes": 2833,
       "notes": "React component"
     },
     {
@@ -10968,7 +10842,6 @@
       "imports": [
         "@/i18n/config",
         "@/i18n/dictionaries",
-        "@/lib/utils",
         "./quote-header"
       ],
       "importantSymbols": [
@@ -10976,8 +10849,8 @@
         "WorkspacePage",
         "workspaceNavTitle"
       ],
-      "lineCount": 45,
-      "sizeBytes": 1571,
+      "lineCount": 42,
+      "sizeBytes": 1438,
       "notes": "React component"
     },
     {
@@ -11117,32 +10990,10 @@
       "notes": "React component; client component"
     },
     {
-      "path": "src/components/layout/surface-route-error.tsx",
-      "type": "component",
-      "area": "shared",
-      "exports": [
-        "SurfaceRouteError"
-      ],
-      "imports": [
-        "lucide-react",
-        "@/components/ui/button",
-        "@/i18n/platform-copy",
-        "@/i18n/useTranslation",
-        "./surface-route-loading"
-      ],
-      "importantSymbols": [
-        "SurfaceRouteError"
-      ],
-      "lineCount": 52,
-      "sizeBytes": 1657,
-      "notes": "React component; client component"
-    },
-    {
       "path": "src/components/layout/surface-route-loading.tsx",
       "type": "component",
       "area": "shared",
       "exports": [
-        "SurfaceRouteArea",
         "SurfaceRouteLoading"
       ],
       "imports": [
@@ -11151,11 +11002,10 @@
         "@/i18n/server"
       ],
       "importantSymbols": [
-        "SurfaceRouteArea",
         "SurfaceRouteLoading"
       ],
-      "lineCount": 46,
-      "sizeBytes": 1580,
+      "lineCount": 39,
+      "sizeBytes": 1466,
       "notes": "React component"
     },
     {
@@ -11324,8 +11174,8 @@
         "sendJson",
         "compact"
       ],
-      "lineCount": 48,
-      "sizeBytes": 1848,
+      "lineCount": 47,
+      "sizeBytes": 1751,
       "notes": "React component"
     },
     {
@@ -11334,7 +11184,6 @@
       "area": "shared",
       "exports": [
         "LeadRow",
-        "leadStatusTone",
         "LeadsBoard"
       ],
       "imports": [
@@ -11345,7 +11194,6 @@
         "@/components/ui/confirm-dialog",
         "@/components/exchange/local-time",
         "@/components/exchange/status-tick",
-        "@/lib/exchange/state-vocab",
         "@/i18n/config",
         "@/i18n/growth-copy",
         "@/lib/leads/phone",
@@ -11357,11 +11205,10 @@
       ],
       "importantSymbols": [
         "LeadRow",
-        "LeadsBoard",
-        "leadStatusTone"
+        "LeadsBoard"
       ],
-      "lineCount": 226,
-      "sizeBytes": 10566,
+      "lineCount": 220,
+      "sizeBytes": 10229,
       "notes": "React component; client component"
     },
     {
@@ -11785,8 +11632,8 @@
         "SignoffCopy",
         "RestitchForm"
       ],
-      "lineCount": 464,
-      "sizeBytes": 20094,
+      "lineCount": 461,
+      "sizeBytes": 19815,
       "notes": "React component; client component; area=ffmpeg"
     },
     {
@@ -11992,7 +11839,7 @@
         "WelcomeSteps"
       ],
       "lineCount": 547,
-      "sizeBytes": 23292,
+      "sizeBytes": 23264,
       "notes": "React component; client component"
     },
     {
@@ -12009,8 +11856,8 @@
       "importantSymbols": [
         "uploadFilesToAssets"
       ],
-      "lineCount": 145,
-      "sizeBytes": 4379,
+      "lineCount": 108,
+      "sizeBytes": 3207,
       "notes": "React component; client component; area=upload"
     },
     {
@@ -12053,8 +11900,8 @@
       "importantSymbols": [
         "CustomerRouteLoading"
       ],
-      "lineCount": 67,
-      "sizeBytes": 2597,
+      "lineCount": 65,
+      "sizeBytes": 2536,
       "notes": "React component"
     },
     {
@@ -12151,8 +11998,8 @@
       "importantSymbols": [
         "PlatformShell"
       ],
-      "lineCount": 372,
-      "sizeBytes": 17438,
+      "lineCount": 360,
+      "sizeBytes": 17106,
       "notes": "React component; NextAuth session check; client component"
     },
     {
@@ -12191,7 +12038,7 @@
         "ProductLibrary"
       ],
       "lineCount": 590,
-      "sizeBytes": 23932,
+      "sizeBytes": 23882,
       "notes": "React component; client component"
     },
     {
@@ -12280,14 +12127,13 @@
         "lucide-react",
         "@/components/ui/button",
         "@/i18n/config",
-        "@/lib/quota-next-steps",
-        "@/lib/utils"
+        "@/lib/quota-next-steps"
       ],
       "importantSymbols": [
         "QuotaNextSteps"
       ],
-      "lineCount": 51,
-      "sizeBytes": 1991,
+      "lineCount": 45,
+      "sizeBytes": 1888,
       "notes": "React component"
     },
     {
@@ -12308,8 +12154,8 @@
         "Badge",
         "badgeVariants"
       ],
-      "lineCount": 51,
-      "sizeBytes": 1577,
+      "lineCount": 46,
+      "sizeBytes": 1295,
       "notes": "React component; area=shared-ui"
     },
     {
@@ -12329,8 +12175,8 @@
         "Button",
         "buttonVariants"
       ],
-      "lineCount": 72,
-      "sizeBytes": 3037,
+      "lineCount": 69,
+      "sizeBytes": 2826,
       "notes": "React component; area=shared-ui"
     },
     {
@@ -12340,9 +12186,7 @@
       "exports": [
         "Card",
         "CardHeader",
-        "CardFooter",
         "CardTitle",
-        "CardAction",
         "CardDescription",
         "CardContent"
       ],
@@ -12353,14 +12197,12 @@
       "importantSymbols": [
         "Card",
         "CardHeader",
-        "CardFooter",
         "CardTitle",
-        "CardAction",
         "CardDescription",
         "CardContent"
       ],
-      "lineCount": 104,
-      "sizeBytes": 2676,
+      "lineCount": 71,
+      "sizeBytes": 1736,
       "notes": "React component; area=shared-ui"
     },
     {
@@ -12417,8 +12259,8 @@
         "DialogOverlay",
         "DialogPortal"
       ],
-      "lineCount": 166,
-      "sizeBytes": 4624,
+      "lineCount": 151,
+      "sizeBytes": 4317,
       "notes": "React component; client component; area=shared-ui"
     },
     {
@@ -12427,39 +12269,32 @@
       "area": "shared-ui",
       "exports": [
         "DropdownMenu",
-        "DropdownMenuPortal",
         "DropdownMenuTrigger",
         "DropdownMenuContent",
         "DropdownMenuGroup",
         "DropdownMenuLabel",
         "DropdownMenuItem",
-        "DropdownMenuCheckboxItem",
         "DropdownMenuRadioGroup",
         "DropdownMenuRadioItem",
-        "DropdownMenuSeparator",
-        "DropdownMenuShortcut",
-        "DropdownMenuSub",
-        "DropdownMenuSubTrigger",
-        "DropdownMenuSubContent"
+        "DropdownMenuSeparator"
       ],
       "imports": [
-        "react",
         "@base-ui/react/menu",
         "@/lib/utils",
         "lucide-react"
       ],
       "importantSymbols": [
         "DropdownMenu",
-        "DropdownMenuPortal",
         "DropdownMenuTrigger",
         "DropdownMenuContent",
         "DropdownMenuGroup",
         "DropdownMenuLabel",
         "DropdownMenuItem",
-        "DropdownMenuCheckboxItem"
+        "DropdownMenuRadioGroup",
+        "DropdownMenuRadioItem"
       ],
-      "lineCount": 269,
-      "sizeBytes": 8557,
+      "lineCount": 137,
+      "sizeBytes": 4314,
       "notes": "React component; client component; area=shared-ui"
     },
     {
@@ -12488,14 +12323,12 @@
       "exports": [
         "Logo"
       ],
-      "imports": [
-        "@/lib/utils"
-      ],
+      "imports": [],
       "importantSymbols": [
         "Logo"
       ],
-      "lineCount": 32,
-      "sizeBytes": 849,
+      "lineCount": 21,
+      "sizeBytes": 725,
       "notes": "React component; area=shared-ui"
     },
     {
@@ -12505,9 +12338,7 @@
       "exports": [
         "Progress",
         "ProgressTrack",
-        "ProgressIndicator",
-        "ProgressLabel",
-        "ProgressValue"
+        "ProgressIndicator"
       ],
       "imports": [
         "@base-ui/react/progress",
@@ -12516,12 +12347,10 @@
       "importantSymbols": [
         "Progress",
         "ProgressTrack",
-        "ProgressIndicator",
-        "ProgressLabel",
-        "ProgressValue"
+        "ProgressIndicator"
       ],
-      "lineCount": 87,
-      "sizeBytes": 1838,
+      "lineCount": 60,
+      "sizeBytes": 1236,
       "notes": "React component; client component; area=shared-ui"
     },
     {
@@ -12572,8 +12401,8 @@
       "importantSymbols": [
         "Toaster"
       ],
-      "lineCount": 49,
-      "sizeBytes": 1500,
+      "lineCount": 39,
+      "sizeBytes": 1179,
       "notes": "React component; client component; area=shared-ui"
     },
     {
@@ -12601,8 +12430,6 @@
       "exports": [
         "CaptionStyleOption",
         "CAPTION_STYLE_OPTIONS",
-        "TIMED_CAPTION_STYLE_OPTIONS",
-        "captionStyleOptions",
         "captionStyleSelectValue",
         "AudioCaptionControls"
       ],
@@ -12621,13 +12448,11 @@
       "importantSymbols": [
         "CaptionStyleOption",
         "CAPTION_STYLE_OPTIONS",
-        "TIMED_CAPTION_STYLE_OPTIONS",
         "AudioCaptionControls",
-        "captionStyleOptions",
         "captionStyleSelectValue"
       ],
-      "lineCount": 268,
-      "sizeBytes": 11170,
+      "lineCount": 243,
+      "sizeBytes": 9999,
       "notes": "React component; client component; area=video-generation"
     },
     {
@@ -12904,7 +12729,7 @@
         "optionsInUse"
       ],
       "lineCount": 411,
-      "sizeBytes": 18575,
+      "sizeBytes": 18578,
       "notes": "React component; client component; area=video-generation"
     },
     {
@@ -13076,7 +12901,7 @@
         "slowestPendingFrameMinutes"
       ],
       "lineCount": 730,
-      "sizeBytes": 36869,
+      "sizeBytes": 36893,
       "notes": "React component; client component; area=video-generation"
     },
     {
@@ -13179,8 +13004,8 @@
         "photoCanRetry",
         "photoRoom"
       ],
-      "lineCount": 179,
-      "sizeBytes": 6581,
+      "lineCount": 178,
+      "sizeBytes": 6543,
       "notes": "React component; client component; area=video-generation"
     },
     {
@@ -13230,8 +13055,8 @@
         "LogoGeneratorDialogProps",
         "LogoGeneratorDialog"
       ],
-      "lineCount": 305,
-      "sizeBytes": 10357,
+      "lineCount": 302,
+      "sizeBytes": 10220,
       "notes": "React component; client component; area=wizard"
     },
     {
@@ -13460,8 +13285,8 @@
         "filmProblemText",
         "filmContactHref"
       ],
-      "lineCount": 348,
-      "sizeBytes": 18952,
+      "lineCount": 347,
+      "sizeBytes": 18928,
       "notes": "i18n / localization; area=i18n"
     },
     {
@@ -13801,10 +13626,8 @@
         "__resetAiProviderForTests",
         "isLLMAvailable",
         "isLLMForcedMock",
-        "chatJson",
         "chatJsonByTier",
-        "analyzeImages",
-        "ProviderCapabilityNotImplementedError"
+        "analyzeImages"
       ],
       "imports": [
         "@/lib/ai",
@@ -13814,16 +13637,16 @@
       ],
       "importantSymbols": [
         "AiVisionCallOptions",
-        "ProviderCapabilityNotImplementedError",
         "getAiProvider",
         "createAiProvider",
         "__resetAiProviderForTests",
         "isLLMAvailable",
         "isLLMForcedMock",
-        "chatJson"
+        "chatJsonByTier",
+        "analyzeImages"
       ],
-      "lineCount": 92,
-      "sizeBytes": 2914,
+      "lineCount": 81,
+      "sizeBytes": 2457,
       "notes": "Utility / helper module"
     },
     {
@@ -13862,8 +13685,8 @@
         "openAiVisionModelChain",
         "openAiTokenLimitParam"
       ],
-      "lineCount": 131,
-      "sizeBytes": 4198,
+      "lineCount": 100,
+      "sizeBytes": 3308,
       "notes": "Utility / helper module"
     },
     {
@@ -13871,32 +13694,26 @@
       "type": "util",
       "area": "shared",
       "exports": [
-        "AiTier",
-        "AiTokenUsage",
-        "AiChatJsonOptions",
         "AiChatJsonByTierOptions",
         "AiChatJsonResult",
         "AiImageGenerationOptions",
         "AiImageGenerationResult",
-        "AiImageEditOptions",
-        "AiImageEditResult",
         "AiVisionAnalyzeOptions",
-        "AiProvider",
-        "ProviderCapabilityNotImplementedError"
+        "AiProvider"
       ],
-      "imports": [],
+      "imports": [
+        "@/lib/providers/openai"
+      ],
       "importantSymbols": [
-        "AiTier",
-        "AiTokenUsage",
-        "AiChatJsonOptions",
         "AiChatJsonByTierOptions",
         "AiChatJsonResult",
         "AiImageGenerationOptions",
         "AiImageGenerationResult",
-        "AiImageEditOptions"
+        "AiVisionAnalyzeOptions",
+        "AiProvider"
       ],
-      "lineCount": 194,
-      "sizeBytes": 6174,
+      "lineCount": 96,
+      "sizeBytes": 2907,
       "notes": "Utility / helper module"
     },
     {
@@ -13910,9 +13727,6 @@
         "requireRole",
         "requireSuperAdmin",
         "requireOperator",
-        "requireUserOfPersona",
-        "requireBusinessUser",
-        "requirePersonalUser",
         "requireUserOfTypeForGeneration",
         "__test__"
       ],
@@ -13931,11 +13745,11 @@
         "requireRole",
         "requireSuperAdmin",
         "requireOperator",
-        "requireUserOfPersona",
-        "requireBusinessUser"
+        "requireUserOfTypeForGeneration",
+        "__test__"
       ],
-      "lineCount": 184,
-      "sizeBytes": 5820,
+      "lineCount": 139,
+      "sizeBytes": 4321,
       "notes": "Utility / helper module; NextAuth session check; area=auth"
     },
     {
@@ -13973,7 +13787,7 @@
         "rateLimitedResponse"
       ],
       "lineCount": 22,
-      "sizeBytes": 857,
+      "sizeBytes": 872,
       "notes": "Utility / helper module"
     },
     {
@@ -14022,7 +13836,7 @@
         "customerApiError"
       ],
       "lineCount": 121,
-      "sizeBytes": 4698,
+      "sizeBytes": 4666,
       "notes": "Utility / helper module"
     },
     {
@@ -14132,7 +13946,6 @@
         "AccountDisabledError",
         "AccountStatus",
         "loadAccountStatus",
-        "forgetAccountStatus",
         "authOptions",
         "getActiveServerSession",
         "verifyActiveSession",
@@ -14160,10 +13973,10 @@
         "AccountStatus",
         "SESSION_IDLE_MAX_AGE_SECONDS",
         "loadAccountStatus",
-        "forgetAccountStatus"
+        "authOptions"
       ],
-      "lineCount": 301,
-      "sizeBytes": 11752,
+      "lineCount": 296,
+      "sizeBytes": 11563,
       "notes": "Utility / helper module; NextAuth session check; area=auth"
     },
     {
@@ -14307,8 +14120,8 @@
         "CapabilitySource",
         "CapabilityDetail"
       ],
-      "lineCount": 557,
-      "sizeBytes": 26775,
+      "lineCount": 543,
+      "sizeBytes": 25424,
       "notes": "Utility / helper module"
     },
     {
@@ -14317,7 +14130,6 @@
       "area": "shared",
       "exports": [
         "AdLawCategory",
-        "AD_LAW_CATEGORY_LABELS",
         "AD_LAW_TERMS",
         "AdLawHit",
         "findAdLawTerms",
@@ -14330,16 +14142,16 @@
       "imports": [],
       "importantSymbols": [
         "AdLawCategory",
-        "AD_LAW_CATEGORY_LABELS",
         "AD_LAW_TERMS",
         "AdLawHit",
         "DouyinCopyField",
         "AdLawFieldHit",
         "AdLawCheckResult",
-        "findAdLawTerms"
+        "findAdLawTerms",
+        "checkAdLawCopy"
       ],
-      "lineCount": 169,
-      "sizeBytes": 6574,
+      "lineCount": 162,
+      "sizeBytes": 6351,
       "notes": "Utility / helper module"
     },
     {
@@ -14399,16 +14211,14 @@
       "type": "util",
       "area": "media-processing",
       "exports": [
-        "isDryRun",
-        "dryRunRefusalError"
+        "isDryRun"
       ],
       "imports": [],
       "importantSymbols": [
-        "isDryRun",
-        "dryRunRefusalError"
+        "isDryRun"
       ],
-      "lineCount": 35,
-      "sizeBytes": 1582,
+      "lineCount": 22,
+      "sizeBytes": 945,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -14422,12 +14232,10 @@
         "AppEnv",
         "VideoGenerationRuntimeUnavailableReason",
         "VideoGenerationRuntimeReadiness",
-        "VideoGenerationRuntimeUnavailableError",
         "isProductionRuntime",
         "isMockVideoRuntime",
         "assertMockVideoRuntimeAllowed",
         "videoGenerationRuntimeReadiness",
-        "assertVideoGenerationRuntimeReady",
         "getAppEnv",
         "parseAppEnv",
         "validateDeploymentEnv",
@@ -14443,11 +14251,11 @@
         "AppEnv",
         "VideoGenerationRuntimeUnavailableReason",
         "VideoGenerationRuntimeReadiness",
-        "VideoGenerationRuntimeUnavailableError",
-        "isProductionRuntime"
+        "isProductionRuntime",
+        "isMockVideoRuntime"
       ],
-      "lineCount": 298,
-      "sizeBytes": 11165,
+      "lineCount": 273,
+      "sizeBytes": 10216,
       "notes": "Utility / helper module"
     },
     {
@@ -14513,8 +14321,7 @@
         "TRIAL_SUBSCRIPTION_TIER",
         "QUOTA_PLAN_WORKSPACE_SELECT",
         "quotaPlanFromWorkspace",
-        "REGISTER_RATE_LIMIT",
-        "USAGE_RESOURCE_LABELS"
+        "REGISTER_RATE_LIMIT"
       ],
       "imports": [
         "@prisma/client"
@@ -14529,8 +14336,8 @@
         "QUOTA_PLAN_WORKSPACE_SELECT",
         "REGISTER_RATE_LIMIT"
       ],
-      "lineCount": 119,
-      "sizeBytes": 4548,
+      "lineCount": 110,
+      "sizeBytes": 4168,
       "notes": "Utility / helper module; hits Prisma DB"
     },
     {
@@ -14548,8 +14355,8 @@
         "ShowcaseSample",
         "SHOWCASE_SAMPLES"
       ],
-      "lineCount": 40,
-      "sizeBytes": 2726,
+      "lineCount": 39,
+      "sizeBytes": 2552,
       "notes": "Utility / helper module"
     },
     {
@@ -14602,8 +14409,6 @@
         "douyinCaptionText",
         "douyinKitRequestSchema",
         "douyinKitRenderSchema",
-        "DouyinKitRenderRequest",
-        "DouyinKitRequest",
         "DouyinKitAssets",
         "DouyinKitRegistration",
         "DouyinKitErrorCode"
@@ -14621,8 +14426,8 @@
         "DOUYIN_HASHTAG_MAX",
         "DOUYIN_HASHTAG_LENGTH_MAX"
       ],
-      "lineCount": 117,
-      "sizeBytes": 4257,
+      "lineCount": 113,
+      "sizeBytes": 4108,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -14668,7 +14473,6 @@
         "MACHINE_ASSET_SOURCE_URL_MAX",
         "MACHINE_ASSET_IMAGE_TYPES",
         "machineAssetUrlRequestSchema",
-        "MachineAssetUrlRequest",
         "machineAssetUploadResponseSchema",
         "MachineAssetUploadResponse",
         "hashMachineAssetSource"
@@ -14681,14 +14485,13 @@
         "MACHINE_ASSET_IDEMPOTENCY_KEY_MAX",
         "MACHINE_ASSET_SOURCE_URL_MAX",
         "MACHINE_ASSET_IMAGE_TYPES",
-        "MachineAssetUrlRequest",
         "MachineAssetUploadResponse",
         "machineAssetUrlRequestSchema",
         "machineAssetUploadResponseSchema",
         "hashMachineAssetSource"
       ],
-      "lineCount": 50,
-      "sizeBytes": 1828,
+      "lineCount": 48,
+      "sizeBytes": 1744,
       "notes": "Utility / helper module"
     },
     {
@@ -14696,7 +14499,6 @@
       "type": "util",
       "area": "shared",
       "exports": [
-        "MACHINE_VIDEO_DURATIONS",
         "machineVideoTaskStatusSchema",
         "machineVideoTaskStageSchema",
         "MACHINE_VIDEO_STYLE_ID_MAX",
@@ -14716,17 +14518,17 @@
         "@/lib/video-generation/spoken-language"
       ],
       "importantSymbols": [
-        "MACHINE_VIDEO_DURATIONS",
         "MACHINE_VIDEO_STYLE_ID_MAX",
         "MachineVideoCreateRequest",
         "MachineVideoTaskView",
         "machineVideoTaskStatusSchema",
         "machineVideoTaskStageSchema",
         "machineVideoCreateRequestSchema",
-        "machineVideoFailureSchema"
+        "machineVideoFailureSchema",
+        "machineVideoTaskViewSchema"
       ],
-      "lineCount": 226,
-      "sizeBytes": 7774,
+      "lineCount": 224,
+      "sizeBytes": 7711,
       "notes": "Utility / helper module"
     },
     {
@@ -14873,8 +14675,8 @@
         "unifiedLibrarySegmentSchema",
         "unifiedLibraryRowSchema"
       ],
-      "lineCount": 105,
-      "sizeBytes": 6225,
+      "lineCount": 98,
+      "sizeBytes": 5726,
       "notes": "Utility / helper module"
     },
     {
@@ -14949,7 +14751,6 @@
       "area": "shared",
       "exports": [
         "publicVideoPlanOptionSchema",
-        "PublicVideoPlanOption",
         "publicVideoRouteOptionSchema",
         "publicVideoRouteOptionsResponseSchema",
         "PublicVideoRouteOption"
@@ -14959,14 +14760,13 @@
         "@/lib/providers/shuyu-video-plan-tiers"
       ],
       "importantSymbols": [
-        "PublicVideoPlanOption",
         "PublicVideoRouteOption",
         "publicVideoPlanOptionSchema",
         "publicVideoRouteOptionSchema",
         "publicVideoRouteOptionsResponseSchema"
       ],
-      "lineCount": 100,
-      "sizeBytes": 3568,
+      "lineCount": 97,
+      "sizeBytes": 3376,
       "notes": "Utility / helper module"
     },
     {
@@ -15004,7 +14804,7 @@
         "VideosApiResponse"
       ],
       "lineCount": 142,
-      "sizeBytes": 6296,
+      "sizeBytes": 6292,
       "notes": "Utility / helper module"
     },
     {
@@ -15145,8 +14945,7 @@
         "HookAngleId",
         "HOOK_ANGLE_IDS",
         "stripHookAngle",
-        "detectHookAngle",
-        "applyHookAngle"
+        "detectHookAngle"
       ],
       "imports": [
         "@/i18n/config"
@@ -15156,11 +14955,10 @@
         "HookAngleId",
         "HOOK_ANGLE_IDS",
         "stripHookAngle",
-        "detectHookAngle",
-        "applyHookAngle"
+        "detectHookAngle"
       ],
-      "lineCount": 83,
-      "sizeBytes": 5325,
+      "lineCount": 69,
+      "sizeBytes": 4610,
       "notes": "Utility / helper module"
     },
     {
@@ -15250,7 +15048,7 @@
         "applyProductSize"
       ],
       "lineCount": 51,
-      "sizeBytes": 2676,
+      "sizeBytes": 2622,
       "notes": "Utility / helper module"
     },
     {
@@ -15438,28 +15236,21 @@
         "SUPPORTED_DURATIONS_SEC",
         "SupportedDurationSec",
         "SEEDANCE_SEGMENT_MAX_SEC",
-        "DEFAULT_TARGET_DURATION_SEC",
         "SegmentSlot",
         "SegmentRole",
-        "planSegments",
-        "requiresStitching",
-        "normalizeDuration",
-        "DurationOption",
-        "DURATION_OPTIONS"
+        "planSegments"
       ],
       "imports": [],
       "importantSymbols": [
         "SUPPORTED_DURATIONS_SEC",
         "SupportedDurationSec",
         "SEEDANCE_SEGMENT_MAX_SEC",
-        "DEFAULT_TARGET_DURATION_SEC",
         "SegmentSlot",
         "SegmentRole",
-        "DurationOption",
-        "DURATION_OPTIONS"
+        "planSegments"
       ],
-      "lineCount": 139,
-      "sizeBytes": 4448,
+      "lineCount": 90,
+      "sizeBytes": 2632,
       "notes": "Utility / helper module"
     },
     {
@@ -15487,8 +15278,8 @@
         "sessionExpiredLoginUrl",
         "requestPulseRefresh"
       ],
-      "lineCount": 59,
-      "sizeBytes": 2757,
+      "lineCount": 58,
+      "sizeBytes": 2726,
       "notes": "Utility / helper module"
     },
     {
@@ -15497,7 +15288,6 @@
       "area": "shared",
       "exports": [
         "ReadingTone",
-        "ReadingSource",
         "ReadingDefinition",
         "READINGS",
         "ReadingId",
@@ -15514,16 +15304,16 @@
       ],
       "importantSymbols": [
         "ReadingTone",
-        "ReadingSource",
         "ReadingDefinition",
         "READINGS",
         "ReadingId",
         "ReadingStat",
         "readingName",
-        "readingFormula"
+        "readingFormula",
+        "readingStat"
       ],
-      "lineCount": 154,
-      "sizeBytes": 6458,
+      "lineCount": 139,
+      "sizeBytes": 5943,
       "notes": "Utility / helper module"
     },
     {
@@ -15703,7 +15493,7 @@
         "libraryHeadline"
       ],
       "lineCount": 83,
-      "sizeBytes": 4170,
+      "sizeBytes": 4149,
       "notes": "Utility / helper module"
     },
     {
@@ -15854,19 +15644,17 @@
       "type": "util",
       "area": "auth",
       "exports": [
-        "machineAuthFailure",
-        "__test__"
+        "machineAuthFailure"
       ],
       "imports": [
         "node:crypto",
         "next/server"
       ],
       "importantSymbols": [
-        "machineAuthFailure",
-        "__test__"
+        "machineAuthFailure"
       ],
-      "lineCount": 45,
-      "sizeBytes": 1846,
+      "lineCount": 43,
+      "sizeBytes": 1798,
       "notes": "Utility / helper module; area=auth"
     },
     {
@@ -15918,7 +15706,7 @@
         "machineAutoStoryboardIdempotencyKey"
       ],
       "lineCount": 68,
-      "sizeBytes": 2704,
+      "sizeBytes": 2676,
       "notes": "Utility / helper module"
     },
     {
@@ -16064,8 +15852,8 @@
         "resolveFfmpegBinary",
         "ffmpegBinary"
       ],
-      "lineCount": 302,
-      "sizeBytes": 10791,
+      "lineCount": 299,
+      "sizeBytes": 10743,
       "notes": "Utility / helper module; FFmpeg / audio loudness pipeline; area=ffmpeg"
     },
     {
@@ -16093,7 +15881,7 @@
       "area": "media-processing",
       "exports": [
         "CJK_FONT_FAMILY",
-        "BUNDLED_CJK_FONT_CANDIDATES",
+        "BUNDLED_CJK_FONT_FILE",
         "MediaFontSource",
         "MediaFontSetup",
         "resolveCjkFontFile",
@@ -16110,7 +15898,7 @@
       ],
       "importantSymbols": [
         "CJK_FONT_FAMILY",
-        "BUNDLED_CJK_FONT_CANDIDATES",
+        "BUNDLED_CJK_FONT_FILE",
         "MediaFontSource",
         "MediaFontSetup",
         "resolveCjkFontFile",
@@ -16118,8 +15906,8 @@
         "ensureMediaFonts",
         "mediaProcessEnv"
       ],
-      "lineCount": 210,
-      "sizeBytes": 8067,
+      "lineCount": 200,
+      "sizeBytes": 7776,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -16219,8 +16007,8 @@
         "StitchCompositionError",
         "MediaBudget"
       ],
-      "lineCount": 1279,
-      "sizeBytes": 50860,
+      "lineCount": 1274,
+      "sizeBytes": 50689,
       "notes": "Utility / helper module; area=ffmpeg"
     },
     {
@@ -16229,17 +16017,15 @@
       "area": "ffmpeg",
       "exports": [
         "StitchRuntimeMode",
-        "resolveStitchRuntimeMode",
-        "describeStitchRuntime"
+        "resolveStitchRuntimeMode"
       ],
       "imports": [],
       "importantSymbols": [
         "StitchRuntimeMode",
-        "resolveStitchRuntimeMode",
-        "describeStitchRuntime"
+        "resolveStitchRuntimeMode"
       ],
-      "lineCount": 55,
-      "sizeBytes": 2488,
+      "lineCount": 39,
+      "sizeBytes": 1788,
       "notes": "Utility / helper module; area=ffmpeg"
     },
     {
@@ -16248,17 +16034,15 @@
       "area": "shared",
       "exports": [
         "BUSINESS_INDUSTRIES",
-        "BusinessIndustry",
-        "isBusinessIndustry"
+        "BusinessIndustry"
       ],
       "imports": [],
       "importantSymbols": [
         "BUSINESS_INDUSTRIES",
-        "BusinessIndustry",
-        "isBusinessIndustry"
+        "BusinessIndustry"
       ],
-      "lineCount": 28,
-      "sizeBytes": 903,
+      "lineCount": 24,
+      "sizeBytes": 722,
       "notes": "Utility / helper module"
     },
     {
@@ -16286,17 +16070,15 @@
       "area": "shared",
       "exports": [
         "PLATFORM_PRIMARY_NAV",
-        "PlatformNavId",
-        "platformPathAfterGeneration"
+        "PlatformNavId"
       ],
       "imports": [],
       "importantSymbols": [
         "PLATFORM_PRIMARY_NAV",
-        "PlatformNavId",
-        "platformPathAfterGeneration"
+        "PlatformNavId"
       ],
-      "lineCount": 24,
-      "sizeBytes": 1678,
+      "lineCount": 14,
+      "sizeBytes": 920,
       "notes": "Utility / helper module"
     },
     {
@@ -16326,40 +16108,28 @@
       "area": "ai-providers",
       "exports": [
         "DEFAULT_IMAGE_MODEL",
-        "ImageSize",
-        "ImageQuality",
         "GenerateImagesArgs",
         "GenerateImagesResult",
-        "ImageGenerationUsage",
         "isImageGenAvailable",
         "generateImages",
-        "ReferenceImageInput",
-        "ComposeReferenceImageArgs",
-        "ComposeReferenceImageResult",
-        "composeReferenceImage",
-        "__test__",
-        "buildLogoPrompt"
+        "__test__"
       ],
       "imports": [
         "openai",
-        "openai/uploads",
-        "@/lib/ai/logo-prompt",
         "@/lib/config/dry-run",
         "@/lib/services/capability-status-service",
         "@/lib/storage"
       ],
       "importantSymbols": [
         "DEFAULT_IMAGE_MODEL",
-        "ImageSize",
-        "ImageQuality",
         "GenerateImagesArgs",
         "GenerateImagesResult",
-        "ImageGenerationUsage",
-        "ReferenceImageInput",
-        "ComposeReferenceImageArgs"
+        "isImageGenAvailable",
+        "generateImages",
+        "__test__"
       ],
-      "lineCount": 341,
-      "sizeBytes": 11838,
+      "lineCount": 142,
+      "sizeBytes": 4308,
       "notes": "External API provider wrapper; uses OpenAI SDK; area=ai-providers"
     },
     {
@@ -16391,8 +16161,8 @@
         "transcriptionLanguage",
         "parseTranscriptionWords"
       ],
-      "lineCount": 113,
-      "sizeBytes": 5588,
+      "lineCount": 112,
+      "sizeBytes": 5548,
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
@@ -16426,8 +16196,8 @@
         "visionInlineHosts",
         "inlineMaxEdge"
       ],
-      "lineCount": 155,
-      "sizeBytes": 7409,
+      "lineCount": 154,
+      "sizeBytes": 7152,
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
@@ -16439,7 +16209,6 @@
         "OpenAITier",
         "resolveModelForTier",
         "resolveFallbackChain",
-        "TokenUsage",
         "ChatJsonOptions",
         "ChatJsonResult",
         "ChatJsonByTierOptions",
@@ -16448,7 +16217,6 @@
         "completionTokenBudget",
         "buildTemperatureParam",
         "isLLMForcedMock",
-        "chatJson",
         "chatJsonByTier",
         "VisionAnalyzeOptions",
         "VISION_DEFAULT_DETAIL",
@@ -16466,16 +16234,16 @@
       ],
       "importantSymbols": [
         "OpenAITier",
-        "TokenUsage",
         "ChatJsonOptions",
         "ChatJsonResult",
         "ChatJsonByTierOptions",
         "REASONING_HEADROOM_TOKENS",
         "VisionAnalyzeOptions",
-        "VISION_DEFAULT_DETAIL"
+        "VISION_DEFAULT_DETAIL",
+        "VISION_DEFAULT_MAX_TOKENS"
       ],
-      "lineCount": 658,
-      "sizeBytes": 27208,
+      "lineCount": 583,
+      "sizeBytes": 24066,
       "notes": "External API provider wrapper; uses OpenAI SDK; area=ai-providers"
     },
     {
@@ -16490,7 +16258,7 @@
         "isProviderBillingError"
       ],
       "lineCount": 33,
-      "sizeBytes": 2298,
+      "sizeBytes": 2264,
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
@@ -16521,8 +16289,8 @@
         "ShuyuPlanUnavailableError",
         "OPENING_FRAME_MODEL"
       ],
-      "lineCount": 219,
-      "sizeBytes": 9175,
+      "lineCount": 214,
+      "sizeBytes": 9003,
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
@@ -16562,27 +16330,6 @@
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
-      "path": "src/lib/providers/shuyu-seedance25-probe.ts",
-      "type": "provider",
-      "area": "ai-providers",
-      "exports": [
-        "Seedance25PlanSignal",
-        "Seedance25CatalogSignal",
-        "detectShuyuSeedance25",
-        "describeSeedance25Signal"
-      ],
-      "imports": [],
-      "importantSymbols": [
-        "Seedance25PlanSignal",
-        "Seedance25CatalogSignal",
-        "detectShuyuSeedance25",
-        "describeSeedance25Signal"
-      ],
-      "lineCount": 178,
-      "sizeBytes": 7897,
-      "notes": "External API provider wrapper; area=ai-providers"
-    },
-    {
       "path": "src/lib/providers/shuyu-video-plan-tiers.ts",
       "type": "provider",
       "area": "ai-providers",
@@ -16616,8 +16363,8 @@
         "ShuyuVideoLane",
         "SHUYU_DEFAULT_VIDEO_LANE_ENV"
       ],
-      "lineCount": 138,
-      "sizeBytes": 5727,
+      "lineCount": 137,
+      "sizeBytes": 5658,
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
@@ -16626,23 +16373,13 @@
       "area": "ai-providers",
       "exports": [
         "SHUYU_API_BASE_URL",
-        "SHUYU_VIDEO_PLAN_ID",
         "SHUYU_VIDEO_MODEL",
         "SHUYU_VIDEO_RESOLUTION",
-        "SHUYU_VIDEO_BILLING_UNIT",
-        "SHUYU_VIDEO_POINTS_PER_GENERATION",
-        "SHUYU_IMAGE_PLAN_ID",
         "SHUYU_IMAGE_MODEL",
-        "SHUYU_IMAGE_RESOLUTION",
-        "SHUYU_IMAGE_POINTS_PER_GENERATION",
-        "SHUYU_IMAGE_FALLBACK_PLAN_ID",
-        "SHUYU_VIDEO_FAST_PLAN_ID",
-        "SHUYU_VIDEO_FAST_POINTS_PER_SECOND",
         "SHUYU_VIDEO_SUBMIT_TIMEOUT_MS",
         "shuyuPriceSchema",
         "shuyuPricesResponseSchema",
         "shuyuBalanceResponseSchema",
-        "shuyuHealthResponseSchema",
         "shuyuCreateTaskResponseSchema",
         "SHUYU_TASK_STATUSES",
         "shuyuTaskResponseSchema",
@@ -16654,7 +16391,17 @@
         "AuditedShuyuVideoPlan",
         "SHUYU_MIN_REFERENCE_IMAGES",
         "SHUYU_MAX_VIDEO_DURATION_SEC",
-        "SHUYU_MAX_REFERENCE_IMAGES"
+        "SHUYU_MAX_REFERENCE_IMAGES",
+        "SHUYU_IMAGE_MAX_REFERENCE_IMAGES",
+        "shuyuReferenceImageLimit",
+        "auditShuyuVideoPlan",
+        "shuyuVideoPlanPointsForDuration",
+        "isShuyuVideoPlanInLane",
+        "listAuditedShuyuVideoPlans",
+        "defaultAuditedShuyuVideoPlan",
+        "findAuditedShuyuVideoPlan",
+        "resolveShuyuVideoPlans",
+        "ResolveShuyuVideoPlanArgs"
       ],
       "imports": [
         "zod",
@@ -16665,16 +16412,16 @@
       ],
       "importantSymbols": [
         "SHUYU_API_BASE_URL",
-        "SHUYU_VIDEO_PLAN_ID",
         "SHUYU_VIDEO_MODEL",
         "SHUYU_VIDEO_RESOLUTION",
-        "SHUYU_VIDEO_BILLING_UNIT",
-        "SHUYU_VIDEO_POINTS_PER_GENERATION",
-        "SHUYU_IMAGE_PLAN_ID",
-        "SHUYU_IMAGE_MODEL"
+        "SHUYU_IMAGE_MODEL",
+        "SHUYU_VIDEO_SUBMIT_TIMEOUT_MS",
+        "SHUYU_TASK_STATUSES",
+        "ShuyuFetchOptions",
+        "ShuyuCreateVideoInput"
       ],
-      "lineCount": 1398,
-      "sizeBytes": 52696,
+      "lineCount": 1256,
+      "sizeBytes": 46439,
       "notes": "External API provider wrapper; area=ai-providers"
     },
     {
@@ -16765,8 +16512,7 @@
         "EditingPlan",
         "DirectorPlan",
         "readDirectorPlanVoiceoverChunks",
-        "parseDirectorPlan",
-        "safeParseDirectorPlan"
+        "parseDirectorPlan"
       ],
       "imports": [
         "zod"
@@ -16781,26 +16527,22 @@
         "segmentPlanSchema",
         "editingPlanSchema"
       ],
-      "lineCount": 138,
-      "sizeBytes": 6027,
+      "lineCount": 126,
+      "sizeBytes": 5559,
       "notes": "Schema / validation"
     },
     {
       "path": "src/lib/schemas/unified-input.ts",
       "type": "schema",
-      "area": "media-processing",
+      "area": "shared",
       "exports": [
-        "SUPPORTED_DURATIONS",
         "supportedDurationSchema",
         "userTypeSchema",
-        "generationModeSchema",
-        "videoGoalSchema",
         "targetPlatformSchema",
         "aspectRatioSchema",
         "brandEndingModeSchema",
         "assetRoleSchema",
         "inferredAssetRoleSchema",
-        "uploadedAssetSchema",
         "ownedCreationAssetSchema",
         "brandKitSchema",
         "ownedBrandKitSchema",
@@ -16811,15 +16553,8 @@
         "captionSettingsSchema",
         "unifiedVideoGenerationRequestSchema",
         "UnifiedVideoGenerationRequestInput",
-        "inputClassificationSchema",
-        "creativeBriefSchema",
-        "segmentTypeSchema",
-        "segmentRoleSchema",
-        "videoSegmentSchema",
-        "brandRenderStrategySchema",
-        "brandPackagingPlanSchema",
-        "clipPositionSchema",
-        "clipPlacementDecisionSchema"
+        "postProductionPlanSchema",
+        "classifyAssetRequestSchema"
       ],
       "imports": [
         "@/lib/video-generation/brand-signoff",
@@ -16828,18 +16563,18 @@
         "@/types/video-generation"
       ],
       "importantSymbols": [
-        "SUPPORTED_DURATIONS",
         "VOICEOVER_DRIVES",
         "UnifiedVideoGenerationRequestInput",
-        "BatchPostProductionInput",
-        "VideoGenerationPlanParsed",
-        "ClassifyAssetRequest",
         "supportedDurationSchema",
-        "userTypeSchema"
+        "userTypeSchema",
+        "targetPlatformSchema",
+        "aspectRatioSchema",
+        "brandEndingModeSchema",
+        "assetRoleSchema"
       ],
-      "lineCount": 463,
-      "sizeBytes": 15238,
-      "notes": "Schema / validation; area=media-processing"
+      "lineCount": 189,
+      "sizeBytes": 6725,
+      "notes": "Schema / validation"
     },
     {
       "path": "src/lib/services/account-locale-service.ts",
@@ -16885,7 +16620,7 @@
         "emailHasAccount"
       ],
       "lineCount": 46,
-      "sizeBytes": 2235,
+      "sizeBytes": 2203,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -17001,8 +16736,8 @@
         "reconcileAckUnknownSubmissions",
         "ackReconcileMayChangeBrief"
       ],
-      "lineCount": 450,
-      "sizeBytes": 18644,
+      "lineCount": 449,
+      "sizeBytes": 18590,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -17011,9 +16746,7 @@
       "area": "shared",
       "exports": [
         "RecordAIUsageInput",
-        "recordAIUsage",
-        "estimateOpenAICostUsd",
-        "withAIUsageTracking"
+        "recordAIUsage"
       ],
       "imports": [
         "@prisma/client",
@@ -17021,12 +16754,10 @@
       ],
       "importantSymbols": [
         "RecordAIUsageInput",
-        "recordAIUsage",
-        "estimateOpenAICostUsd",
-        "withAIUsageTracking"
+        "recordAIUsage"
       ],
-      "lineCount": 152,
-      "sizeBytes": 5039,
+      "lineCount": 46,
+      "sizeBytes": 1427,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -17049,8 +16780,8 @@
         "decideBriefAccess",
         "checkBriefAccess"
       ],
-      "lineCount": 145,
-      "sizeBytes": 3908,
+      "lineCount": 116,
+      "sizeBytes": 2934,
       "notes": "Business logic service; NextAuth session check"
     },
     {
@@ -17078,7 +16809,6 @@
         "@/lib/db",
         "@/lib/providers/shuyu",
         "@/lib/providers/shuyu-catalog",
-        "@/lib/providers/shuyu-seedance25-probe",
         "@/lib/ai/providers/openai-provider",
         "@/lib/capabilities/classify",
         "@/lib/capabilities/registry",
@@ -17095,8 +16825,8 @@
         "ShuyuBalanceOutcome",
         "diagnoseDrift"
       ],
-      "lineCount": 764,
-      "sizeBytes": 31739,
+      "lineCount": 745,
+      "sizeBytes": 30398,
       "notes": "Business logic service"
     },
     {
@@ -17121,8 +16851,7 @@
         "getCapabilities",
         "CapabilityOutcome",
         "markCapability",
-        "recordCapabilityObservations",
-        "__test__"
+        "recordCapabilityObservations"
       ],
       "imports": [
         "@/lib/auth-role-policy",
@@ -17141,8 +16870,8 @@
         "prismaCapabilityStore",
         "createMemoryCapabilityStore"
       ],
-      "lineCount": 425,
-      "sizeBytes": 17563,
+      "lineCount": 422,
+      "sizeBytes": 17391,
       "notes": "Business logic service"
     },
     {
@@ -17176,8 +16905,7 @@
         "CreateRetryPrefill",
         "loadCreateRetryPrefill",
         "RecentCreateSource",
-        "listRecentCreateSources",
-        "loadRecentCreateSourcesOrNone"
+        "listRecentCreateSources"
       ],
       "imports": [
         "@/lib/db",
@@ -17188,11 +16916,10 @@
         "CreateRetryPrefill",
         "RecentCreateSource",
         "loadCreateRetryPrefill",
-        "listRecentCreateSources",
-        "loadRecentCreateSourcesOrNone"
+        "listRecentCreateSources"
       ],
-      "lineCount": 231,
-      "sizeBytes": 9006,
+      "lineCount": 217,
+      "sizeBytes": 8281,
       "notes": "Business logic service"
     },
     {
@@ -17389,14 +17116,12 @@
       "imports": [
         "@prisma/client",
         "@/lib/db",
-        "@/i18n/config",
         "@/lib/exchange/pulse",
         "@/lib/library/film-failure",
         "@/lib/video-generation/segment-redo",
         "@/lib/services/lead-service",
         "@/lib/services/quota-service",
-        "@/lib/services/single-video-cancel-service",
-        "@/lib/services/unified-library-service"
+        "@/lib/services/single-video-cancel-service"
       ],
       "importantSymbols": [
         "NEEDS_ATTENTION_WINDOW_DAYS",
@@ -17408,8 +17133,8 @@
         "orderFailureWhere",
         "batchReadyWhere"
       ],
-      "lineCount": 475,
-      "sizeBytes": 20787,
+      "lineCount": 433,
+      "sizeBytes": 18997,
       "notes": "Business logic service; hits Prisma DB; area=media-processing"
     },
     {
@@ -17420,31 +17145,22 @@
         "HISTORICAL_DISPATCH_CUTOFF",
         "QUARANTINE_RELEASED",
         "QUARANTINE_EXPIRED",
-        "DispatchQuarantineDecision",
         "DispatchQuarantineRecord",
         "isRealVideoDispatchMode",
-        "isHistoricalDispatchQuarantined",
-        "callProviderWithHistoricalGuard",
-        "QuarantineCasResult",
-        "decideHistoricalBatchQuarantine"
+        "isHistoricalDispatchQuarantined"
       ],
-      "imports": [
-        "@prisma/client",
-        "@/lib/db"
-      ],
+      "imports": [],
       "importantSymbols": [
         "HISTORICAL_DISPATCH_CUTOFF",
         "QUARANTINE_RELEASED",
         "QUARANTINE_EXPIRED",
-        "DispatchQuarantineDecision",
         "DispatchQuarantineRecord",
-        "QuarantineCasResult",
         "isRealVideoDispatchMode",
         "isHistoricalDispatchQuarantined"
       ],
-      "lineCount": 148,
-      "sizeBytes": 4570,
-      "notes": "Business logic service; hits Prisma DB"
+      "lineCount": 39,
+      "sizeBytes": 1267,
+      "notes": "Business logic service"
     },
     {
       "path": "src/lib/services/lead-service.ts",
@@ -17503,8 +17219,8 @@
         "PUBLIC_PILOT_GLOBAL_HOURLY_HARD_MAX",
         "LEAD_SLUG_RE"
       ],
-      "lineCount": 902,
-      "sizeBytes": 37381,
+      "lineCount": 896,
+      "sizeBytes": 37073,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -17516,7 +17232,6 @@
         "GenerateLogoResult",
         "generateLogoCandidates",
         "selectLogo",
-        "listLogoGenerationsForOrder",
         "mergeLogoUrlIntoClientBrief",
         "__test__",
         "LOGO_STYLE_KEYS"
@@ -17535,12 +17250,11 @@
         "LOGO_STYLE_KEYS",
         "generateLogoCandidates",
         "selectLogo",
-        "listLogoGenerationsForOrder",
         "mergeLogoUrlIntoClientBrief",
         "__test__"
       ],
-      "lineCount": 205,
-      "sizeBytes": 5988,
+      "lineCount": 190,
+      "sizeBytes": 5563,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -17577,8 +17291,7 @@
         "MachineAssetSource",
         "MachineAssetUploadResult",
         "uploadMachineAssetWithDeps",
-        "uploadMachineAsset",
-        "__test__"
+        "uploadMachineAsset"
       ],
       "imports": [
         "node:crypto",
@@ -17606,8 +17319,8 @@
         "MachineAssetUploadDependencies",
         "MachineAssetSource"
       ],
-      "lineCount": 461,
-      "sizeBytes": 18906,
+      "lineCount": 459,
+      "sizeBytes": 18795,
       "notes": "Business logic service; hits Prisma DB; area=upload"
     },
     {
@@ -17666,7 +17379,7 @@
         "MachineUserCheck"
       ],
       "lineCount": 1083,
-      "sizeBytes": 44822,
+      "sizeBytes": 44770,
       "notes": "Business logic service; NextAuth session check"
     },
     {
@@ -17744,8 +17457,8 @@
         "MACHINE_AUTO_STORYBOARD_FAILED",
         "projectMachineVideoTask"
       ],
-      "lineCount": 417,
-      "sizeBytes": 13045,
+      "lineCount": 414,
+      "sizeBytes": 12999,
       "notes": "Business logic service"
     },
     {
@@ -17783,8 +17496,8 @@
         "findOwnedMediaAssetByStorageKey",
         "resolveOwnedMediaAssets"
       ],
-      "lineCount": 243,
-      "sizeBytes": 7388,
+      "lineCount": 242,
+      "sizeBytes": 7319,
       "notes": "Business logic service"
     },
     {
@@ -17826,8 +17539,8 @@
         "sendEmail",
         "notifyNewLead"
       ],
-      "lineCount": 396,
-      "sizeBytes": 16113,
+      "lineCount": 389,
+      "sizeBytes": 15765,
       "notes": "Business logic service"
     },
     {
@@ -17876,8 +17589,8 @@
         "businessProfileSchema",
         "businessProfileInputSchema"
       ],
-      "lineCount": 300,
-      "sizeBytes": 11407,
+      "lineCount": 296,
+      "sizeBytes": 11103,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -17920,8 +17633,8 @@
         "OPS_ALERT_BUCKET_PREFIX",
         "DEFAULT_SHUYU_MIN_VIDEOS"
       ],
-      "lineCount": 350,
-      "sizeBytes": 15603,
+      "lineCount": 349,
+      "sizeBytes": 15580,
       "notes": "Business logic service"
     },
     {
@@ -17976,8 +17689,8 @@
         "paidActionBucketKey",
         "assertPaidActionRateLimit"
       ],
-      "lineCount": 85,
-      "sizeBytes": 3483,
+      "lineCount": 84,
+      "sizeBytes": 3346,
       "notes": "Business logic service; area=media-processing"
     },
     {
@@ -18046,19 +17759,17 @@
       "type": "service",
       "area": "shared",
       "exports": [
-        "ingestPerformanceSamples",
-        "loadPerformanceRows"
+        "ingestPerformanceSamples"
       ],
       "imports": [
         "@/lib/db",
         "@/lib/contracts/performance-api"
       ],
       "importantSymbols": [
-        "ingestPerformanceSamples",
-        "loadPerformanceRows"
+        "ingestPerformanceSamples"
       ],
-      "lineCount": 200,
-      "sizeBytes": 5872,
+      "lineCount": 154,
+      "sizeBytes": 4539,
       "notes": "Business logic service"
     },
     {
@@ -18099,8 +17810,8 @@
         "ProductLibraryData",
         "CreateShortcut"
       ],
-      "lineCount": 288,
-      "sizeBytes": 11231,
+      "lineCount": 290,
+      "sizeBytes": 11403,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -18171,8 +17882,8 @@
         "PublishRegistrationDecision",
         "PublishRegistrationStore"
       ],
-      "lineCount": 290,
-      "sizeBytes": 11119,
+      "lineCount": 279,
+      "sizeBytes": 10722,
       "notes": "Business logic service; hits Prisma DB; area=publishing"
     },
     {
@@ -18191,7 +17902,6 @@
         "QuotaRefundOutcome",
         "refundUndeliveredBatchJob",
         "QuotaRechargeUnavailableError",
-        "requeueRefundedBatchJob",
         "refundFailedBrief",
         "rechargeRefundedBriefForSession",
         "chargeReturnedCredit",
@@ -18201,8 +17911,7 @@
         "refundFailedSegmentRedo",
         "rechargeRefundedSegmentRedoForSession",
         "QuotaRefundReconcileResult",
-        "reconcileUndeliveredQuotaRefunds",
-        "__test__"
+        "reconcileUndeliveredQuotaRefunds"
       ],
       "imports": [
         "@prisma/client",
@@ -18220,8 +17929,8 @@
         "QuotaRefundReconcileResult",
         "quotaRefundCutoff"
       ],
-      "lineCount": 1455,
-      "sizeBytes": 51480,
+      "lineCount": 1373,
+      "sizeBytes": 48455,
       "notes": "Business logic service; hits Prisma DB; NextAuth session check"
     },
     {
@@ -18243,13 +17952,11 @@
         "assertQuotaRemainingForSession",
         "assertQuotaForUser",
         "assertQuotaBatchForSession",
-        "BatchQuotaAuthorizationError",
         "runSerializableQuotaTransaction",
         "chargeMetersInTransaction",
         "DirectDispatchQuotaCompensationError",
         "DirectDispatchQuotaCompensationInput",
         "compensateDirectDispatchQuota",
-        "authorizeBatchQuotaForSession",
         "assertRegisterRateLimit",
         "AuthenticatedRateLimitedAction",
         "assertAuthenticatedActionRateLimit",
@@ -18270,15 +17977,15 @@
       "importantSymbols": [
         "QuotaExceededError",
         "UsageMeterSnapshot",
-        "BatchQuotaAuthorizationError",
         "DirectDispatchQuotaCompensationError",
         "DirectDispatchQuotaCompensationInput",
         "AuthenticatedRateLimitedAction",
         "RateLimitExceededError",
-        "isQuotaEnforced"
+        "isQuotaEnforced",
+        "isQuotaExemptSession"
       ],
-      "lineCount": 998,
-      "sizeBytes": 34896,
+      "lineCount": 863,
+      "sizeBytes": 30307,
       "notes": "Business logic service; hits Prisma DB; NextAuth session check"
     },
     {
@@ -18314,7 +18021,7 @@
         "readRateLimitCount"
       ],
       "lineCount": 169,
-      "sizeBytes": 6812,
+      "sizeBytes": 6785,
       "notes": "Business logic service"
     },
     {
@@ -18379,8 +18086,8 @@
         "writeSessionCutoff",
         "forgetSessionCutoff"
       ],
-      "lineCount": 57,
-      "sizeBytes": 2481,
+      "lineCount": 58,
+      "sizeBytes": 2489,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -18392,10 +18099,8 @@
         "ShowcaseAllowlist",
         "showcaseAllowlist",
         "isShowcaseAllowlistEmpty",
-        "isShowcaseBatchAllowed",
         "getShowcaseUserId",
         "resolveShowcaseFor",
-        "resolveShowcaseSourceFor",
         "__test__"
       ],
       "imports": [
@@ -18407,13 +18112,12 @@
         "isShowcaseEnabled",
         "showcaseAllowlist",
         "isShowcaseAllowlistEmpty",
-        "isShowcaseBatchAllowed",
         "getShowcaseUserId",
         "resolveShowcaseFor",
-        "resolveShowcaseSourceFor"
+        "__test__"
       ],
-      "lineCount": 120,
-      "sizeBytes": 4571,
+      "lineCount": 102,
+      "sizeBytes": 3871,
       "notes": "Business logic service"
     },
     {
@@ -18518,8 +18222,8 @@
         "resolveCornerLogoUrl",
         "composeFinalVideoForStitch"
       ],
-      "lineCount": 299,
-      "sizeBytes": 12596,
+      "lineCount": 292,
+      "sizeBytes": 12386,
       "notes": "Business logic service; area=ffmpeg"
     },
     {
@@ -18556,8 +18260,8 @@
         "dispatchExternalStitchRunner",
         "estimateComposeMs"
       ],
-      "lineCount": 503,
-      "sizeBytes": 17866,
+      "lineCount": 492,
+      "sizeBytes": 17472,
       "notes": "Business logic service; hits Prisma DB; area=ffmpeg"
     },
     {
@@ -18638,8 +18342,8 @@
         "BROLL_ROUTE_RETIRED_MESSAGE",
         "StitchDecision"
       ],
-      "lineCount": 2106,
-      "sizeBytes": 85775,
+      "lineCount": 2048,
+      "sizeBytes": 83521,
       "notes": "Business logic service; hits Prisma DB; area=ffmpeg"
     },
     {
@@ -18674,8 +18378,8 @@
         "keptAliveOverdueMinutes",
         "__test__"
       ],
-      "lineCount": 912,
-      "sizeBytes": 39377,
+      "lineCount": 907,
+      "sizeBytes": 39092,
       "notes": "Business logic service; hits Prisma DB; area=media-processing"
     },
     {
@@ -18687,7 +18391,6 @@
         "CLICK_DEDUPE_MINUTES",
         "CLICK_LOG_NETWORK_HOURLY_MAX",
         "generateTrackedLinkCode",
-        "isTrackedLinkChannel",
         "classifyUserAgent",
         "referrerHost",
         "clientIpFromHeaders",
@@ -18717,11 +18420,11 @@
         "TrackedLinkVisit",
         "TrackedLinkError",
         "generateTrackedLinkCode",
-        "isTrackedLinkChannel",
-        "classifyUserAgent"
+        "classifyUserAgent",
+        "referrerHost"
       ],
-      "lineCount": 365,
-      "sizeBytes": 14847,
+      "lineCount": 361,
+      "sizeBytes": 14626,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -18790,8 +18493,8 @@
         "isCancelledOrderJobs",
         "deriveMakingProcess"
       ],
-      "lineCount": 1065,
-      "sizeBytes": 43744,
+      "lineCount": 1039,
+      "sizeBytes": 42715,
       "notes": "Business logic service; hits Prisma DB; area=media-processing"
     },
     {
@@ -18799,15 +18502,13 @@
       "type": "service",
       "area": "shared",
       "exports": [
-        "IDEMPOTENCY_KEY_HEADER",
         "hashVideoDispatchRequest",
         "validateIdempotencyKey",
         "VideoDispatchClaim",
         "claimVideoDispatchRequest",
         "markVideoDispatchQuotaConsumed",
         "VideoDispatchPersistenceConflictError",
-        "completeVideoDispatchRequest",
-        "__test__"
+        "completeVideoDispatchRequest"
       ],
       "imports": [
         "node:crypto",
@@ -18818,7 +18519,6 @@
         "./retry-write"
       ],
       "importantSymbols": [
-        "IDEMPOTENCY_KEY_HEADER",
         "VideoDispatchClaim",
         "VideoDispatchPersistenceConflictError",
         "hashVideoDispatchRequest",
@@ -18827,8 +18527,8 @@
         "markVideoDispatchQuotaConsumed",
         "completeVideoDispatchRequest"
       ],
-      "lineCount": 239,
-      "sizeBytes": 7734,
+      "lineCount": 235,
+      "sizeBytes": 7614,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -18872,8 +18572,8 @@
         "ExecuteVideoDispatchInput",
         "executeVideoDispatch"
       ],
-      "lineCount": 1146,
-      "sizeBytes": 42855,
+      "lineCount": 984,
+      "sizeBytes": 36890,
       "notes": "Business logic service; hits Prisma DB; NextAuth session check"
     },
     {
@@ -18991,7 +18691,7 @@
         "loadPublicVideoRouteOptions"
       ],
       "lineCount": 109,
-      "sizeBytes": 4229,
+      "sizeBytes": 4236,
       "notes": "Business logic service"
     },
     {
@@ -19013,22 +18713,22 @@
         "rebuildFirstDispatchSegmentOptions",
         "segmentReferenceImageLimit",
         "buildSegmentSubmitInput",
-        "dispatchVideoGeneration",
         "reconcileVideoJob",
         "reconcileBriefRenderStatus",
         "ProviderStatusUnavailableError",
         "retryFailedVideoJob",
-        "retryFailedSegmentsForBrief",
         "segmentRedoInFlightWhere",
         "PreparedSegmentRedo",
         "prepareSegmentRedo",
         "CommitSegmentRedoOptions",
         "commitSegmentRedo",
-        "redoSucceededSegment",
         "adoptPendingRedoCandidates",
         "pollRunningJobs",
         "pollRunningJobsWhere",
-        "abandonedJobsWhere"
+        "abandonedJobsWhere",
+        "pollRunningJobsOrderBy",
+        "syncBriefStatus",
+        "BriefRenderSummary"
       ],
       "imports": [
         "node:crypto",
@@ -19072,8 +18772,8 @@
         "CommitSegmentRedoOptions",
         "BriefRenderSummary"
       ],
-      "lineCount": 3393,
-      "sizeBytes": 131211,
+      "lineCount": 3041,
+      "sizeBytes": 117273,
       "notes": "Business logic service; hits Prisma DB; NextAuth session check; area=media-processing"
     },
     {
@@ -19084,7 +18784,6 @@
         "WATCHDOG_TIMEOUT_PREFIX",
         "WATCHDOG_STALLED_PREFIX",
         "WATCHDOG_FAIL_PREFIXES",
-        "WatchdogFailReason",
         "WATCHDOG_TIMEOUT_USER_ERROR",
         "WATCHDOG_STALLED_USER_ERROR",
         "videoJobDeadlineMin",
@@ -19101,14 +18800,14 @@
         "WATCHDOG_TIMEOUT_PREFIX",
         "WATCHDOG_STALLED_PREFIX",
         "WATCHDOG_FAIL_PREFIXES",
-        "WatchdogFailReason",
         "WATCHDOG_TIMEOUT_USER_ERROR",
         "WATCHDOG_STALLED_USER_ERROR",
         "STATUS_GIVE_UP_ERRORS",
-        "STATUS_GIVE_UP_AFTER_DEADLINE_MIN"
+        "STATUS_GIVE_UP_AFTER_DEADLINE_MIN",
+        "ProviderStallVerdict"
       ],
-      "lineCount": 161,
-      "sizeBytes": 7122,
+      "lineCount": 159,
+      "sizeBytes": 7056,
       "notes": "Business logic service"
     },
     {
@@ -19132,8 +18831,8 @@
         "syncOwnerWhere",
         "listSyncableVideos"
       ],
-      "lineCount": 443,
-      "sizeBytes": 14077,
+      "lineCount": 438,
+      "sizeBytes": 13956,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -19152,7 +18851,7 @@
         "evaluateVoiceoverDrive"
       ],
       "lineCount": 27,
-      "sizeBytes": 1231,
+      "sizeBytes": 1187,
       "notes": "Business logic service"
     },
     {
@@ -19184,8 +18883,8 @@
         "assertWorkspaceBrandPackageMutable",
         "upsertWorkspaceBrandPackageForUser"
       ],
-      "lineCount": 219,
-      "sizeBytes": 6709,
+      "lineCount": 218,
+      "sizeBytes": 6641,
       "notes": "Business logic service; hits Prisma DB"
     },
     {
@@ -19212,7 +18911,7 @@
         "evaluateSessionClaims"
       ],
       "lineCount": 49,
-      "sizeBytes": 2756,
+      "sizeBytes": 2735,
       "notes": "Utility / helper module"
     },
     {
@@ -19261,8 +18960,8 @@
         "createStorageProvider",
         "__resetStorageProviderForTests"
       ],
-      "lineCount": 52,
-      "sizeBytes": 1444,
+      "lineCount": 46,
+      "sizeBytes": 1348,
       "notes": "Utility / helper module"
     },
     {
@@ -19279,8 +18978,8 @@
       "importantSymbols": [
         "VercelBlobStorageProvider"
       ],
-      "lineCount": 125,
-      "sizeBytes": 4231,
+      "lineCount": 93,
+      "sizeBytes": 2948,
       "notes": "Utility / helper module; area=blob-storage"
     },
     {
@@ -19331,7 +19030,6 @@
         "StorageBucketKind",
         "StorageUploadOptions",
         "StorageObjectInfo",
-        "StorageSignedUrlOptions",
         "StorageProvider"
       ],
       "imports": [],
@@ -19339,11 +19037,10 @@
         "StorageBucketKind",
         "StorageUploadOptions",
         "StorageObjectInfo",
-        "StorageSignedUrlOptions",
         "StorageProvider"
       ],
-      "lineCount": 106,
-      "sizeBytes": 3061,
+      "lineCount": 57,
+      "sizeBytes": 1537,
       "notes": "Utility / helper module; area=blob-storage"
     },
     {
@@ -19372,8 +19069,8 @@
         "uploadBlobWithProgress",
         "uploadFailureCode"
       ],
-      "lineCount": 200,
-      "sizeBytes": 7658,
+      "lineCount": 198,
+      "sizeBytes": 7605,
       "notes": "Utility / helper module; area=blob-storage"
     },
     {
@@ -19407,19 +19104,17 @@
         "MediaMagicValidation",
         "detectMediaMime",
         "validateMediaMagicBytes",
-        "validateFileMagicBytes",
-        "SUPPORTED_IMAGE_MIME_TYPES"
+        "validateFileMagicBytes"
       ],
       "imports": [],
       "importantSymbols": [
         "MediaMagicValidation",
-        "SUPPORTED_IMAGE_MIME_TYPES",
         "detectMediaMime",
         "validateMediaMagicBytes",
         "validateFileMagicBytes"
       ],
-      "lineCount": 119,
-      "sizeBytes": 3906,
+      "lineCount": 117,
+      "sizeBytes": 3850,
       "notes": "Utility / helper module; area=upload"
     },
     {
@@ -19431,7 +19126,6 @@
         "PublicFetchError",
         "IpAddressClass",
         "classifyIpAddress",
-        "isPublicIpAddress",
         "ValidatedTarget",
         "validatePublicUrl",
         "normalizePublicUrl",
@@ -19465,8 +19159,8 @@
         "TransportResponse",
         "PublicFetchTransport"
       ],
-      "lineCount": 475,
-      "sizeBytes": 18453,
+      "lineCount": 469,
+      "sizeBytes": 18260,
       "notes": "Utility / helper module; area=upload"
     },
     {
@@ -19490,8 +19184,8 @@
         "createStallWatchdog",
         "mergeAbortSignals"
       ],
-      "lineCount": 105,
-      "sizeBytes": 4119,
+      "lineCount": 101,
+      "sizeBytes": 4058,
       "notes": "Utility / helper module; area=blob-storage"
     },
     {
@@ -19545,25 +19239,17 @@
       "type": "util",
       "area": "shared",
       "exports": [
-        "cn",
-        "formatDate",
-        "formatDateShort",
-        "formatNumber",
-        "formatPercent"
+        "cn"
       ],
       "imports": [
         "clsx",
         "tailwind-merge"
       ],
       "importantSymbols": [
-        "cn",
-        "formatDate",
-        "formatDateShort",
-        "formatNumber",
-        "formatPercent"
+        "cn"
       ],
-      "lineCount": 52,
-      "sizeBytes": 1449,
+      "lineCount": 20,
+      "sizeBytes": 605,
       "notes": "Utility / helper module"
     },
     {
@@ -19635,18 +19321,13 @@
       "area": "media-processing",
       "exports": [
         "AssemblyClipInput",
-        "AssembleResult",
         "AssemblyFinalVideoInput",
         "AssemblyInputs",
-        "isEndCardClipType",
         "resolveAssemblyInputs",
-        "executeAssembly",
         "applyAssemblyLogoOverlay",
         "__test__"
       ],
       "imports": [
-        "@prisma/client",
-        "@/lib/db",
         "@/lib/video-generation/brand-end-card-renderer",
         "@/lib/video-generation/brand-overlay-renderer",
         "@/lib/video-generation/brand-watermark-policy",
@@ -19656,17 +19337,15 @@
       ],
       "importantSymbols": [
         "AssemblyClipInput",
-        "AssembleResult",
         "AssemblyFinalVideoInput",
         "AssemblyInputs",
-        "isEndCardClipType",
         "resolveAssemblyInputs",
-        "executeAssembly",
-        "applyAssemblyLogoOverlay"
+        "applyAssemblyLogoOverlay",
+        "__test__"
       ],
-      "lineCount": 393,
-      "sizeBytes": 12716,
-      "notes": "Utility / helper module; hits Prisma DB; area=media-processing"
+      "lineCount": 333,
+      "sizeBytes": 10783,
+      "notes": "Utility / helper module; area=media-processing"
     },
     {
       "path": "src/lib/video-generation/asset-classifier.ts",
@@ -19694,20 +19373,17 @@
       "type": "util",
       "area": "ffmpeg",
       "exports": [
-        "CaptionWord",
         "CaptionWindow",
         "CaptionCue",
         "BGM_TRACKS",
         "buildDeterministicCues",
         "buildWindowedCues",
         "splitScriptByDurations",
-        "splitScriptByWindows",
         "captionWindowsFromSegments",
         "CaptionPlanSegment",
         "CaptionTimingSource",
         "planCaptionCues",
         "clearCaptionsForSignoff",
-        "buildTimedCues",
         "SpokenWord",
         "alignCuesToSpeech",
         "renderSrtCaptions",
@@ -19725,17 +19401,17 @@
         "@/lib/video-generation/spoken-language"
       ],
       "importantSymbols": [
-        "CaptionWord",
         "CaptionWindow",
         "CaptionCue",
         "BGM_TRACKS",
         "CaptionPlanSegment",
         "CaptionTimingSource",
         "SpokenWord",
-        "CAPTION_FONT_FAMILY"
+        "CAPTION_FONT_FAMILY",
+        "AudioFilterPlan"
       ],
-      "lineCount": 1021,
-      "sizeBytes": 44374,
+      "lineCount": 780,
+      "sizeBytes": 33791,
       "notes": "Utility / helper module; FFmpeg / audio loudness pipeline; area=ffmpeg"
     },
     {
@@ -19756,7 +19432,7 @@
         "bgmAttributionFor"
       ],
       "lineCount": 53,
-      "sizeBytes": 2406,
+      "sizeBytes": 2439,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -19768,9 +19444,7 @@
         "BgmCatalogEntry",
         "BgmTrackId",
         "bgmTrackText",
-        "BGM_TRACK_IDS",
-        "isBgmTrackId",
-        "BGM_BUNDLE_FILES"
+        "BGM_TRACK_IDS"
       ],
       "imports": [
         "@/i18n/config"
@@ -19780,12 +19454,10 @@
         "BgmCatalogEntry",
         "BgmTrackId",
         "BGM_TRACK_IDS",
-        "BGM_BUNDLE_FILES",
-        "bgmTrackText",
-        "isBgmTrackId"
+        "bgmTrackText"
       ],
-      "lineCount": 129,
-      "sizeBytes": 6048,
+      "lineCount": 120,
+      "sizeBytes": 5618,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -19822,8 +19494,8 @@
         "renderBrandEndCard",
         "__test__"
       ],
-      "lineCount": 705,
-      "sizeBytes": 24288,
+      "lineCount": 689,
+      "sizeBytes": 23892,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -19841,7 +19513,6 @@
         "buildOverlayFilterGraph",
         "computePlacementExpr",
         "computeEnableExpr",
-        "PathSafetyOptions",
         "UnsafeOverlayPathError",
         "assertSafeOverlayPath",
         "ProbedVideo",
@@ -19852,7 +19523,6 @@
         "ApplyOverlayIfConfiguredResult",
         "applyBrandOverlayIfConfigured",
         "toCustomerSafeWarning",
-        "extractBrandOverlayConfig",
         "__test__"
       ],
       "imports": [
@@ -19861,7 +19531,6 @@
         "path",
         "crypto",
         "url",
-        "@/lib/video-generation/client-lock-profiles",
         "@/lib/video-generation/sunnyshutter-brand-pack",
         "@/lib/media/ffmpeg-bin"
       ],
@@ -19872,11 +19541,11 @@
         "BrandOverlayResult",
         "ResolvedOverlayParams",
         "BuildFilterArgs",
-        "PathSafetyOptions",
-        "UnsafeOverlayPathError"
+        "UnsafeOverlayPathError",
+        "ProbedVideo"
       ],
-      "lineCount": 685,
-      "sizeBytes": 21255,
+      "lineCount": 579,
+      "sizeBytes": 17680,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -19910,8 +19579,8 @@
         "__test__",
         "applyClientBrandPackaging"
       ],
-      "lineCount": 304,
-      "sizeBytes": 11137,
+      "lineCount": 263,
+      "sizeBytes": 9564,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -19994,8 +19663,8 @@
       "importantSymbols": [
         "CORNER_LOGO_WATERMARK_ENABLED"
       ],
-      "lineCount": 12,
-      "sizeBytes": 583,
+      "lineCount": 11,
+      "sizeBytes": 492,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20112,8 +19781,8 @@
         "estimateIntraProgress",
         "runningElapsedMinutes"
       ],
-      "lineCount": 380,
-      "sizeBytes": 14272,
+      "lineCount": 378,
+      "sizeBytes": 14187,
       "notes": "Utility / helper module; hits Prisma DB; area=media-processing"
     },
     {
@@ -20132,29 +19801,6 @@
       "notes": "Utility / helper module; area=video-generation"
     },
     {
-      "path": "src/lib/video-generation/category-lock-registry.ts",
-      "type": "util",
-      "area": "video-generation",
-      "exports": [
-        "PRODUCT_CATEGORIES",
-        "ProductCategoryId",
-        "isProductCategoryId",
-        "categoryLockProfile"
-      ],
-      "imports": [
-        "@/lib/video-generation/generic-shot-policy"
-      ],
-      "importantSymbols": [
-        "PRODUCT_CATEGORIES",
-        "ProductCategoryId",
-        "isProductCategoryId",
-        "categoryLockProfile"
-      ],
-      "lineCount": 169,
-      "sizeBytes": 6698,
-      "notes": "Utility / helper module; area=video-generation"
-    },
-    {
       "path": "src/lib/video-generation/client-lock-profiles.ts",
       "type": "util",
       "area": "video-generation",
@@ -20164,24 +19810,19 @@
         "ClientLockHints",
         "normalizeClientLockProfileId",
         "resolveClientLockProfile",
-        "usesSunnyShutterLocks",
-        "clientLockCommerceProductProfile"
+        "usesSunnyShutterLocks"
       ],
-      "imports": [
-        "@/lib/video-generation/category-lock-registry",
-        "@/lib/video-generation/generic-shot-policy"
-      ],
+      "imports": [],
       "importantSymbols": [
         "SUNNYSHUTTER_CLIENT_LOCK_ID",
         "ClientLockProfileId",
         "ClientLockHints",
         "normalizeClientLockProfileId",
         "resolveClientLockProfile",
-        "usesSunnyShutterLocks",
-        "clientLockCommerceProductProfile"
+        "usesSunnyShutterLocks"
       ],
-      "lineCount": 84,
-      "sizeBytes": 3067,
+      "lineCount": 57,
+      "sizeBytes": 1757,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20214,16 +19855,14 @@
       ],
       "imports": [
         "@/types/video-generation",
-        "@/lib/video-generation/storyboard-person-refs",
-        "@/lib/video-generation/style-templates",
-        "@/lib/video-generation/visual-reference-analysis"
+        "@/lib/video-generation/storyboard-person-refs"
       ],
       "importantSymbols": [
         "BuildConsistencyBibleArgs",
         "heuristicBible"
       ],
-      "lineCount": 97,
-      "sizeBytes": 5180,
+      "lineCount": 71,
+      "sizeBytes": 3578,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20238,12 +19877,10 @@
         "DEFAULT_BRAND_PLACEMENT",
         "isHookType",
         "isBrandPlacement",
-        "templateRecipeKey",
         "CreativeRecipeInput",
         "CreativeRecipeSnapshot",
         "creativeRecipeSnapshot",
-        "readTemplateSnapshot",
-        "hookTypeFromPattern"
+        "readTemplateSnapshot"
       ],
       "imports": [
         "@prisma/client"
@@ -20258,8 +19895,8 @@
         "CreativeRecipeSnapshot",
         "isHookType"
       ],
-      "lineCount": 162,
-      "sizeBytes": 5457,
+      "lineCount": 122,
+      "sizeBytes": 4003,
       "notes": "Utility / helper module; hits Prisma DB; area=video-generation"
     },
     {
@@ -20268,20 +19905,17 @@
       "area": "video-generation",
       "exports": [
         "BuildCreativeBriefArgs",
-        "heuristicBrief",
-        "__test__"
+        "heuristicBrief"
       ],
       "imports": [
-        "@/lib/video-generation/planning-degradation",
         "@/types/video-generation"
       ],
       "importantSymbols": [
         "BuildCreativeBriefArgs",
-        "heuristicBrief",
-        "__test__"
+        "heuristicBrief"
       ],
-      "lineCount": 74,
-      "sizeBytes": 3011,
+      "lineCount": 62,
+      "sizeBytes": 2371,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20318,7 +19952,6 @@
         "DirectorLineRequest",
         "DirectorLineBlocker",
         "directorLineBlocker",
-        "directorLineApplies",
         "DIRECTOR_LINE_BLOCKER_MESSAGE",
         "DIRECTOR_LINE_BLOCKER_REASON",
         "DirectorScriptView",
@@ -20339,8 +19972,8 @@
         "DIRECTOR_STYLES",
         "DIRECTOR_FEATURED_STYLE_IDS"
       ],
-      "lineCount": 404,
-      "sizeBytes": 18878,
+      "lineCount": 400,
+      "sizeBytes": 18754,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20409,7 +20042,6 @@
         "DIRECTOR_VIDEO_REFERENCES_MAX",
         "DIRECTOR_FRAME_REFERENCES_MAX",
         "DIRECTOR_SHOT_ITEMS",
-        "DirectorShotItem",
         "DIRECTOR_PRODUCT_TYPES",
         "DirectorProductType",
         "DIRECTOR_GENRES",
@@ -20430,7 +20062,8 @@
         "directorParts",
         "DirectorSpokenLine",
         "quotedLines",
-        "directorSpokenLines"
+        "directorSpokenLines",
+        "directorSpokenLanguage"
       ],
       "imports": [
         "node:crypto",
@@ -20450,8 +20083,8 @@
         "DIRECTOR_FRAME_REFERENCES_MAX",
         "DIRECTOR_SHOT_ITEMS"
       ],
-      "lineCount": 1093,
-      "sizeBytes": 61990,
+      "lineCount": 1090,
+      "sizeBytes": 61830,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20517,7 +20150,6 @@
       "exports": [
         "DIRECTOR_WRITER_MODEL_ENV",
         "DIRECTOR_WRITER_ANSWER_TOKENS",
-        "OpenAiDirectorCompleterOptions",
         "directorWriterModelChain",
         "createOpenAiDirectorCompleter"
       ],
@@ -20529,12 +20161,11 @@
       "importantSymbols": [
         "DIRECTOR_WRITER_MODEL_ENV",
         "DIRECTOR_WRITER_ANSWER_TOKENS",
-        "OpenAiDirectorCompleterOptions",
         "directorWriterModelChain",
         "createOpenAiDirectorCompleter"
       ],
-      "lineCount": 53,
-      "sizeBytes": 2722,
+      "lineCount": 48,
+      "sizeBytes": 2512,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20550,7 +20181,6 @@
         "DirectorWriterDeps",
         "DIRECTOR_WRITER_PHOTOS_MAX",
         "DIRECTOR_WRITER_MAX_ATTEMPTS",
-        "DIRECTOR_WRITER_SCHEMA_NAME",
         "directorWriterInputSchema",
         "directorDraftSchema",
         "DirectorDraft",
@@ -20581,8 +20211,8 @@
         "DIRECTOR_WRITER_PHOTOS_MAX",
         "DIRECTOR_WRITER_MAX_ATTEMPTS"
       ],
-      "lineCount": 1101,
-      "sizeBytes": 67226,
+      "lineCount": 1098,
+      "sizeBytes": 67094,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20615,8 +20245,8 @@
         "coverOverlayLayout",
         "buildCoverOverlaySvg"
       ],
-      "lineCount": 246,
-      "sizeBytes": 10504,
+      "lineCount": 241,
+      "sizeBytes": 10272,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20686,8 +20316,7 @@
       "area": "video-generation",
       "exports": [
         "normalizePostProductionSettings",
-        "buildPlan",
-        "__test__"
+        "buildPlan"
       ],
       "imports": [
         "@/lib/video-generation/brand-signoff",
@@ -20699,7 +20328,6 @@
         "@/lib/video-generation/director-plan",
         "@/lib/video-generation/consistency-bible",
         "@/lib/video-generation/spoken-language",
-        "@/lib/video-generation/style-templates",
         "@/lib/video-generation/brand-packaging",
         "@/lib/video-generation/clip-placement-planner",
         "@/lib/video-generation/segment-planner-adapter",
@@ -20708,39 +20336,14 @@
         "@/lib/video-generation/quality-reviewer",
         "@/lib/video-generation/plan-preview",
         "@/lib/video-generation/client-lock-profiles",
-        "@/lib/video-generation/planning-degradation",
         "@/types/video-generation"
       ],
       "importantSymbols": [
         "normalizePostProductionSettings",
-        "buildPlan",
-        "__test__"
+        "buildPlan"
       ],
-      "lineCount": 320,
-      "sizeBytes": 13234,
-      "notes": "Utility / helper module; area=video-generation"
-    },
-    {
-      "path": "src/lib/video-generation/generic-shot-policy.ts",
-      "type": "util",
-      "area": "video-generation",
-      "exports": [
-        "GENERIC_SHOT_MOTIONS",
-        "GenericShotMotion",
-        "CommerceProductMotionProfile",
-        "RenderSafeCommercePromptArgs",
-        "renderSafeCommercePrompt"
-      ],
-      "imports": [],
-      "importantSymbols": [
-        "GENERIC_SHOT_MOTIONS",
-        "GenericShotMotion",
-        "CommerceProductMotionProfile",
-        "RenderSafeCommercePromptArgs",
-        "renderSafeCommercePrompt"
-      ],
-      "lineCount": 130,
-      "sizeBytes": 4718,
+      "lineCount": 285,
+      "sizeBytes": 11566,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20810,8 +20413,8 @@
         "generateMockClip",
         "__test__"
       ],
-      "lineCount": 329,
-      "sizeBytes": 10556,
+      "lineCount": 302,
+      "sizeBytes": 9935,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -20837,8 +20440,8 @@
         "containsBannedPersonalTerm",
         "__test__"
       ],
-      "lineCount": 125,
-      "sizeBytes": 3907,
+      "lineCount": 86,
+      "sizeBytes": 2728,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -20877,8 +20480,8 @@
         "MapToDirectorArgs",
         "mapPlanToDirectorPlan"
       ],
-      "lineCount": 208,
-      "sizeBytes": 8430,
+      "lineCount": 207,
+      "sizeBytes": 8367,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -20886,21 +20489,17 @@
       "type": "util",
       "area": "video-generation",
       "exports": [
-        "planningDegradationNotice",
-        "planningDegradationIssueCode",
-        "planningStageFromIssueCode"
+        "planningDegradationNotice"
       ],
       "imports": [
         "@/i18n/config",
         "@/types/video-generation"
       ],
       "importantSymbols": [
-        "planningDegradationNotice",
-        "planningDegradationIssueCode",
-        "planningStageFromIssueCode"
+        "planningDegradationNotice"
       ],
-      "lineCount": 62,
-      "sizeBytes": 5878,
+      "lineCount": 48,
+      "sizeBytes": 5187,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20908,7 +20507,6 @@
       "type": "util",
       "area": "video-generation",
       "exports": [
-        "RecordPlanningDegradation",
         "PLANNING_STAGES",
         "PLANNING_FALLBACK_BY_STAGE",
         "mergePlanningDegradation",
@@ -20916,25 +20514,24 @@
         "planningDegradation",
         "readPlanningDegradations",
         "PLANNING_DEGRADED_LOG_PREFIX",
-        "logPlanningDegradations",
-        "createPlanningDegradationLog"
+        "logPlanningDegradations"
       ],
       "imports": [
         "@/lib/capabilities/classify",
         "@/types/video-generation"
       ],
       "importantSymbols": [
-        "RecordPlanningDegradation",
         "PLANNING_STAGES",
         "PLANNING_FALLBACK_BY_STAGE",
         "PLANNING_DEGRADED_LOG_PREFIX",
         "mergePlanningDegradation",
         "planningDegradationReason",
         "planningDegradation",
-        "readPlanningDegradations"
+        "readPlanningDegradations",
+        "logPlanningDegradations"
       ],
-      "lineCount": 130,
-      "sizeBytes": 6043,
+      "lineCount": 102,
+      "sizeBytes": 4842,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -20947,7 +20544,6 @@
         "VERTICAL_SAFE_ZONE",
         "isDouyinPlatform",
         "platformSafeZone",
-        "safeAreaNotesFor",
         "CaptionMargins",
         "captionMarginsFor"
       ],
@@ -20959,11 +20555,10 @@
         "CaptionMargins",
         "isDouyinPlatform",
         "platformSafeZone",
-        "safeAreaNotesFor",
         "captionMarginsFor"
       ],
-      "lineCount": 105,
-      "sizeBytes": 4604,
+      "lineCount": 91,
+      "sizeBytes": 3968,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21007,8 +20602,6 @@
         "@/types/video-generation",
         "@/lib/video-generation/storyboard-person-refs",
         "@/lib/video-generation/consistency-bible",
-        "@/lib/video-generation/style-templates",
-        "@/lib/video-generation/visual-reference-analysis",
         "@/lib/video-generation/segment-planner-adapter"
       ],
       "importantSymbols": [
@@ -21020,8 +20613,8 @@
         "heuristicSegmentPrompts",
         "__test__"
       ],
-      "lineCount": 644,
-      "sizeBytes": 26492,
+      "lineCount": 464,
+      "sizeBytes": 17338,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21030,8 +20623,7 @@
       "area": "video-generation",
       "exports": [
         "RetiredVideoRouteError",
-        "createVideoProviderByRouteSnapshot",
-        "normalizeStatusBuiltin"
+        "createVideoProviderByRouteSnapshot"
       ],
       "imports": [
         "@/lib/video-generation/providers",
@@ -21042,11 +20634,10 @@
       ],
       "importantSymbols": [
         "RetiredVideoRouteError",
-        "createVideoProviderByRouteSnapshot",
-        "normalizeStatusBuiltin"
+        "createVideoProviderByRouteSnapshot"
       ],
-      "lineCount": 70,
-      "sizeBytes": 2890,
+      "lineCount": 69,
+      "sizeBytes": 2840,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21054,8 +20645,7 @@
       "type": "util",
       "area": "media-processing",
       "exports": [
-        "MockVideoProvider",
-        "__test__"
+        "MockVideoProvider"
       ],
       "imports": [
         "node:crypto",
@@ -21064,11 +20654,10 @@
         "./types"
       ],
       "importantSymbols": [
-        "MockVideoProvider",
-        "__test__"
+        "MockVideoProvider"
       ],
-      "lineCount": 244,
-      "sizeBytes": 7783,
+      "lineCount": 147,
+      "sizeBytes": 4641,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -21089,8 +20678,8 @@
         "ShuyuSubmitRetryClock",
         "ShuyuVideoProvider"
       ],
-      "lineCount": 399,
-      "sizeBytes": 16191,
+      "lineCount": 328,
+      "sizeBytes": 13170,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21099,8 +20688,6 @@
       "area": "video-generation",
       "exports": [
         "ProviderSubmissionDisposition",
-        "ProviderIdempotencySupport",
-        "ProviderSubmissionCapabilities",
         "ProviderSubmissionFailureStage",
         "ProviderSubmissionEvidence",
         "ProviderSubmissionErrorOptions",
@@ -21108,53 +20695,47 @@
         "classifyProviderSubmissionDisposition",
         "isProviderSubmissionError",
         "asProviderSubmissionError",
-        "shouldAutomaticallyRetrySubmission",
-        "unverifiedSubmissionCapabilities"
+        "shouldAutomaticallyRetrySubmission"
       ],
       "imports": [],
       "importantSymbols": [
         "ProviderSubmissionDisposition",
-        "ProviderIdempotencySupport",
-        "ProviderSubmissionCapabilities",
         "ProviderSubmissionFailureStage",
         "ProviderSubmissionEvidence",
         "ProviderSubmissionErrorOptions",
         "ProviderSubmissionError",
-        "classifyProviderSubmissionDisposition"
+        "classifyProviderSubmissionDisposition",
+        "isProviderSubmissionError",
+        "asProviderSubmissionError"
       ],
-      "lineCount": 167,
-      "sizeBytes": 5249,
+      "lineCount": 136,
+      "sizeBytes": 4338,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
       "path": "src/lib/video-generation/providers/types.ts",
       "type": "util",
-      "area": "media-processing",
+      "area": "video-generation",
       "exports": [
         "NormalizedVideoStatus",
         "VideoJobReferenceImage",
-        "VideoJobReferenceMedia",
-        "VideoQualityTier",
-        "CreateVideoJobOptions",
-        "CreateVideoJobResult",
-        "VideoJobStatusResult",
-        "VideoProvider",
-        "normalizeStatusBuiltin"
-      ],
-      "imports": [],
-      "importantSymbols": [
-        "NormalizedVideoStatus",
-        "VideoJobReferenceImage",
-        "VideoJobReferenceMedia",
-        "VideoQualityTier",
         "CreateVideoJobOptions",
         "CreateVideoJobResult",
         "VideoJobStatusResult",
         "VideoProvider"
       ],
-      "lineCount": 163,
-      "sizeBytes": 6132,
-      "notes": "Utility / helper module; area=media-processing"
+      "imports": [],
+      "importantSymbols": [
+        "NormalizedVideoStatus",
+        "VideoJobReferenceImage",
+        "CreateVideoJobOptions",
+        "CreateVideoJobResult",
+        "VideoJobStatusResult",
+        "VideoProvider"
+      ],
+      "lineCount": 82,
+      "sizeBytes": 2965,
+      "notes": "Utility / helper module; area=video-generation"
     },
     {
       "path": "src/lib/video-generation/quality-reviewer.ts",
@@ -21162,13 +20743,10 @@
       "area": "video-generation",
       "exports": [
         "BuildQualityReviewArgs",
-        "buildQualityReview",
-        "checkSeedancePromptStatic",
-        "__test__"
+        "buildQualityReview"
       ],
       "imports": [
         "@/types/video-generation",
-        "@/lib/video-generation/planning-degradation-notice",
         "@/lib/video-generation/client-lock-profiles",
         "@/lib/video-generation/shutter-shot-policy",
         "@/lib/video-generation/storyboard-lock",
@@ -21176,12 +20754,10 @@
       ],
       "importantSymbols": [
         "BuildQualityReviewArgs",
-        "buildQualityReview",
-        "checkSeedancePromptStatic",
-        "__test__"
+        "buildQualityReview"
       ],
-      "lineCount": 324,
-      "sizeBytes": 10293,
+      "lineCount": 249,
+      "sizeBytes": 7666,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21278,8 +20854,8 @@
         "resolutionForAspectRatio",
         "planRawSegments"
       ],
-      "lineCount": 127,
-      "sizeBytes": 4497,
+      "lineCount": 120,
+      "sizeBytes": 3974,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21316,7 +20892,7 @@
         "isCurrentSegmentJob"
       ],
       "lineCount": 125,
-      "sizeBytes": 5504,
+      "sizeBytes": 5486,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21324,31 +20900,16 @@
       "type": "util",
       "area": "video-generation",
       "exports": [
-        "StoryboardShotCard",
         "SHOT_CARD_LINE_PREFIX",
-        "SHOT_CARD_MAX_CHARS",
-        "storyboardShotCardsEnabled",
-        "sameShotLocation",
-        "normalizeShotCards",
-        "formatShotCard",
-        "formatShotCardSequence",
         "readShotCardFromFramePrompt"
       ],
-      "imports": [
-        "@/lib/video-generation/storyboard-beats"
-      ],
+      "imports": [],
       "importantSymbols": [
-        "StoryboardShotCard",
         "SHOT_CARD_LINE_PREFIX",
-        "SHOT_CARD_MAX_CHARS",
-        "storyboardShotCardsEnabled",
-        "sameShotLocation",
-        "normalizeShotCards",
-        "formatShotCard",
-        "formatShotCardSequence"
+        "readShotCardFromFramePrompt"
       ],
-      "lineCount": 159,
-      "sizeBytes": 8471,
+      "lineCount": 15,
+      "sizeBytes": 858,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21356,30 +20917,16 @@
       "type": "util",
       "area": "video-generation",
       "exports": [
-        "ALLOWED_SHOT_MOTIONS",
-        "ShotMotion",
-        "PRODUCT_MECHANICS_PRECONDITIONS",
         "UnsafeShutterViolation",
-        "isAllowedShotMotion",
-        "findUnsafeShutterPromptViolations",
-        "RenderSafeShutterPromptArgs",
-        "renderSafeShutterPrompt",
-        "renderSafeShutterPromptAdapter",
-        "__test__"
+        "findUnsafeShutterPromptViolations"
       ],
       "imports": [],
       "importantSymbols": [
-        "ALLOWED_SHOT_MOTIONS",
-        "ShotMotion",
-        "PRODUCT_MECHANICS_PRECONDITIONS",
         "UnsafeShutterViolation",
-        "RenderSafeShutterPromptArgs",
-        "isAllowedShotMotion",
-        "findUnsafeShutterPromptViolations",
-        "renderSafeShutterPrompt"
+        "findUnsafeShutterPromptViolations"
       ],
-      "lineCount": 210,
-      "sizeBytes": 7849,
+      "lineCount": 85,
+      "sizeBytes": 2986,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21401,8 +20948,8 @@
         "getShuyuRouteRuntimeAvailability",
         "__resetShuyuRuntimeProbeForTests"
       ],
-      "lineCount": 135,
-      "sizeBytes": 3920,
+      "lineCount": 134,
+      "sizeBytes": 3863,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21468,34 +21015,26 @@
         "STORYBOARD_BEATS_LONG",
         "DIRECTOR_OPENING_FRAME_BEAT",
         "storyboardBeatLabel",
-        "STORYBOARD_GROUNDING_MARKER",
-        "ShotCardVoice",
-        "SHOT_CARD_VOICE_PHRASES",
         "SHOT_CARD_NEW_LOCATION_PREFIX",
         "NEGATIVE_CONSTRAINTS_SEPARATOR",
         "StoryboardReferenceLayout",
-        "readStoryboardReferenceLayout",
-        "groundSegmentPromptInStoryboard",
-        "shuyuOpeningFramePromptEnabled",
-        "SEEDANCE_OPENING_FRAME_MARKER",
-        "groundSegmentPromptForSeedanceOpeningFrame"
+        "readStoryboardReferenceLayout"
       ],
       "imports": [
-        "@/i18n/config",
-        "@/lib/video-generation/storyboard-frame-inputs"
+        "@/i18n/config"
       ],
       "importantSymbols": [
         "STORYBOARD_BEATS_SHORT",
         "STORYBOARD_BEATS_LONG",
         "DIRECTOR_OPENING_FRAME_BEAT",
-        "STORYBOARD_GROUNDING_MARKER",
-        "ShotCardVoice",
-        "SHOT_CARD_VOICE_PHRASES",
         "SHOT_CARD_NEW_LOCATION_PREFIX",
-        "NEGATIVE_CONSTRAINTS_SEPARATOR"
+        "NEGATIVE_CONSTRAINTS_SEPARATOR",
+        "StoryboardReferenceLayout",
+        "storyboardBeatLabel",
+        "readStoryboardReferenceLayout"
       ],
-      "lineCount": 634,
-      "sizeBytes": 35977,
+      "lineCount": 122,
+      "sizeBytes": 6189,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21509,7 +21048,6 @@
         "StoryboardFrameInputImage",
         "ComposeStoryboardFrameInputImagesInput",
         "composeStoryboardFrameInputImages",
-        "planStoryboardFrameInputs",
         "STORYBOARD_REFERENCE_ROLES_PREFIX",
         "STORYBOARD_PRESENTER_LOCK",
         "STORYBOARD_NEW_LOCATION_CONTINUITY_LOCK",
@@ -21539,8 +21077,8 @@
         "STORYBOARD_PRESENTER_LOCK",
         "STORYBOARD_NEW_LOCATION_CONTINUITY_LOCK"
       ],
-      "lineCount": 280,
-      "sizeBytes": 14175,
+      "lineCount": 242,
+      "sizeBytes": 12204,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21573,36 +21111,18 @@
       "type": "util",
       "area": "video-generation",
       "exports": [
-        "STORYBOARD_FIRST_RUN_KINDS",
-        "StoryboardFirstRunKind",
-        "Image2StoryboardFrame",
-        "Image2StoryboardSource",
-        "Image2StoryboardArtifact",
-        "StoryboardGateContext",
-        "StoryboardValidationResult",
-        "isStoryboardRequired",
         "promptImpliesStoryboardFirst",
-        "validateImage2Storyboard",
-        "requireStoryboardBeforeVideo",
-        "storyboardFromDemoRecord",
-        "parseStoryboardArtifact",
         "storyboardGateIssues"
       ],
       "imports": [
         "@/lib/video-generation/client-lock-profiles"
       ],
       "importantSymbols": [
-        "STORYBOARD_FIRST_RUN_KINDS",
-        "StoryboardFirstRunKind",
-        "Image2StoryboardFrame",
-        "Image2StoryboardSource",
-        "Image2StoryboardArtifact",
-        "StoryboardGateContext",
-        "StoryboardValidationResult",
-        "isStoryboardRequired"
+        "promptImpliesStoryboardFirst",
+        "storyboardGateIssues"
       ],
-      "lineCount": 297,
-      "sizeBytes": 9600,
+      "lineCount": 48,
+      "sizeBytes": 1714,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21628,8 +21148,8 @@
         "presenterReferenceAssets",
         "hasPersonTaggedAttachment"
       ],
-      "lineCount": 60,
-      "sizeBytes": 2576,
+      "lineCount": 57,
+      "sizeBytes": 2515,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21669,13 +21189,11 @@
       "type": "util",
       "area": "video-generation",
       "exports": [
-        "StoryboardFramePlan",
         "CreateStoryboardRunInput",
         "StoryboardRunView",
         "ResumableStoryboardContext",
         "storyboardFrameCountForDuration",
         "expectedStoryboardFrameCount",
-        "buildStoryboardFramePlans",
         "buildRegeneratedStoryboardFramePrompt",
         "storyboardRunView",
         "STORYBOARD_RETIRED_PROVIDER_FRAME_CODE",
@@ -21694,11 +21212,13 @@
         "approveStoryboard",
         "editStoryboardLines",
         "getApprovedStoryboardVideoReferences",
-        "attachStoryboardToVideoBrief",
-        "attachStoryboardToVideoJob",
-        "requireApprovedStoryboardForVideoJob",
         "requireApprovedStoryboardForBrief",
-        "SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT"
+        "SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT",
+        "readStoryboardDirectorScriptForUser",
+        "pollPendingStoryboardRuns",
+        "retryAckUnknownSingleStoryboardFrames",
+        "cancelStoryboardRun",
+        "cancelStoryboardSubmission"
       ],
       "imports": [
         "node:crypto",
@@ -21706,8 +21226,6 @@
         "@/lib/brand/global-brand-access",
         "@/lib/db",
         "@/lib/providers/shuyu-image-provider",
-        "@/lib/providers/shuyu",
-        "@/lib/video-generation/video-route-registry",
         "@/types/video-generation",
         "@/lib/services/media-asset-service",
         "@/lib/services/retry-write",
@@ -21716,7 +21234,6 @@
         "@/lib/video-generation/storyboard-beats",
         "@/lib/video-generation/shot-cards",
         "@/lib/video-generation/storyboard-frame-inputs",
-        "@/lib/video-generation/visual-reference-analysis",
         "@/lib/video-generation/storyboard-person-refs",
         "@/lib/video-generation/director-line",
         "@/lib/video-generation/director-line-policy",
@@ -21731,17 +21248,17 @@
         "@/lib/video-generation/planning-degradation"
       ],
       "importantSymbols": [
-        "StoryboardFramePlan",
         "CreateStoryboardRunInput",
         "StoryboardRunView",
         "ResumableStoryboardContext",
         "STORYBOARD_RETIRED_PROVIDER_FRAME_CODE",
         "STORYBOARD_RETIRED_PROVIDER_FRAME_MESSAGE",
         "PendingStoryboardSummary",
-        "ResumableStoryboard"
+        "ResumableStoryboard",
+        "SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT"
       ],
-      "lineCount": 2716,
-      "sizeBytes": 117452,
+      "lineCount": 2334,
+      "sizeBytes": 101847,
       "notes": "Utility / helper module; hits Prisma DB; area=video-generation"
     },
     {
@@ -21766,27 +21283,6 @@
       ],
       "lineCount": 72,
       "sizeBytes": 3286,
-      "notes": "Utility / helper module; area=video-generation"
-    },
-    {
-      "path": "src/lib/video-generation/style-templates.ts",
-      "type": "util",
-      "area": "video-generation",
-      "exports": [
-        "StyleTemplateCategory",
-        "StyleTemplateScaffold",
-        "StyleTemplate",
-        "ConsistencyLock"
-      ],
-      "imports": [],
-      "importantSymbols": [
-        "StyleTemplateCategory",
-        "StyleTemplateScaffold",
-        "StyleTemplate",
-        "ConsistencyLock"
-      ],
-      "lineCount": 72,
-      "sizeBytes": 2650,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21830,8 +21326,8 @@
         "SUNNYSHUTTER_END_CARD_STILL_9X16_RELATIVE",
         "SUNNYSHUTTER_END_CARD_STILL_16X9_RELATIVE"
       ],
-      "lineCount": 239,
-      "sizeBytes": 8298,
+      "lineCount": 236,
+      "sizeBytes": 8172,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -21847,11 +21343,9 @@
         "TailTrimPlan",
         "planSpeechSafeTailTrim",
         "measureSpeechSafeTailTrim",
-        "trimVideoTailSpeechSafe",
-        "trimVideoTail"
+        "trimVideoTailSpeechSafe"
       ],
       "imports": [
-        "node:fs",
         "node:path",
         "@/lib/media/ffmpeg-bin"
       ],
@@ -21865,8 +21359,8 @@
         "planSpeechSafeTailTrim",
         "measureSpeechSafeTailTrim"
       ],
-      "lineCount": 256,
-      "sizeBytes": 9082,
+      "lineCount": 234,
+      "sizeBytes": 8448,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -21885,8 +21379,8 @@
         "BuildAssemblyPlanArgs",
         "buildAssemblyPlan"
       ],
-      "lineCount": 78,
-      "sizeBytes": 2470,
+      "lineCount": 77,
+      "sizeBytes": 2442,
       "notes": "Utility / helper module; area=media-processing"
     },
     {
@@ -21905,8 +21399,8 @@
         "resolveVideoRouteUnitPoints",
         "resolveVideoRouteCostSnapshot"
       ],
-      "lineCount": 55,
-      "sizeBytes": 2072,
+      "lineCount": 54,
+      "sizeBytes": 2038,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -21958,8 +21452,7 @@
         "selectCustomerVideoRouteSnapshot",
         "selectVideoRouteSnapshot",
         "isVideoRouteSnapshotRuntimeReady",
-        "getVideoRouteSnapshotRuntimeAvailability",
-        "VideoRouteRuntimeAvailability"
+        "getVideoRouteSnapshotRuntimeAvailability"
       ],
       "imports": [
         "@/lib/config/env",
@@ -21971,52 +21464,13 @@
         "STAFF_SELECTABLE_VIDEO_ROUTE_IDS",
         "StaffSelectableVideoRouteId",
         "VideoRouteSelectionError",
-        "VideoRouteRuntimeAvailability",
         "selectCustomerVideoRouteSnapshot",
         "selectVideoRouteSnapshot",
         "isVideoRouteSnapshotRuntimeReady",
         "getVideoRouteSnapshotRuntimeAvailability"
       ],
-      "lineCount": 163,
-      "sizeBytes": 5214,
-      "notes": "Utility / helper module; area=video-generation"
-    },
-    {
-      "path": "src/lib/video-generation/visual-reference-analysis.ts",
-      "type": "util",
-      "area": "video-generation",
-      "exports": [
-        "VisualReferenceAnalysis",
-        "normalizeVisualReference",
-        "readStoredVisualReference"
-      ],
-      "imports": [],
-      "importantSymbols": [
-        "VisualReferenceAnalysis",
-        "normalizeVisualReference",
-        "readStoredVisualReference"
-      ],
-      "lineCount": 77,
-      "sizeBytes": 3953,
-      "notes": "Utility / helper module; area=video-generation"
-    },
-    {
-      "path": "src/lib/video-generation/voiceover-draft-storage.ts",
-      "type": "util",
-      "area": "video-generation",
-      "exports": [
-        "VOICEOVER_DRAFT_STORAGE_KEY",
-        "saveVoiceoverDraft",
-        "loadVoiceoverDraft"
-      ],
-      "imports": [],
-      "importantSymbols": [
-        "VOICEOVER_DRAFT_STORAGE_KEY",
-        "saveVoiceoverDraft",
-        "loadVoiceoverDraft"
-      ],
-      "lineCount": 30,
-      "sizeBytes": 1353,
+      "lineCount": 159,
+      "sizeBytes": 5095,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -22038,7 +21492,7 @@
         "checkVoiceoverDrive"
       ],
       "lineCount": 53,
-      "sizeBytes": 2161,
+      "sizeBytes": 2123,
       "notes": "Utility / helper module; area=video-generation"
     },
     {
@@ -22073,8 +21527,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 355,
-      "sizeBytes": 15123,
+      "lineCount": 285,
+      "sizeBytes": 11648,
       "notes": "Stylesheet"
     },
     {
@@ -22088,7 +21542,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 38,
-      "sizeBytes": 842,
+      "sizeBytes": 860,
       "notes": "Shared TypeScript types; area=auth"
     },
     {
@@ -22141,8 +21595,8 @@
         "CaptionStyle",
         "CaptionPosition"
       ],
-      "lineCount": 564,
-      "sizeBytes": 19528,
+      "lineCount": 557,
+      "sizeBytes": 19165,
       "notes": "Shared TypeScript types; area=media-processing"
     },
     {
@@ -22277,8 +21731,8 @@
         "node:path"
       ],
       "importantSymbols": [],
-      "lineCount": 43,
-      "sizeBytes": 1650,
+      "lineCount": 41,
+      "sizeBytes": 1478,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22340,8 +21794,8 @@
         "../src/lib/video-generation/bgm-attribution"
       ],
       "importantSymbols": [],
-      "lineCount": 105,
-      "sizeBytes": 5754,
+      "lineCount": 79,
+      "sizeBytes": 4511,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22355,8 +21809,8 @@
         "../src/lib/video-generation/audio-post-production"
       ],
       "importantSymbols": [],
-      "lineCount": 482,
-      "sizeBytes": 26001,
+      "lineCount": 280,
+      "sizeBytes": 15992,
       "notes": "Unit / integration test; FFmpeg / audio loudness pipeline; area=tests"
     },
     {
@@ -22472,8 +21926,8 @@
         "loadNeedsAttention",
         "acknowledgeFailures"
       ],
-      "lineCount": 207,
-      "sizeBytes": 10721,
+      "lineCount": 206,
+      "sizeBytes": 10680,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22495,7 +21949,7 @@
         "PlatformShell"
       ],
       "lineCount": 110,
-      "sizeBytes": 7357,
+      "sizeBytes": 7320,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22521,8 +21975,8 @@
         "GET",
         "POST"
       ],
-      "lineCount": 231,
-      "sizeBytes": 12568,
+      "lineCount": 232,
+      "sizeBytes": 12676,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22592,8 +22046,8 @@
         "./helpers/create-page"
       ],
       "importantSymbols": [],
-      "lineCount": 300,
-      "sizeBytes": 18518,
+      "lineCount": 299,
+      "sizeBytes": 18405,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22632,8 +22086,8 @@
         "../src/types/video-generation"
       ],
       "importantSymbols": [],
-      "lineCount": 119,
-      "sizeBytes": 7658,
+      "lineCount": 118,
+      "sizeBytes": 7610,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22732,8 +22186,8 @@
         "../src/lib/video-generation/business-status"
       ],
       "importantSymbols": [],
-      "lineCount": 407,
-      "sizeBytes": 14295,
+      "lineCount": 323,
+      "sizeBytes": 11736,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22798,22 +22252,6 @@
       "notes": "Unit / integration test; NextAuth session check; area=tests"
     },
     {
-      "path": "tests/brand-placement-and-category.test.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:assert/strict",
-        "node:test",
-        "../src/lib/video-generation/category-lock-registry",
-        "../src/lib/video-generation/client-lock-profiles"
-      ],
-      "importantSymbols": [],
-      "lineCount": 51,
-      "sizeBytes": 1986,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
       "path": "tests/brand-signoff-preview.test.ts",
       "type": "test",
       "area": "tests",
@@ -22857,8 +22295,8 @@
         "@/lib/services/stitch-composer"
       ],
       "importantSymbols": [],
-      "lineCount": 406,
-      "sizeBytes": 27449,
+      "lineCount": 404,
+      "sizeBytes": 27325,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22887,8 +22325,8 @@
         "../src/lib/services/brief-access"
       ],
       "importantSymbols": [],
-      "lineCount": 55,
-      "sizeBytes": 1934,
+      "lineCount": 51,
+      "sizeBytes": 1705,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22910,8 +22348,8 @@
         "../src/types/video-generation"
       ],
       "importantSymbols": [],
-      "lineCount": 266,
-      "sizeBytes": 12135,
+      "lineCount": 245,
+      "sizeBytes": 11536,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -22935,7 +22373,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 154,
-      "sizeBytes": 8835,
+      "sizeBytes": 8816,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22952,8 +22390,8 @@
         "@/lib/video-generation/caption-font-characters"
       ],
       "importantSymbols": [],
-      "lineCount": 361,
-      "sizeBytes": 21472,
+      "lineCount": 343,
+      "sizeBytes": 20320,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23040,8 +22478,8 @@
         "../src/lib/services/capability-status-service"
       ],
       "importantSymbols": [],
-      "lineCount": 492,
-      "sizeBytes": 23278,
+      "lineCount": 491,
+      "sizeBytes": 23219,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23106,8 +22544,8 @@
         "../src/lib/providers/openai"
       ],
       "importantSymbols": [],
-      "lineCount": 259,
-      "sizeBytes": 12001,
+      "lineCount": 257,
+      "sizeBytes": 11849,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23124,8 +22562,8 @@
         "../src/lib/providers/shuyu"
       ],
       "importantSymbols": [],
-      "lineCount": 202,
-      "sizeBytes": 8798,
+      "lineCount": 196,
+      "sizeBytes": 8518,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23259,8 +22697,8 @@
         "../src/lib/video-generation/client-lock-profiles"
       ],
       "importantSymbols": [],
-      "lineCount": 56,
-      "sizeBytes": 1780,
+      "lineCount": 40,
+      "sizeBytes": 1173,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23348,13 +22786,13 @@
         "../src/components/video-generation/use-product-photos",
         "../src/lib/create/create-draft",
         "../src/lib/create/next-step",
-        "../src/lib/video-generation/storyboard-service",
         "../src/lib/video-generation/storyboard-prompt-display",
-        "./helpers/create-page"
+        "./helpers/create-page",
+        "./helpers/old-storyboard-frames"
       ],
       "importantSymbols": [],
-      "lineCount": 147,
-      "sizeBytes": 10002,
+      "lineCount": 142,
+      "sizeBytes": 9918,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23514,14 +22952,16 @@
         "node:test",
         "../src/lib/db",
         "../src/lib/services/create-retry-prefill-service",
+        "../src/lib/services/product-profile-service",
         "../src/lib/create/product-size",
         "../src/lib/create/hook-angles",
         "../src/lib/create/create-draft",
-        "./helpers/create-page"
+        "./helpers/create-page",
+        "./helpers/old-opening-sentence"
       ],
       "importantSymbols": [],
-      "lineCount": 199,
-      "sizeBytes": 12152,
+      "lineCount": 202,
+      "sizeBytes": 12378,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23663,8 +23103,8 @@
         "../src/lib/schemas/unified-input"
       ],
       "importantSymbols": [],
-      "lineCount": 351,
-      "sizeBytes": 11059,
+      "lineCount": 350,
+      "sizeBytes": 11033,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -23849,7 +23289,7 @@
         "../src/lib/db",
         "../src/lib/auth",
         "../src/app/api/briefs/[id]/render-retry/route",
-        "../src/lib/services/stitch-service",
+        "./helpers/restitch",
         "../src/lib/services/video-service",
         "../src/lib/video-generation/providers",
         "../src/lib/video-generation/segment-redo",
@@ -23860,7 +23300,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 479,
-      "sizeBytes": 21953,
+      "sizeBytes": 21937,
       "notes": "Unit / integration test; hits Prisma DB; NextAuth session check; area=tests"
     },
     {
@@ -23904,11 +23344,12 @@
         "../src/lib/video-generation/director-writer-openai",
         "../src/lib/video-generation/director-writer",
         "../src/lib/video-generation/generation-supervisor",
-        "./fixtures/director-drafts-canada"
+        "./fixtures/director-drafts-canada",
+        "./helpers/old-opening-sentence"
       ],
       "importantSymbols": [],
-      "lineCount": 230,
-      "sizeBytes": 11299,
+      "lineCount": 231,
+      "sizeBytes": 11351,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23932,7 +23373,6 @@
         "../src/lib/video-generation/generation-supervisor",
         "../src/lib/video-generation/plan-to-director",
         "../src/lib/schemas/director-plan",
-        "../src/lib/video-generation/visual-reference-analysis",
         "../src/lib/video-generation/planning-degradation-notice",
         "../src/lib/video-generation/planning-degradation",
         "../src/lib/providers/shuyu-catalog",
@@ -23944,8 +23384,8 @@
       "importantSymbols": [
         "expectedStoryboardFrameCount"
       ],
-      "lineCount": 935,
-      "sizeBytes": 49654,
+      "lineCount": 931,
+      "sizeBytes": 49396,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23962,7 +23402,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 137,
-      "sizeBytes": 4219,
+      "sizeBytes": 4240,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24036,8 +23476,8 @@
         "../src/lib/video-generation/director-writer-openai"
       ],
       "importantSymbols": [],
-      "lineCount": 1303,
-      "sizeBytes": 76617,
+      "lineCount": 1301,
+      "sizeBytes": 76499,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24101,8 +23541,8 @@
         "../src/lib/video-generation/platform-safe-zone"
       ],
       "importantSymbols": [],
-      "lineCount": 148,
-      "sizeBytes": 7927,
+      "lineCount": 129,
+      "sizeBytes": 6960,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24123,7 +23563,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 148,
-      "sizeBytes": 5784,
+      "sizeBytes": 5816,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24153,8 +23593,8 @@
         "../src/lib/config/env"
       ],
       "importantSymbols": [],
-      "lineCount": 366,
-      "sizeBytes": 15177,
+      "lineCount": 355,
+      "sizeBytes": 14800,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24169,7 +23609,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 106,
-      "sizeBytes": 5326,
+      "sizeBytes": 5289,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24217,11 +23657,12 @@
         "../src/lib/library/feedback-next-steps",
         "../src/lib/create/hook-angles",
         "../src/i18n/config",
-        "../src/i18n/platform-copy"
+        "../src/i18n/platform-copy",
+        "./helpers/old-opening-sentence"
       ],
       "importantSymbols": [],
-      "lineCount": 79,
-      "sizeBytes": 5281,
+      "lineCount": 74,
+      "sizeBytes": 4928,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24530,55 +23971,6 @@
       "notes": "Unit / integration test; area=tests"
     },
     {
-      "path": "tests/fixtures/dispatch-grounding-harness.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [
-        "BASE_SEGMENT_PROMPT",
-        "directorPlanFixture",
-        "StoryboardRunFixture",
-        "DispatchCapture",
-        "captureDispatchGrounding",
-        "plainDispatchMatrixDigest"
-      ],
-      "imports": [
-        "node:crypto",
-        "../../src/lib/db",
-        "../../src/lib/services/video-service"
-      ],
-      "importantSymbols": [
-        "BASE_SEGMENT_PROMPT",
-        "StoryboardRunFixture",
-        "DispatchCapture",
-        "directorPlanFixture",
-        "captureDispatchGrounding",
-        "plainDispatchMatrixDigest"
-      ],
-      "lineCount": 157,
-      "sizeBytes": 5568,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
-      "path": "tests/fixtures/grounding-golden-matrix.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [
-        "groundingMatrixOutputs",
-        "groundingMatrixDigest"
-      ],
-      "imports": [
-        "node:crypto",
-        "../../src/lib/video-generation/storyboard-beats"
-      ],
-      "importantSymbols": [
-        "groundingMatrixOutputs",
-        "groundingMatrixDigest"
-      ],
-      "lineCount": 67,
-      "sizeBytes": 2728,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
       "path": "tests/fixtures/shuyu-prices-current.json",
       "type": "test",
       "area": "tests",
@@ -24646,22 +24038,6 @@
       "lineCount": 231,
       "sizeBytes": 7993,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
-    },
-    {
-      "path": "tests/generic-shot-policy.test.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:assert/strict",
-        "node:test",
-        "../src/lib/video-generation/generic-shot-policy",
-        "../src/lib/video-generation/shutter-shot-policy"
-      ],
-      "importantSymbols": [],
-      "lineCount": 75,
-      "sizeBytes": 2386,
-      "notes": "Unit / integration test; area=tests"
     },
     {
       "path": "tests/growth-lead-service.test.ts",
@@ -24781,8 +24157,8 @@
         "../src/lib/contracts/customer-api"
       ],
       "importantSymbols": [],
-      "lineCount": 86,
-      "sizeBytes": 2203,
+      "lineCount": 82,
+      "sizeBytes": 2080,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24947,15 +24323,14 @@
       "imports": [
         "@prisma/client",
         "../../src/lib/duration/segment-planner",
-        "../../src/lib/schemas/director-plan",
-        "../../src/lib/video-generation/platform-safe-zone"
+        "../../src/lib/schemas/director-plan"
       ],
       "importantSymbols": [
         "DirectorPlanFixtureContext",
         "mockDirectorPlan"
       ],
-      "lineCount": 143,
-      "sizeBytes": 6525,
+      "lineCount": 142,
+      "sizeBytes": 6485,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -25031,6 +24406,42 @@
       "notes": "Unit / integration test; NextAuth session check; area=tests"
     },
     {
+      "path": "tests/helpers/old-opening-sentence.ts",
+      "type": "test",
+      "area": "tests",
+      "exports": [
+        "withOldOpeningSentence"
+      ],
+      "imports": [
+        "../../src/lib/create/hook-angles"
+      ],
+      "importantSymbols": [
+        "withOldOpeningSentence"
+      ],
+      "lineCount": 11,
+      "sizeBytes": 562,
+      "notes": "Unit / integration test; area=tests"
+    },
+    {
+      "path": "tests/helpers/old-storyboard-frames.ts",
+      "type": "test",
+      "area": "tests",
+      "exports": [
+        "oldStoryboardFrames"
+      ],
+      "imports": [
+        "../../src/lib/video-generation/storyboard-beats",
+        "../../src/lib/video-generation/storyboard-frame-inputs",
+        "../../src/lib/video-generation/storyboard-service"
+      ],
+      "importantSymbols": [
+        "oldStoryboardFrames"
+      ],
+      "lineCount": 42,
+      "sizeBytes": 1922,
+      "notes": "Unit / integration test; area=tests"
+    },
+    {
       "path": "tests/helpers/quota-fake-db.ts",
       "type": "test",
       "area": "tests",
@@ -25061,6 +24472,23 @@
       "notes": "Unit / integration test; area=tests"
     },
     {
+      "path": "tests/helpers/restitch.ts",
+      "type": "test",
+      "area": "tests",
+      "exports": [
+        "restitchReadyFinalVideo"
+      ],
+      "imports": [
+        "../../src/lib/services/stitch-service"
+      ],
+      "importantSymbols": [
+        "restitchReadyFinalVideo"
+      ],
+      "lineCount": 11,
+      "sizeBytes": 447,
+      "notes": "Unit / integration test; area=tests"
+    },
+    {
       "path": "tests/helpers/synthetic-media.ts",
       "type": "test",
       "area": "tests",
@@ -25069,7 +24497,6 @@
         "ffmpegHasLibass",
         "SyntheticAudio",
         "makeClip",
-        "makeTone",
         "fileUrl",
         "installMemoryStorage",
         "useBundledCjkFont",
@@ -25090,12 +24517,12 @@
         "ffmpegUsable",
         "ffmpegHasLibass",
         "makeClip",
-        "makeTone",
         "fileUrl",
-        "installMemoryStorage"
+        "installMemoryStorage",
+        "toneMeanVolumeDb"
       ],
-      "lineCount": 183,
-      "sizeBytes": 5595,
+      "lineCount": 161,
+      "sizeBytes": 5127,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25112,8 +24539,8 @@
         "../src/lib/services/video-service"
       ],
       "importantSymbols": [],
-      "lineCount": 173,
-      "sizeBytes": 5121,
+      "lineCount": 153,
+      "sizeBytes": 4633,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -25130,11 +24557,12 @@
         "@/lib/create/create-draft",
         "@/lib/create/creation-request",
         "@/lib/create/hook-angles",
-        "@/i18n/config"
+        "@/i18n/config",
+        "./helpers/old-opening-sentence"
       ],
       "importantSymbols": [],
-      "lineCount": 92,
-      "sizeBytes": 4637,
+      "lineCount": 77,
+      "sizeBytes": 3790,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25278,8 +24706,8 @@
         "../src/lib/services/unified-library-service"
       ],
       "importantSymbols": [],
-      "lineCount": 89,
-      "sizeBytes": 3830,
+      "lineCount": 88,
+      "sizeBytes": 3788,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25360,12 +24788,13 @@
       "imports": [
         "node:assert/strict",
         "node:test",
+        "../src/lib/ai/logo-prompt",
         "../src/lib/providers/openai-image",
         "../src/lib/services/logo-service"
       ],
       "importantSymbols": [],
       "lineCount": 147,
-      "sizeBytes": 5017,
+      "sizeBytes": 5059,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25387,8 +24816,8 @@
         "../src/lib/upload/public-url-fetch"
       ],
       "importantSymbols": [],
-      "lineCount": 623,
-      "sizeBytes": 24929,
+      "lineCount": 622,
+      "sizeBytes": 24903,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25432,7 +24861,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 441,
-      "sizeBytes": 16624,
+      "sizeBytes": 16581,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25505,11 +24934,12 @@
         "../src/lib/services/machine-video-task-service",
         "../src/lib/video-generation/machine-dispatch-request",
         "../src/lib/video-generation/spoken-language",
-        "../src/lib/video-generation/storyboard-service"
+        "../src/lib/video-generation/storyboard-service",
+        "./helpers/old-opening-sentence"
       ],
       "importantSymbols": [],
-      "lineCount": 129,
-      "sizeBytes": 7836,
+      "lineCount": 130,
+      "sizeBytes": 7901,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25539,8 +24969,8 @@
         "../src/lib/services/media-asset-service"
       ],
       "importantSymbols": [],
-      "lineCount": 177,
-      "sizeBytes": 5302,
+      "lineCount": 173,
+      "sizeBytes": 5021,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25559,8 +24989,8 @@
         "../src/lib/services/media-asset-service"
       ],
       "importantSymbols": [],
-      "lineCount": 102,
-      "sizeBytes": 3858,
+      "lineCount": 101,
+      "sizeBytes": 3824,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25598,7 +25028,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 151,
-      "sizeBytes": 6699,
+      "sizeBytes": 6676,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25618,11 +25048,13 @@
         "../src/lib/video-generation/audio-post-production",
         "../src/lib/video-generation/brand-end-card-renderer",
         "../src/app/api/cron/poll-videos/route",
+        "../src/app/api/cron/stitch-dispatch/route",
+        "../src/lib/services/stitch-dispatch-service",
         "../src/lib/media/ffmpeg-bin"
       ],
       "importantSymbols": [],
-      "lineCount": 346,
-      "sizeBytes": 16784,
+      "lineCount": 355,
+      "sizeBytes": 17287,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25679,21 +25111,6 @@
       "notes": "Unit / integration test; area=tests"
     },
     {
-      "path": "tests/mock-video-provider-retry.test.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:assert/strict",
-        "node:test",
-        "../src/lib/video-generation/providers/mock-video-provider"
-      ],
-      "importantSymbols": [],
-      "lineCount": 51,
-      "sizeBytes": 1519,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
       "path": "tests/mock-video-provider.test.ts",
       "type": "test",
       "area": "tests",
@@ -25704,8 +25121,8 @@
         "../src/lib/video-generation/providers/mock-video-provider"
       ],
       "importantSymbols": [],
-      "lineCount": 122,
-      "sizeBytes": 3745,
+      "lineCount": 52,
+      "sizeBytes": 1825,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25723,8 +25140,8 @@
         "../src/lib/schemas/director-plan"
       ],
       "importantSymbols": [],
-      "lineCount": 157,
-      "sizeBytes": 5505,
+      "lineCount": 154,
+      "sizeBytes": 5329,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -25742,8 +25159,8 @@
         "../src/lib/schemas/director-plan"
       ],
       "importantSymbols": [],
-      "lineCount": 139,
-      "sizeBytes": 5021,
+      "lineCount": 124,
+      "sizeBytes": 4412,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -25820,8 +25237,8 @@
         "../src/lib/providers/openai-image"
       ],
       "importantSymbols": [],
-      "lineCount": 43,
-      "sizeBytes": 1639,
+      "lineCount": 42,
+      "sizeBytes": 1603,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25835,8 +25252,8 @@
         "../src/lib/providers/openai"
       ],
       "importantSymbols": [],
-      "lineCount": 195,
-      "sizeBytes": 8490,
+      "lineCount": 189,
+      "sizeBytes": 8250,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25851,8 +25268,8 @@
         "../src/lib/ai/providers/openai-provider"
       ],
       "importantSymbols": [],
-      "lineCount": 354,
-      "sizeBytes": 13695,
+      "lineCount": 330,
+      "sizeBytes": 13013,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25867,7 +25284,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 90,
-      "sizeBytes": 2805,
+      "sizeBytes": 2782,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25881,8 +25298,8 @@
         "../src/lib/providers/openai"
       ],
       "importantSymbols": [],
-      "lineCount": 94,
-      "sizeBytes": 2915,
+      "lineCount": 64,
+      "sizeBytes": 1977,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26053,7 +25470,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 1243,
-      "sizeBytes": 58340,
+      "sizeBytes": 58336,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -26102,8 +25519,8 @@
         "../src/lib/video-generation/personal-status"
       ],
       "importantSymbols": [],
-      "lineCount": 186,
-      "sizeBytes": 6257,
+      "lineCount": 117,
+      "sizeBytes": 3867,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -26145,14 +25562,12 @@
         "../src/lib/video-generation/business-status",
         "../src/lib/video-generation/planning-degradation",
         "../src/lib/video-generation/planning-degradation-notice",
-        "../src/lib/video-generation/quality-reviewer",
         "../src/lib/video-generation/storyboard-service",
-        "../src/lib/schemas/unified-input",
         "./helpers/create-page"
       ],
       "importantSymbols": [],
-      "lineCount": 303,
-      "sizeBytes": 13218,
+      "lineCount": 197,
+      "sizeBytes": 9102,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26211,8 +25626,8 @@
         "../src/types/video-generation"
       ],
       "importantSymbols": [],
-      "lineCount": 137,
-      "sizeBytes": 5381,
+      "lineCount": 115,
+      "sizeBytes": 4855,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26258,14 +25673,11 @@
         "node:assert/strict",
         "node:test",
         "../src/lib/video-generation/prompt-intelligence",
-        "../src/lib/video-generation/segment-planner-adapter",
-        "../src/lib/video-generation/storyboard-service",
-        "../src/lib/video-generation/visual-reference-analysis",
-        "../src/types/video-generation"
+        "./helpers/old-storyboard-frames"
       ],
       "importantSymbols": [],
-      "lineCount": 135,
-      "sizeBytes": 5906,
+      "lineCount": 35,
+      "sizeBytes": 2063,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26302,9 +25714,9 @@
         "../src/i18n/config",
         "../src/lib/contracts/product-profile",
         "../src/lib/create/create-draft",
-        "../src/lib/create/hook-angles",
         "../src/lib/platform-routes",
         "./helpers/create-page",
+        "./helpers/old-opening-sentence",
         "../src/i18n/platform-copy"
       ],
       "importantSymbols": [
@@ -26312,7 +25724,7 @@
         "loadCreateShortcutsOrNone"
       ],
       "lineCount": 275,
-      "sizeBytes": 17927,
+      "sizeBytes": 17944,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26363,8 +25775,8 @@
         "../src/lib/video-generation/personal-status"
       ],
       "importantSymbols": [],
-      "lineCount": 119,
-      "sizeBytes": 4031,
+      "lineCount": 120,
+      "sizeBytes": 4062,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -26380,7 +25792,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 84,
-      "sizeBytes": 5514,
+      "sizeBytes": 5487,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26417,8 +25829,8 @@
         "../src/lib/video-generation/video-route-registry"
       ],
       "importantSymbols": [],
-      "lineCount": 185,
-      "sizeBytes": 7422,
+      "lineCount": 156,
+      "sizeBytes": 6025,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26432,8 +25844,8 @@
         "../src/lib/video-generation/providers/submission-error"
       ],
       "importantSymbols": [],
-      "lineCount": 123,
-      "sizeBytes": 3952,
+      "lineCount": 111,
+      "sizeBytes": 3555,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26489,8 +25901,8 @@
         "../src/lib/services/publish-service"
       ],
       "importantSymbols": [],
-      "lineCount": 199,
-      "sizeBytes": 8671,
+      "lineCount": 198,
+      "sizeBytes": 8622,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -26756,11 +26168,12 @@
         "../src/app/api/briefs/[id]/render-retry/route",
         "../src/lib/video-generation/bgm-attribution",
         "../src/types/video-generation",
+        "./helpers/restitch",
         "next-auth/next"
       ],
       "importantSymbols": [],
       "lineCount": 829,
-      "sizeBytes": 44898,
+      "sizeBytes": 44933,
       "notes": "Unit / integration test; hits Prisma DB; NextAuth session check; area=tests"
     },
     {
@@ -26885,13 +26298,11 @@
         "node:assert/strict",
         "node:fs",
         "node:test",
-        "../src/lib/providers/shuyu",
-        "../src/lib/providers/shuyu-seedance25-probe",
-        "../src/lib/services/capability-probe-service"
+        "../src/lib/providers/shuyu"
       ],
       "importantSymbols": [],
-      "lineCount": 93,
-      "sizeBytes": 4953,
+      "lineCount": 27,
+      "sizeBytes": 1535,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26912,7 +26323,7 @@
         "../src/lib/db",
         "../src/lib/auth",
         "../src/app/api/briefs/[id]/render-retry/route",
-        "../src/lib/services/stitch-service",
+        "./helpers/restitch",
         "../src/lib/services/video-service",
         "../src/lib/video-generation/providers",
         "../src/lib/video-generation/segment-redo",
@@ -26924,7 +26335,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 593,
-      "sizeBytes": 27014,
+      "sizeBytes": 26998,
       "notes": "Unit / integration test; hits Prisma DB; NextAuth session check; area=tests"
     },
     {
@@ -26940,25 +26351,6 @@
       "importantSymbols": [],
       "lineCount": 37,
       "sizeBytes": 1403,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
-      "path": "tests/scheduler-heartbeat-collector.test.mjs",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:assert/strict",
-        "node:fs/promises",
-        "node:child_process",
-        "node:os",
-        "node:path",
-        "node:test",
-        "../qa/certification/collect-scheduler-heartbeats.mjs"
-      ],
-      "importantSymbols": [],
-      "lineCount": 213,
-      "sizeBytes": 7381,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -26998,23 +26390,6 @@
       "notes": "Unit / integration test; area=tests"
     },
     {
-      "path": "tests/seedance-opening-frame-prompt.test.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:assert/strict",
-        "node:test",
-        "../src/lib/video-generation/shot-cards",
-        "../src/lib/video-generation/storyboard-beats",
-        "../src/lib/video-generation/storyboard-frame-inputs"
-      ],
-      "importantSymbols": [],
-      "lineCount": 225,
-      "sizeBytes": 12249,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
       "path": "tests/segment-planning.test.ts",
       "type": "test",
       "area": "tests",
@@ -27025,8 +26400,8 @@
         "../src/lib/duration/segment-planner"
       ],
       "importantSymbols": [],
-      "lineCount": 100,
-      "sizeBytes": 3003,
+      "lineCount": 73,
+      "sizeBytes": 2019,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27139,8 +26514,8 @@
         "../src/lib/services/unified-library-service"
       ],
       "importantSymbols": [],
-      "lineCount": 254,
-      "sizeBytes": 12262,
+      "lineCount": 242,
+      "sizeBytes": 11682,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27154,8 +26529,8 @@
         "../src/lib/video-generation/shutter-shot-policy"
       ],
       "importantSymbols": [],
-      "lineCount": 88,
-      "sizeBytes": 3044,
+      "lineCount": 84,
+      "sizeBytes": 4348,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27205,8 +26580,8 @@
         "../src/lib/video-generation/video-route-selection"
       ],
       "importantSymbols": [],
-      "lineCount": 365,
-      "sizeBytes": 14514,
+      "lineCount": 359,
+      "sizeBytes": 14316,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27307,8 +26682,8 @@
         "../src/lib/video-generation/providers/submission-error"
       ],
       "importantSymbols": [],
-      "lineCount": 342,
-      "sizeBytes": 12814,
+      "lineCount": 343,
+      "sizeBytes": 12843,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27339,11 +26714,12 @@
         "../src/lib/providers/shuyu",
         "../src/lib/video-generation/providers/shuyu-video-provider",
         "../src/lib/video-generation/providers/submission-error",
-        "../src/lib/video-generation/refund-auto-retry-policy"
+        "../src/lib/video-generation/refund-auto-retry-policy",
+        "../src/lib/video-generation/storyboard-beats"
       ],
       "importantSymbols": [],
-      "lineCount": 784,
-      "sizeBytes": 28234,
+      "lineCount": 659,
+      "sizeBytes": 23993,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27399,6 +26775,7 @@
         "../src/lib/services/create-retry-prefill-service",
         "../src/lib/video-generation/director-line",
         "./fixtures/director-drafts-canada",
+        "./helpers/film-dispatch",
         "../src/lib/services/video-service",
         "../src/lib/create/round-request",
         "../src/lib/create/storyboard-resume"
@@ -27406,25 +26783,8 @@
       "importantSymbols": [
         "POST"
       ],
-      "lineCount": 293,
-      "sizeBytes": 13122,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
-      "path": "tests/single-video-reference-limit-route.test.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:assert/strict",
-        "node:test",
-        "../src/lib/providers/shuyu",
-        "../src/lib/services/video-service",
-        "../src/lib/video-generation/storyboard-service"
-      ],
-      "importantSymbols": [],
-      "lineCount": 45,
-      "sizeBytes": 2795,
+      "lineCount": 283,
+      "sizeBytes": 12990,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27441,8 +26801,8 @@
         "./helpers/create-page"
       ],
       "importantSymbols": [],
-      "lineCount": 118,
-      "sizeBytes": 7291,
+      "lineCount": 115,
+      "sizeBytes": 7081,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27684,12 +27044,13 @@
         "node:assert/strict",
         "node:test",
         "@prisma/client",
+        "../src/lib/media/ephemeral-url",
         "../src/lib/services/stitch-service",
         "../src/lib/db"
       ],
       "importantSymbols": [],
       "lineCount": 247,
-      "sizeBytes": 8154,
+      "sizeBytes": 8201,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -27712,8 +27073,8 @@
         "./helpers/synthetic-media"
       ],
       "importantSymbols": [],
-      "lineCount": 507,
-      "sizeBytes": 27230,
+      "lineCount": 458,
+      "sizeBytes": 24242,
       "notes": "Unit / integration test; FFmpeg / audio loudness pipeline; area=tests"
     },
     {
@@ -27815,8 +27176,8 @@
         "../src/lib/services/stitch-dispatch-service"
       ],
       "importantSymbols": [],
-      "lineCount": 253,
-      "sizeBytes": 11484,
+      "lineCount": 246,
+      "sizeBytes": 11127,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -27827,11 +27188,11 @@
       "imports": [
         "node:assert/strict",
         "node:test",
-        "../src/lib/services/stitch-service"
+        "../src/lib/media/stitch-pipeline"
       ],
       "importantSymbols": [],
-      "lineCount": 30,
-      "sizeBytes": 952,
+      "lineCount": 28,
+      "sizeBytes": 918,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27888,7 +27249,7 @@
         "DELETE"
       ],
       "lineCount": 177,
-      "sizeBytes": 8531,
+      "sizeBytes": 8516,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27905,8 +27266,8 @@
         "../src/lib/video-generation/storyboard-service"
       ],
       "importantSymbols": [],
-      "lineCount": 749,
-      "sizeBytes": 32224,
+      "lineCount": 529,
+      "sizeBytes": 21319,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -27945,24 +27306,6 @@
       "importantSymbols": [],
       "lineCount": 220,
       "sizeBytes": 12958,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
-      "path": "tests/storyboard-grounded-video-prompt.test.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:assert/strict",
-        "node:fs/promises",
-        "node:test",
-        "../src/lib/video-generation/storyboard-beats",
-        "../src/lib/video-generation/prompt-intelligence",
-        "../src/lib/video-generation/storyboard-service"
-      ],
-      "importantSymbols": [],
-      "lineCount": 230,
-      "sizeBytes": 15193,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28011,13 +27354,12 @@
         "node:assert/strict",
         "node:test",
         "../src/lib/video-generation/storyboard-lock",
-        "../src/lib/video-generation/shutter-shot-policy",
         "../src/lib/video-generation/quality-reviewer",
         "../src/types/video-generation"
       ],
       "importantSymbols": [],
-      "lineCount": 277,
-      "sizeBytes": 7840,
+      "lineCount": 127,
+      "sizeBytes": 3809,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28035,8 +27377,8 @@
         "../src/app/api/video-generation/storyboards/[id]/frames/[frameId]/regenerate/route"
       ],
       "importantSymbols": [],
-      "lineCount": 442,
-      "sizeBytes": 19897,
+      "lineCount": 457,
+      "sizeBytes": 21552,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28049,15 +27391,16 @@
         "node:test",
         "../src/lib/db",
         "../src/lib/services/retry-write",
-        "../src/lib/video-generation/storyboard-lock",
         "../src/lib/video-generation/storyboard-service",
+        "./helpers/old-storyboard-frames",
         "node:crypto",
         "../src/lib/services/media-asset-service",
+        "../src/lib/video-generation/storyboard-beats",
         "../src/lib/video-generation/storyboard-frame-inputs"
       ],
       "importantSymbols": [],
-      "lineCount": 1149,
-      "sizeBytes": 49928,
+      "lineCount": 1073,
+      "sizeBytes": 47076,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28075,11 +27418,12 @@
         "../src/lib/video-generation/shot-cards",
         "../src/lib/video-generation/storyboard-beats",
         "../src/lib/video-generation/storyboard-frame-inputs",
-        "../src/lib/video-generation/storyboard-service"
+        "../src/lib/video-generation/storyboard-service",
+        "./helpers/old-storyboard-frames"
       ],
       "importantSymbols": [],
-      "lineCount": 310,
-      "sizeBytes": 19651,
+      "lineCount": 136,
+      "sizeBytes": 8782,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28153,7 +27497,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 463,
-      "sizeBytes": 20654,
+      "sizeBytes": 20633,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28183,7 +27527,7 @@
         "maxDuration"
       ],
       "lineCount": 783,
-      "sizeBytes": 37880,
+      "sizeBytes": 37832,
       "notes": "Unit / integration test; hits Prisma DB; NextAuth session check; area=tests"
     },
     {
@@ -28199,8 +27543,8 @@
         "../src/lib/duration/segment-planner"
       ],
       "importantSymbols": [],
-      "lineCount": 120,
-      "sizeBytes": 4831,
+      "lineCount": 107,
+      "sizeBytes": 4120,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -28376,8 +27720,8 @@
         "../src/lib/video-generation/prompt-intelligence"
       ],
       "importantSymbols": [],
-      "lineCount": 140,
-      "sizeBytes": 5749,
+      "lineCount": 134,
+      "sizeBytes": 5523,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28430,8 +27774,8 @@
       "importantSymbols": [
         "getUnifiedLibraryItem"
       ],
-      "lineCount": 271,
-      "sizeBytes": 11184,
+      "lineCount": 266,
+      "sizeBytes": 11040,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28466,8 +27810,8 @@
         "./helpers/create-page"
       ],
       "importantSymbols": [],
-      "lineCount": 68,
-      "sizeBytes": 4170,
+      "lineCount": 67,
+      "sizeBytes": 4049,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28483,8 +27827,8 @@
         "../src/types/video-generation"
       ],
       "importantSymbols": [],
-      "lineCount": 160,
-      "sizeBytes": 4686,
+      "lineCount": 139,
+      "sizeBytes": 4287,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28499,8 +27843,8 @@
         "../src/types/video-generation"
       ],
       "importantSymbols": [],
-      "lineCount": 264,
-      "sizeBytes": 8281,
+      "lineCount": 266,
+      "sizeBytes": 8360,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28580,7 +27924,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 263,
-      "sizeBytes": 11733,
+      "sizeBytes": 11701,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28594,8 +27938,8 @@
         "../src/app/api/upload/blob/route"
       ],
       "importantSymbols": [],
-      "lineCount": 97,
-      "sizeBytes": 4427,
+      "lineCount": 92,
+      "sizeBytes": 4123,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28610,8 +27954,8 @@
         "../src/lib/upload/media-file-validation"
       ],
       "importantSymbols": [],
-      "lineCount": 55,
-      "sizeBytes": 2986,
+      "lineCount": 54,
+      "sizeBytes": 2843,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28629,7 +27973,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 180,
-      "sizeBytes": 7725,
+      "sizeBytes": 7730,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28730,15 +28074,11 @@
       "imports": [
         "node:assert/strict",
         "node:fs/promises",
-        "node:test",
-        "../src/lib/providers/shuyu",
-        "../src/lib/video-generation/providers/mock-video-provider",
-        "../src/lib/video-generation/providers/shuyu-video-provider",
-        "../src/lib/video-generation/providers/types"
+        "node:test"
       ],
       "importantSymbols": [],
-      "lineCount": 42,
-      "sizeBytes": 2017,
+      "lineCount": 14,
+      "sizeBytes": 611,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28750,14 +28090,11 @@
         "node:assert/strict",
         "node:fs/promises",
         "node:test",
-        "../src/lib/services/video-service",
-        "../src/lib/video-generation/storyboard-beats",
-        "./fixtures/dispatch-grounding-harness",
-        "./fixtures/grounding-golden-matrix"
+        "../src/lib/services/video-service"
       ],
       "importantSymbols": [],
-      "lineCount": 168,
-      "sizeBytes": 8539,
+      "lineCount": 86,
+      "sizeBytes": 4620,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -28850,8 +28187,8 @@
         "../src/lib/schemas/director-plan"
       ],
       "importantSymbols": [],
-      "lineCount": 410,
-      "sizeBytes": 14437,
+      "lineCount": 360,
+      "sizeBytes": 12969,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -28884,8 +28221,8 @@
         "../src/lib/video-generation/creative-recipe"
       ],
       "importantSymbols": [],
-      "lineCount": 167,
-      "sizeBytes": 5528,
+      "lineCount": 142,
+      "sizeBytes": 4584,
       "notes": "Unit / integration test; NextAuth session check; area=tests"
     },
     {
@@ -28926,21 +28263,6 @@
       "importantSymbols": [],
       "lineCount": 111,
       "sizeBytes": 6652,
-      "notes": "Unit / integration test; area=tests"
-    },
-    {
-      "path": "tests/voiceover-draft-storage.test.ts",
-      "type": "test",
-      "area": "tests",
-      "exports": [],
-      "imports": [
-        "node:test",
-        "node:assert/strict",
-        "../src/lib/video-generation/voiceover-draft-storage"
-      ],
-      "importantSymbols": [],
-      "lineCount": 28,
-      "sizeBytes": 1216,
       "notes": "Unit / integration test; area=tests"
     },
     {

@@ -3,8 +3,6 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   CAPTION_STYLE_OPTIONS,
-  TIMED_CAPTION_STYLE_OPTIONS,
-  captionStyleOptions,
   captionStyleSelectValue,
 } from "../src/components/video-generation/audio-caption-controls";
 import { BGM_ATTRIBUTIONS } from "../src/lib/video-generation/bgm-attribution";
@@ -51,12 +49,7 @@ test("BGM disclosure includes license attribution", () => {
   assert.match(attribution, /CC BY 4\.0/);
 });
 
-test("字幕样式分档由 wordTimestampsAvailable 控制：默认仍只列两档，有逐词时间戳才放出跟读高亮 / 逐词强调", () => {
-  /// 默认（Phase 1 没有 TTS 时间戳来源）：与 1025 A6 7.5 完全一致——两档、旧值折叠到「醒目描边」
-  assert.deepEqual(
-    captionStyleOptions(false).map((option) => option.value),
-    ["word_by_word", "plain"],
-  );
+test("字幕样式只列两档：没有逐词时间戳，旧值 karaoke / word_by_word 折叠到「醒目描边」", () => {
   assert.deepEqual(
     CAPTION_STYLE_OPTIONS.map((option) => option.value),
     ["word_by_word", "plain"],
@@ -67,29 +60,10 @@ test("字幕样式分档由 wordTimestampsAvailable 控制：默认仍只列两�
   // 法语通读后「逐词」写 Mot par mot：Mot à mot 是「一字不差」的意思
   assert.ok(
     CAPTION_STYLE_OPTIONS.every((option) => !/逐词强调|跟读高亮|Word by word|Mot par mot|Karaok[eé]/i.test(Object.values(option.name).join(" "))),
-    "默认档不许诺逐词高亮",
+    "不许诺逐词高亮",
   );
-
-  /// 有逐词时间戳：三档真分档，保存的值原样显示
-  assert.deepEqual(
-    captionStyleOptions(true).map((option) => option.value),
-    ["karaoke", "word_by_word", "plain"],
-  );
-  assert.deepEqual(captionStyleOptions(true), TIMED_CAPTION_STYLE_OPTIONS);
-  assert.equal(captionStyleSelectValue("karaoke", true), "karaoke");
-  assert.equal(captionStyleSelectValue("word_by_word", true), "word_by_word");
-  assert.equal(captionStyleSelectValue("plain", true), "plain");
-
-  /// 组件：prop 默认 false，select 的值与选项都走同一个 prop
-  assert.match(source, /wordTimestampsAvailable\?: boolean/);
-  assert.match(source, /wordTimestampsAvailable = false/);
-  assert.match(
-    source,
-    /value=\{captionStyleSelectValue\(value\.captionStyle, wordTimestampsAvailable\)\}/,
-  );
-  assert.match(source, /captionStyleOptions\(wordTimestampsAvailable\)\.map/);
-  /// 真站调用处还没有传 prop（没有时间戳来源）：界面行为与现在一致
-  assert.doesNotMatch(studio, /wordTimestampsAvailable/);
+  assert.match(source, /value=\{captionStyleSelectValue\(value\.captionStyle\)\}/);
+  assert.match(source, /CAPTION_STYLE_OPTIONS\.map/);
 });
 
 /// 2027-01-01：台词语言现在是商家在主卡上选的一项（没选过就按描述猜，一直亮着），不再等写了口播稿才去认语言

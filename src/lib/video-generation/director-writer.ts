@@ -134,7 +134,6 @@ export type DirectorWriterCompleter = ((args: {
   system: string;
   user: string;
   images: string[];
-  schemaName: string;
   /// 调用方不再等了：实现要把请求停掉
   signal?: AbortSignal;
 }) => Promise<unknown>) & {
@@ -161,7 +160,6 @@ export interface DirectorWriterDeps {
 export const DIRECTOR_WRITER_PHOTOS_MAX = DIRECTOR_VIDEO_REFERENCES_MAX - 1;
 /** 第一稿 + 最多改两次。 */
 export const DIRECTOR_WRITER_MAX_ATTEMPTS = 3;
-export const DIRECTOR_WRITER_SCHEMA_NAME = "director_draft";
 
 const optionalText = (max: number) =>
   z
@@ -1036,7 +1034,6 @@ export async function writeDirectorJob(input: DirectorWriterInput, deps: Directo
         system,
         user: previous ? repairMessage(base, previous) : base,
         images,
-        schemaName: DIRECTOR_WRITER_SCHEMA_NAME,
       });
     } catch (error) {
       deps.onAttempt?.({ attempt, outcome: "failed", problems: [errorText(error)] });

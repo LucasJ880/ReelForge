@@ -11,16 +11,7 @@ import {
  * 因为「降级成功」走的是成功路径。这组测试守住链首必须是有权限的模型。
  */
 
-const TIERS = [
-  "director",
-  "script",
-  "videoPrompt",
-  "creative",
-  "qa",
-  "fast",
-  "research",
-  "vision",
-] as const;
+const TIERS = ["director", "fast", "vision"] as const;
 
 function withEnv(vars: Record<string, string | undefined>, run: () => void) {
   const saved: Record<string, string | undefined> = {};
@@ -63,10 +54,8 @@ test("旧部署的 OPENAI_MODEL=gpt-4o-mini 不会再占据链首", () => {
         `${tier} 仍被旧 env 拖回 4 系，会白吃一个 403 往返`,
       );
       /// 下沉而不是删除：万一某个部署确实有 4 系权限，它还能兜底。
-      /// director/script/videoPrompt 本来就拒绝 mini，它们的链里没有 mini 是对的。
-      const legacyStillReachable =
-        chain.includes("gpt-4o-mini") ||
-        ["director", "script", "videoPrompt"].includes(tier);
+      /// director 本来就拒绝 mini，它的链里没有 mini 是对的。
+      const legacyStillReachable = chain.includes("gpt-4o-mini") || tier === "director";
       assert.ok(
         legacyStillReachable,
         `${tier} 不应把 4 系从链里删掉，只是不该放在首位`,
@@ -75,15 +64,9 @@ test("旧部署的 OPENAI_MODEL=gpt-4o-mini 不会再占据链首", () => {
   });
 });
 
-test("客户最终看到的 tier 不退化到轻量档", () => {
+test("客户最终看到的脚本不退化到轻量档", () => {
   withEnv({ OPENAI_MODEL: undefined }, () => {
-    for (const tier of ["director", "script", "videoPrompt"] as const) {
-      assert.equal(
-        resolveModelForTier(tier),
-        "gpt-5.6-sol",
-        `${tier} 是客户最终看到的脚本与 prompt，必须用最强档`,
-      );
-    }
+    assert.equal(resolveModelForTier("director"), "gpt-5.6-sol");
   });
 });
 
@@ -104,12 +87,7 @@ test("内置回退链只放这把密钥能用的模型，每一档都有备用�
     const chains = Object.fromEntries(TIERS.map((tier) => [tier, resolveFallbackChain(tier)]));
     assert.deepEqual(chains, {
       director: ["gpt-5.6-sol", "gpt-6-astra"],
-      script: ["gpt-5.6-sol", "gpt-6-astra"],
-      videoPrompt: ["gpt-5.6-sol", "gpt-6-astra"],
-      creative: ["gpt-5.6-sol", "gpt-5.6-terra"],
-      qa: ["gpt-5.6-terra", "gpt-5.6-sol"],
       fast: ["gpt-5.6-terra", "gpt-5.6-sol"],
-      research: ["gpt-5.6-terra", "gpt-5.6-sol"],
       vision: ["gpt-5.6-sol", "gpt-5.6-terra"],
     });
     for (const tier of TIERS) {
@@ -123,9 +101,9 @@ test("内置回退链只放这把密钥能用的模型，每一档都有备用�
 });
 
 test("tier 专属 env 仍然优先，运维要能临时切模型", () => {
-  withEnv({ OPENAI_CREATIVE_MODEL: "gpt-5.6-terra" }, () => {
-    assert.equal(resolveModelForTier("creative"), "gpt-5.6-terra");
-    assert.equal(resolveFallbackChain("creative")[0], "gpt-5.6-terra");
+  withEnv({ OPENAI_VISION_MODEL: "gpt-5.6-terra" }, () => {
+    assert.equal(resolveModelForTier("vision"), "gpt-5.6-terra");
+    assert.equal(resolveFallbackChain("vision")[0], "gpt-5.6-terra");
   });
 });
 
@@ -212,7 +190,7 @@ test("vision 链：首选 sol，备用 terra；不再把 403 的 gpt-4o 当备�
   });
 });
 
-test("analyzeImages：首选模型 404 / model_not_found 时回退到 terra，结果标 fallbackUsed", async () => {
+test("analyzeImages：首选模型 404 / model_not_found 时回退到 terra", async () => {
   await withEnvAsync(VISION_ENV, async () => {
     const calls = stubCreate((params) => {
       if (params.model === "gpt-5.6-sol") throw modelMissing(params.model);
@@ -222,8 +200,6 @@ test("analyzeImages：首选模型 404 / model_not_found 时回退到 terra，�
       const result = await analyzeImages(["data:image/jpeg;base64,AAAA"], "sys", "user");
       assert.deepEqual(calls.map((c) => c.model), ["gpt-5.6-sol", "gpt-5.6-terra"]);
       assert.equal(result.modelUsed, "gpt-5.6-terra");
-      assert.equal(result.fallbackUsed, true);
-      assert.equal(result.tier, "vision");
       assert.deepEqual(result.data, { frames: [] });
     } finally {
       mock.restoreAll();
@@ -257,7 +233,7 @@ test("analyzeImages：默认 detail=low、max 1200（历史行为不变）；传
         .filter((part) => part.type === "image_url");
       assert.equal(firstImages.length, 2);
       assert.ok(firstImages.every((part) => part.image_url?.detail === "low"));
-      /// 5.x 系只收 max_completion_tokens（与 chatJson 同一条规则）；正文上限 1200 之外另留思考余量
+      /// 5.x 系只收 max_completion_tokens（与 chatJsonByTier 同一条规则）；正文上限 1200 之外另留思考余量
       assert.equal(first.max_completion_tokens, 1200 + REASONING_HEADROOM_TOKENS);
       assert.equal(first.max_tokens, undefined);
 

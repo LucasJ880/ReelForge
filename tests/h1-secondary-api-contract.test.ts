@@ -44,10 +44,6 @@ test("H1 secondary auth: operator and super-admin routes fail closed for anonymo
     authSource,
     /function requireSuperAdmin\(\)[\s\S]*?requireRole\(\["SUPER_ADMIN"\]\)/,
   );
-  assert.match(
-    authSource,
-    /function requireBusinessUser\(\)[\s\S]*?requireUserOfPersona\(\["BUSINESS"\]\)/,
-  );
   assert.deepEqual(
     customerApiErrorSchema.parse(
       customerApiError({

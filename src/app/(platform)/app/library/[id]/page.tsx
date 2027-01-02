@@ -388,7 +388,6 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                 signoffSuggestion={ownBrand ? {
                   brandName: ownBrand.brandName,
                   cta: ownBrand.cta,
-                  packageName: ownBrand.name,
                   logoUrl: ownBrand.logoAsset?.url ?? null,
                 } : null}
                 signoffCopy={copy.signoff}

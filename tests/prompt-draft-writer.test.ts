@@ -13,7 +13,7 @@ type VisionCall = { imageUrls: string[]; system: string; user: string };
 function fakeVision(description: unknown, calls: VisionCall[] = []) {
   return (async (imageUrls: string[], system: string, user: string) => {
     calls.push({ imageUrls, system, user });
-    return { data: { description }, modelUsed: "fake", tokenUsage: null, raw: "" };
+    return { data: { description }, modelUsed: "fake" };
   }) as never;
 }
 

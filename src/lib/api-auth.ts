@@ -36,10 +36,10 @@ type Role = "SUPER_ADMIN" | "OPERATOR" | "REVIEWER" | "CUSTOMER";
 
 /**
  * Persona discriminator on AdminUser.userType.
- * - "OPERATOR" / "SUPER_ADMIN"  → 内部员工，通常 bypass persona 校验
- * - "BUSINESS"                   → 商家用户，访问 /business/*
- * - "PERSONAL"                   → 个人用户，访问 /personal/*
- * - null                         → 老账号或未选 persona，需要走 /persona 选一次
+ * - "OPERATOR" / "SUPER_ADMIN"  → 内部员工
+ * - "BUSINESS"                   → 商家用户
+ * - "PERSONAL"                   → 个人用户
+ * - null                         → 老账号或未选 persona
  */
 export type UserPersona = "BUSINESS" | "PERSONAL" | "OPERATOR" | "SUPER_ADMIN";
 
@@ -79,7 +79,7 @@ export async function requireSuperAdmin(): Promise<AuthGuardResult> {
 }
 
 /**
- * 内部 admin 端点专用（delivery-orders / qa / publish / metrics 等）。
+ * 内部 admin 端点专用。
  *
  * 系统 role 是唯一授权来源。CUSTOMER 无论遗留 userType 为何都不能进入；
  * SUPER_ADMIN/OPERATOR 即使仍带历史 BUSINESS/PERSONAL 值也保留 staff 权限。
@@ -89,52 +89,7 @@ export async function requireOperator(): Promise<AuthGuardResult> {
 }
 
 /**
- * Phase 5 — Persona-aware guards.
- *
- * 通用模型：
- *   - 内部 staff（userType=OPERATOR / SUPER_ADMIN）拥有"全通行"权限，可以
- *     访问 BUSINESS / PERSONAL 表面。这是工程必要：运维 / 客服 / QA 都要能
- *     进客户视图调试。
- *   - 客户用户（userType=BUSINESS / PERSONAL）只能访问对应 persona 的表面。
- *   - 没有 userType 的账号（理论上不应该出现，session 已 normalize）按拒绝处理。
- *
- * Phase 6+ 想要的"客服 view-as 用户"等更细的能力另做。
- */
-export async function requireUserOfPersona(
-  allowed: readonly ("BUSINESS" | "PERSONAL")[],
-): Promise<AuthGuardResult> {
-  const auth = await requireAuth();
-  if (!auth.ok) return auth;
-  const userType = auth.session.user.userType;
-
-  /// 内部 staff 永远 bypass
-  if (userType === "OPERATOR" || userType === "SUPER_ADMIN") {
-    return auth;
-  }
-
-  if (
-    userType === "BUSINESS" ||
-    userType === "PERSONAL"
-  ) {
-    if (allowed.includes(userType)) return auth;
-  }
-
-  return {
-    ok: false,
-    response: forbiddenResponse(),
-  };
-}
-
-export async function requireBusinessUser(): Promise<AuthGuardResult> {
-  return requireUserOfPersona(["BUSINESS"]);
-}
-
-export async function requirePersonalUser(): Promise<AuthGuardResult> {
-  return requireUserOfPersona(["PERSONAL"]);
-}
-
-/**
- * 共享 video generation 端点专用（plan / dispatch / classify-asset / blob upload）。
+ * 出片相关接口专用（prompt-draft、classify-asset、storyboards、dispatch 等）。
  *
  * 任何已选 persona 的客户用户（BUSINESS 或 PERSONAL）都可调用；内部 staff bypass。
  * 调用方拿到 guard.ok=true 后，应再把请求 body 里的 `request.userType` 与

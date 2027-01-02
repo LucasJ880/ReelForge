@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { feedbackNextSteps } from "../src/lib/library/feedback-next-steps";
-import { applyHookAngle, detectHookAngle, HOOK_ANGLES, stripHookAngle } from "../src/lib/create/hook-angles";
+import { detectHookAngle, HOOK_ANGLES, stripHookAngle } from "../src/lib/create/hook-angles";
 import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
+import { withOldOpeningSentence } from "./helpers/old-opening-sentence";
 
 /**
  * 2026-11-10：不满意之后原来只有一句固定的话，让商家自己在页面上找「重做这一段」。
@@ -65,14 +66,8 @@ test("换个开头再做一条：详情页四个入口带着 hook 回创作页�
   );
   assert.match(create, /prompt: stripHookAngle\(described\),/);
   for (const angle of HOOK_ANGLES) {
-    const described = applyHookAngle("这只保温杯通勤用。", angle.id, "zh");
+    const described = withOldOpeningSentence("这只保温杯通勤用。", angle.id, "zh");
     assert.equal(detectHookAngle(described), angle.id);
     assert.equal(stripHookAngle(described), "这只保温杯通勤用。");
   }
-  /// 带回的描述原来带着「痛点开场」，换成「结果前置」后只剩新的那一句
-  const pain = applyHookAngle("这只保温杯通勤用。", "pain", "zh");
-  const swapped = applyHookAngle(pain, "result", "zh");
-  assert.equal(detectHookAngle(swapped), "result");
-  assert.ok(!swapped.includes(HOOK_ANGLES[0]["zh-CN"].direction));
-  assert.ok(swapped.startsWith("这只保温杯通勤用。"));
 });

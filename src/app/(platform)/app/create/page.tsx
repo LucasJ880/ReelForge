@@ -160,7 +160,7 @@ function productPrompt(product: Parameters<typeof productProfilePrompt>[0], loca
 }
 
 /**
- * 行情头读数：与壳层、大屏同一口径（exchange-readings 的 DB 计数，只数本人数据、不含样片）；
+ * 行情头读数：与壳层同一口径（exchange-readings 的 DB 计数，只数本人数据、不含样片）；
  * 额度格读本月真实用量（UserUsagePeriod）对生效上限——试用账号是 3 条，不是套餐表里的 30。
  * 只把纯数字交给客户端组件（client bundle 铁律）。读失败不吞成空数据（RF-012）：交给本路由的 error.tsx。
  */

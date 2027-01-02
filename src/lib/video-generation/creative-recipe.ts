@@ -3,10 +3,9 @@ import type { Prisma } from "@prisma/client";
 /**
  * 创意配方快照（PRD §9.4）。
  *
- * 为什么单独一个模块而不是塞进各 service：三处 VideoJob 创建点
- * （batch-service / video-service 的单段与多段）必须落同一套字段，
- * 否则赛马的分组键在不同线路上语义不一致 —— 这正是 providerUnitPriceUsd
- * 当初「全代码库无写入点」的翻版。
+ * 为什么单独一个模块而不是塞进各 service：video-service 的几处 VideoJob 创建点
+ * 必须落同一套字段，否则赛马的分组键在不同线路上语义不一致 —— 这正是
+ * providerUnitPriceUsd 当初「全代码库无写入点」的翻版。
  *
  * 与 videoRouteCostSnapshot 同一契约：**拿不到就不写这一列**，
  * 让它保持 null，而不是编一个默认值污染归因。
@@ -55,30 +54,14 @@ export function isBrandPlacement(value: unknown): value is BrandPlacement {
   );
 }
 
-/**
- * 模板线路的配方身份。
- *
- * 用 `slug@version` 而不是 StyleTemplate.id：cuid 对赛马结论毫无可读性，
- * 而 slug@version 既稳定又能直接读出「哪一版模板在赢」。
- * 改版即换 version，也就自动换配方 —— 这正是我们要的分组粒度。
- */
-export function templateRecipeKey(template: {
-  slug: string;
-  version: number;
-}): string {
-  return `${template.slug}@${template.version}`;
-}
-
 export type CreativeRecipeInput = {
-  template?: { slug: string; version: number } | null;
-  hookType?: unknown;
   aspectRatio?: string | null;
   brandPlacement?: unknown;
 };
 
 export type CreativeRecipeSnapshot = Pick<
   Prisma.VideoJobCreateManyInput,
-  "recipeId" | "hookType" | "templateId" | "aspectRatio" | "brandPlacement"
+  "aspectRatio" | "brandPlacement"
 >;
 
 /**
@@ -89,19 +72,6 @@ export function creativeRecipeSnapshot(
   input: CreativeRecipeInput,
 ): CreativeRecipeSnapshot {
   const snapshot: CreativeRecipeSnapshot = {};
-
-  if (input.template) {
-    const key = templateRecipeKey(input.template);
-    snapshot.templateId = key;
-    snapshot.recipeId = `tpl:${key}`;
-  }
-
-  if (isHookType(input.hookType)) {
-    snapshot.hookType = input.hookType;
-    /// 无模板的线路（brief 直出）用钩子类型兜底成配方身份，
-    /// 否则这些片子在赛马里没有分组键，等于白生成。
-    snapshot.recipeId ??= `hook:${input.hookType}`;
-  }
 
   const ratio = input.aspectRatio?.trim();
   if (ratio) snapshot.aspectRatio = ratio;
@@ -148,14 +118,4 @@ export function readTemplateSnapshot(raw: unknown): {
         ? aspectRatio
         : null,
   };
-}
-
-/**
- * 从 VideoBrief.hookPattern 这类 JSON 里取钩子类型。
- * 拿不到返回 undefined —— 调用方据此让该列保持 null。
- */
-export function hookTypeFromPattern(pattern: unknown): HookType | undefined {
-  if (!pattern || typeof pattern !== "object") return undefined;
-  const value = (pattern as { hookType?: unknown }).hookType;
-  return isHookType(value) ? value : undefined;
 }

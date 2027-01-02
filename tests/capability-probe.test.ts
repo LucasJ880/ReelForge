@@ -3,11 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { diagnoseDrift } from "../src/lib/services/capability-probe-service";
-import {
-  isAuditedShuyuVideoPlan,
-  SHUYU_VIDEO_PLAN_ID,
-  SHUYU_VIDEO_POINTS_PER_GENERATION,
-} from "../src/lib/providers/shuyu";
+import { auditShuyuVideoPlan } from "../src/lib/providers/shuyu";
 
 /**
  * C1 · 能力探测（PRD §6 / M7）。
@@ -16,13 +12,13 @@ import {
 
 function goodPlan(overrides: Record<string, unknown> = {}) {
   return {
-    plan_id: SHUYU_VIDEO_PLAN_ID,
+    plan_id: "video-plan-02",
     kind: "video" as const,
     status: "available" as const,
     model: "studio-video",
     unit: "generation" as const,
     resolution: "720P",
-    sale_points: SHUYU_VIDEO_POINTS_PER_GENERATION,
+    sale_points: 900,
     display_name: "Seedance 2.0 · 720P",
     capabilities: {
       aspect_ratios: ["9:16", "16:9", "1:1"] as const,
@@ -38,7 +34,7 @@ test("契约完全匹配 → ok，无漂移（探测判据与审计一一对应�
   const plan = goodPlan();
   /// 同一个套餐必须同时通过审计与探测 —— 两把尺子不一致会出现
   /// 「审计不过但报不出漂移」或反过来的假漂移。
-  assert.equal(isAuditedShuyuVideoPlan(plan), true, "fixture 必须满足真实审计契约");
+  assert.ok(auditShuyuVideoPlan(plan), "fixture 必须满足真实审计契约");
   const result = diagnoseDrift([plan]);
   assert.equal(result.auditedPlanFound, true);
   assert.deepEqual(result.drifts, []);
@@ -114,7 +110,7 @@ test("分辨率出族与画幅缺失都能逐字段定位(480P / 1080P 已入审
   /// 1080P 按秒 240(1026 实价)1026 起审计通过(final 档),但探针的「线路可用」只看默认档:
   /// 价目表只剩 1080P 等于默认线路停机(与 0803/0804 整体轮换同口径),必须精确报到 tier。
   const final = goodPlan({ resolution: "1080P", sale_points: 240, unit: "second" });
-  assert.equal(isAuditedShuyuVideoPlan(final), true);
+  assert.ok(auditShuyuVideoPlan(final));
   const onlyFinal = diagnoseDrift([final]);
   assert.equal(onlyFinal.auditedPlanFound, false);
   assert.deepEqual(onlyFinal.drifts.map((d) => d.field), ["tier"]);
@@ -180,15 +176,13 @@ test("同一个 model 下混着别家模型：只拿 Seedance 2.0 家族诊断�
   assert.deepEqual(onlyOthers.drifts.map((d) => d.field), ["family"]);
 });
 
-test("探测结果落库且漂移走 stderr 告警；降级不重复做", () => {
+test("探测结果落库且漂移走 stderr 告警", () => {
   const source = readFileSync(
     path.join(process.cwd(), "src/lib/services/capability-probe-service.ts"),
     "utf8",
   );
   assert.match(source, /db\.capabilityProbe\.create/);
   assert.match(source, /console\.error/);
-  /// 降级由 route discovery 完成，探测只诊断 —— 两处都做会打架。
-  assert.match(source, /降级本身由/);
 });
 
 test("cron 路由：机器鉴权，漂移时 503 让外部拨测能直接告警", () => {

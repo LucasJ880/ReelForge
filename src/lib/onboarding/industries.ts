@@ -21,7 +21,3 @@ export const BUSINESS_INDUSTRIES = [
 ] as const;
 
 export type BusinessIndustry = (typeof BUSINESS_INDUSTRIES)[number];
-
-export function isBusinessIndustry(value: unknown): value is BusinessIndustry {
-  return typeof value === "string" && (BUSINESS_INDUSTRIES as readonly string[]).includes(value);
-}

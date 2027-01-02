@@ -40,6 +40,6 @@ export async function findAccountByEmail<S extends Prisma.AdminUserSelect>(
 }
 
 /** 注册查重：大小写不同也算同一个邮箱，不然会给同一个人建出第二个账号。 */
-export async function emailHasAccount(email: string, client: AccountClient = db): Promise<boolean> {
-  return (await client.adminUser.findFirst({ where: { email: sameEmail(email) }, select: { id: true } })) !== null;
+export async function emailHasAccount(email: string): Promise<boolean> {
+  return (await db.adminUser.findFirst({ where: { email: sameEmail(email) }, select: { id: true } })) !== null;
 }

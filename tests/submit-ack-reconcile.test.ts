@@ -457,8 +457,8 @@ test("on：判定没扣点也是改判，不重投", async () => {
 
 test("on：重投的三种结局各记一行；永远不会第二次重投", async () => {
   for (const [result, line] of [
-    [{ outcome: "rejected", stage: "provider_response" }, "rejected"],
-    [{ outcome: "still_unknown", stage: "transport" }, "still unknown"],
+    [{ outcome: "rejected" }, "rejected"],
+    [{ outcome: "still_unknown" }, "still unknown"],
   ] as const) {
     const h = harness({ mode: "on", balances: [7_000] });
     h.resubmitResult = result;

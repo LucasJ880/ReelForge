@@ -363,7 +363,6 @@ export function BrandPackageManager({
     try {
       const [asset] = await uploadFilesToAssets([file], {
         forceRole: target === "logo" ? "logo" : "outro_clip",
-        skipAiClassification: true,
       });
       if (!asset) return setMessage(copy.uploadFailed);
       setDraft((current) =>

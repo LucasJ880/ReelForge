@@ -87,18 +87,18 @@ test("dry-run：出片线路强制落到 mock（即便 SHUYU_API_KEY 存在且 V
   assert.equal(status.providerJobId, providerJobId, "mock 状态查询应可用");
 });
 
-test("dry-run：OpenAI LLM 强制 mock，chatJson 主动拒绝", async (t) => {
+test("dry-run：OpenAI LLM 强制 mock，chatJsonByTier 主动拒绝", async (t) => {
   withEnv(t, {
     AIVORA_DRY_RUN: "1",
     LLM_FORCE_MOCK: undefined,
     OPENAI_API_KEY: "sk-fake-should-never-be-used",
   });
-  const { isLLMForcedMock, chatJson } = await import(
+  const { isLLMForcedMock, chatJsonByTier } = await import(
     "../src/lib/providers/openai"
   );
   assert.equal(isLLMForcedMock(), true, "dry-run 下 LLM 必须强制 mock");
   await assert.rejects(
-    () => chatJson({ system: "s", user: "u" }),
+    () => chatJsonByTier({ tier: "fast", system: "s", user: "u" }),
     /refusing to send real OpenAI request/,
   );
 });

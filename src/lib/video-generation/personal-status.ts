@@ -6,7 +6,7 @@
  * 且不暴露任何内部术语（Seedance / ffmpeg / provider / blob / stitch...）。
  *
  * 实现策略：底层复用 deriveBusinessStatus 的状态分类逻辑，外层只替换
- * label / shortLabel / cta 等客户文案。这样 C-side 与 B-side 始终
+ * 客户看到的 label。这样 C-side 与 B-side 始终
  * 共享同一份状态机真理（避免后端语义漂移），又能各自维护各自的口吻。
  */
 
@@ -23,14 +23,8 @@ export interface PersonalStatusOutput {
   status: PersonalVideoStatus;
   /// C 端可见的中文长文案（友好、口语化，不含内部术语）
   label: string;
-  /// C 端可见的短标签（≤6 字，给状态徽章用）
-  shortLabel: string;
   /// 0..1，仅作进度条参考（不精确）
   progressHint: number;
-  /// C 端下一步动作文案（null 表示无 CTA）
-  cta: string | null;
-  /// 给 UI 的简短进度提示（无内部术语；ready/failed 时为 null）
-  progressHint_text: string | null;
 }
 
 /**
@@ -43,30 +37,6 @@ const LABELS: Record<PersonalVideoStatus, string> = {
   assembling: "马上就好",
   ready: "视频已完成",
   failed: "生成失败，请重试",
-};
-
-const SHORT_LABELS: Record<PersonalVideoStatus, string> = {
-  planning: "准备中",
-  generating: "生成中",
-  assembling: "马上好",
-  ready: "已完成",
-  failed: "失败",
-};
-
-const CTAS: Record<PersonalVideoStatus, string | null> = {
-  planning: null,
-  generating: null,
-  assembling: null,
-  ready: "查看视频",
-  failed: "重新生成",
-};
-
-const PROGRESS_HINT_TEXT: Record<PersonalVideoStatus, string | null> = {
-  planning: "正在为您准备脚本",
-  generating: "AI 正在生成画面",
-  assembling: "正在合成最终视频",
-  ready: null,
-  failed: null,
 };
 
 /**
@@ -83,13 +53,7 @@ export function derivePersonalStatus(
   return {
     status,
     label: LABELS[status],
-    shortLabel: SHORT_LABELS[status],
     progressHint: business.progressHint,
-    cta: CTAS[status],
-    progressHint_text:
-      status === "assembling" && business.assemblingPhase === "waiting"
-        ? "画面已生成，正在排队合成"
-        : PROGRESS_HINT_TEXT[status],
   };
 }
 
@@ -118,7 +82,4 @@ export function containsBannedPersonalTerm(input: string): boolean {
 
 export const __test__ = {
   LABELS,
-  SHORT_LABELS,
-  CTAS,
-  PROGRESS_HINT_TEXT,
 };

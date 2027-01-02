@@ -3,7 +3,7 @@
  * - 4.1 ffmpeg 调用只走 src/lib/media/ffmpeg-bin；函数运行时不再依赖 ffprobe；
  *   GitHub Actions 拼接 runner 的依赖图里没有 ffmpeg-bin / ffmpeg-static。
  * - 4.1/4.2 二进制、中文字体、BGM 只精确打进需要的 5 个函数（C3 加上 stitch-dispatch 合成函数）。
- * - 4.3 两个 cron 设 maxDuration 并在看图预算上下文里跑（故事板 AI 审帧只在这里预约得到时长）。
+ * - 4.3 两个 cron 都要给满 300 秒；合成函数的字面量与它自己算时间预算的常量一致。
  * - 4.5 两处拼接不再强转 30fps。
  * - 尾卡：生产默认（inprocess）当场渲染；只有回滚模式 external 才延迟给 runner；
  *   品牌封装 forceLocal 任何模式都内联。
@@ -15,10 +15,12 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { NextRequest } from "next/server";
 import nextConfig, { imageRuntimeTracingIncludes, mediaRuntimeTracingIncludes } from "../next.config";
-import { BUNDLED_CJK_FONT_CANDIDATES } from "../src/lib/media/media-fonts";
+import { BUNDLED_CJK_FONT_FILE } from "../src/lib/media/media-fonts";
 import { BGM_TRACKS } from "../src/lib/video-generation/audio-post-production";
 import { renderBrandEndCard } from "../src/lib/video-generation/brand-end-card-renderer";
 import * as pollVideosRoute from "../src/app/api/cron/poll-videos/route";
+import * as stitchDispatchRoute from "../src/app/api/cron/stitch-dispatch/route";
+import { STITCH_DISPATCH_MAX_DURATION_SEC } from "../src/lib/services/stitch-dispatch-service";
 import { __test__ as binTest } from "../src/lib/media/ffmpeg-bin";
 
 const ROOT = process.cwd();
@@ -168,7 +170,7 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
 
   const binary = "./node_modules/ffmpeg-static/ffmpeg";
   /// 字幕、落款、角标都是粗体：函数里只有 Regular 的话，线上会拿它描粗，字发虚（2026-12-31）
-  const boldFont = BUNDLED_CJK_FONT_CANDIDATES[2].replaceAll("400Regular", "700Bold");
+  const boldFont = BUNDLED_CJK_FONT_FILE.replaceAll("400Regular", "700Bold");
   assert.ok(existsSync(path.join(ROOT, boldFont)), boldFont);
   /// cron 两个函数只带二进制，不背字体与配乐（帧质检删除后先原样保留，见 next.config.ts 的说明）
   assert.deepEqual(mediaRuntimeTracingIncludes["/api/cron/poll-videos"], [binary]);
@@ -182,7 +184,7 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
   for (const route of ["/api/brand-packaging", "/api/health/media", "/api/cron/stitch-dispatch"]) {
     const includes = mediaRuntimeTracingIncludes[route];
     assert.ok(includes.includes(binary), route);
-    assert.ok(includes.includes(`./${BUNDLED_CJK_FONT_CANDIDATES[2]}`), `${route} 字体`);
+    assert.ok(includes.includes(`./${BUNDLED_CJK_FONT_FILE}`), `${route} 字体`);
     assert.ok(includes.includes(`./${boldFont}`), `${route} 粗体`);
     for (const bgmPath of bgmPaths) assert.ok(bgmCovered(includes, bgmPath), `${route} BGM ${bgmPath}`);
     /// 不允许整包通配（ffmpeg-static 整包或整个字体包都会把函数撑大）
@@ -190,6 +192,13 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
   }
   /// BGM 文件真实存在于仓库（被 gitignore 的话线上必 404）
   for (const bgmPath of bgmPaths) assert.ok(existsSync(path.join(ROOT, bgmPath)), bgmPath);
+});
+
+test("[media-runtime] 4.3 两个 cron 设 maxDuration=300，stitch-dispatch 的与时间预算常量一致", () => {
+  assert.equal(pollVideosRoute.maxDuration, 300);
+  assert.equal(stitchDispatchRoute.maxDuration, 300);
+  assert.equal(stitchDispatchRoute.maxDuration, STITCH_DISPATCH_MAX_DURATION_SEC);
+  assert.equal(stitchDispatchRoute.runtime, "nodejs");
 });
 
 test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上下文随故事板 AI 审帧一起删了）；响应不再带已删的帧质检字段", async (t: TestContext) => {

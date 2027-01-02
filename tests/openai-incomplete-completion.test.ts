@@ -17,7 +17,7 @@ import {
 const ENV: Record<string, string | undefined> = {
   OPENAI_API_KEY: "sk-test-budget",
   OPENAI_MODEL: undefined,
-  OPENAI_VIDEOPROMPT_MODEL: undefined,
+  OPENAI_DIRECTOR_MODEL: undefined,
   OPENAI_FAST_MODEL: undefined,
   OPENAI_VISION_MODEL: undefined,
   LLM_FORCE_MOCK: undefined,
@@ -73,7 +73,7 @@ function ok(payload: unknown, completion = 568) {
   };
 }
 
-const BIBLE = { tier: "videoPrompt" as const, stage: "consistency_bible", system: "sys", user: "user", maxTokens: 1200 };
+const BIBLE = { tier: "director" as const, stage: "consistency_bible", system: "sys", user: "user", maxTokens: 1200 };
 
 test("completionTokenBudget：推理模型在正文上限外另留思考余量；4 系照旧只给正文上限", () => {
   assert.equal(completionTokenBudget("gpt-5.6-sol", 1200), 1200 + REASONING_HEADROOM_TOKENS);
@@ -95,7 +95,7 @@ test("chatJsonByTier：首发就带思考余量（1200 → 5200），一次成�
   });
 });
 
-test("chatJsonByTier：思考吃光额度（length + 空正文）→ 上限翻倍重试一次，拿到正文；token 用量算两次之和", async () => {
+test("chatJsonByTier：思考吃光额度（length + 空正文）→ 上限翻倍重试一次，拿到正文", async () => {
   await withEnv(async () => {
     const first = 2500 + REASONING_HEADROOM_TOKENS;
     const calls = stubCreate((params, index) =>
@@ -105,11 +105,6 @@ test("chatJsonByTier：思考吃光额度（length + 空正文）→ 上限翻�
     assert.deepEqual(result.data, { shots: [] });
     assert.deepEqual(calls.map((c) => c.model), ["gpt-5.6-terra", "gpt-5.6-terra"], "同一模型重试，不走回退链");
     assert.deepEqual(calls.map((c) => c.max_completion_tokens), [first, first * 2]);
-    assert.deepEqual(result.tokenUsage, {
-      promptTokens: 1473 * 2,
-      completionTokens: first + 900,
-      totalTokens: 1473 + first + 1473 + 900,
-    });
   });
 });
 
@@ -175,7 +170,6 @@ test("analyzeImages：同一套规则——默认正文 1200 + 思考余量；�
     );
     const result = await analyzeImages(["data:image/jpeg;base64,AAAA"], "sys", "user");
     assert.deepEqual(result.data, { frames: [] });
-    assert.equal(result.tier, "vision");
     assert.deepEqual(
       calls.map((c) => c.max_completion_tokens),
       [1200 + REASONING_HEADROOM_TOKENS, (1200 + REASONING_HEADROOM_TOKENS) * 2],

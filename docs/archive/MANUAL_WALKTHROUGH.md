@@ -143,7 +143,6 @@ npm run lint        # 0 错误（仅 6 个无关 warnings 是历史遗留）
 npm test            # 350+ ✅
 npm run e2e:phase4:mock
 npm run mode:check  # 确认 mock 状态没漂
-npm run roadmap     # 看进度 hook
 ```
 
 ---

@@ -106,15 +106,10 @@ import { retryWrite } from "./retry-write";
 import { recordEndedAttempt } from "./video-job-attempt-service";
 import {
   requireApprovedStoryboardForBrief,
-  requireApprovedStoryboardVideoInputsForBrief,
   SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT,
-  singleVideoReferenceImageLimitForAdapter,
 } from "@/lib/video-generation/storyboard-service";
 import {
-  groundSegmentPromptForSeedanceOpeningFrame,
-  groundSegmentPromptInStoryboard,
   readStoryboardReferenceLayout,
-  shuyuOpeningFramePromptEnabled,
   type StoryboardReferenceLayout,
 } from "@/lib/video-generation/storyboard-beats";
 
@@ -126,7 +121,6 @@ type DirectProviderStatus = {
   rawProviderStatus: string;
   videoUrl?: string;
   thumbnailUrl?: string;
-  lastFrameUrl?: string;
   errorMessage?: string;
   progress?: number;
   rawProviderResponse?: unknown;
@@ -177,7 +171,7 @@ async function samplePreSubmitBalanceSafely(videoJobId: string, routeSnapshot: V
   }
 }
 
-/// reconcileVideoJob 记「供应商自己回报失败」的 errorMessage 前缀；dispatch-breaker 与 batch-service 按同一个字面量读
+/// reconcileVideoJob 记「供应商自己回报失败」的 errorMessage 前缀；dispatch-breaker 按同一个字面量读
 const PROVIDER_FAILED_ERROR_PREFIX = "[provider:failed]";
 
 export class HistoricalVideoRouteUnknownError extends Error {
@@ -301,7 +295,6 @@ function toDirectProviderStatus(
     rawProviderStatus: result.rawProviderStatus,
     videoUrl: result.videoUrl,
     thumbnailUrl: result.thumbnailUrl,
-    lastFrameUrl: result.lastFrameUrl,
     errorMessage: result.errorMessage,
     progress: result.progress,
     rawProviderResponse: result.rawProviderResponse,
@@ -640,7 +633,7 @@ async function claimFailedJobForRetry(job: VideoJob, endedRawStatus: string | nu
       /// 单条重试复用同一行，createdAt 永远是首轮：把这一轮的起点写进 availableAt，
       /// 清扫器的绝对寿命上限（COALESCE(availableAt, createdAt)）才会从重试这一刻
       /// 重新计时。否则首轮 12 小时之后点重试，供应商还在渲染就被盲判「超过绝对上限」，
-      /// 跳过「先问供应商」那一步。单条任务不进批次队列查询（都要求 batchJobId 非空）。
+      /// 跳过「先问供应商」那一步。
       availableAt: submittedAt,
       timeoutAt: new Date(submittedAt.getTime() + deadlineMs()),
       finishedAt: null,
@@ -663,146 +656,49 @@ async function claimFailedJobForRetry(job: VideoJob, endedRawStatus: string | nu
 const deadlineMs = () => videoJobDeadlineMin() * 60_000;
 
 /**
- * 总入口：根据 brief 配置自动选择单段 / 多段流水线。
+ * 出片总入口：带着镜头脚本的 brief（导演线路，唯一的出片方式）按持久化的线路派发。
  *
- * - 有 directorPlan + targetDurationSec > 15 → 走 dispatchMultiSegmentGeneration（PART 4）
- * - 否则（旧流程，含 Sunny Shutter）→ 走 dispatchVideoGeneration（基于 ScenePlan / VideoPrompt）
+ * 段提示词已经是脚本拼出来的整条片。参考图照脚本里的 image N 排：实拍图在前、确认过的开场帧最后；
+ * 张数写进 referenceLayout，重试读同一份。
  *
- * 调用方应优先用 dispatchVideoForBrief，让 video-service 自己决定路径，
- * 避免在路由里重复判断逻辑。
- *
- * 按 brief 上持久化的线路派发，故事板改写与参考图上限都按这条线路来。没有备用线路（2026-11-16）：
- * 线路当场拒单就原样返回被拒的任务，调用方按「明确未创建」返还额度并报错。
+ * 没有备用线路（2026-11-16）：线路当场拒单就原样返回被拒的任务，调用方按「明确未创建」返还额度并报错。
  */
-export async function dispatchVideoForBrief(
-  briefId: string,
-  options: { referenceImageLimit?: number } = {},
-) {
+export async function dispatchVideoForBrief(briefId: string) {
   const brief = await db.videoBrief.findUnique({
     where: { id: briefId },
-    select: {
-      id: true,
-      targetDurationSec: true,
-      directorPlan: true,
-      /// P02-F2：参考图上限按持久化线路的适配器取
-      videoRouteSnapshot: true,
-      videoModelSnapshot: true,
-      videoProviderAdapterSnapshot: true,
-    },
+    select: { id: true, directorPlan: true },
   });
   if (!brief) throw new Error("Brief 不存在");
 
-  /// Unified-input / DirectorPlan 管线：有 directorPlan 就用 segmentPlan 直发 Seedance
-  ///（含 15s 单段；旧 Sunny Shutter / ScenePlan brief 无 directorPlan，仍走下方 legacy 路径）
-  if (brief.directorPlan != null) {
-    /// 导演线路（11-17）：这条片带着一份镜头脚本，段提示词已经是脚本拼出来的整条片，不按故事板改写。
-    /// 参考图照脚本里的 image N 排：实拍图在前、确认过的开场帧最后；张数写进 referenceLayout，重试读同一份。
-    const directorLine = readStoredDirectorScript(
-      (brief.directorPlan as { directorLine?: unknown } | null)?.directorLine,
-    );
-    if (directorLine) {
-      const [openingFrameUrl] = await requireApprovedStoryboardForBrief(briefId);
-      const references = openingFrameUrl
-        ? directorVideoReferenceUrls(directorLine.job, openingFrameUrl)
-        : null;
-      if (!references) {
-        throw new Error("导演线路的镜头脚本缺少参考图地址，无法出片");
-      }
-      const referenceLayout: StoryboardReferenceLayout = {
-        productPhotoCount: references.length - 1,
-        anchorCount: 0,
-        personCount: 0,
-        frameCount: 1,
-        limit: references.length,
-      };
-      await db.videoBrief.update({
-        where: { id: briefId },
-        data: {
-          referenceImageUrls: references,
-          directorPlan: {
-            ...(brief.directorPlan as Record<string, unknown>),
-            referenceLayout,
-          } as unknown as Prisma.InputJsonValue,
-        },
-      });
-      return dispatchMultiSegmentGeneration(briefId, { referenceImageLimit: references.length });
-    }
-    /// 参考图 = 商家实拍在前 + 已确认的故事板帧在后（此前只剩故事板帧，模型看不到实拍）。
-    /// 写回 brief：分段重试读同一份，首发与重试同参。
-    /// 提示词按已确认的故事板改写（商家原话 + 帧序），写回 directorPlan——重试读同一份。
-    /// P02-F(v)：参考图按 实拍 → 切片 → 主播 → 帧 分组，帧序号跳过切片与主播；
-    /// 各组张数与上限写进 directorPlan.referenceLayout，重试 / 重做按它对齐。
-    /// P02-F2：显式覆盖 > 线路适配器上限（Shuyu 9）> 历史 / 未知线路缺省 8；写进 referenceLayout 后重试沿用。
-    const routeRead = readVideoRouteSnapshot(brief);
-    const referenceImageLimit = segmentReferenceImageLimit(
-      null,
-      options.referenceImageLimit ??
-        (routeRead.state === "historical_unknown"
-          ? undefined
-          : singleVideoReferenceImageLimitForAdapter(routeRead.videoProviderAdapterSnapshot)),
-    );
-    /// 计划解析失败就不改写（分段派发会给出带原因的错误），只写回参考图。
-    let plan: DirectorPlan | null = null;
-    try {
-      plan = parseDirectorPlan(brief.directorPlan);
-    } catch {
-      plan = null;
-    }
-    /// Shuyu 单段按首帧版改写（10-29，Kelin 团队做法）：参考图只带开场帧，剧情交给英文时间线。多段照旧逐帧。
-    /// `SHUYU_OPENING_FRAME_PROMPT=off` 一键退回逐帧版（没经评测集验证就上线，留个不用回滚代码的退路）。
-    const seedanceOpeningFrame =
-      routeRead.state === "persisted"
-      && routeRead.videoProviderAdapterSnapshot === "shuyu"
-      && plan?.segmentPlan.length === 1
-      && shuyuOpeningFramePromptEnabled();
-    const storyboard = await requireApprovedStoryboardVideoInputsForBrief(briefId, {
-      includeAnchorAndPersonReferences: true,
-      limit: referenceImageLimit,
-      openingFrameOnly: seedanceOpeningFrame,
-    });
-    const groundSegment = seedanceOpeningFrame
-      ? groundSegmentPromptForSeedanceOpeningFrame
-      : groundSegmentPromptInStoryboard;
-    const groundedPlan: DirectorPlan | null = plan && {
-      ...plan,
-      segmentPlan: plan.segmentPlan.map((segment) => ({
-        ...segment,
-        seedancePrompt: groundSegment(segment.seedancePrompt, {
-          aspectRatio: storyboard.aspectRatio,
-          story: storyboard.story,
-          beats: storyboard.beats,
-          productPhotoCount: storyboard.productPhotoCount,
-          anchorCount: storyboard.anchorCount,
-          personCount: storyboard.personCount,
-          totalDurationSec: storyboard.totalDurationSec,
-          fromSec: segment.fromSec,
-          toSec: segment.toSec,
-          negativePrompt: segment.negativePrompt,
-          shotCards: storyboard.shotCards,
-        }),
-      })),
-    };
-    const referenceLayout: StoryboardReferenceLayout = {
-      productPhotoCount: storyboard.productPhotoCount,
-      anchorCount: storyboard.anchorCount,
-      personCount: storyboard.personCount,
-      frameCount: storyboard.frameCount,
-      limit: referenceImageLimit,
-    };
-    await db.videoBrief.update({
-      where: { id: briefId },
-      data: {
-        referenceImageUrls: storyboard.references,
-        ...(groundedPlan
-          ? {
-              directorPlan: { ...groundedPlan, referenceLayout } as unknown as Prisma.InputJsonValue,
-            }
-          : {}),
-      },
-    });
-    return dispatchMultiSegmentGeneration(briefId, { referenceImageLimit });
+  const directorLine = readStoredDirectorScript(
+    (brief.directorPlan as { directorLine?: unknown } | null)?.directorLine,
+  );
+  if (!directorLine) throw new Error("Brief 没有镜头脚本，无法出片");
+  const [openingFrameUrl] = await requireApprovedStoryboardForBrief(briefId);
+  const references = openingFrameUrl
+    ? directorVideoReferenceUrls(directorLine.job, openingFrameUrl)
+    : null;
+  if (!references) {
+    throw new Error("导演线路的镜头脚本缺少参考图地址，无法出片");
   }
-  return dispatchVideoGeneration(briefId);
+  const referenceLayout: StoryboardReferenceLayout = {
+    productPhotoCount: references.length - 1,
+    anchorCount: 0,
+    personCount: 0,
+    frameCount: 1,
+    limit: references.length,
+  };
+  await db.videoBrief.update({
+    where: { id: briefId },
+    data: {
+      referenceImageUrls: references,
+      directorPlan: {
+        ...(brief.directorPlan as Record<string, unknown>),
+        referenceLayout,
+      } as unknown as Prisma.InputJsonValue,
+    },
+  });
+  return dispatchMultiSegmentGeneration(briefId, { referenceImageLimit: references.length });
 }
 
 /**
@@ -969,11 +865,7 @@ export async function dispatchMultiSegmentGeneration(
  * ⚠️ 这条线路目前只落得下画幅与植入档位：
  * - `hookType` 没有数据源 —— unified-input 的 `plan.hook` 是自由文本，不是
  *   POV/Curiosity/Stat/Reveal/Pain/Demo 枚举，硬套会得到一堆脏值。
- * - 因而 `recipeId` 也为 null：批量线路的配方身份来自模板版本，brief 线路没有模板。
- *
- * 结果是 brief 线路的成片进不了赛马的配方维度统计。补法只能是让配方在**生成时**
- * 就是一个显式选择（O1 选钩子类型 / M3 引入配方模板），不能事后从文本反推。
- * 在那之前这里保持 null —— null 表示未知，比一个编出来的分组键诚实。
+ * - 因而 `recipeId` 也为 null —— null 表示未知，比一个编出来的分组键诚实。
  */
 function briefCreativeRecipe(aspectRatio: string) {
   return creativeRecipeSnapshot({
@@ -1020,7 +912,7 @@ async function submitSegmentJob(params: {
         timeoutAt: new Date(submittedAt.getTime() + deadlineMs()),
         videoBriefId: briefId,
         /// provider 必须与不可变路线快照一致（poll 侧有一致性硬校验）；
-        /// mock 演练线路的段任务持久化为 MOCK，与 batch-service 同规则。
+        /// mock 演练线路的段任务持久化为 MOCK。
         provider:
           routeSnapshot.videoRouteSnapshot === "mock"
             ? VideoProvider.MOCK
@@ -1098,14 +990,7 @@ export function firstDispatchSegmentOptions(args: {
     referenceMode: hasRefs ? "reference" : undefined,
     /// 质量对齐：显式要求 1080p（Seedance 2.0 默认更低档位）
     resolution: "1080p",
-    mockHints: {
-      briefId: args.briefId,
-      segmentIndex: segment.segmentIndex,
-      segmentCount: args.segmentCount,
-      durationSec: segment.durationSec,
-      aspectRatio: args.aspectRatio,
-      purpose: segment.role,
-    },
+    mockHints: { briefId: args.briefId },
   };
 }
 
@@ -1172,7 +1057,7 @@ const SEGMENT_SUBMIT_BRIEF_SELECT = {
 /**
  * 单条视频每段随行的参考图张数上限：显式传入 > 首派写回 directorPlan.referenceLayout 的上限 > 默认 8。
  * 首派、失败段重试、成功段重做都走这里——grounding 写进提示词的帧序号是按首派的截断算的，
- * 重提用别的上限会让序号错位。P02-F2 再在派发入口按线路传值。
+ * 重提用别的上限会让序号错位。
  */
 export function segmentReferenceImageLimit(directorPlan: unknown, override?: number): number {
   const limit =
@@ -1193,8 +1078,6 @@ export function buildSegmentSubmitInput(args: {
   providerRequestKey: string;
   model: string;
   redoNote?: string | null;
-  /// 参考图张数上限；缺省按首派写回的上限（见 segmentReferenceImageLimit）
-  referenceImageLimit?: number;
 }): { options: CreateVideoJobOptions; segment: SegmentPlan; segmentCount: number } {
   if (!args.brief.directorPlan) {
     throw new Error("Brief 缺少 DirectorPlan，无法重提该段");
@@ -1212,7 +1095,7 @@ export function buildSegmentSubmitInput(args: {
   /// 此前重试丢失参考图与 1080p → 重试段产品外观漂移、分辨率降档，成片段间质量不一致。
   const refs = (args.brief.referenceImageUrls ?? []).slice(
     0,
-    segmentReferenceImageLimit(args.brief.directorPlan, args.referenceImageLimit),
+    segmentReferenceImageLimit(args.brief.directorPlan),
   );
   const hasRefs = refs.length > 0;
   const prompt =
@@ -1237,177 +1120,17 @@ export function buildSegmentSubmitInput(args: {
       referenceImages: hasRefs ? refs.map((url) => ({ url, role: "content" as const })) : undefined,
       referenceMode: hasRefs ? "reference" : undefined,
       resolution: "1080p",
-      mockHints: {
-        briefId: args.briefId,
-        segmentIndex: segment.segmentIndex,
-        segmentCount: plan.segmentPlan.length,
-        durationSec: segment.durationSec,
-        aspectRatio: args.brief.aspectRatio,
-        purpose: segment.role,
-      },
+      mockHints: { briefId: args.briefId },
     },
   };
-}
-
-/**
- * 触发一个 VideoBrief 的视频生成：把每个 scene 的 prompt 提交成一个 VideoJob。
- * 第一个 scene 若包含 I2V 参考图，会先经过抠图预处理。
- *
- * 幂等保护：
- * - 如果该 brief 已经存在 RUNNING 且 externalJobId 非空的 VideoJob，
- *   不再向 Provider 提交新任务，避免重复扣费；调用方应优先调 reconcileBriefRenderStatus。
- */
-export async function dispatchVideoGeneration(briefId: string) {
-  const brief = await db.videoBrief.findUnique({
-    where: { id: briefId },
-    include: {
-      scripts: { where: { isCurrent: true }, take: 1 },
-    },
-  });
-  if (!brief) throw new Error("Brief 不存在");
-  const script = brief.scripts[0];
-  if (!script) throw new Error("Brief 尚未有脚本");
-  const briefRouteSnapshot = requiredVideoRouteSnapshot(brief);
-
-  const scenes = await db.scenePlan.findMany({
-    where: { scriptId: script.id },
-    orderBy: { sceneIndex: "asc" },
-    include: { videoPrompts: true },
-  });
-  if (scenes.length === 0) throw new Error("请先生成分镜/Prompt");
-
-  const inflightExisting = await db.videoJob.findMany({
-    where: {
-      videoBriefId: briefId,
-      OR: [
-        { status: { in: [VideoJobStatus.QUEUED, VideoJobStatus.RUNNING] } },
-        {
-          submissionState: {
-            in: [
-              ProviderSubmissionState.SUBMITTING,
-              ProviderSubmissionState.ACK_UNKNOWN,
-            ],
-          },
-        },
-      ],
-    },
-  });
-  if (inflightExisting.length > 0) {
-    /// 已经有付费在跑的 Provider 任务 → 不重新提交，直接调和现有状态后返回
-    await reconcileBriefRenderStatus(briefId);
-    return inflightExisting;
-  }
-
-  await db.videoBrief.update({
-    where: { id: briefId },
-    data: { status: VideoBriefStatus.RENDER_QUEUED, errorMessage: null },
-  });
-
-  /// 参考图原样使用（这里原来过一遍 remove-bg 的「抠图预处理」，那是个永远原样返回的空壳，2026-11-16 删）
-  const processed = brief.referenceImageUrls?.length ? [...brief.referenceImageUrls] : [];
-
-  /// 没有 externalJobId 的孤立 QUEUED/RUNNING（可能上次提交失败但残留）→ 标 CANCELLED
-  await db.videoJob.updateMany({
-    where: {
-      videoBriefId: briefId,
-      status: { in: [VideoJobStatus.QUEUED, VideoJobStatus.RUNNING] },
-      externalJobId: null,
-      submissionState: ProviderSubmissionState.NOT_STARTED,
-    },
-    data: { status: VideoJobStatus.CANCELLED },
-  });
-
-  const created = await Promise.all(
-    scenes.map(async (scene) => {
-      const prompt = scene.videoPrompts[0];
-      if (!prompt) throw new Error(`Scene #${scene.sceneIndex} 没有 prompt`);
-      const logicalJobKey = `${briefId}:scene:${scene.id}`;
-      const id = randomUUID();
-      const providerRequestKey = `${id}:attempt:1`;
-      const submittedAt = new Date();
-      const routeSnapshot: VideoRouteSnapshot = briefRouteSnapshot;
-      let job;
-      try {
-        job = await db.videoJob.create({
-          data: {
-            id,
-            logicalJobKey,
-            providerRequestKey,
-            submissionState: ProviderSubmissionState.SUBMITTING,
-            submitAttempts: 1,
-            submittedAt,
-            timeoutAt: new Date(submittedAt.getTime() + deadlineMs()),
-            videoBriefId: briefId,
-            provider:
-              routeSnapshot.videoRouteSnapshot === "mock"
-                ? VideoProvider.MOCK
-                : prompt.provider,
-            status: VideoJobStatus.RUNNING,
-            ...routeSnapshot,
-            ...(await resolveVideoRouteCostSnapshot(
-              routeSnapshot.videoRouteSnapshot,
-              brief.durationSec ?? 15,
-            )),
-            ...briefCreativeRecipe(
-              (prompt.params as { ratio?: string } | null)?.ratio ??
-                brief.aspectRatio,
-            ),
-          },
-        });
-      } catch (error) {
-        if (!isUniqueConstraintError(error)) throw error;
-        const existing = await db.videoJob.findUnique({
-          where: { logicalJobKey },
-        });
-        if (!existing) throw error;
-        return existing;
-      }
-
-      const ratio =
-        (prompt.params as { ratio?: string } | null)?.ratio ?? brief.aspectRatio;
-      return submitClaimedJob({
-        jobId: job.id,
-        providerRequestKey,
-        submittedAt,
-        routeSnapshot,
-        options: () => ({
-          providerRequestKey,
-          prompt: prompt.promptText,
-          referenceImages:
-            prompt.provider === VideoProvider.SEEDANCE_I2V
-              ? prompt.referenceImageUrl
-                ? [prompt.referenceImageUrl, ...processed.slice(1)].map(
-                    (url) => ({ url, role: "content" as const }),
-                  )
-                : processed.map((url) => ({ url, role: "content" as const }))
-              : undefined,
-          durationSec: scene.durationSec,
-          aspectRatio: ratio,
-          model: routeSnapshot.videoModelSnapshot,
-          mockHints: {
-            briefId,
-            segmentIndex: scene.sceneIndex,
-            segmentCount: scenes.length,
-            durationSec: scene.durationSec,
-            aspectRatio: ratio,
-            purpose: "scene",
-          },
-        }),
-        label: "submit",
-      });
-    }),
-  );
-
-  await syncBriefStatus(briefId);
-  return created;
 }
 
 /**
  * reconcile 读到的「这一次尝试」：供应商任务号 + 提交幂等键。终态 CAS 钉住它。
  *
  * 只比状态不够：一次 reconcile 进行期间，用户可能已经点了
- * 重试——单条重试先把行翻回 RUNNING 并换 providerRequestKey、再写新任务号；批量重试
- * 清空 externalJobId 再重新提交。旧尝试的结论若只按「仍在 RUNNING/QUEUED」写回，
+ * 重试——先把行翻回 RUNNING 并换 providerRequestKey、再写新任务号。
+ * 旧尝试的结论若只按「仍在 RUNNING/QUEUED」写回，
  * 会把新一轮直接判成 FAILED / SUCCEEDED（还带着旧产物）。两项任一变了就落空。
  */
 function attemptPin(job: {
@@ -1434,7 +1157,7 @@ function runningAttemptWhere(job: {
 }
 
 /**
- * 调和单个 VideoJob 的 Provider 状态；批量与聚合到 brief 由调用方负责。
+ * 调和单个 VideoJob 的 Provider 状态；聚合到 brief 由调用方负责。
  *
  * 页面刷新、定时任务、清扫器都会走到这里，所以这里只读供应商、只改自己的行，绝不提交付费任务
  * （判失败且已退点的只是排上期，见 scheduleRefundRetry）。
@@ -1724,7 +1447,7 @@ export async function retryFailedVideoJob(
   const job = await db.videoJob.findUnique({ where: { id: jobId } });
   if (!job) throw new Error("VideoJob 不存在");
   if (!job.videoBriefId) {
-    throw new Error("批量 VideoJob 请使用 batch retry 接口");
+    throw new Error("以前批量做的片子不能在这里重试，请用同样的素材再做一条");
   }
   if (job.status !== VideoJobStatus.FAILED) {
     throw new SegmentRedoRejectedError("INVALID_STATE", "这条片不是失败状态，请刷新看最新进度。");
@@ -1943,14 +1666,7 @@ async function prepareResubmission(
       durationSec: scene.durationSec,
       aspectRatio: ratio,
       model: routeSnapshot.videoModelSnapshot,
-      mockHints: {
-        briefId: videoBriefId,
-        segmentIndex: scene.sceneIndex,
-        segmentCount: 1,
-        durationSec: scene.durationSec,
-        aspectRatio: ratio ?? "9:16",
-        purpose: "scene-retry",
-      },
+      mockHints: { briefId: videoBriefId },
     }),
   };
 }
@@ -2004,41 +1720,6 @@ async function maybeTriggerStitch(finalVideoId: string): Promise<void> {
       (err as Error).message,
     );
   }
-}
-
-/**
- * 段感知重试：只重提同 finalVideo 的 FAILED 段，不动其它段。
- * UI 的「重试失败片段」按钮调这个。
- */
-export async function retryFailedSegmentsForBrief(briefId: string) {
-  /// 被重做替换掉的旧行不重试；重做候选行要按候选行补扣（render-retry 有会话），这里不碰。
-  const failed = (
-    await db.videoJob.findMany({
-      where: {
-        videoBriefId: briefId,
-        status: VideoJobStatus.FAILED,
-        supersededAt: null,
-      },
-      orderBy: { segmentIndex: "asc" },
-    })
-  ).filter(isCurrentSegmentJob);
-  if (failed.length === 0) return [];
-
-  const results = [];
-  for (const job of failed) {
-    try {
-      const updated = await retryFailedVideoJob(job.id);
-      results.push({ jobId: job.id, ok: true, status: updated?.status });
-    } catch (err) {
-      results.push({
-        jobId: job.id,
-        ok: false,
-        error: (err as Error).message,
-      });
-    }
-  }
-  await syncBriefStatus(briefId);
-  return results;
 }
 
 // ---------------------------------------------------------------------------
@@ -2138,7 +1819,6 @@ export async function prepareSegmentRedo(
 export interface CommitSegmentRedoOptions {
   /// 扣费归属：豁免会话（运营 / 超管）与未开启计量时不扣
   session?: Session | null;
-  now?: Date;
 }
 
 /**
@@ -2152,7 +1832,7 @@ export async function commitSegmentRedo(
   prepared: PreparedSegmentRedo,
   options: CommitSegmentRedoOptions = {},
 ) {
-  const now = options.now ?? new Date();
+  const now = new Date();
   const session = options.session ?? null;
   const enforce = isQuotaEnforced() && !!session && !isQuotaExemptSession(session);
   const plan = enforce && session ? await resolveQuotaPlan(session.user.id) : null;
@@ -2286,21 +1966,6 @@ export async function commitSegmentRedo(
   return submitted;
 }
 
-/** 预检 + 提交（脚本与测试用；路由在两者之间插入限流）。 */
-export async function redoSucceededSegment(
-  briefId: string,
-  segmentIndex: number,
-  options: CommitSegmentRedoOptions & { promptOverride?: string } = {},
-) {
-  if (options.session && isDemoAccountEmail(options.session.user.email)) {
-    throw new SegmentRedoRejectedError("INVALID_STATE", "演示账号不能发起付费生成。");
-  }
-  const prepared = await prepareSegmentRedo(briefId, segmentIndex, {
-    promptOverride: options.promptOverride,
-  });
-  return commitSegmentRedo(prepared, options);
-}
-
 /**
  * 成功但还没换挂的候选行：换挂并触发重拼（stitch-service.commitSegmentRedoRestitch）。
  * 成片当时不空闲（正在重拼 / 合成）就留着，下一轮再试；失败只记日志。
@@ -2343,8 +2008,7 @@ const POLL_CONCURRENCY = 5;
 /**
  * 轮询并更新所有 RUNNING 状态的 VideoJob。由 Vercel Cron 调用。
  *
- * 只管单条（brief）任务：批量任务由批次 tick（process-batches）按租约与槽位推进，
- * 这里再轮询一遍只会抢掉单条的名额。按「最久没查过」排序（从未查过的排最前）：
+ * 只管单条（brief）任务，批量生产留下的旧行不在内。按「最久没查过」排序（从未查过的排最前）：
  * 此前按 startedAt 升序且空值排最后，刚提交的单条任务可能永远轮不到。
  *
  * 几条片并排问，同一条片的各段仍挨个问；一条出错不连累别的，片子一有变化就马上汇总它自己的状态
@@ -2695,7 +2359,6 @@ export type BriefRenderSummary = {
   } | null;
   jobs: Array<{
     id: string;
-    sceneIndex?: number | null;
     segmentIndex: number | null;
     segmentDurationSec: number | null;
     status: VideoJobStatus;
@@ -2806,7 +2469,6 @@ export async function summarizeBriefRender(
 
     return {
       id: j.id,
-      sceneIndex: null as number | null,
       segmentIndex: j.segmentIndex,
       segmentDurationSec: j.segmentDurationSec,
       status: j.status,
@@ -2936,9 +2598,6 @@ function toUserSafeIfMissing(adminError: string | null): string | null {
 const RATE_LIMITED_TEXT = /\brate[ _-]?limit|\b429\b|too many requests/i;
 
 function friendlySubmitError(adminMessage: string): string {
-  if (adminMessage.includes("OPENAI_API_KEY")) {
-    return "视频生成服务暂未配置完成，请联系管理员检查 API 密钥。";
-  }
   if (RATE_LIMITED_TEXT.test(adminMessage)) {
     return "视频生成服务繁忙，请稍后再试。";
   }
@@ -3041,7 +2700,7 @@ export async function claimAckUnknownForSameKeyResubmit(
 
 export type SameKeyResubmitResult =
   | { outcome: "adopted" }
-  | { outcome: "rejected" | "still_unknown"; stage: string };
+  | { outcome: "rejected" | "still_unknown" };
 
 /**
  * 已认领（SUBMITTING、第 2 次）的行：按库里的 brief 重建首派的请求、用**同一个** providerRequestKey 再提交一次。
@@ -3060,11 +2719,6 @@ export async function resubmitClaimedAckUnknownJob(
     error: unknown,
     accepted: AcceptedSubmission | null = null,
   ): Promise<SameKeyResubmitResult> => {
-    const failure = classifyDirectSubmissionError({
-      error,
-      providerAcknowledged: accepted !== null,
-      providerId: job.videoRouteSnapshot ?? undefined,
-    });
     try {
       await failDirectSubmission({
         jobId: job.id,
@@ -3081,7 +2735,7 @@ export async function resubmitClaimedAckUnknownJob(
     if (job.videoBriefId) {
       await syncBriefStatus(job.videoBriefId).catch(() => undefined);
     }
-    return { outcome, stage: failure.stage };
+    return { outcome };
   };
 
   let options: CreateVideoJobOptions;
@@ -3369,8 +3023,6 @@ export const __test__ = {
   classifyUserStatus,
   friendlySubmitError,
   friendlyProviderError,
-  classifyDirectSubmissionError,
-  failDirectSubmission,
   persistAcceptedSubmission,
   claimFailedJobForRetry,
   submitSegmentJob,
@@ -3386,7 +3038,3 @@ export const __test__ = {
     balanceSamplerOverride = fn;
   },
 };
-
-/// 让 TypeScript 知道 Prisma 重导出（避免 unused import 报错）
-type _Reexport = Prisma.VideoJobCreateInput;
-void (null as unknown as _Reexport);

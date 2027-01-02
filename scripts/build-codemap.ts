@@ -144,7 +144,6 @@ type FileType =
 
 type FileArea =
   | "demo"
-  | "real-footage-ads"
   | "video-generation"
   | "media-processing"
   | "ffmpeg"
@@ -152,7 +151,6 @@ type FileArea =
   | "blob-storage"
   | "prisma"
   | "auth"
-  | "payments"
   | "marketing-site"
   | "admin"
   | "shared-ui"
@@ -161,7 +159,6 @@ type FileArea =
   | "tests"
   | "i18n"
   | "ai-providers"
-  | "metrics"
   | "publishing"
   | "wizard"
   | "shared"
@@ -379,20 +376,17 @@ const AREA_RULES: AreaRule[] = [
   { area: "i18n", test: (p) => p.startsWith("src/i18n/") },
   { area: "prisma", test: (p) => p.startsWith("prisma/") },
   { area: "ai-providers", test: (p) => p.startsWith("src/lib/providers/") },
-  { area: "wizard", test: (p) => p.startsWith("src/components/wizard/") || p.includes("/wizard-") || p.endsWith("/wizard.tsx") },
-  { area: "real-footage-ads", test: (p) => p.includes("real-footage-ads") || p.includes("real-footage-walkthrough") || p.includes("sunny-shutter") },
-  { area: "demo", test: (p) => p.startsWith("src/components/demo/") || p.startsWith("src/app/api/demo/") || p.includes("/demo/") || p.includes("demo-") || p.startsWith("src/lib/demo/") || p.includes("walkthrough") || p.includes("pet-demo") },
+  { area: "wizard", test: (p) => p.startsWith("src/components/wizard/") },
+  { area: "demo", test: (p) => p.includes("demo-") },
   { area: "ffmpeg", test: (p, src) => /stitch|loudness|concat-mp4/i.test(p) || (src ? /(?:spawn|exec|execSync|spawnSync)\s*\(\s*["']ffmpeg["']|from\s+["']fluent-ffmpeg["']|loudnorm\s*=/.test(src) : false) },
   { area: "media-processing", test: (p, src) => /stitch|render|encode|transcode|thumbnail/i.test(p) || (src ? /ffmpeg|@vercel\/blob.*put\(/i.test(src) : false) },
   { area: "blob-storage", test: (p, src) => (src ? /@vercel\/blob/.test(src) : false) },
   { area: "upload", test: (p) => p.includes("upload") || p.includes("attachment-uploader") },
   { area: "video-generation", test: (p) => p.startsWith("src/lib/video-generation/") || p.startsWith("src/components/video-generation/") || p.startsWith("src/app/api/video-generation/") || p.includes("video-job") || p.includes("seedance") },
-  { area: "publishing", test: (p) => p.startsWith("src/app/api/publish") || p.includes("publish-service") || p.includes("/publish/") },
-  { area: "metrics", test: (p) => p.includes("/metrics") || p.includes("metrics-service") },
+  { area: "publishing", test: (p) => p.includes("publish-service") },
   { area: "auth", test: (p) => /\bauth\b/.test(p) && !p.includes("video") && !p.includes("ai-usage") },
-  { area: "payments", test: (p) => /\b(billing|payment|stripe|checkout)\b/i.test(p) },
-  { area: "admin", test: (p) => p.startsWith("src/app/(internal)/") || p.includes("/admin/") },
-  { area: "marketing-site", test: (p) => p.startsWith("src/app/(public)/") || p.includes("coming-soon") || p.startsWith("src/app/(personal)/") || p.startsWith("src/app/(business)/") },
+  { area: "admin", test: (p) => p.includes("/admin/") },
+  { area: "marketing-site", test: (p) => p.startsWith("src/app/(public)/") },
   { area: "shared-ui", test: (p) => p.startsWith("src/components/ui/") },
   { area: "scripts", test: (p) => p.startsWith("scripts/") },
 ];
@@ -444,7 +438,6 @@ function buildNotes(relPath: string, type: FileType, area: FileArea, source: str
     if (/from\s+["']openai["']/.test(source)) fragments.push("uses OpenAI SDK");
     if (/from\s+["']@vercel\/blob["']/.test(source)) fragments.push("uses Vercel Blob storage");
     if (/from\s+["']@prisma\/client["']/.test(source) || /import\s+\{\s*prisma\s*\}/.test(source) || /\bprisma\.\w+\.(?:findMany|findUnique|findFirst|create|update|delete|upsert|count)\(/.test(source)) fragments.push("hits Prisma DB");
-    if (/from\s+["'][^"']*providers\/seedance["']/.test(source) || /\bgetSeedanceStatus\b|\bsubmitSeedance/.test(source)) fragments.push("calls Seedance video generator");
     // 必须看到真正的 ffmpeg 调用证据，而不仅是字符串里出现 "ffmpeg"
     const ffmpegCall =
       /(?:spawn|exec|execSync|spawnSync)\s*\(\s*["']ffmpeg["']/.test(source) ||
@@ -533,8 +526,8 @@ function collectFiles(): CollectedFile[] {
 // ----------------------------- 路由提取 -----------------------------
 
 function deriveRoutePath(relPath: string): { route: string; group?: string; isDynamic: boolean } {
-  // 例：src/app/(internal)/internal/metrics/page.tsx → /internal/metrics
-  // 例：src/app/api/batches/[id]/cancel/route.ts → /api/batches/[id]/cancel
+  // 例：src/app/(platform)/app/library/page.tsx → /app/library
+  // 例：src/app/api/video-generation/storyboards/[id]/cancel/route.ts → /api/video-generation/storyboards/[id]/cancel
   const after = relPath.replace(/^src\/app\//, "");
   const segments = after.split("/");
   segments.pop(); // 去掉文件名
@@ -713,10 +706,8 @@ function buildRepoMap(summaries: FileSummary[], routes: RouteEntry[]): RepoMapSh
         ["next-auth", "NextAuth.js"],
         ["openai", "OpenAI SDK"],
         ["tailwindcss", "Tailwind CSS"],
-        ["framer-motion", "Framer Motion"],
         ["zod", "Zod schemas"],
         ["bcryptjs", "bcryptjs"],
-        ["apify-client", "Apify TikTok scraper"],
       ];
       for (const [dep, label] of stackHints) {
         if (allDeps[dep]) stack.push(`${label} (${allDeps[dep]})`);
@@ -814,7 +805,6 @@ function buildAgentEntry(repoMap: RepoMapShape, routes: RouteEntry[], summaries:
 ## 常见任务的入口
 
 - **video generation 调试** → 先看 \`area-map.json\` 中 \`video-generation\` 与 \`ai-providers\`，再 \`grep\` 具体 service 名。
-- **demo 页面 / real-footage-ads** → 先看 \`area-map.json\` 中 \`demo\` 与 \`real-footage-ads\`。
 - **FFmpeg / 拼接 / 音频** → 先看 \`area-map.json\` 中 \`ffmpeg\` 与 \`media-processing\`。
 - **数据库 schema 改动** → \`prisma/schema.prisma\`（改前先读 \`docs/\` 中相关 spec）。
 - **路由 / API endpoint 检查** → 直接查 \`route-map.json\`，不要扫 src/app。

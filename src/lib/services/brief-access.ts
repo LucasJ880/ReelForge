@@ -27,10 +27,6 @@ export type BriefAccessReason =
 export interface BriefAccessResult {
   allowed: boolean;
   reason: BriefAccessReason;
-  briefId: string;
-  ownerUserId: string | null;
-  /// 若访问被允许，给路由层一个"导航回该用户视图"的提示
-  ownerPersona: "BUSINESS" | "PERSONAL" | null;
 }
 
 /**
@@ -40,8 +36,6 @@ export function decideBriefAccess(args: {
   callerUserId: string | null | undefined;
   callerRole: "CUSTOMER" | "REVIEWER" | "OPERATOR" | "SUPER_ADMIN" | null | undefined;
   ownerUserId: string | null | undefined;
-  ownerPersona: "BUSINESS" | "PERSONAL" | null | undefined;
-  briefId: string;
 }): BriefAccessResult {
   const isInternalStaff =
     args.callerRole === "OPERATOR" ||
@@ -51,9 +45,6 @@ export function decideBriefAccess(args: {
     return {
       allowed: true,
       reason: "internal-staff",
-      briefId: args.briefId,
-      ownerUserId: args.ownerUserId ?? null,
-      ownerPersona: args.ownerPersona ?? null,
     };
   }
 
@@ -61,9 +52,6 @@ export function decideBriefAccess(args: {
     return {
       allowed: false,
       reason: "not-found",
-      briefId: args.briefId,
-      ownerUserId: null,
-      ownerPersona: args.ownerPersona ?? null,
     };
   }
 
@@ -74,18 +62,12 @@ export function decideBriefAccess(args: {
     return {
       allowed: true,
       reason: "owner",
-      briefId: args.briefId,
-      ownerUserId: args.ownerUserId,
-      ownerPersona: args.ownerPersona ?? null,
     };
   }
 
   return {
     allowed: false,
     reason: "forbidden",
-    briefId: args.briefId,
-    ownerUserId: args.ownerUserId,
-    ownerPersona: args.ownerPersona ?? null,
   };
 }
 
@@ -102,7 +84,6 @@ export async function checkBriefAccess(
       where: { id: briefId },
       select: {
         id: true,
-        persona: true,
         contentAngle: {
           select: {
             round: {
@@ -123,22 +104,12 @@ export async function checkBriefAccess(
       callerUserId: session.user.id,
       callerRole: session.user.role,
       ownerUserId: null,
-      ownerPersona: null,
-      briefId,
     });
   }
-
-  const ownerPersonaRaw = brief.persona ?? null;
-  const ownerPersona =
-    ownerPersonaRaw === "BUSINESS" || ownerPersonaRaw === "PERSONAL"
-      ? ownerPersonaRaw
-      : null;
 
   return decideBriefAccess({
     callerUserId: session.user.id,
     callerRole: session.user.role,
     ownerUserId: brief.contentAngle?.round?.deliveryOrder?.createdById ?? null,
-    ownerPersona,
-    briefId,
   });
 }

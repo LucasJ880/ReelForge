@@ -81,14 +81,14 @@ function checkLLM(): ProviderState {
       estimatedCostNote: "$0 (no key)",
     };
   }
-  /// 与 src/lib/providers/openai.ts 的 DEFAULTS 同值：出方案只用 creative / fast / vision 三档
-  const creativeModel = process.env.OPENAI_CREATIVE_MODEL || "gpt-5.6-sol";
+  /// 与 src/lib/providers/openai.ts 的 DEFAULTS 同值：director 写脚本，fast 写短文字
+  const directorModel = process.env.OPENAI_DIRECTOR_MODEL || "gpt-5.6-sol";
   const fastModel = process.env.OPENAI_FAST_MODEL || "gpt-5.6-terra";
   return {
     name: "LLM (OpenAI)",
     mode: "REAL",
     reason: "OPENAI_API_KEY set + no FORCE_MOCK flag",
-    detail: `creative=${creativeModel} fast=${fastModel}`,
+    detail: `director=${directorModel} fast=${fastModel}`,
     estimatedCostNote: "~$0.05–0.20 / preview-or-dispatch",
   };
 }

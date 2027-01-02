@@ -7,7 +7,7 @@ import {
   hashVisitorNetwork,
   hourlyWindowKey,
 } from "@/lib/services/rate-limit-service";
-import { TRACKED_LINK_CHANNELS, type TrackedLinkChannel } from "@/i18n/growth-copy";
+import type { TrackedLinkChannel } from "@/i18n/growth-copy";
 
 /**
  * 追踪链接 /t/[code]（计划 6.3 / D4）。
@@ -41,10 +41,6 @@ export function generateTrackedLinkCode(random: (size: number) => Buffer = rando
     code += CODE_ALPHABET[bytes[index] % CODE_ALPHABET.length];
   }
   return code;
-}
-
-export function isTrackedLinkChannel(value: unknown): value is TrackedLinkChannel {
-  return typeof value === "string" && (TRACKED_LINK_CHANNELS as readonly string[]).includes(value);
 }
 
 /**
@@ -355,10 +351,10 @@ export async function createTrackedLink(
 }
 
 /** 停用 = 归档（archivedAt），点击记录保留；不物理删除。 */
-export async function archiveTrackedLink(workspaceId: string, linkId: string, now = new Date()): Promise<void> {
+export async function archiveTrackedLink(workspaceId: string, linkId: string): Promise<void> {
   const result = await db.trackedLink.updateMany({
     where: { id: linkId, workspaceId, archivedAt: null },
-    data: { archivedAt: now },
+    data: { archivedAt: new Date() },
   });
   if (result.count === 0) throw new TrackedLinkError("NOT_FOUND", "追踪链接不存在或已停用");
 }

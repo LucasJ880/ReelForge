@@ -188,8 +188,7 @@ async function emailTeam(message: { subject: string; text: string }): Promise<bo
   if (process.env.NODE_TEST_CONTEXT) return false;
   const { emailConfig, founderEmail, sendEmail } = await import("@/lib/services/notification-service");
   const config = emailConfig();
-  const to = founderEmail();
-  return config && to ? sendEmail({ to: [to], ...message }, config) : false;
+  return config ? sendEmail({ to: [founderEmail()], ...message }, config) : false;
 }
 
 const defaultDeps: OpsAlertDeps = {

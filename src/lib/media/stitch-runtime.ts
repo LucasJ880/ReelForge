@@ -12,7 +12,7 @@
  * 未设置（或写错）时：NODE_ENV=production → inprocess，否则 → local。
  *
  * 所有判定运行时的地方（stitch-service / stitch-dispatch-service / 尾卡渲染器 /
- * 遗留 stitch-videos cron / 内部 claim 路由 / scripts/check-real-mode）都只从这里取，
+ * 遗留 stitch-videos cron / 内部 claim 路由）都只从这里取，
  * 不再各自复制一份判定逻辑。
  */
 
@@ -35,20 +35,4 @@ export function resolveStitchRuntimeMode(
   const mapped = EXPLICIT_ALIASES[explicit];
   if (mapped) return mapped;
   return env.NODE_ENV === "production" ? "inprocess" : "local";
-}
-
-/** 人读的来源说明（运维脚本 / 健康输出用） */
-export function describeStitchRuntime(env: Env = process.env): {
-  mode: StitchRuntimeMode;
-  reason: string;
-} {
-  const explicit = (env.STITCH_RUNTIME ?? "").trim().toLowerCase();
-  const mode = resolveStitchRuntimeMode(env);
-  if (EXPLICIT_ALIASES[explicit]) {
-    return { mode, reason: `STITCH_RUNTIME=${explicit} (explicit)` };
-  }
-  const suffix = explicit ? ` (unrecognised STITCH_RUNTIME=${explicit} ignored)` : "";
-  return env.NODE_ENV === "production"
-    ? { mode, reason: `NODE_ENV=production (default inprocess)${suffix}` }
-    : { mode, reason: `non-production (default local)${suffix}` };
 }

@@ -55,6 +55,7 @@ async function rejectionFromVideoSubmit(status: number, body: unknown): Promise<
     duration: 5,
     aspectRatio: "9:16",
     inputImages: ["https://example.com/product.jpg"],
+    planId: "video-plan-02",
   }).then(
     () => null,
     (reason: unknown) => reason,

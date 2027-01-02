@@ -41,7 +41,6 @@ export const HOOK_ANGLE_IDS = ["pain", "result", "detail", "contrast"] as const 
 
 /// 补进过旧描述的只有这两种语言的句子
 const SAVED_IN = { zh: "zh-CN", en: "en-US" } as const satisfies Record<string, Locale>;
-type HookLocale = keyof typeof SAVED_IN;
 
 /** 只剩引子、后面没有内容的那一行（引子后面还跟着商家自己写的字就不动）。 */
 const SOAK_LEAD_IN = /(?:^|\n)[ \t]*开头钩子（[^）\n]{1,20}）[：:][ \t]*(?=\n|$)/gu;
@@ -66,17 +65,4 @@ export function detectHookAngle(prompt: string): HookAngleId | null {
     if (Object.values(SAVED_IN).some((locale) => prompt.includes(angle[locale].direction))) return angle.id;
   }
   return null;
-}
-
-/**
- * 给描述换一个开头方向：先去掉原来带的，再把新的补在最后（另起一行）。
- * angleId 为 null = 只去掉。描述为空时不加（没有东西可拍，先让商家写）。超过上限就不加、原样返回。
- */
-export function applyHookAngle(prompt: string, angleId: HookAngleId | null, locale: HookLocale, maxChars = 4000): string {
-  const base = stripHookAngle(prompt);
-  if (!angleId || !base) return base;
-  const angle = HOOK_ANGLES.find((item) => item.id === angleId);
-  if (!angle) return base;
-  const next = `${base}\n${angle[SAVED_IN[locale]].direction}`;
-  return Array.from(next).length > maxChars ? prompt : next;
 }

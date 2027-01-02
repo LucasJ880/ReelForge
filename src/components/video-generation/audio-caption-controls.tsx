@@ -20,41 +20,22 @@ import type { CaptionPosition, CaptionStyle } from "@/types/video-generation";
 /**
  * 字幕样式只列渲染层真实做得到的观感。
  *
- * 没有逐词时间戳（Phase 1 的常态）：renderAssCaptions 只分两档——plain = 常规字重细描边，
+ * 没有逐词时间戳：renderAssCaptions 只分两档——plain = 常规字重细描边，
  * 其余 = 粗体加厚描边；word_by_word / karaoke 的逐词高亮渲染不出来，所以只列两档
  * （1025 A6 7.5），别给客户许诺做不到的效果。已保存 / 默认的 word_by_word、karaoke
  * 照常提交，界面上归到它们真实的那一档「醒目描边」，用户不改就不动原值。
- *
- * 有逐词时间戳（P04-B，由 wordTimestampsAvailable 打开）：渲染层真的会逐词染金
- * （karaoke 用 \kf 填充、word_by_word 每词一条 Dialogue），三档全列、不再折叠。
  */
 export interface CaptionStyleOption {
   value: CaptionStyle;
   name: Record<Locale, string>;
 }
 
-const CLEAN: CaptionStyleOption = { value: "plain", name: { "en-US": "Clean", "fr-CA": "Sobre", "zh-CN": "简洁字幕" } };
-
 export const CAPTION_STYLE_OPTIONS: readonly CaptionStyleOption[] = [
   { value: "word_by_word", name: { "en-US": "Bold outline", "fr-CA": "Contour épais", "zh-CN": "醒目描边" } },
-  CLEAN,
+  { value: "plain", name: { "en-US": "Clean", "fr-CA": "Sobre", "zh-CN": "简洁字幕" } },
 ];
 
-export const TIMED_CAPTION_STYLE_OPTIONS: readonly CaptionStyleOption[] = [
-  { value: "karaoke", name: { "en-US": "Karaoke highlight", "fr-CA": "Surlignage karaoké", "zh-CN": "跟读高亮" } },
-  { value: "word_by_word", name: { "en-US": "Word by word", "fr-CA": "Mot par mot", "zh-CN": "逐词强调" } },
-  CLEAN,
-];
-
-export function captionStyleOptions(wordTimestampsAvailable: boolean): readonly CaptionStyleOption[] {
-  return wordTimestampsAvailable ? TIMED_CAPTION_STYLE_OPTIONS : CAPTION_STYLE_OPTIONS;
-}
-
-export function captionStyleSelectValue(
-  style: CaptionStyle,
-  wordTimestampsAvailable = false,
-): CaptionStyle {
-  if (wordTimestampsAvailable) return style;
+export function captionStyleSelectValue(style: CaptionStyle): CaptionStyle {
   return style === "plain" ? "plain" : "word_by_word";
 }
 
@@ -146,7 +127,6 @@ export function AudioCaptionControls({
   disabled = false,
   scriptWritten = false,
   onChange,
-  wordTimestampsAvailable = false,
 }: {
   value: CreateOptions;
   spokenLanguage: SpokenLanguage;
@@ -155,11 +135,6 @@ export function AudioCaptionControls({
   /** 镜头脚本已经写定：口播稿那一栏不再摆出来（改了也不生效），改台词在镜头脚本里改 */
   scriptWritten?: boolean;
   onChange: (patch: Partial<CreateOptions>) => void;
-  /**
-   * P04-B · 这条成片能拿到逐词时间戳时为 true：字幕样式放出「跟读高亮 / 逐词强调」真分档。
-   * 默认 false：只列两档。
-   */
-  wordTimestampsAvailable?: boolean;
 }) {
   const copy = COPY[locale];
   return (
@@ -187,9 +162,9 @@ export function AudioCaptionControls({
           <div className="grid grid-cols-2 gap-3">
             <SelectField
               label={copy.style}
-              value={captionStyleSelectValue(value.captionStyle, wordTimestampsAvailable)}
+              value={captionStyleSelectValue(value.captionStyle)}
               disabled={disabled || !value.captionsEnabled}
-              options={captionStyleOptions(wordTimestampsAvailable).map((option) => ({
+              options={CAPTION_STYLE_OPTIONS.map((option) => ({
                 value: option.value,
                 label: option.name[locale],
               }))}

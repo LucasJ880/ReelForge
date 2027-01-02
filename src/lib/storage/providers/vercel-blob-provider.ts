@@ -5,7 +5,7 @@
  * - 复用现有 @vercel/blob `put` / `del` API，保持与历史行为兼容。
  * - Vercel Blob 不区分 uploads / renders bucket（单一存储），用 key prefix 模拟：
  *     uploads/* / renders/*
- * - 没有真正的 signed URL（公开 URL 即 final URL）；getSignedDownloadUrl 返回 public URL。
+ * - 没有 signed URL：公开 URL 即 final URL。
  */
 
 import type {
@@ -39,7 +39,6 @@ function assertToken(): string {
 
 export class VercelBlobStorageProvider implements StorageProvider {
   readonly id = "vercel_blob" as const;
-  readonly displayName = "Vercel Blob";
 
   isConfigured(): boolean {
     return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -57,13 +56,10 @@ export class VercelBlobStorageProvider implements StorageProvider {
       access: "public", // Vercel Blob 当前只支持 public（其 SDK 类型如此）
       token,
       contentType: options.contentType,
-      cacheControlMaxAge: options.cacheControl
-        ? parseMaxAgeSeconds(options.cacheControl)
-        : undefined,
       addRandomSuffix: options.addRandomSuffix ?? false,
       allowOverwrite: options.overwrite ?? false,
     });
-    return { key: fullKey, url: blob.url, absolute: true };
+    return { key: fullKey, url: blob.url };
   }
 
   async uploadBuffer(
@@ -81,32 +77,10 @@ export class VercelBlobStorageProvider implements StorageProvider {
       access: "public",
       token,
       contentType: options.contentType,
-      cacheControlMaxAge: options.cacheControl
-        ? parseMaxAgeSeconds(options.cacheControl)
-        : undefined,
       addRandomSuffix: options.addRandomSuffix ?? false,
       allowOverwrite: options.overwrite ?? false,
     });
-    return { key: fullKey, url: blob.url, absolute: true };
-  }
-
-  async getSignedUploadUrl(): Promise<string | null> {
-    /// Vercel Blob 走 client-upload token，不通过本接口签 URL；返回 null 让 caller 走服务端中转
-    return null;
-  }
-
-  async getSignedDownloadUrl(
-    bucket: StorageBucketKind,
-    key: string,
-  ): Promise<string> {
-    /// Vercel Blob 公开 URL 即下载 URL（没有真正的 signed URL）
-    return this.getPublicUrl(bucket, key);
-  }
-
-  getPublicUrl(bucket: StorageBucketKind, key: string): string {
-    /// 注意：Vercel Blob 的真实 URL 在 put 之后才能拿到（带 hash）。
-    /// 这里返回一个相对路径占位（绝大多数 caller 会直接用 uploadFile 返回的 url，不调本方法）。
-    return `/${joinKey(bucket, key)}`;
+    return { key: fullKey, url: blob.url };
   }
 
   async deleteObject(bucket: StorageBucketKind, key: string): Promise<void> {
@@ -115,10 +89,4 @@ export class VercelBlobStorageProvider implements StorageProvider {
     const fullKey = joinKey(bucket, key);
     await del(fullKey, { token });
   }
-}
-
-function parseMaxAgeSeconds(cacheControl: string): number | undefined {
-  const m = cacheControl.match(/max-age=(\d+)/i);
-  if (!m) return undefined;
-  return Number(m[1]);
 }

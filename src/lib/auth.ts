@@ -82,8 +82,8 @@ const accountStatusCache = new Map<
 export async function loadAccountStatus(
   userId: string,
   maxAgeMs: number,
-  now = Date.now(),
 ): Promise<AccountStatus | null> {
+  const now = Date.now();
   const cached = accountStatusCache.get(userId);
   if (cached && now - cached.checkedAt < maxAgeMs) return cached.status;
 
@@ -104,11 +104,6 @@ export async function loadAccountStatus(
   }
   accountStatusCache.set(userId, { checkedAt: now, status });
   return status;
-}
-
-/** 停用 / 改角色之后调用：本实例立刻按新状态复核，不等 5 分钟。 */
-export function forgetAccountStatus(userId: string): void {
-  accountStatusCache.delete(userId);
 }
 
 export const authOptions: NextAuthOptions = {

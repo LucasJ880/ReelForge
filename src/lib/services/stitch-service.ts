@@ -25,9 +25,6 @@ import { BRIEF_STITCH_FAILED_MESSAGE, isClipUnusable, takeNotComposedError } fro
 import { fetchBrandLogo, type BrandLogo } from "@/lib/media/brand-logo";
 import { downloadToFile } from "@/lib/media/clip-download";
 import { isEphemeralSignedUrl } from "@/lib/media/ephemeral-url";
-
-/// 原本定义在这里；抽成轻模块后原样再导出，调用方（scripts / tests）不用改。
-export { isEphemeralSignedUrl };
 import {
   mergeRestitchPatch,
   parseRestitchPatch,
@@ -46,7 +43,6 @@ import {
 import {
   composeTimeline,
   probeClip,
-  resolveAspectResolution,
   runStitchStep,
   stitchKeyframeArgs,
   STITCH_VIDEO_CRF,
@@ -83,12 +79,12 @@ import { retryWrite } from "./retry-write";
  *     1) stitchFinalVideo(id)         —— 按模式决定：占位 / 留 PENDING / 内联合成
  *     2) claimStitchTask()            —— 外部 runner 认领（CAS PENDING→STITCHING + attemptToken）
  *        claimNextReadyFinalVideo()   —— 同一个 CAS，进程内合成器用（可按剩余预算挑任务）
- *     3) finishStitchTask(...)        —— 唯一成功写入点：审核 → READY + 成片 / 缩略图 / 字幕
+ *     3) finishStitchTask(...)        —— 唯一成功写入点：READY + 成片 / 缩略图 / 字幕
  *                                        → brief QA_PENDING（markBriefReady）。runner 回调与
  *                                        进程内合成都走这里，失败同样在这里落 FAILED。
  *     4) runClaimedStitchAttempt(...) —— 进程内 / 本地：合成 → finishStitchTask；断线、时间不够
  *                                        这类一时的问题 → 放回 PENDING；任务被取消 / 收回 → 不写任何东西。
- *     5) restitchReadyFinalVideo(...)  —— P05-B 只重拼：READY 成片换字幕样式 / 配乐，
+ *     5) prepareRestitch / commitRestitch —— P05-B 只重拼：READY 成片换字幕样式 / 配乐，
  *                                        CAS READY → PENDING 并把旧成片 URL 存进
  *                                        previousStitchedVideoUrl，再走同一套合成器。
  *        rollbackRestitch(...)         —— 只重拼的统一回滚出口：失败 / 清扫超时 / 取消都回到
@@ -802,8 +798,8 @@ const SETTLE_MAX_PER_RUN = 20;
  *   - 成片已经判失败，额度却没退：写到一半数据库断了；或者商家刚点过重试，要等几分钟才能再退；
  *   - 成片已经做好，这一单却没拿到成片地址。
  */
-export async function settleUnfinishedStitches(now = new Date()): Promise<void> {
-  const finishedAt = { gte: new Date(now.getTime() - SETTLE_LOOKBACK_MS) };
+export async function settleUnfinishedStitches(): Promise<void> {
+  const finishedAt = { gte: new Date(Date.now() - SETTLE_LOOKBACK_MS) };
   const status = { in: [...PRE_DELIVERY_RENDER_STATUSES] };
   const [failed, ready] = await Promise.all([
     db.videoBrief.findMany({
@@ -1139,7 +1135,6 @@ export async function retryStitch(finalVideoId: string, options: { charge?: () =
  */
 export interface PreparedRestitch {
   finalVideoId: string;
-  briefId: string | null;
   /// CAS 期望值：READY 行的当前成片与（应为 null 的）attempt token
   expect: { stitchedVideoUrl: string; stitchAttemptToken: string | null };
   previousPostProduction: PostProductionPlan;
@@ -1199,11 +1194,10 @@ export async function prepareRestitch(
   }
 
   const mode = stitchRuntimeMode();
-  const isBroll = extractBrollClaimSegments(fv.segments) !== null;
-  const isUnified = !isBroll && (await briefHasUnifiedAssembly(fv.brief?.id));
+  const isUnified = await briefHasUnifiedAssembly(fv.brief?.id);
   const decision = decideStitchPath({
     mode,
-    isBroll,
+    isBroll: false,
     isUnified,
     segmentCount: fv.segmentCount,
     firstSegmentUrl: fv.segments[0]?.outputVideoUrl ?? null,
@@ -1225,7 +1219,6 @@ export async function prepareRestitch(
   }
   return {
     finalVideoId,
-    briefId: fv.brief?.id ?? null,
     expect: { stitchedVideoUrl: fv.stitchedVideoUrl, stitchAttemptToken: fv.stitchAttemptToken },
     previousPostProduction: base,
     merged,
@@ -1265,16 +1258,6 @@ export async function commitRestitch(
   return stitchFinalVideo(prepared.finalVideoId);
 }
 
-export async function restitchReadyFinalVideo(
-  finalVideoId: string,
-  patchInput: unknown,
-  options: { now?: Date; beforeCommit?: (prepared: PreparedRestitch) => Promise<void> } = {},
-): Promise<StitchResult> {
-  const prepared = await prepareRestitch(finalVideoId, patchInput);
-  await options.beforeCommit?.(prepared);
-  return commitRestitch(prepared, { now: options.now });
-}
-
 /**
  * P05-C 成功段重做的成片侧预检（只读，在扣费之前跑）：新段生成成功后要走只重拼路径换上，
  * 所以只重拼会拒绝的状态这里也拒绝——READY、没有重拼在途、brief 可改成片、段齐、
@@ -1285,7 +1268,6 @@ export async function prepareSegmentRedoStitch(
   finalVideoId: string,
   segmentIndex: number,
 ): Promise<{
-  finalVideoId: string;
   replacedJob: { id: string; segmentDurationSec: number | null };
 }> {
   const fv = await db.finalVideo.findUnique({
@@ -1352,7 +1334,6 @@ export async function prepareSegmentRedoStitch(
     );
   }
   return {
-    finalVideoId,
     replacedJob: {
       id: replaced.id,
       segmentDurationSec: replaced.segmentDurationSec,
@@ -1664,7 +1645,7 @@ function stitchRuntimeMode(): StitchRuntimeMode {
 }
 
 // ---------------------------------------------------------------------------
-// 合成 + 持久化（所有调用方共用：拼接器 / 品牌封装 / b-roll 同步交付）
+// 合成 + 持久化（所有调用方共用：拼接器 / 品牌封装 / 抖音发布包）
 // ---------------------------------------------------------------------------
 
 export interface NormalizeAndConcatClip {
@@ -1673,20 +1654,12 @@ export interface NormalizeAndConcatClip {
   intendedDurationSec: number | null;
   /// true = 该 clip 长度可能超出，按 intendedDurationSec 裁剪；false = 用原长
   trimToFit: boolean;
-  /// 片段来源（AI 段 / 客户上传 / 尾卡 / b-roll）：决定裁尾与口播守卫
+  /// 片段来源（AI 段 / 客户上传 / 尾卡）：决定裁尾与口播守卫
   role?: TimelineClipRole;
   /// AI 生成段的语音安全裁尾秒数（见 stitch-pipeline TimelineClip.tailTrimSec）
   tailTrimSec?: number;
-  /// 必须带真实音轨（b-roll 配音）
-  requireAudio?: boolean;
   /// 尾卡 / CTA 卡：不背字幕
   excludeFromCaptions?: boolean;
-  /// 音轨取自这个 URL（b-roll TTS 配音），片段原声丢弃
-  audioUrl?: string;
-  /// 画面循环补长（b-roll 素材短于口播）
-  loopVideo?: boolean;
-  /// 显式输出时长（b-roll：配音时长 + 呼吸间隙）
-  targetDurationSec?: number;
   /// 计划时长（legacy 段 = VideoJob.segmentDurationSec）：旧数据没有持久化台词时字幕按它切，不按裁尾后的实测
   plannedDurationSec?: number | null;
 }
@@ -1695,11 +1668,9 @@ export interface ComposedTimelineUrls {
   stitchedVideoUrl: string;
   subtitleFileUrl: string | null;
   thumbnailUrl: string | null;
-  durationSec: number;
   /// 字幕实际铺到的秒数（null = 铺满全片）
   captionWindowSec: number | null;
   clips: TimelineClipReport[];
-  timings: Record<string, number>;
 }
 
 /**
@@ -1775,7 +1746,7 @@ async function waitAtMost<T>(work: Promise<T>, ms: number, what: string): Promis
 
 /**
  * 下载片段 → 应用内单遍合成（逐段归一化 + 拼接 + 字幕混音，只编码一次 / 缩略图）→ 上传。
- * 不写库：落库只经 finishStitchTask（拼接器）或调用方自己的写入（品牌封装 / b-roll 同步交付）。
+ * 不写库：落库只经 finishStitchTask（拼接器）或调用方自己的写入（品牌封装）。
  */
 export async function composeAndPersistTimeline(params: {
   finalVideoId: string;
@@ -1787,8 +1758,6 @@ export async function composeAndPersistTimeline(params: {
    * 不传 = 按 excludeFromCaptions 片段的实际时长自动扣除；都没有则铺满全片。
    */
   captionWindowSec?: number | null;
-  /// 强制帧率（b-roll：30）；不传 = 主片源帧率
-  frameRate?: string;
   /// P04-C：派发时持久化的各 AI 段台词（DirectorPlan.segmentPlan[].voiceoverChunk，按段序）；字幕逐段对齐用
   voiceoverChunks?: ReadonlyArray<string> | null;
   /// 目标平台（抖音：字幕安全区 + 默认烧「AI生成」角标）与角标显式开关，原样交给合成管线
@@ -1823,23 +1792,13 @@ export async function composeAndPersistTimeline(params: {
       if (clip.role === "ai_generated") {
         sourceClips.push({ finalVideoId: params.finalVideoId, url: clip.url, filePath: localInput });
       }
-      let localAudio: string | undefined;
-      if (clip.audioUrl) {
-        const audioExt = path.extname(safePathFromUrl(clip.audioUrl) ?? ".mp3") || ".mp3";
-        localAudio = path.join(tmpDir, `in-${i}-audio${audioExt}`);
-        await downloadToFile(clip.audioUrl, localAudio, { index: i, budget: params.budget });
-      }
       localClips.push({
         path: localInput,
         intendedDurationSec: clip.intendedDurationSec,
         trimToFit: clip.trimToFit,
         role: clip.role,
         tailTrimSec: clip.tailTrimSec,
-        requireAudio: clip.requireAudio,
         excludeFromCaptions: clip.excludeFromCaptions,
-        audioPath: localAudio,
-        loopVideo: clip.loopVideo,
-        targetDurationSec: clip.targetDurationSec,
         plannedDurationSec: clip.plannedDurationSec,
       });
     }
@@ -1870,7 +1829,6 @@ export async function composeAndPersistTimeline(params: {
       platform: params.platform ?? null,
       aiBadge: params.aiBadge,
       workDir: path.join(tmpDir, "work"),
-      frameRate: params.frameRate,
       budget: params.budget,
       checkpoint: params.checkpoint,
       extractThumbnail: params.extractThumbnail ?? false,
@@ -1918,10 +1876,8 @@ export async function composeAndPersistTimeline(params: {
       stitchedVideoUrl,
       subtitleFileUrl,
       thumbnailUrl,
-      durationSec: composed.durationSec,
       captionWindowSec: composed.captionWindowSec,
       clips: composed.clips,
-      timings: composed.timings,
     };
   } catch (error) {
     /// 没成，但不怪片段：原片也先存下来。片段本身有问题就不存——换成自己那份坏的，下一次就没法从供应商那里重新取了
@@ -1961,7 +1917,7 @@ export async function runFfmpegNormalizeAndConcat(params: {
 }
 
 /**
- * 兼容入口：品牌封装 / b-roll 同步交付沿用的签名（成片 + 可选 SRT）。
+ * 兼容入口：品牌封装沿用的签名（成片 + 可选 SRT）。
  */
 export async function runFfmpegNormalizeAndConcatWithPostProduction(params: {
   finalVideoId: string;
@@ -1990,27 +1946,16 @@ function safePathFromUrl(url: string): string | null {
   }
 }
 
-/**
- * 检查 brief 是否带有 unified VideoGenerationPlan.assemblyPlan，是 → 走 assembly 分支。
- * 旧 Sunny Shutter / 没经过 unified-input dispatch 的 brief 返回 false → 走 legacy 分支。
- */
-async function briefAspectRatio(
-  briefId: string | null | undefined,
-): Promise<string> {
-  if (!briefId) return "9:16";
-  const brief = await db.videoBrief.findUnique({
-    where: { id: briefId },
-    select: { aspectRatio: true },
-  });
-  return brief?.aspectRatio || "9:16";
-}
-
 /** 纯函数：plan 里是否有可执行的 assemblyPlan.clips */
 export function planHasUnifiedAssembly(plan: unknown): boolean {
   const typed = plan as { assemblyPlan?: { clips?: unknown[] } } | null | undefined;
   return Array.isArray(typed?.assemblyPlan?.clips) && (typed?.assemblyPlan?.clips?.length ?? 0) > 0;
 }
 
+/**
+ * 检查 brief 是否带有 unified VideoGenerationPlan.assemblyPlan，是 → 走 assembly 分支。
+ * 旧 Sunny Shutter / 没经过 unified-input dispatch 的 brief 返回 false → 走 legacy 分支。
+ */
 async function briefHasUnifiedAssembly(briefId: string | null | undefined): Promise<boolean> {
   if (!briefId) return false;
   const brief = await db.videoBrief.findUnique({
@@ -2099,7 +2044,4 @@ export const __test__ = {
   stitchRuntimeMode,
   persistStitchedFile,
   AWAITING_EXTERNAL_STITCHER,
-  resolveAspectResolution,
-  briefHasUnifiedAssembly,
-  briefAspectRatio,
 };

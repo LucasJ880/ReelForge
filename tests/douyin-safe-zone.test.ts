@@ -12,7 +12,6 @@ import {
   DOUYIN_SAFE_ZONE,
   isDouyinPlatform,
   platformSafeZone,
-  safeAreaNotesFor,
   VERTICAL_SAFE_ZONE,
 } from "../src/lib/video-generation/platform-safe-zone";
 
@@ -103,13 +102,6 @@ test("字幕烧录用的就是这些边距；选哪个竖版平台都一样，�
   assert.deepEqual(style, { alignment: 2, marginL: 80, marginR: 152, marginV: 399 });
   /// 只有边距不同，其余（字号、事件）一样
   assert.equal(douyin.replace(",80,152,399,1", ",195,195,687,1"), generic);
-  /// karaoke 样式行同样带安全区边距
-  const karaoke = renderAssCaptions(
-    [{ ...cues[0], words: [{ text: "一拧即开", startMs: 0, endMs: 1000 }, { text: "随时补水", startMs: 1000, endMs: 2000 }] }],
-    { ...options, style: "karaoke", platform: "douyin", language: "zh-CN" },
-  );
-  const karaokeLine = karaoke.split("\n").find((row) => row.startsWith("Style: Karaoke,"));
-  assert.ok(karaokeLine?.endsWith(`,${style.marginL},${style.marginR},${style.marginV},1`));
   /// 横版抖音不改
   assert.equal(
     renderAssCaptions(cues, { ...options, aspectRatio: "16:9", platform: "douyin" }),
@@ -124,18 +116,7 @@ test("顶部字幕：左上角标、右上 Logo 占了位置时往下排，底�
   assert.equal(captionStyle(renderAssCaptions(cues, { ...options, position: "bottom" })).marginV, 687);
 });
 
-test("[douyin] 导演方案的安全区说明按平台走，合成器把订单的目标平台交给管线", () => {
-  const generic = safeAreaNotesFor("tiktok");
-  assert.match(generic, /bottom 35%/);
-  assert.match(generic, /top 15%/);
-  assert.match(generic, /right-hand 18%/);
-  assert.match(generic, /left-hand 6%/);
-  assert.equal(safeAreaNotesFor(null), generic);
-  const douyin = safeAreaNotesFor("douyin");
-  assert.match(douyin, /bottom 20%/);
-  assert.match(douyin, /right-hand 14%/);
-  assert.match(douyin, /Douyin/);
-
+test("[douyin] 合成器把订单的目标平台交给管线", () => {
   const composer = readFileSync("src/lib/services/stitch-composer.ts", "utf8");
   /// 2026-11-10：多取一个 createdById（片尾落款的 Logo 按成片主人取）
   assert.match(composer, /deliveryOrder: \{ select: \{ productInput: true, targetPlatform: true, createdById: true \} \}/);

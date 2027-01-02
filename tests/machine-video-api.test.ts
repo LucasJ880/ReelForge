@@ -273,7 +273,7 @@ test("查询：未授权、跨用户、待确认、处理中、失败、可交�
 
     const framesReady = projectMachineVideoTask({
       ...base,
-      storyboard: { status: "AWAITING_APPROVAL", frameStatuses: ["SUCCEEDED", "SUCCEEDED"] },
+      storyboard: { status: "AWAITING_APPROVAL" },
     });
     assert.equal(framesReady.status, "awaiting_confirmation");
     assert.equal(framesReady.stage, "storyboard_ready");

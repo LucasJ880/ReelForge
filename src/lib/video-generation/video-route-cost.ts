@@ -47,8 +47,7 @@ export async function resolveVideoRouteUnitPoints(
 export async function resolveVideoRouteCostSnapshot(
   routeId: string,
   durationSec = 15,
-  planId?: string | null,
 ): Promise<{ providerUnitPoints?: number }> {
-  const points = await resolveVideoRouteUnitPoints(routeId, durationSec, planId);
+  const points = await resolveVideoRouteUnitPoints(routeId, durationSec);
   return points === null ? {} : { providerUnitPoints: points };
 }

@@ -37,20 +37,19 @@ npm run context:find -- "video generation dispatch seedance"
 
 | # | 文件 | 角色 |
 |---|------|------|
-| 1 | `src/lib/providers/seedance.ts` | Seedance / 即梦 API 封装（提交、查询、状态映射） |
-| 2 | `src/lib/services/video-service.ts` | ⚠ 1058 行 — 用行号区间。`dispatchVideoForBrief` / `dispatchMultiSegmentGeneration` 是入口 |
+| 1 | `src/lib/providers/shuyu.ts` | 出片供应商 Shuyu 的 API 封装（提交、查询、状态映射） |
+| 2 | `src/lib/services/video-service.ts` | ⚠ 三千多行 — 用行号区间。`dispatchVideoForBrief` / `dispatchMultiSegmentGeneration` 是入口 |
 | 3 | `src/lib/video-generation/generation-supervisor.ts` | 多段视频生成的 supervisor |
-| 4 | `src/lib/video-generation/prompt-intelligence.ts` | 段提示词构造（387 行） |
+| 4 | `src/lib/video-generation/prompt-intelligence.ts` | 段提示词构造 |
 | 5 | `src/lib/video-generation/quality-reviewer.ts` | Seedance prompt 静态校验 |
-| 6 | `src/app/api/video-generation/dispatch/route.ts` | POST endpoint（222 行） |
-| 7 | `src/app/api/video-generation/plan/route.ts` | POST endpoint（49 行） |
-| 8 | `src/app/api/video-generation/classify-asset/route.ts` | POST endpoint（45 行） |
+| 6 | `src/app/api/video-generation/dispatch/route.ts` | POST endpoint |
+| 7 | `src/app/api/video-generation/classify-asset/route.ts` | POST endpoint |
 
 **典型场景**
 
-- "Seedance 任务失败排查" → 先读 `providers/seedance.ts`（状态映射），再读 `services/video-service.ts` 中 `dispatchMultiSegmentGeneration` 附近行。
+- "Seedance 任务失败排查" → 先读 `providers/shuyu.ts`（状态映射），再读 `services/video-service.ts` 中 `dispatchMultiSegmentGeneration` 附近行。
 - "调整段提示词" → `lib/video-generation/prompt-intelligence.ts` 配合 `tests/unified-prompt-intelligence.test.ts`。
-- "新增 video-generation API" → 模板看 `dispatch/route.ts` + `plan/route.ts`。
+- "新增 video-generation API" → 模板看 `dispatch/route.ts`。
 
 ---
 
@@ -66,7 +65,7 @@ npm run context:find -- "ffmpeg stitching audio loudness"
 
 | # | 文件 | 角色 |
 |---|------|------|
-| 1 | `src/lib/services/stitch-service.ts` | 服务端拼接业务逻辑（564 行） |
+| 1 | `src/lib/services/stitch-service.ts` | 服务端拼接业务逻辑 |
 | 2 | `src/app/api/cron/stitch-videos/route.ts` | Vercel Cron 入口 |
 | 3 | `src/app/api/internal/stitch/claim/route.ts` | Stitch runner 拉取任务 |
 | 4 | `src/app/api/internal/stitch/complete/route.ts` | Stitch runner 回写结果 |
@@ -77,7 +76,7 @@ npm run context:find -- "ffmpeg stitching audio loudness"
 **典型场景**
 
 - "拼接出错 / 任务卡住" → `stitch-service.ts` 中 `processPendingFinalVideos` / `claimStitchTask`，再读 `stitch-runner.ts` 看实际 ffmpeg 调用。
-- "想加新的音频处理参数" → 改 `stitch-runner.ts`（loudnorm 在那里）。
+- "想加新的音频处理参数" → 改 `lib/video-generation/audio-post-production.ts`（loudnorm 在那里）。
 - "加新的拼接 cron" → 在 `app/api/cron/stitch-videos/route.ts` 旁边加，参考现有写法。
 
 ---
@@ -145,7 +144,7 @@ ls docs/   # 找跟你要改的实体相关的 spec
 
 **典型场景**
 
-- "加新字段" → schema → 跑 `npm run db:migrate`（dev）/ `db:migrate:deploy`（prod）。
+- "加新字段" → schema → 手写一份迁移 SQL，只用 `npm run db:migrate:deploy` 执行（`.env.local` 直连生产库，别跑 `db:migrate`；先迁移再合并）。
 - "只想看一个 model" → 用 Read 工具的 line range，例如 `Read prisma/schema.prisma offset=850 limit=80`，不要全文件吞。
 
 ---
@@ -159,7 +158,7 @@ cat ai-context/route-map.json | head -200   # 或者直接搜：
 grep -A2 "/api/your-thing" ai-context/route-map.json
 ```
 
-`route-map.json` 已经包含 81 条路由（31 page + 42 API + layout/error/not-found），每条 API 都附 `httpMethods`。**永远不需要扫 `src/app` 找路由**。
+`route-map.json` 已经包含全部路由（page、API、layout/error/not-found），每条 API 都附 `httpMethods`。**永远不需要扫 `src/app` 找路由**。
 
 **典型场景**
 
@@ -203,49 +202,7 @@ npm run context:find -- "<feature>" --area=tests
 
 ---
 
-## 9. Dry-run 演示（"video generation dispatch"）
-
-下面是这次 Phase 1.5 真实跑出来的输出片段（节选）。这就是 AI agent 在真实工作流里**应该先看到**的东西，而不是先扫 repo：
-
-```
-=== context-router ===
-query:    video generation dispatch seedance
-keywords: video, generation, dispatch, seedance, videojob, render, generate, synthesis
-
-命中 area：video-generation, media-processing
-  · video-generation: 15 个文件
-  · media-processing: 16 个文件
-
-相关路由 (3)：
-  · [POST] /api/video-generation/classify-asset  ←  src/app/api/video-generation/classify-asset/route.ts
-  · [POST] /api/video-generation/dispatch        ←  src/app/api/video-generation/dispatch/route.ts
-  · [POST] /api/video-generation/plan            ←  src/app/api/video-generation/plan/route.ts
-
-Top 文件（节选）：
-
-1. src/app/api/video-generation/dispatch/route.ts  (score=45)
-   type=api  area=video-generation  lines=222
-
-2. src/lib/video-generation/prompt-intelligence.ts (score=39)
-   symbols: buildVideoSegments, heuristicSegmentPrompts
-
-6. src/lib/services/video-service.ts  (score=37)
-   ⚠ large file (1058 lines) — consider line-range read
-   symbols: dispatchVideoForBrief, dispatchMultiSegmentGeneration, dispatchVideoGeneration
-```
-
-观察点：
-
-- **总用时 < 0.5 秒**，全程零 LLM 调用。
-- 直接命中 3 个最相关的 API 路由 + 关键 service 文件。
-- 自动给出 1058 行的 large-file 警告，提醒 agent 用行号区间。
-- 提示了关键导出符号（`dispatchVideoForBrief` 等），AI 不读源码就知道该 jump 到哪个函数。
-
-**对比传统流程**：如果不跑 context-router，agent 会先 `Glob "src/**/*.ts"` → 列 222 个文件 → 再 `Grep "video"` → 几百条 hit → 再人肉过滤……单是定位就要烧好几千 token。现在 ~3 KB 输入定位完成。
-
----
-
-## 10. 重建 codemap
+## 9. 重建 codemap
 
 ```bash
 npm run codemap:build
@@ -262,7 +219,7 @@ npm run codemap:build
 
 ---
 
-## 11. 不要做的事（重申）
+## 10. 不要做的事（重申）
 
 - ❌ 一上来就 `Glob "**/*"` 列文件
 - ❌ 一上来就 `Grep` 整个 src

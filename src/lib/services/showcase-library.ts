@@ -11,7 +11,7 @@ import { SHOWCASE_SAMPLES, type ShowcaseSample } from "@/lib/config/showcase-all
  * - 注入什么由 src/lib/config/showcase-allowlist.ts 决定：默认空 ⇒ 什么都不注入。
  *   之前是把样片账号的全部已完成内容都注入，里面混着不是 SunnyShutter 的测试片。
  * - 通过 LIBRARY_SHOWCASE=off 可一键关闭（无需回滚代码）。
- * - 样片只读：UI 标「样片」，隐藏重新生成 / 品牌封装 / 取消等改动入口，详情 / 批量监控只读浏览；
+ * - 样片只读：UI 标「样片」，隐藏重新生成 / 品牌封装 / 取消等改动入口，详情页只读浏览；
  *   不计入任何读数（exchange-readings 只数访问者本人的数据）。
  */
 
@@ -60,14 +60,6 @@ export function isShowcaseAllowlistEmpty(allow: ShowcaseAllowlist): boolean {
   );
 }
 
-/** 批次详情只读展示的前提：这一批里至少有一条被点名的批量样片。 */
-export function isShowcaseBatchAllowed(
-  jobs: ReadonlyArray<{ id: string }>,
-  allow: ShowcaseAllowlist,
-): boolean {
-  return jobs.some((job) => allow.batchVideoJobIds.includes(job.id));
-}
-
 /** 样片账号邮箱 → userId 的进程内缓存，避免每次成品库渲染都查库。 */
 let showcaseUserIdCache: Promise<string | null> | undefined;
 
@@ -100,16 +92,6 @@ export async function resolveShowcaseFor(
   const ownerId = await getShowcaseUserId();
   if (!ownerId || ownerId === viewerUserId) return null;
   return { ownerId, allow };
-}
-
-/**
- * 当前访问者是否应把某账号的内容当作「他人样片」看待（旧入口，保留给其它调用方）：
- * 同 resolveShowcaseFor——白名单为空时也返回 null，默认什么都不露出。
- */
-export async function resolveShowcaseSourceFor(
-  viewerUserId: string,
-): Promise<string | null> {
-  return (await resolveShowcaseFor(viewerUserId))?.ownerId ?? null;
 }
 
 export const __test__ = {

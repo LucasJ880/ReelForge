@@ -42,8 +42,6 @@ export const WATCHDOG_FAIL_PREFIXES = [
   WATCHDOG_STALLED_PREFIX,
 ] as const;
 
-export type WatchdogFailReason = "timeout" | "provider_stalled";
-
 /// 用户可见文案（不含内部术语，测试守门）
 export const WATCHDOG_TIMEOUT_USER_ERROR =
   "视频生成超时，已自动停止。点击「重试」可继续（不会重复扣费）。";

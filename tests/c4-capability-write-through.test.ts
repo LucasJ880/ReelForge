@@ -172,8 +172,6 @@ test("getCapabilities：读失败退回「按配置显示」不抛；60 秒内�
   assert.equal(countingReads, 1, "60 秒内走进程内缓存");
   await getCapabilities({ store, env, now: new Date(NOW.getTime() + CAPABILITY_CACHE_TTL_MS + 1_000) });
   assert.equal(countingReads, 2);
-  await getCapabilities({ store, env, now: new Date(NOW.getTime() + CAPABILITY_CACHE_TTL_MS + 2_000), fresh: true });
-  assert.equal(countingReads, 3);
   assert.ok(reads >= 1);
 });
 

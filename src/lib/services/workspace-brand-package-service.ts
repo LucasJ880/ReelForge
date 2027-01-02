@@ -143,7 +143,6 @@ export async function upsertWorkspaceBrandPackageForUser(input: {
   cta?: string | null;
   contactLines?: string[];
   website?: string | null;
-  clientProfileId?: string | null;
   logoAssetId: string;
   endCardAssetId?: string | null;
   isDefault?: boolean;
@@ -183,7 +182,7 @@ export async function upsertWorkspaceBrandPackageForUser(input: {
     cta: input.cta?.trim() || null,
     contactLines: (input.contactLines ?? []).map((line) => line.trim()).filter(Boolean).slice(0, 3),
     website: input.website?.trim() || null,
-    clientProfileId: input.clientProfileId?.trim() || null,
+    clientProfileId: null,
     logoAssetId: logo.id,
     endCardAssetId: endCard?.id ?? null,
     isDefault: input.isDefault ?? false,

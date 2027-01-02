@@ -6,7 +6,7 @@ import {
   planCaptionCues,
   renderAssCaptions,
   renderSrtCaptions,
-  type CaptionWord,
+  type SpokenWord,
 } from "@/lib/video-generation/audio-post-production";
 import {
   burnedText,
@@ -258,7 +258,7 @@ test("烧进画面的和字幕文件：法语空格两边都按规矩放；引�
   assert.match(srt, /Les mains gelées chaque hiver\?/u);
   assert.match(srt, /aujourd’hui/u);
   assert.match(srt, /49,99\u00A0\$/u);
-  const ass = renderAssCaptions(cues, { aspectRatio: "9:16", position: "bottom", style: "word_by_word", language: "fr-CA" });
+  const ass = renderAssCaptions(cues, { aspectRatio: "9:16", position: "bottom", style: "word_by_word" });
   assert.match(ass, /aujourd'hui/u);
   assert.doesNotMatch(ass, /[’‘“”…]/u);
   /// 英文、中文的台词不按法语的规矩改
@@ -272,24 +272,6 @@ test("一行是一句台词：没有句号也不和下一个镜头的话并成�
   assert.deepEqual(cues.map((cue) => cue.text), script.split("\n"));
 });
 
-test("有逐词时间时，断行和整句显示时在同一个地方，染色标签不丢", () => {
-  const words: CaptionWord[] = "Wrap up in this thick, cozy sherpa throw.".split(" ").map((text, index) => ({
-    text,
-    startMs: index * 300,
-    endMs: index * 300 + 250,
-  }));
-  const cue = { index: 1, text: words.map((word) => word.text).join(" "), startMs: 0, endMs: 2_400 };
-  const options = { aspectRatio: "9:16" as const, position: "bottom" as const, language: "en-CA" };
-  const drawn = (ass: string) => ass.split("\n").filter((line) => line.startsWith("Dialogue:")).map((line) => line.split(",").slice(9).join(",").replace(/\{[^}]*\}/gu, ""));
-  const whole = drawn(renderAssCaptions([cue], { ...options, style: "word_by_word" }))[0];
-  assert.equal(whole, "Wrap up in this thick,\\Ncozy sherpa throw.");
-  for (const style of ["karaoke", "word_by_word"] as const) {
-    const timed = drawn(renderAssCaptions([{ ...cue, words }], { ...options, style }));
-    assert.equal(timed.length, style === "karaoke" ? 1 : words.length);
-    assert.ok(timed.every((text) => text === whole), `${style}: ${timed[0]}`);
-  }
-});
-
 test("字幕时间：识别的和台词对不上一半，就按镜头脚本的时间排，不退回按字数摊", () => {
   const script = "Order yours today\nFree shipping across Canada";
   const planned = [
@@ -301,7 +283,7 @@ test("字幕时间：识别的和台词对不上一半，就按镜头脚本的�
     { text: "across", startMs: 8_900, endMs: 9_300 },
     { text: "Canada", startMs: 9_300, endMs: 9_800 },
   ];
-  const plan = (speechWords: CaptionWord[] | null) =>
+  const plan = (speechWords: SpokenWord[] | null) =>
     planCaptionCues({ script, language: "en-CA", segments: [{ durationSec: 15, captioned: true }], captionSpanSec: 15, speechWords, scriptWords: planned });
   const noise = plan([{ text: "merci", startMs: 0, endMs: 900 }, { text: "beaucoup", startMs: 900, endMs: 2_000 }]);
   assert.equal(noise.source, "script");

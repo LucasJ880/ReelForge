@@ -102,12 +102,11 @@ function num(value: number | null | undefined): string {
 }
 
 export async function reconcileAckUnknownSubmissions(
-  input: { limit?: number; deadlineMs?: number } = {},
+  input: { deadlineMs?: number } = {},
   deps: AckReconcileDeps = prismaAckReconcileDeps,
 ): Promise<AckReconcileTickResult> {
   const mode = deps.mode();
   const now = deps.now();
-  const limit = input.limit ?? ACK_RECONCILE_PER_TICK;
   const result: AckReconcileTickResult = {
     mode,
     considered: 0,
@@ -126,7 +125,7 @@ export async function reconcileAckUnknownSubmissions(
   const tableMissing = samples === null;
 
   for (const { job } of candidates) {
-    if (result.considered >= limit) break;
+    if (result.considered >= ACK_RECONCILE_PER_TICK) break;
     const jobSamples = (samples ?? []).filter((sample) => sample.videoJobId === job.id);
     const stored = jobSamples.find((sample) => sample.reason === BALANCE_SAMPLE_REASON.reconcile);
     const hasPlan = Boolean(job.providerPlanId);

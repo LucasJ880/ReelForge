@@ -273,7 +273,7 @@ async function firstDispatchTimesOut(t: TestContext) {
     }
     return new Response(JSON.stringify({ task_id: "shuyu-task-adopted" }), { status: 201 });
   });
-  /// 与 dispatchVideoForBrief 的导演线路分支同参：参考图上限 = referenceLayout.limit
+  /// 与 dispatchVideoForBrief 同参：参考图上限 = referenceLayout.limit
   await quiet(() => dispatchMultiSegmentGeneration("brief_1", { referenceImageLimit: 3 }));
   assert.equal(state.jobs.length, 1);
   const row = state.jobs[0];

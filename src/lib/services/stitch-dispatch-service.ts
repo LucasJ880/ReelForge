@@ -237,7 +237,7 @@ export async function dispatchExternalStitchRunner(
 // inprocess：专用 Vercel 函数里认领 + 用应用内合成器合成（C3 生产默认）
 // ---------------------------------------------------------------------------
 
-/** stitch-dispatch 路由的 maxDuration（秒）；路由与这里共用，改一处即可 */
+/** stitch-dispatch 路由的 maxDuration（秒）。路由里只能写字面量，改的时候两处一起改（有测试查） */
 export const STITCH_DISPATCH_MAX_DURATION_SEC = 300;
 /// 认领之后又过了一个函数寿命 + 这段余量，那次合成一定已经没了
 const LOST_ATTEMPT_MARGIN_MS = 60_000;
@@ -245,7 +245,7 @@ const LOST_ATTEMPT_MARGIN_MS = 60_000;
 const DEFAULT_MIN_START_BUDGET_MS = 150_000;
 /// 合成截止 = 平台硬上限 - 这段余量：留给预算中止后的「放回 PENDING」与日志
 const DEFAULT_DEADLINE_SAFETY_MS = 25_000;
-/// ffmpeg 结束后留给上传成片 / 缩略图 / 字幕 + 内容审核 + 落库的时间
+/// ffmpeg 结束后留给上传成片 / 缩略图 / 字幕 + 落库的时间
 const DEFAULT_UPLOAD_RESERVE_MS = 20_000;
 const DEFAULT_MAX_TASKS_PER_TICK = 4;
 /// 全局同时在合成的上限：每分钟的 cron 调用彼此重叠（单次最长 300s），不设上限时最多 5 路
@@ -256,7 +256,7 @@ const DEFAULT_MAX_CONCURRENT = 2;
 /**
  * 粗估一条成片在函数里合成要多久（毫秒）。单遍合成本地实测（M4 限 2 线程）约
  * 0.45s / 成片秒，Vercel 2 vCPU 按慢 2–2.5 倍算，再留一倍余量 + 固定开销（下载、
- * 尾卡渲染、探测、上传、审核、落库）。只用于「剩余预算放不放得下」的挑选，
+ * 尾卡渲染、探测、上传、落库）。只用于「剩余预算放不放得下」的挑选，
  * 不是硬限制——真超了由 deadline 中止并放回 PENDING。
  */
 export function estimateComposeMs(candidate: { targetDurationSec: number }): number {
@@ -281,10 +281,6 @@ export interface InprocessStitchTickOptions {
   now?: () => number;
   /** 本次函数调用开始的时刻（epoch ms）；默认 now() */
   startedAt?: number;
-  maxDurationMs?: number;
-  minStartBudgetMs?: number;
-  deadlineSafetyMs?: number;
-  uploadReserveMs?: number;
   maxTasks?: number;
   /** 全局同时合成上限（STITCH_INPROCESS_MAX_CONCURRENT，默认 2） */
   maxConcurrent?: number;
@@ -311,7 +307,7 @@ function envNumber(env: Env, key: string, fallback: number): number {
  * 一次 cron 调用：在时间预算内逐条认领（与 claimStitchTask 同一个 CAS：
  * PENDING → STITCHING + attemptToken + startedAt）并在本进程合成。
  *
- *   - 剩余 < minStartBudget（默认 150s）不开始新任务；
+ *   - 剩余 < DEFAULT_MIN_START_BUDGET_MS（150s）不开始新任务；
  *   - 第一条总会尝试（否则超长片永远没人认领）；之后只挑估算放得下的；
  *   - 合成 deadline = 硬上限 - 余量：超了就中止 ffmpeg、放回 PENDING（attempts+1）；
  *   - 函数被平台杀掉 → 行停在 STITCHING → 一个函数寿命之后由 requeueLostStitches 放回 PENDING；
@@ -324,19 +320,16 @@ export async function runInprocessStitchTick(
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now;
   const startedAt = options.startedAt ?? now();
-  const maxDurationMs = options.maxDurationMs ?? STITCH_DISPATCH_MAX_DURATION_SEC * 1000;
+  const maxDurationMs = STITCH_DISPATCH_MAX_DURATION_SEC * 1000;
   const minStartBudgetMs =
-    options.minStartBudgetMs ??
     envNumber(env, "STITCH_INPROCESS_MIN_START_SEC", DEFAULT_MIN_START_BUDGET_MS / 1000) * 1000;
-  const deadlineSafetyMs = options.deadlineSafetyMs ?? DEFAULT_DEADLINE_SAFETY_MS;
-  const uploadReserveMs = options.uploadReserveMs ?? DEFAULT_UPLOAD_RESERVE_MS;
   const maxTasks =
     options.maxTasks ?? envNumber(env, "STITCH_INPROCESS_MAX_TASKS", DEFAULT_MAX_TASKS_PER_TICK);
   const maxConcurrent =
     options.maxConcurrent ??
     envNumber(env, "STITCH_INPROCESS_MAX_CONCURRENT", DEFAULT_MAX_CONCURRENT);
   const hardDeadline = startedAt + maxDurationMs;
-  const composeDeadline = hardDeadline - deadlineSafetyMs;
+  const composeDeadline = hardDeadline - DEFAULT_DEADLINE_SAFETY_MS;
 
   const findPending = options.findPendingCount ?? findPendingReadyCount;
   const countInflight =
@@ -399,7 +392,7 @@ export async function runInprocessStitchTick(
       break;
     }
     const isFirst = result.claimed === 0;
-    const available = composeDeadline - now() - uploadReserveMs;
+    const available = composeDeadline - now() - DEFAULT_UPLOAD_RESERVE_MS;
     const task = await claim(
       (candidate) => isFirst || estimateComposeMs(candidate) <= available,
     );
@@ -410,7 +403,7 @@ export async function runInprocessStitchTick(
     result.claimed += 1;
     const budget = createMediaBudget({
       deadlineAt: composeDeadline,
-      reserveMs: uploadReserveMs,
+      reserveMs: DEFAULT_UPLOAD_RESERVE_MS,
       now,
     });
     let outcome: StitchAttemptOutcome;
@@ -492,11 +485,7 @@ export async function runStitchDispatchTick(options: {
 }
 
 export const __test__ = {
-  resolveDispatchConfig,
   stitchRuntimeMode,
-  dispatchGithubWorkflow,
   findPendingReadyCount,
-  STITCH_DISPATCH_LOCK_KEY,
-  DEFAULT_MIN_START_BUDGET_MS,
   DEFAULT_DEADLINE_SAFETY_MS,
 };

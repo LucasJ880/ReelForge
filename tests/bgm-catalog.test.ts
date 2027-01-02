@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BgmPicker } from "../src/components/video-generation/bgm-picker";
 import { LOCALES, type Locale } from "../src/i18n/config";
-import { BGM_BUNDLE_FILES, BGM_CATALOG, BGM_TRACK_IDS, bgmTrackText, isBgmTrackId } from "../src/lib/video-generation/bgm-catalog";
+import { BGM_CATALOG, BGM_TRACK_IDS, bgmTrackText } from "../src/lib/video-generation/bgm-catalog";
 import { BGM_TRACKS } from "../src/lib/video-generation/audio-post-production";
 import { bgmSettingsSchema } from "../src/lib/schemas/unified-input";
 import { resolvePostProductionEffects } from "../src/lib/media/stitch-pipeline";
@@ -41,7 +41,8 @@ test("能试听的曲子：试听地址就是 public 下的同一个文件（听
 test("打包：目录里的每个文件都被 next.config 的两条清单盖住；合成函数带着它们", () => {
   const config = readFileSync("next.config.ts", "utf8");
   assert.match(config, /const BGM_FILES = \["\.\/scripts\/assets\/pet-kit-bgm\.mp3", "\.\/public\/audio\/bgm\/\*\.mp3"\];/);
-  for (const file of BGM_BUNDLE_FILES) {
+  const files = BGM_CATALOG.flatMap((track) => (track.path ? [`./${track.path}`] : []));
+  for (const file of files) {
     const covered = file === "./scripts/assets/pet-kit-bgm.mp3" || /^\.\/public\/audio\/bgm\/[a-z0-9-]+\.mp3$/.test(file);
     assert.ok(covered, `${file} 不在 next.config 的打包清单里：线上合成会找不到文件`);
   }
@@ -49,17 +50,15 @@ test("打包：目录里的每个文件都被 next.config 的两条清单盖住�
 });
 
 test("校验与类型都从目录取：新曲目能通过入参校验，认不出的 id 被拒", () => {
-  assert.equal(isBgmTrackId("warm-acoustic"), true);
-  assert.equal(isBgmTrackId("wholesome"), true);
-  assert.equal(isBgmTrackId("constructor"), false);
-  assert.equal(isBgmTrackId(null), false);
   const schema = readFileSync("src/lib/schemas/unified-input.ts", "utf8");
   assert.match(schema, /trackId: z\.enum\(BGM_TRACK_IDS\),/);
   assert.doesNotMatch(schema, /z\.enum\(\["none", "wholesome"\]\)/);
   const audio = (trackId: string) => bgmSettingsSchema.safeParse({ trackId, volume: 0.2 });
   assert.equal(audio("warm-acoustic").success, true);
   assert.equal(audio("modern-pulse").success, true);
+  assert.equal(audio("wholesome").success, true);
   assert.equal(audio("no-such-track").success, false);
+  assert.equal(audio("constructor").success, false);
   assert.deepEqual(BGM_TRACKS.map((track) => track.id), [...BGM_TRACK_IDS]);
 });
 

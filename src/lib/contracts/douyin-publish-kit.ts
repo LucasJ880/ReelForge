@@ -81,10 +81,6 @@ export const douyinKitRenderSchema = z.object({
   includeVideo: z.boolean().default(true),
 });
 
-export type DouyinKitRenderRequest = z.infer<typeof douyinKitRenderSchema>;
-
-export type DouyinKitRequest = z.infer<typeof douyinKitRequestSchema>;
-
 export interface DouyinKitAssets {
   /** 发布版成片（带着「AI生成」角标）；includeVideo=false 时为 null */
   videoUrl: string | null;

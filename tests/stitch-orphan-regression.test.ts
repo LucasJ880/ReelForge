@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { FinalVideoStatus, VideoJobStatus } from "@prisma/client";
+import { isEphemeralSignedUrl } from "../src/lib/media/ephemeral-url";
 import {
-  isEphemeralSignedUrl,
   stitchFinalVideo,
   __test__ as stitchTest,
 } from "../src/lib/services/stitch-service";

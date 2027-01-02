@@ -160,7 +160,6 @@ function harness(options: {
         return {
           key: uploadOptions.key,
           url: `https://blob.example/${uploadOptions.key}`,
-          absolute: true,
         };
       },
       async deleteObject(_bucket, key) {

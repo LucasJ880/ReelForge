@@ -6,7 +6,6 @@ import { PHONE_MAX_LENGTH, isPlausiblePhone, splitPhone } from "@/lib/leads/phon
 import { findAccountByEmail } from "@/lib/services/account-lookup-service";
 import {
   LEAD_CONSENT_VERSION,
-  LEAD_STATUSES,
   MONTHLY_LEAD_SPEND,
   PILOT_CONSENT_VERSION,
   getGrowthCopy,
@@ -116,7 +115,7 @@ export type PublicLeadPage = {
 };
 
 /// 公开面查工作区时一并取 owner 的停用状态：账号停用 = 询盘页、追踪链接、公开提交一起下线。
-/// 不去改 leadPageEnabled，恢复账号（enableAccount）后自动重新开放。
+/// 不去改 leadPageEnabled，恢复账号后自动重新开放。
 const PUBLIC_WORKSPACE_SELECT = {
   id: true,
   name: true,
@@ -520,10 +519,6 @@ export async function createManualLead(
   return { leadId: result.leadId, deduped: result.deduped };
 }
 
-export function isLeadStatus(value: unknown): value is LeadStatus {
-  return typeof value === "string" && (LEAD_STATUSES as readonly string[]).includes(value);
-}
-
 /**
  * 状态流转写哪些时间戳：只补空的，不覆盖、不清空（改回去也保留历史时间）。
  * 已联系 / 已预约 / 已成交都意味着联系过；已预约补 bookedAt；已成交补 wonAt。
@@ -560,19 +555,19 @@ export async function transitionLeadStatus(
   if (result.count === 0) throw new LeadConflictError();
 }
 
-export async function setLeadVerified(workspaceId: string, leadId: string, verified: boolean, now = new Date()) {
+export async function setLeadVerified(workspaceId: string, leadId: string, verified: boolean) {
   const result = await db.lead.updateMany({
     where: { id: leadId, workspaceId, archivedAt: null },
-    data: { verifiedAt: verified ? now : null },
+    data: { verifiedAt: verified ? new Date() : null },
   });
   if (result.count === 0) throw new LeadNotFoundError();
 }
 
 /** 归档：不再计入读数与列表，记录保留（铁律：只归档不删除）。 */
-export async function archiveLead(workspaceId: string, leadId: string, now = new Date()) {
+export async function archiveLead(workspaceId: string, leadId: string) {
   const result = await db.lead.updateMany({
     where: { id: leadId, workspaceId, archivedAt: null },
-    data: { archivedAt: now },
+    data: { archivedAt: new Date() },
   });
   if (result.count === 0) throw new LeadNotFoundError();
 }
@@ -610,9 +605,8 @@ export function pickTopSource(
   return top && total > 0 ? { ...top, total } : null;
 }
 
-export type LeadsDashboard = Awaited<ReturnType<typeof loadLeadsDashboard>>;
-
-export async function loadLeadsDashboard(workspaceId: string, now = new Date()) {
+export async function loadLeadsDashboard(workspaceId: string) {
+  const now = new Date();
   const since7 = new Date(now.getTime() - 7 * DAY_MS);
   const since30 = new Date(now.getTime() - 30 * DAY_MS);
   const [inquiries7, inquiries30, clicks7, clicks30, sourceGroups, leads, links] = await Promise.all([
@@ -652,7 +646,7 @@ export async function loadLeadsDashboard(workspaceId: string, now = new Date()) 
       where: { workspaceId, archivedAt: null },
       orderBy: { createdAt: "desc" },
       take: 100,
-      select: { id: true, code: true, label: true, channel: true, destinationUrl: true, clickCount: true, createdAt: true },
+      select: { id: true, code: true, label: true, channel: true, destinationUrl: true, clickCount: true },
     }),
   ]);
 

@@ -1,27 +1,20 @@
 /**
  * Phase 5 — Quality reviewer.
  *
- * 跑一组硬规则 + 软规则检查，给 VideoGenerationPlan 一个 0..100 分 + blockers/warnings/suggestions。
+ * 跑一组硬规则 + 软规则检查，给 VideoGenerationPlan 一个 0..100 分 + blockers/warnings。
  *
  * 硬规则（blocker，禁止 dispatch）：
  *  - Seedance prompt 含 logo URL / 精确 brand text / "render text" / QR / promo text
  *  - image_to_video mode 但没有 product_image
- *  - Aspect ratio / duration 不在支持列表（理论上 zod 已挡住，这里是兜底）
  *
  * 软规则（warning）：
  *  - auto end card 但没有 logo
- *  - prompt 整体过短（< 30 字符）
- *  - 9:16 但上传 16:9 素材为主
- *  - 出方案时某一步 AI 没用上、退回了兜底（2026-10-29，一步一条，不拦派发）
- *
- * suggestion：
- *  - 可优化 prompt 的建议
+ *  - prompt 整体过短（< 20 字符）
  */
 
 import type {
   CreativeBrief,
   InputClassification,
-  PlanningDegradation,
   QualityIssue,
   QualityReview,
   UploadedAsset,
@@ -30,20 +23,12 @@ import type {
 } from "@/types/video-generation";
 import { effectiveAssetRole } from "@/types/video-generation";
 import {
-  planningDegradationIssueCode,
-  planningDegradationNotice,
-} from "@/lib/video-generation/planning-degradation-notice";
-import {
   resolveClientLockProfile,
   usesSunnyShutterLocks,
   type ClientLockProfileId,
 } from "@/lib/video-generation/client-lock-profiles";
 import { findUnsafeShutterPromptViolations } from "@/lib/video-generation/shutter-shot-policy";
-import {
-  storyboardGateIssues,
-  type Image2StoryboardArtifact,
-  type StoryboardFirstRunKind,
-} from "@/lib/video-generation/storyboard-lock";
+import { storyboardGateIssues } from "@/lib/video-generation/storyboard-lock";
 import { sunnyShutterEndCardMissingIssues } from "@/lib/video-generation/sunnyshutter-brand-pack";
 
 /**
@@ -94,29 +79,16 @@ export interface BuildQualityReviewArgs {
    * suicide-shot + Image2 storyboard-first gates. Other clients stay unaffected.
    */
   clientLockProfileId?: ClientLockProfileId | string | null;
-  productName?: string | null;
-  merchantEmail?: string | null;
-  /**
-   * Image2 storyboard artifact. Required (fail-closed) for SunnyShutter when
-   * prompts imply plot-lock or `storyboardRunKind` is shutter_*.
-   */
-  storyboard?: Image2StoryboardArtifact | null;
-  storyboardRunKind?: StoryboardFirstRunKind;
-  /** 出方案时哪几步 AI 没用上、退回了兜底（2026-10-29）；每一步一条 warning。 */
-  planningDegradations?: readonly PlanningDegradation[] | null;
 }
 
 export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview {
   const blockers: QualityIssue[] = [];
   const warnings: QualityIssue[] = [];
-  const suggestions: QualityIssue[] = [];
 
   const { classification, classifiedAssets, brandPackaging, segments, creativeBrief } = args;
   const clientLockProfileId = resolveClientLockProfile({
     clientLockProfileId: args.clientLockProfileId,
     brandName: brandPackaging.brandName,
-    productName: args.productName,
-    merchantEmail: args.merchantEmail,
   });
   const sunnyShutterLocks = usesSunnyShutterLocks(clientLockProfileId);
 
@@ -161,8 +133,6 @@ export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview 
   if (sunnyShutterLocks) {
     for (const issue of storyboardGateIssues({
       prompts: aiPrompts,
-      storyboard: args.storyboard,
-      runKind: args.storyboardRunKind,
       clientLockProfileId,
     })) {
       blockers.push({
@@ -262,62 +232,17 @@ export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview 
     });
   }
 
-  /// 8. 出方案时 AI 没用上的步骤：告诉商家这次哪一步退回了兜底（一步一条）；原因原文只进方案 JSON 与运维日志
-  for (const stage of new Set((args.planningDegradations ?? []).map((degradation) => degradation.stage))) {
-    warnings.push({
-      severity: "warning",
-      code: planningDegradationIssueCode(stage),
-      message: planningDegradationNotice(stage, "en-US"),
-    });
-  }
-
   /// 评分：100 起，blocker 大扣，warning 小扣
   const score = Math.max(
     0,
-    100 - blockers.length * 30 - warnings.length * 5 - suggestions.length * 1,
+    100 - blockers.length * 30 - warnings.length * 5,
   );
 
   return {
     score,
     blockers,
     warnings,
-    suggestions,
+    suggestions: [],
     canDispatch: blockers.length === 0,
   };
 }
-
-/// 公开：单 prompt 静态检查（UI 实时反馈使用）
-export function checkSeedancePromptStatic(
-  prompt: string,
-  opts?: {
-    clientLockProfileId?: ClientLockProfileId | string | null;
-    brandName?: string | null;
-  },
-): QualityIssue[] {
-  const issues: QualityIssue[] = [];
-  for (const rule of FORBIDDEN_SEEDANCE_PATTERNS) {
-    if (rule.re.test(prompt)) {
-      issues.push({
-        severity: "blocker",
-        code: rule.code,
-        message: rule.message,
-      });
-    }
-  }
-  const profile = resolveClientLockProfile({
-    clientLockProfileId: opts?.clientLockProfileId,
-    brandName: opts?.brandName,
-  });
-  if (usesSunnyShutterLocks(profile)) {
-    for (const violation of findUnsafeShutterPromptViolations(prompt)) {
-      issues.push({
-        severity: "blocker",
-        code: `shutter_${violation.code}`,
-        message: violation.message,
-      });
-    }
-  }
-  return issues;
-}
-
-export const __test__ = { FORBIDDEN_SEEDANCE_PATTERNS };

@@ -3,9 +3,9 @@
  *
  * 0805 语义（CEO 决策）：这是「结尾联系方式帧」——用户逐视频可选；选上时
  * 内容锁死（logo + CTA + 电话 + 官网 + 地址），Seedance 永不渲染这些。
- * 角标水印不再自动强制（logo 走印上式，见 brand-watermark-policy.ts）。
+ * 角标水印不再自动强制（见 brand-watermark-policy.ts）。
  *
- * Visual: Image2-designed still under public/brand/ (see generate script);
+ * Visual: Image2-designed still under assets/sunnyshutter/;
  * typography for phone/address is burned exactly by the end-card renderer.
  */
 
@@ -21,7 +21,7 @@ import type { BrandPackagingPlan } from "@/types/video-generation";
 
 /**
  * 历史锁（2026-07-19）：角标一律左上。0805 起平台管线停用角标
- * （CORNER_LOGO_WATERMARK_ENABLED=false），此常量仅供 scripts 显式 opt-in 使用。
+ * （CORNER_LOGO_WATERMARK_ENABLED=false），此常量只在品牌封装请求显式要角标时用到。
  */
 export const SUNNYSHUTTER_LOGO_OVERLAY_PLACEMENT = "top-left" as const;
 
@@ -54,7 +54,6 @@ export const SUNNYSHUTTER_END_CARD_STILL_16X9_RELATIVE =
 export type SunnyShutterEndCardLanguage = "en" | "zh";
 
 export type SunnyShutterLockedEndCardCopy = {
-  language: SunnyShutterEndCardLanguage;
   brandName: string;
   slogan: string;
   cta: string;
@@ -68,9 +67,8 @@ export const SUNNYSHUTTER_END_CARD_COPY: Record<
   SunnyShutterLockedEndCardCopy
 > = {
   /// 0805 联系方式帧改版：补上官网（此前缺失）、电话标注可短信、CTA 转向
-  /// 预约动作 —— 这一帧承担全部转化信息（角标已停用，logo 印在产品上）。
+  /// 预约动作 —— 这一帧承担全部转化信息（角标已停用）。
   en: {
-    language: "en",
     brandName: "SUNNY Shutters",
     slogan: "Custom Shutters · Shades · Curtains",
     cta: "Book Your FREE In-Home Measure",
@@ -82,7 +80,6 @@ export const SUNNYSHUTTER_END_CARD_COPY: Record<
     endCardDurationSeconds: 3,
   },
   zh: {
-    language: "zh",
     brandName: "SUNNY 定制百叶窗",
     slogan: "上门量尺 · 工厂直供 · 专业安装",
     cta: "免费上门量尺 · 现在预约",

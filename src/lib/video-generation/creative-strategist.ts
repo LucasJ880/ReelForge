@@ -2,30 +2,20 @@
  * Phase 5 — Creative strategist.
  *
  * 输入：UnifiedVideoGenerationRequest + InputClassification
- * 输出：CreativeBrief（含 hook、narrative、target audience、selling points、CTA、optional variants）
+ * 输出：CreativeBrief（hook、narrative、target audience、selling points、CTA）
  *
- * 路径：
- *  - isLLMForcedMock() / isLLMAvailable()==false → 用启发式（heuristic）从 rawPrompt 抽
- *  - 否则 → 调 chatJsonByTier({ tier: "creative" })
- *
- * 不直接抛 LLM 错误：失败时回退到启发式 brief（这部分只是 brief，不直接送 Seedance；
- * 即使 brief 略弱，prompt-intelligence 还会基于 brief + 时长 + 资产 再做一次结构化推断）。
+ * 按商家原话抽，不调模型：只用来给订单起标题、过质量把关，片子怎么拍由导演写手的脚本定。
  */
 
-import type { RecordPlanningDegradation } from "@/lib/video-generation/planning-degradation";
 import type {
   CreativeBrief,
   InputClassification,
   UnifiedVideoGenerationRequest,
-  UploadedAsset,
 } from "@/types/video-generation";
 
 export interface BuildCreativeBriefArgs {
   request: UnifiedVideoGenerationRequest;
   classification: InputClassification;
-  classifiedAssets: UploadedAsset[];
-  /// LLM 失败退回启发式时记一条（方案上可见）；不传 = 只打日志
-  onDegraded?: RecordPlanningDegradation;
 }
 
 export function heuristicBrief(args: BuildCreativeBriefArgs): CreativeBrief {
@@ -69,5 +59,3 @@ function extractFirstSentence(text: string): string {
   // No sentence boundary — first 120 chars
   return trimmed.slice(0, 120);
 }
-
-export const __test__ = { heuristicBrief, extractFirstSentence };

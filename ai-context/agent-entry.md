@@ -1,14 +1,14 @@
 # Agent Entry — ai-context
 
-> 自动生成于 2027-01-01T12:52:25.919Z。AI agent 在做任何代码任务前，必须先读这份文档。
+> 自动生成于 2027-01-02T00:57:27.904Z。AI agent 在做任何代码任务前，必须先读这份文档。
 > 不要先扫整个 repo，不要先读大文件，不要重复读取 `public/generated` 或构建产物。
 
 ## 项目快照
 
 - 包名：`aivora` (v0.2.0)
-- 顶层目录：.claude, .cursor, .github, .impeccable, .superpowers, assets, docs, e2e, prisma, public, qa, scripts, src, tests
+- 顶层目录：.claude, .cursor, .github, .impeccable, assets, docs, e2e, prisma, public, qa, scripts, src, tests
 - 主要技术栈：Next.js (16.2.12), React (19.2.4), Prisma ORM (^6.19.3), Vercel Blob (^2.6.1), NextAuth.js (^4.24.15), OpenAI SDK (^6.46.0), Tailwind CSS (^4), Zod schemas (^3.25.76), bcryptjs (^3.0.3)
-- 已索引源文件：1367
+- 已索引源文件：1344
 - 路由：21 个 page，65 个 API endpoint
 
 ## ai-context 文件清单
@@ -25,7 +25,6 @@
 ## 常见任务的入口
 
 - **video generation 调试** → 先看 `area-map.json` 中 `video-generation` 与 `ai-providers`，再 `grep` 具体 service 名。
-- **demo 页面 / real-footage-ads** → 先看 `area-map.json` 中 `demo` 与 `real-footage-ads`。
 - **FFmpeg / 拼接 / 音频** → 先看 `area-map.json` 中 `ffmpeg` 与 `media-processing`。
 - **数据库 schema 改动** → `prisma/schema.prisma`（改前先读 `docs/` 中相关 spec）。
 - **路由 / API endpoint 检查** → 直接查 `route-map.json`，不要扫 src/app。

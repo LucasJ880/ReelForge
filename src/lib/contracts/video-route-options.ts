@@ -26,8 +26,7 @@ export const publicVideoPlanOptionSchema = z
   })
   .strict()
   .superRefine((plan, context) => {
-    /// 单价区间按 resolution × unit 调审计同一张表(shuyu-video-plan-tiers 是纯模块,
-    /// 本契约会进 'use client' 的选择器 bundle,所以不能从 providers/shuyu 导入)。
+    /// 单价区间按 resolution × unit 调审计同一张表(shuyu-video-plan-tiers)。
     if (
       !shuyuVideoPlanSalePointsWithinBounds(plan.resolution, plan.billingUnit, plan.unitSalePoints)
     ) {
@@ -38,8 +37,6 @@ export const publicVideoPlanOptionSchema = z
       });
     }
   });
-
-export type PublicVideoPlanOption = z.infer<typeof publicVideoPlanOptionSchema>;
 
 export const publicVideoRouteOptionSchema = z
   .object({

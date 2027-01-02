@@ -425,8 +425,8 @@ const prismaStore: MachineAssetUploadStore = {
   },
 };
 
-function machineAssetRateLimitPerHour(env: NodeJS.ProcessEnv = process.env): number {
-  const configured = Number.parseInt(env.MACHINE_ASSET_UPLOAD_RATE_LIMIT_PER_HOUR ?? "", 10);
+function machineAssetRateLimitPerHour(): number {
+  const configured = Number.parseInt(process.env.MACHINE_ASSET_UPLOAD_RATE_LIMIT_PER_HOUR ?? "", 10);
   const value = Number.isFinite(configured) ? configured : DEFAULT_RATE_LIMIT_PER_HOUR;
   return Math.max(1, Math.min(value, 1000));
 }
@@ -456,5 +456,3 @@ export async function uploadMachineAsset(input: {
 }): Promise<MachineAssetUploadResult> {
   return uploadMachineAssetWithDeps(defaultDependencies, input);
 }
-
-export const __test__ = { machineAssetRateLimitPerHour, declaredTypeAcceptable };

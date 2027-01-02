@@ -38,7 +38,7 @@ import {
 export const DIRECTOR_ASPECT_RATIOS = ["9:16", "16:9", "1:1"] as const;
 export type DirectorAspectRatio = (typeof DIRECTOR_ASPECT_RATIOS)[number];
 
-/** Shuyu 单段提示词上限 5000（storyboard-beats.ts 的 VIDEO_PROMPT_LIMIT），留 200 余量。 */
+/** Shuyu 单段提示词上限 5000（shuyu-video-provider.ts 超了就拒绝），留 200 余量。 */
 export const DIRECTOR_VIDEO_PROMPT_MAX = 4_800;
 /**
  * 紧凑的目标：每秒不超过这么多字。官方 30 秒 9 镜头的例子约 1,200 个汉字；我们全英文（同样的意思英文字符数约多一倍）、
@@ -84,7 +84,6 @@ const frameSchema = z
 
 /** 一个镜头的六项：主体与表演、空间 / 调度、构图、摄影机、光色、声音 / 剪辑。 */
 export const DIRECTOR_SHOT_ITEMS = ["action", "space", "framing", "camera", "light", "sound"] as const;
-export type DirectorShotItem = (typeof DIRECTOR_SHOT_ITEMS)[number];
 
 /**
  * 商品类型决定哪些镜头安全、哪些会翻车（2026-11-16：真机只验证过软品——毛毯和口水巾；其余各类的规矩是按出片模型的
@@ -923,7 +922,6 @@ export interface DirectorVideoPlan {
   unitSalePoints: number;
   /// 这条视频（按它的时长）要花的点数
   points: number;
-  inputImagesMax: number;
 }
 
 /** 导演线路的默认出片档（见 maxResolution 的说明）。 */
@@ -983,7 +981,6 @@ export function rankDirectorVideoPlans(
           billingUnit: plan.unit,
           unitSalePoints: plan.sale_points,
           points: plan.unit === "second" ? plan.sale_points * options.durationSec : plan.sale_points,
-          inputImagesMax: plan.capabilities.input_images_max,
         },
       ];
     })

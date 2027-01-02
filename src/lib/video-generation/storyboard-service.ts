@@ -14,8 +14,6 @@ import {
   pollShuyuImageTask,
   submitShuyuImageTask,
 } from "@/lib/providers/shuyu-image-provider";
-import { SHUYU_MAX_REFERENCE_IMAGES } from "@/lib/providers/shuyu";
-import type { VideoProviderAdapterSnapshot } from "@/lib/video-generation/video-route-registry";
 import type { PlanningStage } from "@/types/video-generation";
 import {
   createOwnedMediaAsset,
@@ -26,24 +24,13 @@ import {
 import { retryWrite } from "@/lib/services/retry-write";
 import { getStorageProvider } from "@/lib/storage";
 import { asProviderSubmissionError } from "@/lib/video-generation/providers/submission-error";
-import {
-  DIRECTOR_OPENING_FRAME_BEAT,
-  SHOT_CARD_NEW_LOCATION_PREFIX,
-  STORYBOARD_BEATS_LONG,
-  STORYBOARD_BEATS_SHORT,
-} from "@/lib/video-generation/storyboard-beats";
-import {
-  SHOT_CARD_LINE_PREFIX,
-  formatShotCardSequence,
-  readShotCardFromFramePrompt,
-  type StoryboardShotCard,
-} from "@/lib/video-generation/shot-cards";
+import { DIRECTOR_OPENING_FRAME_BEAT, SHOT_CARD_NEW_LOCATION_PREFIX } from "@/lib/video-generation/storyboard-beats";
+import { SHOT_CARD_LINE_PREFIX, readShotCardFromFramePrompt } from "@/lib/video-generation/shot-cards";
 import {
   STORYBOARD_NEW_LOCATION_CONTINUITY_LOCK,
   applyStoryboardReferenceRoles,
   composeStoryboardFrameInputImages,
   fitStoryboardFramePrompt,
-  planStoryboardFrameInputs,
   STORYBOARD_FRAME_DIRECTION_MAX,
   STORYBOARD_FRAME_INPUT_IMAGES_DEFAULT_MAX,
   STORYBOARD_FRAME_SOURCE_ASSETS_MAX,
@@ -55,10 +42,6 @@ import {
   storyboardUserDirectionLine,
   truncateStoryText,
 } from "@/lib/video-generation/storyboard-frame-inputs";
-import {
-  readStoredVisualReference,
-  type VisualReferenceAnalysis,
-} from "@/lib/video-generation/visual-reference-analysis";
 import { STORYBOARD_PERSON_REFS_MAX } from "@/lib/video-generation/storyboard-person-refs";
 import {
   DIRECTOR_OPENING_CANDIDATES,
@@ -120,7 +103,7 @@ const CANCELLABLE_STORYBOARD_STATUSES: StoryboardRunStatus[] = [
   StoryboardRunStatus.AWAITING_APPROVAL,
   StoryboardRunStatus.APPROVED,
 ];
-/// 单帧重做上限（每帧 attempt 1 之后最多再重做 3 次）。批量自动重投自有更低上限。
+/// 单帧重做上限（每帧 attempt 1 之后最多再重做 3 次）。后台自动重投自有更低上限。
 const STORYBOARD_FRAME_MAX_REGENERATIONS = 3;
 /// 同一次提交已经在写脚本时，隔多久看一眼、最多等多久（接口上限 300 秒，给收尾留余量）
 const STORYBOARD_JOIN_CHECK_MS = 2_000;
@@ -147,12 +130,6 @@ type StoryboardFrameRecord = Prisma.StoryboardFrameGetPayload<{
   };
 }>;
 
-export interface StoryboardFramePlan {
-  ordinal: number;
-  beat: string;
-  prompt: string;
-}
-
 export interface CreateStoryboardRunInput {
   userId: string;
   idempotencyKey: string;
@@ -168,15 +145,14 @@ export interface CreateStoryboardRunInput {
   personRefsAllowed?: boolean;
   approvalPolicy?: "MANUAL" | "AUTO";
   purpose?: string;
-  /// 用户在创作台直接发起时为 true：新建 run 前过限流（storyboard-limits）。
-  /// 批量内部准备不传——一个批次不能把同一用户的单条创作锁住。
+  /// 用户在创作台直接发起时为 true：新建 run 前过限流（storyboard-limits）。机器开拍不算在这里，它自有每周上限。
   userInitiated?: boolean;
   /// 内部账号：不计每月与试用合计的上限
   quotaExempt?: boolean;
-  /// 已定的口播稿（2026-10-29）：只给镜头卡设计做参考（按台词顺序排镜头、标谁说话），不入库、不进幂等哈希——
+  /// 已定的口播稿（2026-10-29）：只交给导演写手参考，不入库、不进幂等哈希——
   /// 改了口播稿再点出故事板，同一提交标识照旧回放，不会冲突，也不会悄悄重出一套付费故事板。
   voiceoverScript?: string | null;
-  /// 创作页选的风格模板（null = 自动匹配）。只用来决定走不走导演线路、片种定不定成快销；不入库、不进幂等哈希。
+  /// 创作页选的风格（null = 自动匹配）：交给导演写手，随脚本记一份；不进幂等哈希。
   styleTemplateId?: string | null;
   /// 台词用哪种语言念；不传 = 按描述猜
   spokenLanguage?: SpokenLanguage;
@@ -204,7 +180,7 @@ export interface StoryboardRunView {
   canCancel: boolean;
   /// 台词现在能不能改（选定开场画面之前）；改完只换脚本里的字，画面不重画
   canEditLines: boolean;
-  /// 建故事板时哪几步 AI 没用上、退回了兜底（目前只有镜头卡）；面板据此提醒商家。原因原文不下发。
+  /// 出画面时哪几步打了折扣（主播照片没取到、提示词被截短；旧故事板上还有当年的镜头卡）；面板据此提醒商家。原因原文不下发。
   degradedStages: PlanningStage[];
   /// 导演线路的故事板（开场画面 + 一份镜头脚本）才有：给面板看的脚本摘要。老的四 / 五帧故事板是 null。
   director: DirectorScriptView | null;
@@ -306,56 +282,10 @@ function isOpeningCandidateRun(run: { durationSec: number; visualReference?: unk
   return directorOpeningCandidateCount(run.visualReference) > 1;
 }
 
-function storyboardBeatsForDuration(durationSec: number): readonly string[] {
-  return storyboardFrameCountForDuration(durationSec) === 4 ? STORYBOARD_BEATS_SHORT : STORYBOARD_BEATS_LONG;
-}
-
 const SINGLE_SHOT_LOCK =
   "SINGLE SHOT LOCK: exactly one scene from one camera — never a grid, panels, collage, split screen, picture-in-picture, inset or magnifier circles, before/after halves, or several moments in one image.";
 
-export function buildStoryboardFramePlans(input: {
-  prompt: string;
-  durationSec: number;
-  aspectRatio: string;
-  /// P02-B：参考图张数，只用来按同一套入参规则预演每帧的 REFERENCE ROLES 序号与首帧 PRESENTER LOCK；
-  /// 省略 = 纯文字起稿，不写 REFERENCE ROLES 行。提交时按真实图片重算并对齐。
-  productImageCount?: number;
-  anchorCutoutCount?: number;
-  personImageCount?: number;
-  maxInputImages?: number;
-  /// 镜头卡（shot-cards.ts，按节奏顺序）；省略 / null = 旧的模板节奏，出帧提示词逐字节不变。
-  shotCards?: ReadonlyArray<StoryboardShotCard | null> | null;
-}): StoryboardFramePlan[] {
-  const count = storyboardFrameCountForDuration(input.durationSec);
-  const beats = storyboardBeatsForDuration(input.durationSec);
-  const maxInputImages = input.maxInputImages ?? STORYBOARD_FRAME_INPUT_IMAGES_DEFAULT_MAX;
-  /// 整组一起格式化：地点和上一张不同的卡标 New location（出帧换连续性锁、派发标硬切到新地点）
-  const shotCardTexts = input.shotCards ? formatShotCardSequence(input.shotCards) : null;
-  return beats.map((beat, ordinal) => ({
-    ordinal,
-    beat,
-    prompt: buildStoryboardFramePrompt({
-      story: input.prompt,
-      ordinal,
-      count,
-      beat,
-      shotCard: shotCardTexts?.[ordinal] ?? null,
-      aspectRatio: input.aspectRatio,
-      inputs: planStoryboardFrameInputs({
-        ordinal,
-        productImageCount: input.productImageCount ?? 0,
-        anchorCutoutCount: input.anchorCutoutCount ?? 0,
-        personImageCount: input.personImageCount ?? 0,
-        max: maxInputImages,
-      }),
-      maxInputImages,
-      tailLines: [],
-      reservedRegenerations: STORYBOARD_FRAME_MAX_REGENERATIONS,
-    }),
-  }));
-}
-
-/** 一帧出帧提示词：建 run 与重做（P05-A）共用，保证重做是「从 plan 重建」而不是在旧提示词后累加。 */
+/** 老的分帧故事板一帧的出帧提示词：重做（P05-A）时从 plan 重建，不在旧提示词后累加。 */
 function buildStoryboardFramePrompt(input: {
   story: string;
   ordinal: number;
@@ -368,8 +298,6 @@ function buildStoryboardFramePrompt(input: {
   maxInputImages: number;
   /// 追加在末尾的行（重做时的 REGENERATION / USER DIRECTION），计入预算的固定部分。
   tailLines: readonly string[];
-  /// 额外为「旧逻辑累加的重做行」预留的次数；从 plan 重建的重做传 0。
-  reservedRegenerations: number;
 }): string {
   // 1025 真机验收：STORY 放在 FRAME 前面时，多镜头描述会被画成拼图（4 格、5 格、圆形放大插图），
   // 拼图关键帧喂给图生视频会直接毁片。先写这一帧，故事只作连续性背景，并把「单镜头」写成硬约束。
@@ -392,12 +320,11 @@ function buildStoryboardFramePrompt(input: {
     "Use physically plausible hands, shadows, perspective, contact points, and product mechanics.",
     ...input.tailLines,
   ];
-  /// 5000 字预算（Shuyu 图像提示词硬上限，超了不可重试）：故事让位给固定锁行与尾行、REFERENCE ROLES 最坏长度、
-  /// PRESENTER LOCK 与预留的重做行；提交前还会按同一上限兜底一次。
+  /// 5000 字预算（Shuyu 图像提示词硬上限，超了不可重试）：故事让位给固定锁行与尾行、REFERENCE ROLES 最坏长度与
+  /// PRESENTER LOCK；提交前还会按同一上限兜底一次。
   const budget = storyboardFrameStoryBudget({
     fixedPromptLength: lines("").join("\n").length,
     maxInputImages: input.maxInputImages,
-    regenerations: input.reservedRegenerations,
   });
   return applyStoryboardReferenceRoles(
     lines(truncateStoryText(input.story.trim(), budget)).join("\n"),
@@ -431,7 +358,6 @@ export function buildRegeneratedStoryboardFramePrompt(input: {
     inputs: input.inputs,
     maxInputImages: Math.max(1, input.inputs.length),
     tailLines: [STORYBOARD_REGENERATION_LINE, ...(direction ? [direction] : [])],
-    reservedRegenerations: 0,
   });
 }
 
@@ -535,7 +461,7 @@ function isStoryboardRunCancellable(run: {
     (CANCELLABLE_STORYBOARD_STATUSES as string[]).includes(String(run.status)) &&
     !run.dispatchReservationKey &&
     !run.videoBriefId &&
-    // 批量视频的故事板随批次取消（cancelStoryboardRunsForVideoJobs），不单独取消。
+    // 挂在批量任务上的旧故事板不单独取消。
     !run.videoJobId
   );
 }
@@ -931,7 +857,6 @@ async function composeRunFrameInputImages(input: {
   run: {
     id: string;
     userId: string;
-    anchorCutoutUrls?: string[] | null;
     personAssetIds?: string[] | null;
     frames?: Array<{
       isCurrent: boolean;
@@ -978,8 +903,6 @@ async function composeRunFrameInputImages(input: {
   }
   return composeStoryboardFrameInputImages({
     productImages: input.productImages,
-    /// anchorCutoutUrls 由 P02-E 写入；之前恒为空数组，这里只是把接口接上。
-    anchorCutouts: run.anchorCutoutUrls ?? [],
     personImages: personAssets.map((asset) => asset.url),
     priorFrames,
     isFirstFrame: input.ordinal === 0,
@@ -1464,7 +1387,7 @@ async function advanceRun(runId: string): Promise<StoryboardRunRecord> {
     (run.frames.every((frame) => frame.status === StoryboardFrameStatus.SUCCEEDED) ||
       (settled && usableCandidate))
   ) {
-    /// AUTO（批量 / 接口建的）全部出图即批准；MANUAL 停在 AWAITING_APPROVAL 等商家确认。
+    /// AUTO（接口建的）全部出图即批准；MANUAL 停在 AWAITING_APPROVAL 等商家确认。
     const auto = run.approvalPolicy === StoryboardApprovalPolicy.AUTO;
     // FAILED is also a legal source state: a revived ACK_UNKNOWN frame can
     // finish the run after an earlier premature FAILED verdict.
@@ -1594,10 +1517,10 @@ export async function getStoryboardRunForUser(
 const STORYBOARD_RESUME_WINDOW_MS = 14 * 24 * 60 * 60_000;
 
 /** 还能接着做的那些轮：没交去出片、在保留期内。恢复与成品库的提示用同一个条件。 */
-function resumableStoryboardWhere(userId: string, now: Date = new Date()): Prisma.StoryboardRunWhereInput {
+function resumableStoryboardWhere(userId: string): Prisma.StoryboardRunWhereInput {
   return {
     userId,
-    updatedAt: { gte: new Date(now.getTime() - STORYBOARD_RESUME_WINDOW_MS) },
+    updatedAt: { gte: new Date(Date.now() - STORYBOARD_RESUME_WINDOW_MS) },
     purpose: "single-video-storyboard",
     videoBriefId: null,
     videoJobId: null,
@@ -1719,7 +1642,7 @@ export async function regenerateStoryboardFrame(input: {
   userId: string;
   runId: string;
   frameId: string;
-  /// 创作台用户点「重做这一帧」时为 true（计入每小时限流）；批量自动重投不传。
+  /// 创作台用户点「重做这一帧」时为 true（计入每小时限流）；后台自动重投不传。
   userInitiated?: boolean;
   /// 内部账号：不计试用合计的上限
   quotaExempt?: boolean;
@@ -2077,101 +2000,7 @@ export async function getApprovedStoryboardVideoReferences(input: {
   return refs;
 }
 
-export async function attachStoryboardToVideoBrief(input: {
-  userId: string;
-  runId: string;
-  briefId: string;
-}): Promise<void> {
-  const refs = await getApprovedStoryboardVideoReferences(input);
-  await db.$transaction(async (tx) => {
-    const brief = await tx.videoBrief.findFirst({
-      where: {
-        id: input.briefId,
-        contentAngle: { round: { deliveryOrder: { createdById: input.userId } } },
-      },
-      select: { id: true },
-    });
-    if (!brief) throw new StoryboardRequestError("视频项目不存在。", "NOT_FOUND", 404);
-    const attached = await tx.storyboardRun.updateMany({
-      where: {
-        id: input.runId,
-        userId: input.userId,
-        status: StoryboardRunStatus.APPROVED,
-        OR: [{ videoBriefId: null }, { videoBriefId: input.briefId }],
-      },
-      data: { videoBriefId: input.briefId },
-    });
-    if (attached.count !== 1) {
-      throw new StoryboardRequestError("故事板已用于另一支视频。", "INVALID_STATE", 409);
-    }
-    await tx.videoBrief.update({
-      where: { id: input.briefId },
-      data: { referenceImageUrls: refs },
-    });
-  });
-}
-
-export async function attachStoryboardToVideoJob(input: {
-  userId: string;
-  runId: string;
-  videoJobId: string;
-}): Promise<void> {
-  const attached = await db.storyboardRun.updateMany({
-    where: {
-      id: input.runId,
-      userId: input.userId,
-      // 已取消的 run 不能再挂到任务上（取消会解绑并改写幂等键，正常不会走到这里）。
-      status: { not: StoryboardRunStatus.CANCELLED },
-      OR: [{ videoJobId: null }, { videoJobId: input.videoJobId }],
-    },
-    data: { videoJobId: input.videoJobId },
-  });
-  if (attached.count !== 1) {
-    throw new StoryboardRequestError(
-      "故事板已用于另一条批量视频。",
-      "INVALID_STATE",
-      409,
-    );
-  }
-}
-
-export async function requireApprovedStoryboardForVideoJob(
-  videoJobId: string,
-): Promise<string[]> {
-  const run = await db.storyboardRun.findUnique({
-    where: { videoJobId },
-    include: storyboardInclude,
-  });
-  if (!run || run.status !== StoryboardRunStatus.APPROVED) {
-    throw new StoryboardRequestError(
-      "批量视频生成前必须完成故事板。",
-      "STORYBOARD_NOT_APPROVED",
-      409,
-    );
-  }
-  const refs = run.frames
-    .filter(
-      (frame) =>
-        frame.status === StoryboardFrameStatus.SUCCEEDED &&
-        frame.outputAsset?.userId === run.userId,
-    )
-    .sort((a, b) => a.ordinal - b.ordinal)
-    .map((frame) => frame.outputAsset?.url)
-    .filter((url): url is string => Boolean(url));
-  if (refs.length !== expectedStoryboardFrameCount(run)) {
-    throw new StoryboardRequestError(
-      "批量故事板图片不完整。",
-      "STORYBOARD_INCOMPLETE",
-      409,
-    );
-  }
-  return refs;
-}
-
-async function loadApprovedStoryboardForBrief(briefId: string): Promise<{
-  run: StoryboardRunRecord;
-  frameUrls: string[];
-}> {
+export async function requireApprovedStoryboardForBrief(briefId: string): Promise<string[]> {
   const run = await db.storyboardRun.findUnique({
     where: { videoBriefId: briefId },
     include: storyboardInclude,
@@ -2190,141 +2019,15 @@ async function loadApprovedStoryboardForBrief(briefId: string): Promise<{
   if (refs.length !== expectedStoryboardFrameCount(run)) {
     throw new StoryboardRequestError("故事板图片不完整。", "STORYBOARD_INCOMPLETE", 409);
   }
-  return { run, frameUrls: refs };
+  return refs;
 }
 
-export async function requireApprovedStoryboardForBrief(
-  briefId: string,
-): Promise<string[]> {
-  return (await loadApprovedStoryboardForBrief(briefId)).frameUrls;
-}
-
-/// 单条视频随每段下发的参考图上限（线路未知 / 历史行的缺省）：Omni-Reference 最多 9 张，留 1 张余量。
+/// 重试 / 重做一段时带几张参考图：首派没写回上限（directorPlan.referenceLayout.limit）的历史行按这个数。
 export const SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT = 8;
 
 /**
- * P02-F2 · 参考图上限按线路适配器取：Shuyu（buddy）按 E1 实测的视频档 input_images_max = 9 给满
- * （适配器提交前还会按选中套餐的上限截断，从队尾的帧开始丢，实拍不受影响）；其它适配器与
- * 历史行沿用 8。首派把它写进 directorPlan.referenceLayout.limit，重试 / 重做按同一个数对齐。
- */
-export function singleVideoReferenceImageLimitForAdapter(
-  adapter: VideoProviderAdapterSnapshot | null | undefined,
-): number {
-  if (adapter === "shuyu") return SHUYU_MAX_REFERENCE_IMAGES;
-  return SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT;
-}
-
-/**
- * 单条视频的参考图编排：商家实拍在前、故事板帧在后（去重），按上限截断。
- *
- * 此前单条路径用故事板帧整体覆盖了原图，视频模型从头到尾看不到商家实拍，
- * 产品细节只能靠 AI 帧转述而漂移。实拍锚产品外观、故事板帧锚镜头连续性，
- * 两者都要：帧之外的位置是「上限 − 帧数」个（至少 1 张），保证在常规上限内
- * 故事板帧不被挤掉；供应商侧若再按套餐上限截断，也是从队尾（帧）开始丢。
- *
- * P02-F(s) 起按角色分组，顺序 实拍 → 切片 → 主播 → 帧（切片在 P02-E 之前恒为空）。帧之外的位置先给
- * 实拍保底 min(实拍数, 2)，再给主播 1 张（首张 = 主播，其余角度只进故事板首帧），再给切片，余下补实拍。
- * 没有切片与主播时与分组前逐张一致。
- */
-export const SINGLE_VIDEO_GUARANTEED_PRODUCT_PHOTOS = 2;
-
-export interface SingleVideoReferenceGroups {
-  references: string[];
-  productPhotoCount: number;
-  anchorCount: number;
-  personCount: number;
-  frameCount: number;
-}
-
-export function composeSingleVideoReferenceGroups(input: {
-  productImageUrls: readonly string[];
-  anchorCutoutUrls?: readonly string[];
-  personUrls?: readonly string[];
-  storyboardFrameUrls: readonly string[];
-  limit?: number;
-}): SingleVideoReferenceGroups {
-  const limit = Math.max(1, input.limit ?? SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT);
-  const taken = new Set<string>();
-  const unique = (urls: readonly string[] | undefined) => {
-    const out = [...new Set((urls ?? []).filter(Boolean))].filter((url) => !taken.has(url));
-    out.forEach((url) => taken.add(url));
-    return out;
-  };
-  const frames = unique(input.storyboardFrameUrls);
-  const photos = unique(input.productImageUrls);
-  const cutouts = unique(input.anchorCutoutUrls);
-  const persons = unique(input.personUrls);
-  let slots = Math.max(1, limit - frames.length);
-  const guaranteedPhotos = photos.slice(0, Math.min(photos.length, SINGLE_VIDEO_GUARANTEED_PRODUCT_PHOTOS, slots));
-  slots -= guaranteedPhotos.length;
-  const person = persons.length > 0 && slots > 0 ? [persons[0]] : [];
-  slots -= person.length;
-  const pickedCutouts = cutouts.slice(0, Math.max(0, slots));
-  slots -= pickedCutouts.length;
-  const pickedPhotos = photos.slice(0, guaranteedPhotos.length + Math.max(0, slots));
-  /// 只有帧数 ≥ 上限时这里才会截掉队尾的帧；张数按截断后的真实列表数。
-  const references = [...pickedPhotos, ...pickedCutouts, ...person, ...frames].slice(0, limit);
-  const count = (group: readonly string[]) => references.filter((url) => group.includes(url)).length;
-  return {
-    references,
-    productPhotoCount: count(pickedPhotos),
-    anchorCount: count(pickedCutouts),
-    personCount: count(person),
-    frameCount: count(frames),
-  };
-}
-
-export function composeSingleVideoReferenceImages(
-  input: Parameters<typeof composeSingleVideoReferenceGroups>[0],
-): string[] {
-  return composeSingleVideoReferenceGroups(input).references;
-}
-
-/**
- * 派发单条视频前取参考图：故事板必须已确认且完整；实拍取自这轮故事板的
- * 源图（就是商家上传、用来出故事板的那几张产品照片）。
- */
-export async function requireApprovedStoryboardVideoReferencesForBrief(
-  briefId: string,
-): Promise<string[]> {
-  return (await requireApprovedStoryboardVideoInputsForBrief(briefId)).references;
-}
-
-export interface StoryboardVideoInputs extends SingleVideoReferenceGroups {
-  story: string;
-  beats: string[];
-  /// 与 beats 对齐的镜头卡正文（从帧提示词读回）；旧 run 全为 null。
-  shotCards: Array<string | null>;
-  totalDurationSec: number;
-  aspectRatio: string;
-}
-
-
-/**
- * 派发视频前读回这轮故事板的视觉盘点。写它的那次合并看图调用（STORYBOARD_DIRECTION）2026-11-16 删了，
- * 新建的故事板不再有这一列的值；开关开着那几天建的旧故事板上还存着，所以读的这一头留着。
- * 只读本人的 run；没有、形状不对、读库失败都返回 null——调用方照旧现看一遍图，绝不因此挡住派发。
- */
-export async function readStoryboardVisualReferenceForUser(
-  userId: string,
-  runId: unknown,
-): Promise<VisualReferenceAnalysis | null> {
-  if (typeof runId !== "string" || runId.length === 0 || runId.length > 200) return null;
-  try {
-    const run = await db.storyboardRun.findFirst({
-      where: { id: runId, userId },
-      select: { visualReference: true },
-    });
-    return readStoredVisualReference(run?.visualReference);
-  } catch (error) {
-    console.warn("[storyboard] could not read the stored visual reference (will analyze again):", (error as Error).message);
-    return null;
-  }
-}
-
-/**
  * 派发视频前读回这轮故事板的镜头脚本（导演线路才有）。只读本人的 run；不是导演线路、读不懂、读库失败都返回 null——
- * 调用方就按老的故事板线路出片。
+ * 派发就停在那里，请商家重新写一份脚本（只有导演线路一种出片方式）。
  */
 export async function readStoryboardDirectorScriptForUser(
   userId: string,
@@ -2341,49 +2044,6 @@ export async function readStoryboardDirectorScriptForUser(
     console.warn("[storyboard] could not read the stored director script:", (error as Error).message);
     return null;
   }
-}
-
-/**
- * 派发单条视频需要的故事板全部输入：参考图（实拍 → 切片 → 主播 → 帧）+ 各组张数 + 商家原话 + 各帧节奏。
- * 视频提示词据此改写成「按已确认故事板拍」（storyboard-beats.groundSegmentPromptInStoryboard）。
- *
- * 按列切分（P02-F(s)）：实拍 = inputImageUrls，切片 = anchorCutoutUrls，主播 = personAssetIds 按本人素材解析。
- * `includeAnchorAndPersonReferences` 默认 false：不把 anchorCount / personCount 传给 grounding 的调用方
- * 打开它会让帧序号错位。单条派发（P02-F(v)）已打开并传张数。关着时两组恒为 0、不查主播素材。
- */
-export async function requireApprovedStoryboardVideoInputsForBrief(
-  briefId: string,
-  options: {
-    includeAnchorAndPersonReferences?: boolean;
-    limit?: number;
-    /// 首帧版（Shuyu 单段，10-29）：帧组只带开场的第一张，后面的剧情交给提示词时间线；参考图顺序约定不变
-    openingFrameOnly?: boolean;
-  } = {},
-): Promise<StoryboardVideoInputs> {
-  const { run, frameUrls } = await loadApprovedStoryboardForBrief(briefId);
-  const grouped = options.includeAnchorAndPersonReferences === true;
-  const personUrls = grouped
-    ? (await resolveStoryboardPersonImages(run.userId, run.personAssetIds ?? [])).map((asset) => asset.url)
-    : [];
-  const groups = composeSingleVideoReferenceGroups({
-    productImageUrls: run.inputImageUrls,
-    anchorCutoutUrls: grouped ? run.anchorCutoutUrls ?? [] : [],
-    personUrls,
-    storyboardFrameUrls: options.openingFrameOnly ? frameUrls.slice(0, 1) : frameUrls,
-    limit: options.limit,
-  });
-  const approvedFrames = run.frames
-    .filter((frame) => frame.isCurrent !== false && frame.status === StoryboardFrameStatus.SUCCEEDED)
-    .sort((a, b) => a.ordinal - b.ordinal);
-  return {
-    ...groups,
-    /// 视频提示词全程英文（10-29）：读回建 run 时写进帧提示词的英文故事；旧 run 没有英文版就用原话
-    story: readStoryContextFromFramePrompt(approvedFrames[0]?.prompt) ?? run.sourcePrompt,
-    beats: approvedFrames.map((frame) => frame.beat),
-    shotCards: approvedFrames.map((frame) => readShotCardFromFramePrompt(frame.prompt)),
-    totalDurationSec: run.durationSec,
-    aspectRatio: run.aspectRatio,
-  };
 }
 
 /// 一轮轮询先捞多少条候选再按「最久没看过」排：卡住的画面 45 分钟就到期离队，积不到这么多
@@ -2485,8 +2145,7 @@ const SINGLE_ACK_UNKNOWN_AUTO_RETRY_RUN_STATUSES: StoryboardRunStatus[] = [
 /**
  * 单条故事板：无任务号的 ACK_UNKNOWN 帧自动按新 attempt 重投一次。
  *
- * 1025 真机验收：这类帧的文案写着「系统会自动按新尝试重新生成这一帧」，批量路径确实会
- * 重投（retryRecoverableBatchFrames），单条路径却没人重投——故事板停在 FAILED，
+ * 1025 真机验收：这类帧的文案写着「系统会自动按新尝试重新生成这一帧」，却没人重投——故事板停在 FAILED，
  * 客户只能自己发现并点「重做这一帧」。当天约 30 帧里出现 2 次，值得自动兑现。
  * 只碰本人未取消、未确认派发的单条轮次；重投仍走 regenerateStoryboardFrame 的全部闸门。
  */
@@ -2553,7 +2212,6 @@ function storyboardTombstoneKey(runId: string, idempotencyKey: string): string {
  */
 async function cancelStoryboardRunRecord(
   run: { id: string; userId: string; idempotencyKey: string },
-  reason: "user" | "batch" | "account_disabled",
 ): Promise<boolean> {
   return db.$transaction(async (tx) => {
     const now = new Date();
@@ -2565,8 +2223,8 @@ async function cancelStoryboardRunRecord(
         status: { in: CANCELLABLE_STORYBOARD_STATUSES },
         dispatchReservationKey: null,
         videoBriefId: null,
-        // 用户取消只针对单条故事板；批量任务上的 run 只能随批次一起取消。
-        ...(reason === "user" ? { videoJobId: null } : {}),
+        // 挂在批量任务上的旧故事板不在这里取消。
+        videoJobId: null,
       },
       data: {
         status: StoryboardRunStatus.CANCELLED,
@@ -2577,10 +2235,7 @@ async function cancelStoryboardRunRecord(
         approvedAt: null,
         approvedById: null,
         errorCode: "RUN_CANCELLED",
-        errorMessage:
-          reason === "batch"
-            ? "所属批量任务已取消，这一轮故事板随之停止；已生成的分镜图保留。"
-            : "已取消这一轮故事板；已生成的分镜图保留，不会再提交新的分镜。",
+        errorMessage: "已取消这一轮故事板；已生成的分镜图保留，不会再提交新的分镜。",
       },
     });
     if (cancelled.count !== 1) return false;
@@ -2616,7 +2271,7 @@ function assertStoryboardRunCancellable(run: {
     );
   }
   if (run.videoJobId) {
-    // 单独取消批量任务上的故事板，批次下一拍会按同一任务重建新故事板、重复出图。
+    // 批量生产 2026-11-17 下线，只有当年的旧故事板还挂着批量任务。
     throw new StoryboardRequestError(
       "这是批量视频的故事板，请在批次页取消对应的视频，故事板会一起停止。",
       "STORYBOARD_IN_BATCH",
@@ -2639,7 +2294,7 @@ export async function cancelStoryboardRun(
   if (!run) throw new StoryboardRequestError("故事板不存在。", "NOT_FOUND", 404);
   if (run.status === StoryboardRunStatus.CANCELLED) return storyboardRunView(run);
   assertStoryboardRunCancellable(run);
-  const cancelled = await cancelStoryboardRunRecord(run, "user");
+  const cancelled = await cancelStoryboardRunRecord(run);
   const latest = await findRun(run.id, userId);
   if (!latest) throw new StoryboardRequestError("故事板不存在。", "NOT_FOUND", 404);
   if (!cancelled && latest.status !== StoryboardRunStatus.CANCELLED) {
@@ -2663,43 +2318,6 @@ export async function cancelStoryboardSubmission(userId: string, idempotencyKey:
   });
   if (run) await cancelStoryboardRun(run.id, userId);
   return writing || run !== null;
-}
-
-/**
- * 批量任务取消时，把挂在这些任务上、仍在出帧的故事板一起真取消
- * （QUEUED 帧不再提交，已提交的帧继续对账收回素材）。返回实际取消的条数。
- */
-export async function cancelStoryboardRunsForVideoJobs(jobIds: string[]): Promise<number> {
-  const ids = [...new Set(jobIds.filter(Boolean))];
-  if (ids.length === 0) return 0;
-  const runs = await db.storyboardRun.findMany({
-    where: {
-      videoJobId: { in: ids },
-      status: { in: CANCELLABLE_STORYBOARD_STATUSES },
-    },
-    select: { id: true, userId: true, idempotencyKey: true },
-  });
-  let cancelled = 0;
-  for (const run of runs) {
-    if (await cancelStoryboardRunRecord(run, "batch")) cancelled += 1;
-  }
-  return cancelled;
-}
-
-/**
- * 账号停用时，把该用户仍在出帧的故事板（单条与批量）全部真取消。
- * 每条自带事务，所以必须在停用事务提交之后调用。返回实际取消的条数。
- */
-export async function cancelActiveStoryboardRunsForUser(userId: string): Promise<number> {
-  const runs = await db.storyboardRun.findMany({
-    where: { userId, status: { in: CANCELLABLE_STORYBOARD_STATUSES } },
-    select: { id: true, userId: true, idempotencyKey: true },
-  });
-  let cancelled = 0;
-  for (const run of runs) {
-    if (await cancelStoryboardRunRecord(run, "account_disabled")) cancelled += 1;
-  }
-  return cancelled;
 }
 
 export const __test__ = {

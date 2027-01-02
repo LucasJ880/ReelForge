@@ -77,7 +77,6 @@ async function runProbe(options: ShuyuFetchOptions): Promise<CachedProbe> {
 export async function getShuyuRouteRuntimeAvailability(
   args: ShuyuFetchOptions & {
     requiredPoints?: number;
-    useCache?: boolean;
   } = {},
 ): Promise<ShuyuRouteRuntimeAvailability> {
   const configured = Boolean(shuyuApiKey(args.env));
@@ -90,8 +89,8 @@ export async function getShuyuRouteRuntimeAvailability(
     };
   }
 
-  const useCache = args.useCache !== false && !args.fetchImpl && !args.env;
-  /// single-flight:批量一波并发提交时只跑一次探针(/prices + /balance),
+  const useCache = !args.fetchImpl && !args.env;
+  /// single-flight:一波并发提交时只跑一次探针(/prices + /balance),
   /// 冷缓存下 N 个并发首扑会被上游抖动/限流放大成终态失败(0804 真机)。
   let probe: CachedProbe;
   if (useCache && cachedProbe && cachedProbe.expiresAt > Date.now()) {

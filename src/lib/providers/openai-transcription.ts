@@ -54,7 +54,6 @@ export interface TranscribeSpeechArgs {
   audioPath: string;
   /** 口播 / 字幕语言，如 zh-CN、en-US */
   language?: string | null;
-  timeoutMs?: number;
 }
 
 export interface TranscribeSpeechDeps {
@@ -91,7 +90,7 @@ export async function transcribeSpeechWithOpenAi(
       method: "POST",
       headers: { Authorization: `Bearer ${key}` },
       body: form,
-      signal: AbortSignal.timeout(args.timeoutMs ?? TRANSCRIPTION_TIMEOUT_MS),
+      signal: AbortSignal.timeout(TRANSCRIPTION_TIMEOUT_MS),
     });
     if (!response.ok) {
       const body = (await response.text().catch(() => "")).replace(/\s+/gu, " ").slice(0, 200);

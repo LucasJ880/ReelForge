@@ -49,11 +49,8 @@ export interface ComposedFinalVideo {
   thumbnailUrl: string | null;
   subtitleFileUrl: string | null;
   branch: ComposeBranch;
-  durationSec: number;
   captionWindowSec: number | null;
-  warnings: string[];
   clips: TimelineClipReport[];
-  timings: Record<string, number>;
 }
 
 type Env = NodeJS.ProcessEnv | Record<string, string | undefined>;
@@ -177,9 +174,7 @@ export async function composeFinalVideoForStitch(args: {
   finalVideoId: string;
   budget?: MediaBudget;
   checkpoint?: () => Promise<void>;
-  env?: Env;
 }): Promise<ComposedFinalVideo> {
-  const env = args.env ?? process.env;
   const fv = await db.finalVideo.findUnique({
     where: { id: args.finalVideoId },
     include: {
@@ -220,8 +215,7 @@ export async function composeFinalVideoForStitch(args: {
     throw new StitchCompositionError("POST_PRODUCTION_INVALID", (err as Error).message);
   }
   const aspectRatio = fv.brief?.aspectRatio || "9:16";
-  const aiTailTrimSec = resolveAiTailTrimSeconds(env);
-  const warnings: string[] = [];
+  const aiTailTrimSec = resolveAiTailTrimSeconds();
   /// 派发时持久化的各 AI 段台词；旧计划没有 → null，字幕按计划时长重切
   const voiceoverChunks = readDirectorPlanVoiceoverChunks(fv.brief?.directorPlan);
   /// 目标平台：字幕、落款让开哪一家的界面；抖音还会烧入常驻「AI生成」角标
@@ -251,7 +245,6 @@ export async function composeFinalVideoForStitch(args: {
       "@/lib/video-generation/assembly-executor"
     );
     const inputs = await resolveAssemblyInputs(fv);
-    warnings.push(...inputs.warnings);
     await args.checkpoint?.();
     const result = await composeAndPersistTimeline({
       finalVideoId: args.finalVideoId,
@@ -274,9 +267,9 @@ export async function composeFinalVideoForStitch(args: {
       plan: inputs.plan.brandPackagingPlan,
       assets: (inputs.plan.classifiedAssets ?? []) as UploadedAsset[],
       fallbackLogoUrl: inputs.brandKitLogoUrl,
-      warnings,
+      warnings: inputs.warnings,
     });
-    return { ...result, stitchedVideoUrl, branch: "assembly", warnings };
+    return { ...result, stitchedVideoUrl, branch: "assembly" };
   }
 
   // ---------------- legacy ----------------
@@ -294,5 +287,5 @@ export async function composeFinalVideoForStitch(args: {
     budget: args.budget,
     checkpoint: args.checkpoint,
   });
-  return { ...result, branch: "legacy", warnings };
+  return { ...result, branch: "legacy" };
 }

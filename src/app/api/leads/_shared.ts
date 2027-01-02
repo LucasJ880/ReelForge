@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { Session } from "next-auth";
 import type { ZodError } from "zod";
 import { requireAuth, requireSuperAdmin } from "@/lib/api-auth";
 import { customerApiError } from "@/lib/contracts/customer-api";
@@ -11,7 +10,7 @@ import { db } from "@/lib/db";
  */
 
 export type LeadsGuard =
-  | { ok: true; session: Session; workspaceId: string }
+  | { ok: true; workspaceId: string }
   | { ok: false; response: NextResponse };
 
 /** 当前登录者的默认工作区（一人一个，ownerId 唯一）。 */
@@ -31,7 +30,7 @@ export async function requireLeadsWorkspace(): Promise<LeadsGuard> {
       ),
     };
   }
-  return { ok: true, session: guard.session, workspaceId: workspace.id };
+  return { ok: true, workspaceId: workspace.id };
 }
 
 export { requireSuperAdmin };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildQualityReview, checkSeedancePromptStatic } from "../src/lib/video-generation/quality-reviewer";
+import { buildQualityReview } from "../src/lib/video-generation/quality-reviewer";
 import type {
   BrandPackagingPlan,
   CreativeBrief,
@@ -182,11 +182,15 @@ test("[unified-quality-reviewer] short prompt → warning, NOT blocker", () => {
   assert.ok(review.warnings.some((w) => w.code === "prompt_too_short"));
 });
 
-test("[unified-quality-reviewer] checkSeedancePromptStatic: multiple violations", () => {
-  const issues = checkSeedancePromptStatic(
-    "show the logo prominently and render the text 'Tap to shop' over the QR code",
-  );
-  const codes = issues.map((i) => i.code);
+test("[unified-quality-reviewer] one prompt with several violations: every one is a blocker", () => {
+  const review = buildQualityReview({
+    classification: baseClass,
+    classifiedAssets: [],
+    brandPackaging: baseBrand,
+    segments: [aiSeg(0, "show the logo prominently and render the text 'Tap to shop' over the QR code")],
+    creativeBrief: baseBrief,
+  });
+  const codes = review.blockers.map((i) => i.code);
   assert.ok(codes.includes("seedance_logo_request"));
   assert.ok(codes.includes("seedance_render_text"));
   assert.ok(codes.includes("seedance_qr_code"));
@@ -230,17 +234,15 @@ test("[unified-quality-reviewer] shutter suicide-shot prompts are hard blockers 
     "other clients must not inherit SunnyShutter shutter gates",
   );
 
-  const staticIssues = checkSeedancePromptStatic(
-    "fingers adjust one individual louver in extreme macro of dense louvers",
-    { clientLockProfileId: "sunnyshutter" },
-  );
-  assert.ok(staticIssues.some((i) => i.code.startsWith("shutter_")));
-  assert.equal(
-    checkSeedancePromptStatic(
-      "fingers adjust one individual louver in extreme macro of dense louvers",
-    ).some((i) => i.code.startsWith("shutter_")),
-    false,
-  );
+  const fingers = buildQualityReview({
+    classification: baseClass,
+    classifiedAssets: [],
+    brandPackaging: sunnyBrand,
+    segments: [aiSeg(1, "fingers adjust one individual louver in extreme macro of dense louvers")],
+    creativeBrief: baseBrief,
+    clientLockProfileId: "sunnyshutter",
+  });
+  assert.ok(fingers.blockers.some((b) => b.code === "shutter_finger_adjust_louver"));
 });
 
 test("[unified-quality-reviewer] SunnyShutter missing phone/address end card is a blocker", () => {

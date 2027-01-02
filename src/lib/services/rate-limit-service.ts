@@ -3,8 +3,8 @@ import { db } from "@/lib/db";
 
 /**
  * 限流原语（与月度套餐额度分开）：按小时 / 按天的计数桶，存在 RateLimitBucket。
- * 只对「用户或访客直接发起」的入口计数——批量内部调用、系统重试不要走这里，
- * 否则一个批次就能把同一用户的单条操作锁住。
+ * 只对「用户或访客直接发起」的入口计数——内部调用、系统重试不要走这里，
+ * 否则会把用户自己的操作锁住。
  */
 export class RateLimitExceededError extends Error {
   readonly code = "RATE_LIMIT_EXCEEDED" as const;

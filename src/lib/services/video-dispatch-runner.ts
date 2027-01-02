@@ -17,7 +17,6 @@ import {
 import {
   assertQuotaBatchForSession,
   compensateDirectDispatchQuota,
-  currentUsagePeriodKey,
 } from "@/lib/services/quota-service";
 import {
   BREAKER_USER_MESSAGE,
@@ -38,10 +37,7 @@ import {
   validateIdempotencyKey,
 } from "@/lib/services/video-dispatch-idempotency";
 import { deriveBusinessStatus } from "@/lib/video-generation/business-status";
-import {
-  unifiedVideoGenerationRequestSchema,
-  videoGenerationPlanSchema,
-} from "@/lib/schemas/unified-input";
+import { unifiedVideoGenerationRequestSchema } from "@/lib/schemas/unified-input";
 import { z } from "zod";
 import { videoGenerationRuntimeReadiness } from "@/lib/config/env";
 import {
@@ -72,22 +68,6 @@ import {
  * Session 调这里，走同一套幂等登记、故事板预留、额度与补偿，不另写一份。返回值仍是 NextResponse，
  * 状态码和响应体与搬出前完全一样。
  */
-/**
- * 用户在创作页「确认脚本」时编辑过的分镜 prompt 覆盖。
- * 服务端仍然 buildPlan 防 tamper，但会把用户确认的 prompt 文本
- * 应用到对应 segmentOrder 的 AI 段（这是同行工作流的关键一步：
- * 脚本先给用户看 → 用户可改 → 再出片）。
- */
-const confirmedPromptsSchema = z
-  .array(
-    z.object({
-      segmentOrder: z.number().int().min(0),
-      prompt: z.string().min(1).max(4000),
-    }),
-  )
-  .max(20);
-
-const batchCountSchema = z.number().int().min(1).max(3);
 
 function dispatchErrorResponse(
   status: number,
@@ -137,22 +117,6 @@ export async function executeVideoDispatch({
       retryable: false,
       action: "contact_support",
     });
-  }
-
-  /// 多批量出片：一次确认可同时出 1-3 支（同 plan 不同种子，提升可用率）。
-  /// 必须在供应商余额预检前解析，避免只按一支视频检查合作方余额。
-  let batchCount = 1;
-  if (body?.batchCount != null) {
-    const bcParse = batchCountSchema.safeParse(body.batchCount);
-    if (!bcParse.success) {
-      return dispatchErrorResponse(400, {
-        code: "VALIDATION_FAILED",
-        message: "一次可生成 1–3 支视频，请调整生成数量。",
-        retryable: false,
-        action: "fix_request",
-      });
-    }
-    batchCount = bcParse.data;
   }
 
   /// Phase 5 — persona consistency 校验：
@@ -209,23 +173,6 @@ export async function executeVideoDispatch({
       });
     }
     throw error;
-  }
-
-  if (request.deliveryOrderId) {
-    const ownedOrder = await db.deliveryOrder.findFirst({
-      where: isInternalStaff
-        ? { id: request.deliveryOrderId }
-        : { id: request.deliveryOrderId, createdById: session.user.id },
-      select: { id: true },
-    });
-    if (!ownedOrder) {
-      return dispatchErrorResponse(404, {
-        code: "RESOURCE_NOT_FOUND",
-        message: "项目不存在或无权访问。",
-        retryable: false,
-        action: "contact_support",
-      });
-    }
   }
 
   let videoRouteSnapshot: VideoRouteSnapshot;
@@ -304,47 +251,6 @@ export async function executeVideoDispatch({
     });
   }
 
-  /// 如果 body.plan 存在，校验它是个合法 plan（仅作 sanity check；最终用 server plan）
-  if (body?.plan) {
-    const optParse = videoGenerationPlanSchema.safeParse(body.plan);
-    if (!optParse.success) {
-      return dispatchErrorResponse(400, {
-        code: "VALIDATION_FAILED",
-        message: "提交的视频方案不合法，请刷新页面后重试。",
-        retryable: false,
-        action: "fix_request",
-      });
-    }
-  }
-
-  /// 用户确认过的脚本覆盖：只替换对应 AI 段的 prompt 文本，其余结构保持 server plan
-  if (body?.confirmedPrompts != null) {
-    const cpParse = confirmedPromptsSchema.safeParse(body.confirmedPrompts);
-    if (!cpParse.success) {
-      return dispatchErrorResponse(400, {
-        code: "VALIDATION_FAILED",
-        message: "确认的脚本内容不合法，请修改后重试。",
-        retryable: false,
-        action: "fix_request",
-      });
-    }
-    const byOrder = new Map(
-      cpParse.data.map((c) => [c.segmentOrder, c.prompt.trim()]),
-    );
-    for (const seg of plan.segments) {
-      const override = byOrder.get(seg.order);
-      if (override && seg.type === "ai_generated_clip") {
-        seg.prompt = override;
-      }
-    }
-    for (const sp of plan.seedancePrompts) {
-      const override = byOrder.get(sp.segmentOrder);
-      if (override) {
-        sp.prompt = override;
-      }
-    }
-  }
-
   /// quality blocker 守门：blocker > 0 → 拒绝
   if (!plan.qualityReview.canDispatch) {
     return dispatchErrorResponse(422, {
@@ -361,14 +267,6 @@ export async function executeVideoDispatch({
     return dispatchErrorResponse(422, {
       code: "VALIDATION_FAILED",
       message: "请先生成脚本、选好开场画面，再生成视频。",
-      retryable: false,
-      action: "fix_request",
-    });
-  }
-  if (batchCount !== 1) {
-    return dispatchErrorResponse(422, {
-      code: "VALIDATION_FAILED",
-      message: "多支视频请使用批量生产工作流，以便每支视频拥有独立故事板。",
       retryable: false,
       action: "fix_request",
     });
@@ -599,10 +497,7 @@ export async function executeVideoDispatch({
   /// 没有备用线路：这条线路此刻接不了单就 503，用户可以用「取消这一轮」免费退出。
   const selectedRouteAvailability = await getVideoRouteSnapshotRuntimeAvailability({
     snapshot: videoRouteSnapshot,
-    shuyuRequiredPoints:
-      buddyPerVideoPoints !== undefined
-        ? batchCount * buddyPerVideoPoints
-        : undefined,
+    shuyuRequiredPoints: buddyPerVideoPoints,
   });
   if (!selectedRouteAvailability.available) {
     console.error("[dispatch] selected video route unavailable", {
@@ -640,13 +535,11 @@ export async function executeVideoDispatch({
       plan,
       language: request.language ?? "en",
     });
-    if (directorScript) {
-      /// 脚本随 brief 走：派发不按故事板改写提示词、参考图按脚本的 image N 排、合成按台词时间烧字幕，都读这一份
-      directorPlanJson = {
-        ...directorPlanJson,
-        directorLine: packDirectorScript(directorScript),
-      };
-    }
+    /// 脚本随 brief 走：派发不按故事板改写提示词、参考图按脚本的 image N 排、合成按台词时间烧字幕，都读这一份
+    directorPlanJson = {
+      ...directorPlanJson,
+      directorLine: packDirectorScript(directorScript),
+    };
   } catch (error) {
     console.error("[dispatch] director plan mapping failed", {
       requestId: dispatchRequestId,
@@ -680,8 +573,8 @@ export async function executeVideoDispatch({
       return (
         !Number.isInteger(segment.durationSec) ||
         segment.durationSec < 5 ||
-        /// 老的分段出片一段最多 15 秒；导演线路整条一次生成，到 30 秒
-        segment.durationSec > (directorScript ? 30 : 15) ||
+        /// 整条一次生成，最长 30 秒
+        segment.durationSec > 30 ||
         !mergedPrompt.trim() ||
         mergedPrompt.length > 5_000
       );
@@ -704,14 +597,13 @@ export async function executeVideoDispatch({
   const seedanceSegmentCount = plan.segments.filter(
     (s) => s.type === "ai_generated_clip",
   ).length;
-  const videoDispatchQuotaAmount = batchCount;
-  const seedanceSegmentQuotaAmount =
-    Math.max(1, seedanceSegmentCount) * batchCount;
+  const videoDispatchQuotaAmount = 1;
+  const seedanceSegmentQuotaAmount = Math.max(1, seedanceSegmentCount);
   let quotaReceipt: Awaited<
     ReturnType<typeof assertQuotaBatchForSession>
   >;
   try {
-    const receipt = await assertQuotaBatchForSession(session, [
+    quotaReceipt = await assertQuotaBatchForSession(session, [
       {
         resource: "VIDEO_DISPATCH",
         amount: videoDispatchQuotaAmount,
@@ -729,12 +621,6 @@ export async function executeVideoDispatch({
         },
       },
     ]);
-    // A few isolated route tests still stub the pre-receipt void contract.
-    // Treat that legacy stub as unmetered; production always returns a receipt.
-    quotaReceipt = receipt ?? {
-      consumed: false,
-      periodKey: currentUsagePeriodKey(),
-    };
     quotaMayBeConsumed = quotaReceipt.consumed;
   } catch (err) {
     const quotaRes = quotaErrorResponse(err);
@@ -826,49 +712,33 @@ export async function executeVideoDispatch({
   /// 手写的请求可能只有空白，而没有标题的片成品库不收，做好了也找不到：那就用脚本自己的片名
   const orderTitle = firstLine(request.rawPrompt) || directorScript.job.title;
 
-  /// 单次「事务：创建 DeliveryOrder + Round + ContentAngle + VideoBrief」，
-  /// 供 batch 循环复用。batchIndex > 0 时永远新建 order（多支成片各自独立）。
-  async function createBriefTransaction(batchIndex: number) {
+  /// 一个事务里建好 DeliveryOrder + Round + ContentAngle + VideoBrief
+  async function createBriefTransaction() {
     return db.$transaction(async (tx) => {
-      let orderId =
-        batchIndex === 0 ? (request.deliveryOrderId ?? null) : null;
-
-      if (!orderId) {
-        const order = await tx.deliveryOrder.create({
-          data: {
-            title: orderTitle,
-            status: DeliveryOrderStatus.ROUND_ACTIVE,
-            productCategory: "unified_input",
-            targetPlatform: plan.inputClassification.targetPlatform,
-            /// 先服务加拿大的商家。只存着：没有页面读它，也不发给供应商
-            targetCountry: "CA",
-            targetLanguage: simpleLanguageCode(request.language ?? "en"),
-            productInput: {
-              source: "unified_input",
-              // S5 provenance：与历史脚本写入的 unified_input 区分，供迁移/审计只读识别。
-              requestOrigin: "web_app",
-              userType: request.userType,
-              rawPrompt: request.rawPrompt,
-              brandKit: request.brandKit ? { ...request.brandKit } : null,
-            },
-            // Phase 3: every new customer project can flow through three
-            // measured racing rounds; the first render still creates only R1.
-            maxRounds: 3,
-            createdById: session.user.id,
+      const order = await tx.deliveryOrder.create({
+        data: {
+          title: orderTitle,
+          status: DeliveryOrderStatus.ROUND_ACTIVE,
+          productCategory: "unified_input",
+          targetPlatform: plan.inputClassification.targetPlatform,
+          /// 先服务加拿大的商家。只存着：没有页面读它，也不发给供应商
+          targetCountry: "CA",
+          targetLanguage: simpleLanguageCode(request.language ?? "en"),
+          productInput: {
+            source: "unified_input",
+            // S5 provenance：与历史脚本写入的 unified_input 区分，供迁移/审计只读识别。
+            requestOrigin: "web_app",
+            userType: request.userType,
+            rawPrompt: request.rawPrompt,
+            brandKit: request.brandKit ? { ...request.brandKit } : null,
           },
-        });
-        orderId = order.id;
-      }
-
-      /// 找最大 roundIndex，新建下一轮（unified-input 永远新建一轮，便于后续 retry / 二次 dispatch）
-      const lastRound = await tx.round.findFirst({
-        where: { deliveryOrderId: orderId },
-        orderBy: { roundIndex: "desc" },
+          createdById: session.user.id,
+        },
       });
       const round = await tx.round.create({
         data: {
-          deliveryOrderId: orderId,
-          roundIndex: (lastRound?.roundIndex ?? 0) + 1,
+          deliveryOrderId: order.id,
+          roundIndex: 1,
           status: RoundStatus.ANGLES_READY,
           optimizationSlots: 1,
           explorationSlots: 0,
@@ -927,38 +797,14 @@ export async function executeVideoDispatch({
         );
       }
 
-      return { briefId: brief.id, deliveryOrderId: orderId! };
+      return { briefId: brief.id, deliveryOrderId: order.id };
     });
   }
 
   try {
-    /// batch 循环：逐支创建 + 调度（Seedance 侧仍是每段一个 job）。
-    /// 单支失败即中断并向用户报错 —— 已成功的支保留（用户可在成片库看到）。
-    const batchResults: Array<{
-      briefId: string;
-      deliveryOrderId: string;
-      videoJobs: unknown[];
-    }> = [];
-    for (let i = 0; i < batchCount; i++) {
-      const { briefId, deliveryOrderId } = await createBriefTransaction(i);
-      /// 调 Seedance（multi-segment 或 single-segment 自动选）
-      providerSubmissionStarted = true;
-      const dispatched = await dispatchVideoForBrief(briefId);
-      batchResults.push({
-        briefId,
-        deliveryOrderId,
-        videoJobs: Array.isArray(dispatched) ? dispatched : [dispatched],
-      });
-    }
-
-    const submittedJobs = batchResults.flatMap((result) => result.videoJobs) as Array<{
-      id?: string;
-      videoBriefId?: string | null;
-      status?: string;
-      submissionState?: string;
-      submissionErrorClass?: string | null;
-      externalJobId?: string | null;
-    }>;
+    const { briefId, deliveryOrderId } = await createBriefTransaction();
+    providerSubmissionStarted = true;
+    const submittedJobs = await dispatchVideoForBrief(briefId);
     if (
       submittedJobs.length > 0 &&
       submittedJobs.every((job) => job?.status === "FAILED")
@@ -978,16 +824,12 @@ export async function executeVideoDispatch({
           409,
         );
       }
-      const briefIds = batchResults.map((result) => result.briefId);
-      const briefIdSet = new Set(briefIds);
       const safelyRejectedBeforeCreation =
-        batchResults.length === videoDispatchQuotaAmount &&
         submittedJobs.length === seedanceSegmentQuotaAmount &&
         submittedJobs.every(
           (job) =>
             typeof job.id === "string" &&
-            typeof job.videoBriefId === "string" &&
-            briefIdSet.has(job.videoBriefId) &&
+            job.videoBriefId === briefId &&
             job.submissionState === "REJECTED" &&
             job.externalJobId == null &&
             /^definitely_not_created:(?:preflight|transport|provider_response)$/.test(
@@ -1002,7 +844,7 @@ export async function executeVideoDispatch({
         const compensation = await compensateDirectDispatchQuota({
           requestId: dispatchRequestId,
           userId: session.user.id,
-          briefIds,
+          briefIds: [briefId],
           videoDispatchAmount: videoDispatchQuotaAmount,
           seedanceSegmentAmount: seedanceSegmentQuotaAmount,
           periodKey: quotaReceipt.periodKey,
@@ -1038,33 +880,29 @@ export async function executeVideoDispatch({
       );
     }
 
-    const first = batchResults[0];
     /// 给前端一个明确「下一步去哪」+ user-facing status，避免 hardcode 路径。
     /// 直接到这条片自己的页面：进度、预计时间、取消都在那里（2026-12-31，之前先到列表、还要再点一次）
     const nextUrl =
       request.userType === "platform"
-        ? `/app/library/${first.deliveryOrderId}`
+        ? `/app/library/${deliveryOrderId}`
         : request.userType === "business"
-          ? `/business/products?highlight=${first.deliveryOrderId}`
-          : `/personal/videos?highlight=${first.deliveryOrderId}`;
+          ? `/business/products?highlight=${deliveryOrderId}`
+          : `/personal/videos?highlight=${deliveryOrderId}`;
     const userStatus = deriveBusinessStatus({
       /// 提交途中在别的页面点了取消：取消算数，片子的页面会写明，这里不当成出错
       briefStatus: submittedJobs.every((job) => job?.status === "CANCELLED")
         ? VideoBriefStatus.RENDER_FAILED
         : VideoBriefStatus.RENDER_QUEUED,
-      segmentsTotal: first.videoJobs.length,
+      segmentsTotal: submittedJobs.length,
       segmentsSucceeded: 0,
     });
 
     const responseBody = {
       ok: true,
-      deliveryOrderId: first.deliveryOrderId,
-      briefId: first.briefId,
-      videoJobs: first.videoJobs,
-      batch: batchResults.map((b) => ({
-        briefId: b.briefId,
-        deliveryOrderId: b.deliveryOrderId,
-      })),
+      deliveryOrderId,
+      briefId,
+      videoJobs: submittedJobs,
+      batch: [{ briefId, deliveryOrderId }],
       planPreview: plan.planPreview,
       nextUrl,
       userStatus,

@@ -8,9 +8,7 @@ import { SHOWCASE_SAMPLES, type ShowcaseSample } from "../src/lib/config/showcas
 import { TITLE_MAX_WIDTH, displayWidth, firstSentence } from "../src/lib/library/display-title";
 import {
   __test__ as showcaseInternals,
-  isShowcaseBatchAllowed,
   resolveShowcaseFor,
-  resolveShowcaseSourceFor,
   showcaseAllowlist,
 } from "../src/lib/services/showcase-library";
 import {
@@ -101,14 +99,6 @@ test("白名单有内容：按来源拆开、去空白去重；样片账号本�
   assert.equal(await resolveShowcaseFor("showcase-owner", SAMPLES), null);
 });
 
-test("旧入口 resolveShowcaseSourceFor 也走白名单：出厂（空白名单）时不露出样片账号", async (t) => {
-  withShowcaseEnv(t, undefined);
-  stubShowcaseOwner(t, "showcase-owner");
-  if (SHOWCASE_SAMPLES.length === 0) {
-    assert.equal(await resolveShowcaseSourceFor("viewer-1"), null);
-  }
-});
-
 test("只查样片账号名下被点名的单条：订单 id 或成片 FinalVideo id", () => {
   const allow = showcaseAllowlist(SAMPLES);
   assert.deepEqual(showcaseOrderWhere("showcase-owner", allow), {
@@ -120,8 +110,6 @@ test("只查样片账号名下被点名的单条：订单 id 或成片 FinalVide
     ],
   });
   assert.equal(showcaseOrderWhere("showcase-owner", showcaseAllowlist([{ kind: "batch_video", id: "job-7" }])), null);
-  assert.equal(isShowcaseBatchAllowed([{ id: "job-1" }, { id: "job-7" }], allow), true);
-  assert.equal(isShowcaseBatchAllowed([{ id: "job-1" }], allow), false);
 });
 
 function stubLibrarySources(t: TestContext, rows: { orders?: unknown[]; jobs?: unknown[]; posts?: unknown[] } = {}) {
@@ -240,7 +228,7 @@ test("详情页：白名单为空时样片账号的订单一律 404（不再按�
   assert.equal(lookups.length, 0);
 });
 
-test("接线：批次详情只读展示也要命中白名单；样片标注写明不计入读数", async () => {
+test("接线：样片标注写明不计入读数", async () => {
   assert.match(getPlatformCopy("zh-CN").library.showcaseBadge, /^样片$/);
   assert.match(getPlatformCopy("zh-CN").library.showcaseHint, /不计入任何读数/);
   assert.match(getPlatformCopy("en-US").library.showcaseHint, /view only, not counted anywhere/);

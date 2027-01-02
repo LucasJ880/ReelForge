@@ -9,26 +9,18 @@
 import {
   analyzeImages as legacyAnalyzeImages,
   buildTokenLimitParam,
-  chatJson as legacyChatJson,
   chatJsonByTier as legacyChatJsonByTier,
   isLLMAvailable,
   isLLMForcedMock,
   resolveFallbackChain,
   resolveVisionModelChain,
-  type OpenAITier,
 } from "@/lib/providers/openai";
-import {
-  composeReferenceImage as legacyComposeReferenceImage,
-  generateImages as legacyGenerateImages,
-} from "@/lib/providers/openai-image";
+import { generateImages as legacyGenerateImages } from "@/lib/providers/openai-image";
 import type {
   AiChatJsonByTierOptions,
-  AiChatJsonOptions,
   AiChatJsonResult,
   AiImageGenerationOptions,
   AiImageGenerationResult,
-  AiImageEditOptions,
-  AiImageEditResult,
   AiProvider,
   AiVisionAnalyzeOptions,
 } from "../types";
@@ -50,11 +42,11 @@ export function openAiProbePlan(): { textModels: string[]; visionModels: string[
  * 一次看图调用会按什么顺序试哪些模型（传给 analyzeImages 的 tier / model 相同时，实际走的就是这个顺序）。
  * 导演写手的命令行预演要先把模型报出来；走这里而不是直连 providers/openai，守住同一道门禁。
  */
-export function openAiVisionModelChain(tier: "vision" | "fast" | "director", model?: string): string[] {
+export function openAiVisionModelChain(tier: "vision" | "director", model?: string): string[] {
   return resolveVisionModelChain(tier, model);
 }
 
-/** 与 chatJson 同一条规则：5.x / o 系只收 max_completion_tokens。 */
+/** 与 chatJsonByTier 同一条规则：5.x / o 系只收 max_completion_tokens。 */
 export function openAiTokenLimitParam(
   model: string,
   limit: number,
@@ -64,7 +56,6 @@ export function openAiTokenLimitParam(
 
 export class OpenAiProvider implements AiProvider {
   readonly id = "openai" as const;
-  readonly displayName = "OpenAI";
 
   isConfigured(): boolean {
     return isLLMAvailable();
@@ -74,19 +65,12 @@ export class OpenAiProvider implements AiProvider {
     return isLLMForcedMock();
   }
 
-  async chatJson<T = unknown>(
-    options: AiChatJsonOptions,
-  ): Promise<AiChatJsonResult<T>> {
-    return legacyChatJson<T>(options);
-  }
-
   async chatJsonByTier<T = unknown>(
     options: AiChatJsonByTierOptions,
   ): Promise<AiChatJsonResult<T>> {
-    /// AiTier 与 OpenAITier 完全同构（同样 8 个值）
     return legacyChatJsonByTier<T>({
       ...options,
-      tier: options.tier as OpenAITier,
+      tier: options.tier,
     });
   }
 
@@ -108,23 +92,8 @@ export class OpenAiProvider implements AiProvider {
     return legacyGenerateImages({
       prompt: options.prompt,
       n: options.n,
-      size: options.size,
-      quality: options.quality,
       blobPrefix: options.storagePrefix,
       forceMock: options.forceMock,
-      model: options.model,
-    });
-  }
-
-  async editImages(options: AiImageEditOptions): Promise<AiImageEditResult> {
-    return legacyComposeReferenceImage({
-      prompt: options.prompt,
-      referenceImages: options.referenceImages,
-      size: options.size,
-      quality: options.quality,
-      blobPrefix: options.storagePrefix,
-      forceMock: options.forceMock,
-      model: options.model,
     });
   }
 }

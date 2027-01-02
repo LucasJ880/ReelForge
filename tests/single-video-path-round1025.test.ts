@@ -6,6 +6,7 @@ import { db } from "../src/lib/db";
 import { loadCreateRetryPrefill } from "../src/lib/services/create-retry-prefill-service";
 import { writeDirectorScriptForStoryboard } from "../src/lib/video-generation/director-line";
 import { WRAPS_FR_INPUT, wrapsFrenchDraft } from "./fixtures/director-drafts-canada";
+import { approvedStoryboard, openingFrame } from "./helpers/film-dispatch";
 import {
   dispatchVideoForBrief,
   pollRunningJobs,
@@ -56,12 +57,13 @@ test("pollRunningJobs 只轮询单条任务，按最久没查过（从未查过�
 test("单条派发：brief 参考图 = 商家实拍在前 + 已确认故事板帧在后", async (t) => {
   let briefReads = 0;
   const briefUpdates: Array<Record<string, unknown>> = [];
+  const storyboard = approvedStoryboard();
   patch(t, db.videoBrief as unknown as Record<string, unknown>, {
     findUnique: async () => {
       briefReads += 1;
-      // 第一次：dispatchVideoForBrief 的路径判断；第二次：分段派发——在这里截断，不碰供应商。
+      // 第一次：dispatchVideoForBrief 读镜头脚本；第二次：分段派发——在这里截断，不碰供应商。
       return briefReads === 1
-        ? { id: "brief-1", targetDurationSec: 15, directorPlan: { segmentPlan: [] } }
+        ? { id: "brief-1", directorPlan: { segmentPlan: [], directorLine: storyboard.visualReference } }
         : null;
     },
     update: async (args: { data: Record<string, unknown> }) => {
@@ -70,32 +72,20 @@ test("单条派发：brief 参考图 = 商家实拍在前 + 已确认故事板�
     },
   });
   patch(t, db.storyboardRun as unknown as Record<string, unknown>, {
-    findUnique: async () => ({
-      id: "run-1",
-      userId: "owner-1",
-      status: "APPROVED",
-      durationSec: 15,
-      inputImageUrls: ["https://a.test/real-front.jpg", "https://a.test/real-side.jpg"],
-      frames: Array.from({ length: 4 }, (_, ordinal) => ({
-        id: `f${ordinal}`,
-        ordinal,
-        status: "SUCCEEDED",
-        isCurrent: true,
-        outputAsset: { userId: "owner-1", url: `https://a.test/frame-${ordinal}.png` },
-      })),
-    }),
+    findUnique: async () => ({ ...storyboard, frames: [openingFrame(storyboard)] }),
   });
 
   await assert.rejects(dispatchVideoForBrief("brief-1"), /Brief 不存在/);
   assert.equal(briefUpdates.length, 1);
   assert.deepEqual(briefUpdates[0].referenceImageUrls, [
-    "https://a.test/real-front.jpg",
-    "https://a.test/real-side.jpg",
-    "https://a.test/frame-0.png",
-    "https://a.test/frame-1.png",
-    "https://a.test/frame-2.png",
-    "https://a.test/frame-3.png",
+    "https://blob.example.test/owner-1/mug.jpg",
+    "https://blob.example.test/owner-1/opening.png",
   ]);
+  assert.deepEqual(
+    (briefUpdates[0].directorPlan as { referenceLayout?: unknown }).referenceLayout,
+    { productPhotoCount: 1, anchorCount: 0, personCount: 0, frameCount: 1, limit: 2 },
+    "重试读同一份张数",
+  );
 });
 
 function retryOrder(overrides: Record<string, unknown> = {}) {

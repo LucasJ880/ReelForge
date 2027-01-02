@@ -11,7 +11,6 @@
  * 而烧录字幕还写着这三个词）。宁可留 0.3s 可能的幻觉，不切一个字的人声。
  */
 
-import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   probeMedia,
@@ -187,15 +186,11 @@ export async function measureSpeechSafeTailTrim(
 
 /**
  * 语音安全裁尾：探测音频活动结束点后裁掉尾部（重编码，精确到帧）。
- * respectAudio=false 恢复旧的盲裁行为（仅限确认无口播的素材）。
+ * 视频太短不够裁时原样返回 sourcePath。
  */
 export async function trimVideoTailSpeechSafe(
   sourcePath: string,
-  opts: {
-    tailSeconds?: number;
-    outputPath?: string;
-    respectAudio?: boolean;
-  } = {},
+  opts: { tailSeconds?: number } = {},
 ): Promise<TailTrimOutcome> {
   const requested = opts.tailSeconds ?? DEFAULT_TAIL_TRIM_SECONDS;
   const duration = await probeDurationSeconds(sourcePath);
@@ -203,10 +198,7 @@ export async function trimVideoTailSpeechSafe(
     return { path: sourcePath, trimmedSeconds: 0, speechLimited: false };
   }
 
-  const activityEnd =
-    (opts.respectAudio ?? true)
-      ? await detectLastAudioActivityEndSeconds(sourcePath, duration)
-      : null;
+  const activityEnd = await detectLastAudioActivityEndSeconds(sourcePath, duration);
   const { trimSec, speechLimited } = planSpeechSafeTailTrim({
     durationSec: duration,
     requestedTailSec: requested,
@@ -217,13 +209,10 @@ export async function trimVideoTailSpeechSafe(
   }
 
   const target = duration - trimSec;
-  const outputPath =
-    opts.outputPath ??
-    join(
-      dirname(sourcePath),
-      `trimmed-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`,
-    );
-  mkdirSync(dirname(outputPath), { recursive: true });
+  const outputPath = join(
+    dirname(sourcePath),
+    `trimmed-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`,
+  );
   await runFfmpeg(
     [
       "-v", "error",
@@ -241,15 +230,4 @@ export async function trimVideoTailSpeechSafe(
     { timeoutMs: 120_000 },
   );
   return { path: outputPath, trimmedSeconds: trimSec, speechLimited };
-}
-
-/**
- * 兼容旧签名：只关心产物路径的调用方继续用它（同样语音安全）。
- * 视频太短不够裁时原样返回 sourcePath。
- */
-export async function trimVideoTail(
-  sourcePath: string,
-  opts: { tailSeconds?: number; outputPath?: string } = {},
-): Promise<string> {
-  return (await trimVideoTailSpeechSafe(sourcePath, opts)).path;
 }

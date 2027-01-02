@@ -117,12 +117,3 @@ export function bgmTrackText(track: BgmCatalogEntry, locale: Locale): { name: st
 
 /** z.enum 用：至少一个元素的元组。 */
 export const BGM_TRACK_IDS = BGM_CATALOG.map((track) => track.id) as unknown as readonly [BgmTrackId, ...BgmTrackId[]];
-
-const TRACK_ID_SET: ReadonlySet<string> = new Set(BGM_TRACK_IDS);
-
-export function isBgmTrackId(value: unknown): value is BgmTrackId {
-  return typeof value === "string" && TRACK_ID_SET.has(value);
-}
-
-/** 合成函数要随包带上的配乐文件（next.config 的 outputFileTracingIncludes 用）。 */
-export const BGM_BUNDLE_FILES: readonly string[] = BGM_CATALOG.flatMap((track) => (track.path ? [`./${track.path}`] : []));

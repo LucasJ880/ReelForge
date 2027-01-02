@@ -26,8 +26,6 @@ export interface LogoGeneratorDialogProps {
   defaultBusinessName?: string;
   /// 选中后回调：写入父组件的 brandAssets.logoUrl
   onSelected?: (url: string) => void;
-  /// 触发按钮 variant
-  triggerVariant?: React.ComponentProps<typeof Button>["variant"];
   /// 是否禁用（如 projectId 还没创建时）
   disabled?: boolean;
 }
@@ -36,7 +34,6 @@ export function LogoGeneratorDialog({
   projectId,
   defaultBusinessName,
   onSelected,
-  triggerVariant = "secondary",
   disabled,
 }: LogoGeneratorDialogProps) {
   const { t, locale } = useTranslation();
@@ -121,7 +118,7 @@ export function LogoGeneratorDialog({
         render={
           <Button
             type="button"
-            variant={triggerVariant}
+            variant="secondary"
             size="sm"
             disabled={disabled}
             className="gap-1.5"
@@ -222,7 +219,7 @@ export function LogoGeneratorDialog({
                     type="button"
                     onClick={() => setPickedUrl(url)}
                     className={cn(
-                      "group relative aspect-square overflow-hidden rounded-(--radius-lg) border-2 transition-all",
+                      "relative aspect-square overflow-hidden rounded-(--radius-lg) border-2 transition-all",
                       picked
                         ? "border-primary ring-2 ring-primary/40"
                         : "border-white/10 hover:border-white/30",

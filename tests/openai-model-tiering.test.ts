@@ -24,14 +24,14 @@ function withEnv<T>(
   }
 }
 
-test("resolveModelForTier: 默认 creative tier 不再是 mini", () => {
+test("resolveModelForTier: 默认 vision 档不是 mini", () => {
   withEnv(
     {
-      OPENAI_CREATIVE_MODEL: undefined,
+      OPENAI_VISION_MODEL: undefined,
       OPENAI_MODEL: undefined,
     },
     () => {
-      const model = resolveModelForTier("creative");
+      const model = resolveModelForTier("vision");
       assert.notEqual(model, "gpt-4o-mini");
       assert.match(model, /^gpt-/);
     },
@@ -41,11 +41,11 @@ test("resolveModelForTier: 默认 creative tier 不再是 mini", () => {
 test("resolveModelForTier: tier 专属 env 覆盖 OPENAI_MODEL（向后兼容）", () => {
   withEnv(
     {
-      OPENAI_CREATIVE_MODEL: "gpt-5.5",
+      OPENAI_VISION_MODEL: "gpt-5.5",
       OPENAI_MODEL: "gpt-4o-mini",
     },
     () => {
-      assert.equal(resolveModelForTier("creative"), "gpt-5.5");
+      assert.equal(resolveModelForTier("vision"), "gpt-5.5");
       /// fast tier 没有覆盖，用 OPENAI_MODEL（兼容旧部署）
       assert.equal(resolveModelForTier("fast"), "gpt-4o-mini");
     },
@@ -53,8 +53,8 @@ test("resolveModelForTier: tier 专属 env 覆盖 OPENAI_MODEL（向后兼容）
 });
 
 test("resolveFallbackChain: 首选模型在最前，后续按内置 chain 去重补齐", () => {
-  withEnv({ OPENAI_CREATIVE_MODEL: "gpt-5.5" }, () => {
-    const chain = resolveFallbackChain("creative");
+  withEnv({ OPENAI_VISION_MODEL: "gpt-5.5" }, () => {
+    const chain = resolveFallbackChain("vision");
     assert.equal(chain[0], "gpt-5.5");
     /// chain 必须包含一个我们账号里 100% 可用的备份模型
     assert.ok(
@@ -67,8 +67,8 @@ test("resolveFallbackChain: 首选模型在最前，后续按内置 chain 去重
 });
 
 test("resolveFallbackChain: 若首选模型已在内置 chain 中，不重复", () => {
-  withEnv({ OPENAI_CREATIVE_MODEL: "gpt-5.6-sol" }, () => {
-    const chain = resolveFallbackChain("creative");
+  withEnv({ OPENAI_VISION_MODEL: "gpt-5.6-sol" }, () => {
+    const chain = resolveFallbackChain("vision");
     assert.equal(chain[0], "gpt-5.6-sol");
     assert.equal(new Set(chain).size, chain.length);
   });

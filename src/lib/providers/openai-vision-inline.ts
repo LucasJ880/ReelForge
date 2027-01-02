@@ -9,17 +9,16 @@ import {
  *
  * analyzeImages 默认把图片 URL 交给 OpenAI 自己下载，它只等约 3 秒（10-29 真机探测：慢地址 3.3s 就回
  * `400 Unable to download content from the provided URL before the timeout`）。Blob 冷缓存下 2–3MB 的
- * 商品 PNG 偶尔赶不上，约 20 次看图里有 1 次。调用方（参考图理解 / 抽卡评审 / 产品图读事实）把它当
- * 「看图失败」吞掉走兜底，一致性设定里的商品描述就只能凭文件名写。
+ * 商品 PNG 偶尔赶不上，约 20 次看图里有 1 次。
  *
  * 兜底：认出这类下载失败 → 服务端限时、限大小取图 → sharp 缩到 OpenAI 实际会看的尺寸 → data URL 重试一次。
- * 只取可信主机（本项目自己的 Blob store + MEDIA_FETCH_HOST_ALLOWLIST）：产品图读事实的 URL 来自商家
- * 输入，服务端替人去抓任意 URL 就是 SSRF 口子（见 trusted-media-url）。
+ * 只取可信主机（本项目自己的 Blob store + MEDIA_FETCH_HOST_ALLOWLIST）：
+ * 服务端替人去抓任意 URL 就是 SSRF 口子（见 trusted-media-url）。
  *
  * 这类错误是「图没拉到」，不是 key / 额度问题：调用方不该据此把「AI 看图」标成故障。
  */
 
-/** 服务端取一张图的总超时：比 OpenAI 的 ~3 秒宽得多，但不能拖垮调用方自己的预算（抽卡评审 60s、审帧 25s）。 */
+/** 服务端取一张图的总超时：比 OpenAI 的 ~3 秒宽得多，但不能拖垮调用方自己的预算。 */
 export const VISION_INLINE_FETCH_TIMEOUT_MS = 12_000;
 /** 单张原图上限，与 OpenAI 单图上限同为 20MB。 */
 export const VISION_INLINE_MAX_BYTES = 20 * 1024 * 1024;

@@ -6,10 +6,8 @@ import {
 } from "@/lib/video-generation/providers/submission-error";
 import {
   parseShuyuCatalog,
-  selectAuditedImagePlan,
   ShuyuPlanUnavailableError,
   type AuditedShuyuImagePlan,
-  type ShuyuAspectRatio,
 } from "./shuyu-catalog";
 import {
   SHUYU_VIDEO_PLAN_RESOLUTION_RANK,
@@ -24,50 +22,25 @@ import {
   type ShuyuVideoPlanTier,
 } from "./shuyu-video-plan-tiers";
 
-/// 分档的纯定义住在 shuyu-video-plan-tiers.ts(契约与 'use client' 选择器也要用,
+/// 分档的纯定义住在 shuyu-video-plan-tiers.ts(契约与命令行也要用,
 /// 不能反向依赖本文件);这里 re-export,调用方照旧从 @/lib/providers/shuyu 导入。
 export {
-  SHUYU_DEFAULT_VIDEO_LANE_ENV,
   SHUYU_PREFERRED_VIDEO_LANE,
   shuyuDefaultVideoLane,
   shuyuVideoLaneLabel,
-  type ShuyuVideoLane,
   SHUYU_VIDEO_PLAN_LIST_MAX,
-  SHUYU_VIDEO_PLAN_RESOLUTION_RANK,
   shuyuVideoPlanFamily,
-  shuyuVideoPlanPointBounds,
   shuyuVideoPlanResolution,
   shuyuVideoPlanSalePointsWithinBounds,
   shuyuVideoPlanTier,
-  type ShuyuVideoPlanBillingUnit,
-  type ShuyuVideoPlanFamily,
-  type ShuyuVideoPlanResolution,
   type ShuyuVideoPlanTier,
 } from "./shuyu-video-plan-tiers";
 
 export const SHUYU_API_BASE_URL =
   "https://shuyu-tiktok-tool.pages.dev/api/v1" as const;
-/// ⚠️ LEGACY(2026-08-03 起):plan_id 与单价由 /prices 动态解析(见下方
-/// auditShuyuVideoPlan 族),这些常量只作为历史批次对账参照与极端兜底,
-/// **不再是**提交或审计的依据。0803 真机:video-plan-02 已从价目表下架。
-export const SHUYU_VIDEO_PLAN_ID = "video-plan-02" as const;
 export const SHUYU_VIDEO_MODEL = "studio-video" as const;
 export const SHUYU_VIDEO_RESOLUTION = "720P" as const;
-export const SHUYU_VIDEO_BILLING_UNIT = "generation" as const;
-export const SHUYU_VIDEO_POINTS_PER_GENERATION = 900 as const;
-/** GPT Image 2 · 推荐 — plan resolution rotates; prefer 01 then failover in pipeline. */
-export const SHUYU_IMAGE_PLAN_ID = "image-plan-01" as const;
 export const SHUYU_IMAGE_MODEL = "studio-image" as const;
-export const SHUYU_IMAGE_RESOLUTION = "1K" as const;
-export const SHUYU_IMAGE_POINTS_PER_GENERATION = 24 as const;
-/** Fallback lane if the recommended plan is temporarily unavailable. */
-export const SHUYU_IMAGE_FALLBACK_PLAN_ID = "image-plan-07" as const;
-/**
- * Fast VIP recommended lane (88 pts/sec). Prefer for speed; for flat 15s cost
- * the audited `video-plan-02` (900/generation) is cheaper.
- */
-export const SHUYU_VIDEO_FAST_PLAN_ID = "video-plan-03" as const;
-export const SHUYU_VIDEO_FAST_POINTS_PER_SECOND = 88 as const;
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 /**
@@ -166,20 +139,6 @@ export const shuyuBalanceResponseSchema = z
   })
   .strip();
 
-export const shuyuHealthResponseSchema = z
-  .object({
-    object: z.literal("service_health"),
-    status: z.literal("operational"),
-    capabilities: z
-      .object({
-        image: z.literal("available"),
-        video: z.literal("available"),
-      })
-      .strip(),
-    checked_at: z.string().datetime({ offset: true }).nullable(),
-  })
-  .strip();
-
 const shuyuErrorDetailSchema = z
   .object({
     type: boundedIdentifier,
@@ -268,28 +227,17 @@ export interface ShuyuCreateVideoInput extends ShuyuFetchOptions {
   duration: number;
   aspectRatio: string;
   inputImages: string[];
-  /**
-   * 调用方的原生音频意图；**Shuyu 代理不接受显式开关**，不会进请求体。
-   *
-   * 0728 真机实测：带上该字段会被整条拒绝
-   *   `提交被拒绝: Unknown request field: generate_audio.`
-   * 但历史原始 Shuyu 成片在未发送该字段时确实自带音轨，并会按 prompt
-   * 里的 Dialogue / Audio 指令生成口播。因此这里只省略代理不支持的字段，
-   * 音频意图继续由提示词传给上游，不能改走另一家 TTS。
-   */
-  generateAudio?: boolean;
   model?: string;
-  /** Defaults to audited `SHUYU_VIDEO_PLAN_ID`. Acceptance may pass Fast VIP. */
-  planId?: string;
+  planId: string;
 }
 
 export interface ShuyuCreateImageInput extends ShuyuFetchOptions {
   providerRequestKey: string;
   prompt: string;
   aspectRatio?: "9:16" | "16:9" | "1:1" | "4:3" | "3:4" | "4:5" | "2:3" | "3:2";
-  resolution?: "1K" | "2K" | "4K";
+  resolution: "1K" | "2K" | "4K";
   inputImages?: string[];
-  planId?: string;
+  planId: string;
   model?: string;
 }
 
@@ -336,9 +284,9 @@ export function shuyuApiKey(
  * - draft(720P/480P):默认档与客户可选档;默认永远是最便宜的 720P。
  * - final(1080P):审计放行、员工/实验标记可选;对客户不可见、不可选
  *   (1080P 客户定价未定)。排序在 draft 之后,冷却跳档不跨档。可用性判断
- *   (runtime / discovery / 探针)只看 draft 档:价目表只剩 1080P = 默认线路停机。
+ *   (runtime / 探针)只看 draft 档:价目表只剩 1080P = 默认线路停机。
  *
- * 2026-10-27 起默认线路 = Seedance 2.5 · 1080P(shuyuDefaultVideoLane):排序与默认解析
+ * 2026-10-27 起默认线路 = Seedance 2.5 · 720P(shuyuDefaultVideoLane):排序与默认解析
  * 先取线路内的档,它不过 final 闸门;线路缺席回落上面的 draft 默认。其余 1080P 仍按 final 闸门管。
  */
 export interface AuditedShuyuVideoPlan {
@@ -434,19 +382,6 @@ export function auditShuyuVideoPlan(
   };
 }
 
-export function isAuditedShuyuVideoPlan(
-  plan: z.infer<typeof shuyuPriceSchema>,
-): boolean {
-  return auditShuyuVideoPlan(plan) !== null;
-}
-
-/** 审计通过且在默认档(draft)内——可用性探针的判据,final 档不算「线路可用」。 */
-export function isAuditedShuyuDraftVideoPlan(
-  plan: z.infer<typeof shuyuPriceSchema>,
-): boolean {
-  return auditShuyuVideoPlan(plan)?.tier === "draft";
-}
-
 /** 一条成片在该套餐下的实际积分成本(按条计费返回单价,按秒计费乘时长)。 */
 export function shuyuVideoPlanPointsForDuration(
   plan: AuditedShuyuVideoPlan,
@@ -497,14 +432,14 @@ export function listAuditedShuyuVideoPlans(
 
 /**
  * 默认档套餐 = 已排序清单里第一个 draft(最便宜的 720P)。价目表只剩 final(1080P)
- * 时返回 undefined——runtime / discovery / 探针 / routes API 的可用性与默认档都看它,
+ * 时返回 undefined——runtime / 探针 / routes API 的可用性与默认档都看它,
  * 这样「只剩 1080P」与 0803/0804 的整体轮换一样是 price_contract_mismatch(fail-closed),
- * 而不是报可用却在默认解析时抛「draft tier 无套餐」、批量在没有成本快照下建出来。
+ * 而不是报可用却在默认解析时抛「draft tier 无套餐」。
  */
 export function defaultAuditedShuyuVideoPlan(
   ranked: ReadonlyArray<AuditedShuyuVideoPlan>,
-  lane: ShuyuVideoLane | null = shuyuDefaultVideoLane(),
 ): AuditedShuyuVideoPlan | undefined {
+  const lane = shuyuDefaultVideoLane();
   return (
     ranked.find((plan) => isShuyuVideoPlanInLane(plan, lane)) ??
     ranked.find((plan) => plan.tier === "draft")
@@ -514,9 +449,8 @@ export function defaultAuditedShuyuVideoPlan(
 /** Locate the default (draft-tier) audited video plan among a multi-plan price list. */
 export function findAuditedShuyuVideoPlan(
   plans: ReadonlyArray<z.infer<typeof shuyuPriceSchema>>,
-  lane: ShuyuVideoLane | null = shuyuDefaultVideoLane(),
 ): z.infer<typeof shuyuPriceSchema> | undefined {
-  const fallback = defaultAuditedShuyuVideoPlan(listAuditedShuyuVideoPlans(plans, lane), lane);
+  const fallback = defaultAuditedShuyuVideoPlan(listAuditedShuyuVideoPlans(plans));
   if (!fallback) return undefined;
   return plans.find((plan) => plan.plan_id === fallback.planId);
 }
@@ -527,8 +461,8 @@ let videoPlanInflight: Promise<AuditedShuyuVideoPlan[]> | null = null;
 
 /**
  * 实时(60s 缓存)读取审计通过的视频套餐清单,默认套餐在首位。
- * single-flight:批量一波 6 个任务并发提交时只发一次 /prices,
- * 否则冷缓存瞬时打出 6+ 个请求会被上游抖动/限流放大成终态失败
+ * single-flight:几条任务并发提交时只发一次 /prices,
+ * 否则冷缓存瞬时打出好几个请求会被上游抖动/限流放大成终态失败
  * (0804 真机:两条任务因并发风暴报 route not ready)。
  */
 export async function resolveShuyuVideoPlans(
@@ -563,14 +497,14 @@ export async function resolveShuyuVideoPlans(
  *   六处 `resolveShuyuVideoPlan()` 默认成本调用点无感。
  * - final 档(1080P)客户定价未定:显式 planId 命中 final、或 tier="final",都要过
  *   allowFinal 闸门(显式 true,或服务端 env SHUYU_ALLOW_FINAL_TIER=1),否则抛
- *   ShuyuPlanUnavailableError(fail-closed)。客户面调用链(batch-service / dispatch)
+ *   ShuyuPlanUnavailableError(fail-closed)。客户面调用链(dispatch)
  *   不传 allowFinal,生产不设该 env → 客户显式传 final planId 被拒。
  */
 export interface ResolveShuyuVideoPlanArgs extends ShuyuFetchOptions {
   /** 显式套餐 ID;不在审计清单内一律拒绝(fail-closed)。 */
   planId?: string | null;
   /**
-   * 默认解析与冷却跳档所在的档。缺省 = 默认线路(Seedance 2.5 · 1080P;线路缺席回落 draft 档)。
+   * 默认解析与冷却跳档所在的档。缺省 = 默认线路(Seedance 2.5 · 720P;线路缺席回落 draft 档)。
    * 显式 planId 时以套餐自身 tier 为准。
    */
   tier?: ShuyuVideoPlanTier;
@@ -579,7 +513,7 @@ export interface ResolveShuyuVideoPlanArgs extends ShuyuFetchOptions {
   /**
    * final 档闸门,三值:
    * - true:开(内部员工 / 实验标记的调用链显式传)。
-   * - false:硬关,忽略 env(客户面调用链接到 isInternalStaff 后应显式传它,见 P03-D0)。
+   * - false:硬关,忽略 env。
    * - 缺省:看服务端 env SHUYU_ALLOW_FINAL_TIER(真机验收脚本 / 内部员工用;默认关)。
    */
   allowFinal?: boolean;
@@ -590,10 +524,9 @@ export interface ResolveShuyuVideoPlanArgs extends ShuyuFetchOptions {
  * (浏览器端永远 false)。它只影响「显式选 final」——显式 final planId 或 tier="final";
  * 默认解析仍在 draft 档内,六处默认成本调用点不变。
  *
- * **生产(VERCEL_ENV=production)一律忽略该 env**:batch-service 的客户显式套餐路径尚未按
- * isInternalStaff 传 allowFinal:false 硬关(P03-D0 接上后再放开),若生产读了这个开关,任何
- * 登录用户经 /api/batches 显式传 1080P planId 都会被放行并按 3600 点/段计费。本地验收脚本
- * (VERCEL_ENV 未设)不受影响;显式 allowFinal:true 在任何环境都有效。
+ * **生产(VERCEL_ENV=production)一律忽略该 env**:1080P 的客户定价没定,一个环境变量不能让
+ * 客户的片子按 3600 点/段计费。本地验收脚本(VERCEL_ENV 未设)不受影响;
+ * 显式 allowFinal:true 在任何环境都有效。
  * routes API 的客户面过滤按角色,不受此 env 影响。
  */
 export const SHUYU_ALLOW_FINAL_TIER_ENV = "SHUYU_ALLOW_FINAL_TIER" as const;
@@ -656,7 +589,7 @@ async function resolveShuyuVideoPlanPool(
 /**
  * 解析指定/默认视频套餐;指定 ID 不在审计清单内一律拒绝(fail-closed),
  * 命中默认线路以外的 final 档且未 allowFinal 同样拒绝。缺省返回默认线路首位
- * (Seedance 2.5 · 1080P;线路缺席回落 draft 档首位)。
+ * (Seedance 2.5 · 720P;线路缺席回落 draft 档首位)。
  */
 export async function resolveShuyuVideoPlan(
   args: ResolveShuyuVideoPlanArgs = {},
@@ -946,46 +879,6 @@ export async function getAvailableShuyuImagePlans(
   return parseShuyuCatalog(prices).imagePlans;
 }
 
-/**
- * 从供应商实时目录解析图像套餐。
- *
- * 合作方会轮换 plan id（源码里 SHUYU_IMAGE_PLAN_ID 旁的注释早已预告
- * "plan resolution rotates"，但故障转移一直没落地）。0728 真机实测：
- * 硬编码的主 `image-plan-01` 与备 `image-plan-07` 都已从目录中消失，
- * 目录只剩 02/03/05/06/08/09 且最低档为 2K —— 于是每一帧提交都被回
- * `400 model_unavailable`，故事板全灭、批次卡死。注意 /health 仍报
- * `image: available`，健康检查发现不了这类失配。
- *
- * 选取策略：优先满足所需分辨率，同档取积分最低者；请求 1K 时回落到最低可用档
- * （目录已无 1K）。结果做短缓存，避免每帧都打一次价格表。
- */
-const IMAGE_PLAN_CACHE_TTL_MS = 5 * 60_000;
-let imagePlanCache: { at: number; plans: AuditedShuyuImagePlan[] } | null = null;
-
-/** 仅供测试：清空套餐缓存。 */
-export function __resetShuyuImagePlanCache(): void {
-  imagePlanCache = null;
-}
-
-export async function resolveShuyuImagePlan(
-  requested: {
-    resolution?: "1K" | "2K" | "4K";
-    /// C2：只在价目表声明支持该画幅的档位里选（不传 = 不按画幅筛选，既有调用方行为不变）。
-    aspectRatio?: ShuyuAspectRatio;
-  } & ShuyuFetchOptions = {},
-): Promise<AuditedShuyuImagePlan> {
-  const now = Date.now();
-  if (!imagePlanCache || now - imagePlanCache.at > IMAGE_PLAN_CACHE_TTL_MS) {
-    imagePlanCache = { at: now, plans: await getAvailableShuyuImagePlans(requested) };
-  }
-  /// 档位回落策略集中在 selectAuditedImagePlan，避免两处各写一份而漂移。
-  return selectAuditedImagePlan(
-    { imagePlans: imagePlanCache.plans },
-    requested.resolution ?? "2K",
-    { aspectRatio: requested.aspectRatio },
-  );
-}
-
 export async function getShuyuBalance(
   options: ShuyuFetchOptions = {},
 ): Promise<z.infer<typeof shuyuBalanceResponseSchema>> {
@@ -1015,35 +908,6 @@ export async function getShuyuBalance(
   return parsed.data;
 }
 
-export async function getShuyuHealth(
-  options: ShuyuFetchOptions = {},
-): Promise<z.infer<typeof shuyuHealthResponseSchema>> {
-  const { response, payload } = await shuyuFetchJson(
-    "/health",
-    { method: "GET" },
-    options,
-  );
-  if (!response.ok) {
-    const parsed = shuyuErrorSchema.safeParse(payload);
-    throw new ShuyuApiError(
-      parsed.success
-        ? safeProviderMessage(parsed.data.error.message)
-        : `Shuyu health request failed (${response.status})`,
-      getErrorCode(response.status),
-      response.status,
-    );
-  }
-  const parsed = shuyuHealthResponseSchema.safeParse(payload);
-  if (!parsed.success) {
-    throw new ShuyuApiError(
-      "Shuyu returned an invalid health response",
-      "invalid_response",
-      response.status,
-    );
-  }
-  return parsed.data;
-}
-
 /**
  * Shuyu 在「线路繁忙」时会明确回执已退还积分，例如 0728 真机实测：
  *   HTTP 502 · {"type":"generation_failed",
@@ -1051,7 +915,7 @@ export async function getShuyuHealth(
  *
  * 这句退款声明是供应商对「本次没有产生任务、也没有计费」的显式确认，
  * 因而可以安全地当作 definitely_not_created 并重试；否则该帧会停在
- * ACK_UNKNOWN 永不重投，故事板判失败，整个批次卡在 QUEUED 无人推进。
+ * ACK_UNKNOWN 永不重投，整个故事板判失败。
  *
  * 只认这一条显式信号，不放宽全部 5xx —— 未声明退款的 5xx 仍按可能已计费处理。
  */
@@ -1164,17 +1028,11 @@ export async function createShuyuImageTask(
     );
   }
 
-  /// 未显式指定套餐时按实时目录解析：合作方轮换 plan id 后硬编码常量会全量失效。
-  const resolved = input.planId
-    ? null
-    : await resolveShuyuImagePlan({ ...input, resolution: input.resolution });
   const body = {
-    plan_id: input.planId ?? resolved!.planId,
+    plan_id: input.planId,
     model: input.model ?? SHUYU_IMAGE_MODEL,
     prompt,
-    resolution: input.resolution && input.planId
-      ? input.resolution
-      : (resolved?.resolution ?? SHUYU_IMAGE_RESOLUTION),
+    resolution: input.resolution,
     aspect_ratio: input.aspectRatio ?? "9:16",
     ...(inputImages.length > 0 ? { input_images: inputImages } : {}),
   };
@@ -1258,7 +1116,7 @@ export async function createShuyuVideoTask(
   }
 
   const body = {
-    plan_id: input.planId ?? SHUYU_VIDEO_PLAN_ID,
+    plan_id: input.planId,
     model: input.model ?? SHUYU_VIDEO_MODEL,
     mode:
       input.inputImages.length === 0

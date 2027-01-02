@@ -9,7 +9,7 @@ import {
   STORYBOARD_FRAME_SOURCE_ASSETS_MAX,
 } from "@/lib/video-generation/storyboard-frame-inputs";
 
-/// 空 body 等价于 {}：旧客户端与批量路径不带 body 也照常重做。
+/// 空 body 等价于 {}：旧客户端不带 body 也照常重做。
 const regenerateSchema = z.object({
   promptOverride: z.string().trim().max(STORYBOARD_FRAME_DIRECTION_MAX).optional(),
   /// 归属在 service 里按本人素材校验（不属于本人 → 404）。

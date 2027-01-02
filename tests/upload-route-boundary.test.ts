@@ -21,16 +21,12 @@ test("upload route returns 201 without any AI review dependency", async () => {
     requireAuth: async () => ({ ok: true, session: { user: { id: "user-1" } } as never }),
     getStorageProvider: () => ({
       id: "vercel_blob",
-      displayName: "test",
       isConfigured: () => true,
       uploadFile: async () => {
         calls.push("store");
-        return { key: "uploads/references/random.png", url: "https://assets.example.test/random.png", absolute: true };
+        return { key: "uploads/references/random.png", url: "https://assets.example.test/random.png" };
       },
       uploadBuffer: async () => { throw new Error("unused"); },
-      getSignedUploadUrl: async () => null,
-      getSignedDownloadUrl: async () => "",
-      getPublicUrl: () => "",
       deleteObject: async () => { calls.push("cleanup"); },
     }),
     validateFileMagicBytes: async () => {
@@ -78,10 +74,9 @@ test("upload route deletes stored bytes when asset persistence fails", async () 
   const handler = createUploadBlobPostHandler({
     requireAuth: async () => ({ ok: true, session: { user: { id: "user-1" } } as never }),
     getStorageProvider: () => ({
-      id: "vercel_blob", displayName: "test", isConfigured: () => true,
-      uploadFile: async () => ({ key: "uploads/random.png", url: "https://assets.example.test/random.png", absolute: true }),
+      id: "vercel_blob", isConfigured: () => true,
+      uploadFile: async () => ({ key: "uploads/random.png", url: "https://assets.example.test/random.png" }),
       uploadBuffer: async () => { throw new Error("unused"); },
-      getSignedUploadUrl: async () => null, getSignedDownloadUrl: async () => "", getPublicUrl: () => "",
       deleteObject: async (_bucket, key) => { calls.push(`cleanup:${key}`); },
     }),
     validateFileMagicBytes: async () => ({ ok: true, detected: "image/png" }),

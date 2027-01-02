@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { VideoJobStatus, FinalVideoStatus } from "@prisma/client";
 import { __test__ as videoSvcTest } from "../src/lib/services/video-service";
-import { planSegments, requiresStitching } from "../src/lib/duration/segment-planner";
+import { planSegments } from "../src/lib/duration/segment-planner";
 import { mockDirectorPlan } from "./helpers/director-plan-fixture";
 import { parseDirectorPlan } from "../src/lib/schemas/director-plan";
 
@@ -22,7 +22,6 @@ const { classifyUserStatus, friendlyProviderError } = videoSvcTest;
  */
 
 test("多段流：30s 必须切成 2 段 × 15s（与 plan 一致）", () => {
-  assert.equal(requiresStitching(30), true);
   const segs = planSegments(30);
   assert.equal(segs.length, 2);
   assert.equal(segs[0].durationSec, 15);
@@ -30,7 +29,6 @@ test("多段流：30s 必须切成 2 段 × 15s（与 plan 一致）", () => {
 });
 
 test("多段流：60s 必须切成 4 段 × 15s（与 plan 一致）", () => {
-  assert.equal(requiresStitching(60), true);
   const segs = planSegments(60);
   assert.equal(segs.length, 4);
   for (const s of segs) {
@@ -38,8 +36,7 @@ test("多段流：60s 必须切成 4 段 × 15s（与 plan 一致）", () => {
   }
 });
 
-test("多段流：15s 单段，不进入拼接流", () => {
-  assert.equal(requiresStitching(15), false);
+test("多段流：15s 单段", () => {
   const segs = planSegments(15);
   assert.equal(segs.length, 1);
 });

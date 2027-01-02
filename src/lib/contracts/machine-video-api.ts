@@ -18,8 +18,6 @@ import { SPOKEN_LANGUAGES, type SpokenLanguage } from "@/lib/video-generation/sp
  * 按周限量（MACHINE_VIDEO_AUTO_START_WEEKLY_LIMIT），没配就不开放。
  */
 
-export const MACHINE_VIDEO_DURATIONS = [15, 30, 60] as const;
-
 export const machineVideoTaskStatusSchema = z.enum([
   "awaiting_confirmation",
   "queued",

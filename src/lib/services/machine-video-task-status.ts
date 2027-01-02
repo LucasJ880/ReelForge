@@ -24,10 +24,7 @@ export interface MachineVideoStatusJob {
 export interface MachineVideoStatusSnapshot {
   taskId: string;
   viewerUserId: string;
-  storyboard: {
-    status: string;
-    frameStatuses?: readonly string[];
-  } | null;
+  storyboard: { status: string } | null;
   brief: {
     id: string;
     ownerUserId: string;

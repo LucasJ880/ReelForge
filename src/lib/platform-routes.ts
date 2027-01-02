@@ -1,10 +1,6 @@
 export const PLATFORM_PRIMARY_NAV = [
   /// 2026-10-28 瘦身（学 LibTV，只留 SunnyShutter 真实用过的主线）：「询盘」（/app/leads，含询盘页与追踪链接）
   /// A 级下线——只撤导航，路由与代码保留可直达，要用时放回这里。
-  /// 2026-11-16 第 3 批瘦身：「本周内容」（/app/plan）、「战绩」（/app/wins）、「投放赛马」（/app/racing）、
-  /// 「产品图工作台」（/app/create/images）四个早就撤出导航的页面连同接口、服务一起删了（C 级）。
-  /// 旧网址由 next.config.ts 转到创作页 / 成品库；要放回得从 git 历史取回代码，不是往这里加一行。
-  /// 2026-11-17：「批量生产」「模板库」连同页面、接口、服务一起删了（出片只留导演线路一条路）；旧网址由 next.config.ts 转走。
   { id: "create", label: "创作", href: "/app/create" },
   { id: "library", label: "成品库", href: "/app/library" },
   /// 2026-11-10 商品档案：常拍的商品存一次（名字、卖点、尺寸、商品图），以后点一下就带进创作页。
@@ -15,9 +11,3 @@ export const PLATFORM_PRIMARY_NAV = [
 ] as const;
 
 export type PlatformNavId = (typeof PLATFORM_PRIMARY_NAV)[number]["id"];
-
-export function platformPathAfterGeneration(orderId?: string): string {
-  return orderId
-    ? `/app/library?highlight=${encodeURIComponent(orderId)}`
-    : "/app/library";
-}

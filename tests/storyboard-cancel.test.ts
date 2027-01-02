@@ -7,15 +7,10 @@ import { db } from "../src/lib/db";
 import {
   __test__ as storyboardServiceTest,
   cancelStoryboardRun,
-  cancelStoryboardRunsForVideoJobs,
-  composeSingleVideoReferenceGroups,
-  composeSingleVideoReferenceImages,
   createStoryboardRun,
   findResumableStoryboardRunForUser,
   pollPendingStoryboardRuns,
   regenerateStoryboardFrame,
-  requireApprovedStoryboardVideoInputsForBrief,
-  requireApprovedStoryboardVideoReferencesForBrief,
   storyboardRunView,
   StoryboardRequestError,
 } from "../src/lib/video-generation/storyboard-service";
@@ -246,47 +241,6 @@ test("读写之间被确认：CAS 落空后按最新状态给人话；仍可取�
     harness(st, { runRows: [run(), run()], casCount: 0 });
     await rejectsWithCode(cancelStoryboardRun("run-1", "owner-1"), "STATE_CHANGED");
   });
-});
-
-test("cancelStoryboardRunsForVideoJobs 只取消挂在这些任务上的生成中故事板", async (t) => {
-  const findManyArgs: Array<Record<string, unknown>> = [];
-  patch(t, db.storyboardRun as unknown as Record<string, unknown>, {
-    findMany: async (args: Record<string, unknown>) => {
-      findManyArgs.push(args);
-      return [
-        { id: "run-a", userId: "owner-1", idempotencyKey: "batch-storyboard:job-a:r0" },
-        { id: "run-b", userId: "owner-1", idempotencyKey: "batch-storyboard:job-b:r0" },
-      ];
-    },
-  });
-  const runWrites: Write[] = [];
-  patch(t, db as unknown as Record<string, unknown>, {
-    $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn({
-        storyboardRun: {
-          updateMany: async (args: Write) => {
-            runWrites.push(args);
-            // run-b 已被并发取消 / 推进：CAS 落空，不计数。
-            return { count: args.where.id === "run-a" ? 1 : 0 };
-          },
-        },
-        storyboardFrame: { updateMany: async () => ({ count: 0 }) },
-      }),
-  });
-
-  assert.equal(await cancelStoryboardRunsForVideoJobs([]), 0);
-  assert.equal(findManyArgs.length, 0, "an empty job list never queries");
-
-  const cancelled = await cancelStoryboardRunsForVideoJobs(["job-a", "job-b", "job-a"]);
-  assert.equal(cancelled, 1);
-  const where = findManyArgs[0].where as Record<string, unknown>;
-  assert.deepEqual(where.videoJobId, { in: ["job-a", "job-b"] });
-  assert.deepEqual(where.status, { in: ["GENERATING", "AWAITING_APPROVAL", "APPROVED"] });
-  assert.equal(runWrites.length, 2);
-  assert.equal(runWrites[0].data.idempotencyKey, "cancelled:run-a:batch-storyboard:job-a:r0");
-  assert.equal(runWrites[0].data.videoJobId, null, "the batch job is unbound so a retry can attach a fresh run");
-  assert.equal(runWrites[0].where.videoJobId, undefined, "the batch path cancels runs that are bound to jobs");
-  assert.match(String(runWrites[0].data.errorMessage), /批量任务已取消/);
 });
 
 test("已取消的 run：advanceRun 不迁移状态、不提交排队帧", async (t) => {
@@ -562,180 +516,6 @@ test("故事板创建：同键回放不计数，新建才计数；超限在建 r
   );
   assert.equal(bumps.length, 1);
   assert.equal(creates, 0);
-});
-
-test("单条视频参考图：实拍在前、故事板帧在后，去重并截断，帧不被挤掉", () => {
-  const frames = ["https://a.test/f0.png", "https://a.test/f1.png", "https://a.test/f2.png", "https://a.test/f3.png"];
-  assert.deepEqual(
-    composeSingleVideoReferenceImages({
-      productImageUrls: ["https://a.test/p0.jpg", "https://a.test/p1.jpg", "https://a.test/p0.jpg"],
-      storyboardFrameUrls: frames,
-    }),
-    ["https://a.test/p0.jpg", "https://a.test/p1.jpg", ...frames],
-  );
-  const many = Array.from({ length: 9 }, (_, index) => `https://a.test/p${index}.jpg`);
-  const composed = composeSingleVideoReferenceImages({ productImageUrls: many, storyboardFrameUrls: frames });
-  assert.equal(composed.length, 8);
-  assert.deepEqual(composed.slice(0, 4), many.slice(0, 4), "real photos lead");
-  assert.deepEqual(composed.slice(4), frames, "every storyboard frame still fits");
-  assert.deepEqual(
-    composeSingleVideoReferenceImages({ productImageUrls: [], storyboardFrameUrls: frames }),
-    frames,
-  );
-  assert.deepEqual(
-    composeSingleVideoReferenceImages({ productImageUrls: many, storyboardFrameUrls: frames, limit: 4 }),
-    [many[0], ...frames.slice(0, 3)],
-    "even under a tight cap at least one real photo leads",
-  );
-});
-
-test("P02-F(s)：单条视频参考图按角色分组——实拍 → 切片 → 主播 → 帧，去重、各组张数按最终列表数", () => {
-  const frames = ["https://a.test/f0.png", "https://a.test/f1.png", "https://a.test/f2.png", "https://a.test/f3.png"];
-  const photos = ["https://a.test/p0.jpg", "https://a.test/p1.jpg", "https://a.test/p2.jpg"];
-  const cutout = "https://a.test/cut.png";
-  const presenter = "https://a.test/person-0.jpg";
-
-  // 8 张上限、4 帧：帧之外 4 格 = 实拍保底 2 + 主播 1 + 切片 1；剩下的实拍让位
-  const full = composeSingleVideoReferenceGroups({
-    productImageUrls: photos,
-    anchorCutoutUrls: [cutout, photos[0]],
-    personUrls: [presenter, "https://a.test/person-1.jpg"],
-    storyboardFrameUrls: frames,
-  });
-  assert.deepEqual(full.references, [photos[0], photos[1], cutout, presenter, ...frames]);
-  assert.deepEqual(
-    { productPhotoCount: full.productPhotoCount, anchorCount: full.anchorCount, personCount: full.personCount, frameCount: full.frameCount },
-    { productPhotoCount: 2, anchorCount: 1, personCount: 1, frameCount: 4 },
-  );
-
-  // 切片在 P02-E 之前恒空：余位回补实拍；只放首张主播
-  const noCutout = composeSingleVideoReferenceGroups({
-    productImageUrls: photos,
-    personUrls: [presenter, "https://a.test/person-1.jpg"],
-    storyboardFrameUrls: frames,
-  });
-  assert.deepEqual(noCutout.references, [...photos, presenter, ...frames]);
-  assert.equal(noCutout.productPhotoCount, 3);
-  assert.equal(noCutout.personCount, 1);
-
-  // 5 帧只剩 3 格：实拍保底 2 + 主播 1
-  const fiveFrames = [...frames, "https://a.test/f4.png"];
-  const tight = composeSingleVideoReferenceGroups({ productImageUrls: photos, personUrls: [presenter], storyboardFrameUrls: fiveFrames });
-  assert.deepEqual(tight.references, [photos[0], photos[1], presenter, ...fiveFrames]);
-
-  // 没有切片与主播：与分组前的 composeSingleVideoReferenceImages 逐张一致
-  const many = Array.from({ length: 9 }, (_, index) => `https://a.test/p${index}.jpg`);
-  for (const limit of [undefined, 4, 6]) {
-    const legacy = composeSingleVideoReferenceImages({ productImageUrls: many, storyboardFrameUrls: frames, limit });
-    const grouped = composeSingleVideoReferenceGroups({ productImageUrls: many, storyboardFrameUrls: frames, limit });
-    assert.deepEqual(grouped.references, legacy);
-    assert.equal(grouped.anchorCount + grouped.personCount, 0);
-    assert.equal(grouped.productPhotoCount + grouped.frameCount, legacy.length);
-  }
-
-  // 帧数 ≥ 上限：帧之外仍保 1 格给实拍，队尾的帧被截掉，frameCount 按截断后数
-  const capped = composeSingleVideoReferenceGroups({ productImageUrls: photos, personUrls: [presenter], storyboardFrameUrls: frames, limit: 4 });
-  assert.deepEqual(capped.references, [photos[0], ...frames.slice(0, 3)]);
-  assert.deepEqual([capped.productPhotoCount, capped.personCount, capped.frameCount], [1, 0, 3]);
-
-  // 没有实拍：主播拿到帧之外的那一格
-  const textOnly = composeSingleVideoReferenceGroups({ productImageUrls: [], personUrls: [presenter], storyboardFrameUrls: frames });
-  assert.deepEqual(textOnly.references, [presenter, ...frames]);
-  assert.deepEqual([textOnly.productPhotoCount, textOnly.personCount], [0, 1]);
-});
-
-function approvedRunWithRoles(): Record<string, unknown> {
-  return run({
-    status: "APPROVED",
-    sourcePrompt: "story",
-    inputImageUrls: ["https://a.test/real-1.jpg", "https://a.test/real-2.jpg"],
-    anchorCutoutUrls: ["https://a.test/cut-1.png"],
-    personAssetIds: ["person-1"],
-    frames: Array.from({ length: 4 }, (_, ordinal) =>
-      frame({
-        id: `f${ordinal}`,
-        ordinal,
-        beat: `beat-${ordinal}`,
-        status: "SUCCEEDED",
-        submissionState: "ACCEPTED",
-        outputAsset: { userId: "owner-1", url: `https://a.test/frame-${ordinal}.png` },
-      }),
-    ),
-  });
-}
-
-test("P02-F(s)：派发输入默认不放切片 / 主播（grounding 未接张数前帧序号不能错位），不查主播素材", async (t) => {
-  patch(t, db.storyboardRun as unknown as Record<string, unknown>, { findUnique: async () => approvedRunWithRoles() });
-  patch(t, db.mediaAsset as unknown as Record<string, unknown>, {
-    findMany: async () => { throw new Error("presenter assets must not be queried by default"); },
-  });
-  const inputs = await requireApprovedStoryboardVideoInputsForBrief("brief-1");
-  assert.deepEqual(inputs.references, [
-    "https://a.test/real-1.jpg",
-    "https://a.test/real-2.jpg",
-    ...[0, 1, 2, 3].map((i) => `https://a.test/frame-${i}.png`),
-  ]);
-  assert.deepEqual(
-    [inputs.productPhotoCount, inputs.anchorCount, inputs.personCount, inputs.frameCount],
-    [2, 0, 0, 4],
-  );
-  assert.deepEqual(inputs.beats, ["beat-0", "beat-1", "beat-2", "beat-3"]);
-});
-
-test("P02-F(s)：打开分组后按新列切分——切片取 anchorCutoutUrls、主播按 personAssetIds 解析本人素材，返回各组张数", async (t) => {
-  patch(t, db.storyboardRun as unknown as Record<string, unknown>, { findUnique: async () => approvedRunWithRoles() });
-  const queries: Array<{ where: { id: { in: string[] }; userId: string } }> = [];
-  patch(t, db.mediaAsset as unknown as Record<string, unknown>, {
-    findMany: async (args: { where: { id: { in: string[] }; userId: string } }) => {
-      queries.push(args);
-      return [{ id: "person-1", url: "https://a.test/person-1.jpg", mimeType: "image/jpeg" }];
-    },
-  });
-  const inputs = await requireApprovedStoryboardVideoInputsForBrief("brief-1", { includeAnchorAndPersonReferences: true });
-  assert.deepEqual(inputs.references, [
-    "https://a.test/real-1.jpg",
-    "https://a.test/real-2.jpg",
-    "https://a.test/cut-1.png",
-    "https://a.test/person-1.jpg",
-    ...[0, 1, 2, 3].map((i) => `https://a.test/frame-${i}.png`),
-  ]);
-  assert.deepEqual(
-    [inputs.productPhotoCount, inputs.anchorCount, inputs.personCount, inputs.frameCount],
-    [2, 1, 1, 4],
-  );
-  assert.equal(queries.length, 1);
-  assert.equal(queries[0].where.userId, "owner-1", "主播素材只取 run 属主本人的");
-  assert.deepEqual(queries[0].where.id.in, ["person-1"]);
-
-  // 上限参数透传：6 张时帧之外只剩 2 格 = 实拍保底 2，切片与主播让位
-  const narrow = await requireApprovedStoryboardVideoInputsForBrief("brief-1", { includeAnchorAndPersonReferences: true, limit: 6 });
-  assert.deepEqual([narrow.productPhotoCount, narrow.anchorCount, narrow.personCount, narrow.frameCount], [2, 0, 0, 4]);
-});
-
-test("派发取参考图：已确认故事板 + 这轮故事板的源图（商家实拍）", async (t) => {
-  patch(t, db.storyboardRun as unknown as Record<string, unknown>, {
-    findUnique: async () =>
-      run({
-        status: "APPROVED",
-        inputImageUrls: ["https://a.test/real-1.jpg"],
-        frames: Array.from({ length: 4 }, (_, ordinal) =>
-          frame({
-            id: `f${ordinal}`,
-            ordinal,
-            status: "SUCCEEDED",
-            submissionState: "ACCEPTED",
-            outputAsset: { userId: "owner-1", url: `https://a.test/frame-${ordinal}.png` },
-          }),
-        ),
-      }),
-  });
-  assert.deepEqual(await requireApprovedStoryboardVideoReferencesForBrief("brief-1"), [
-    "https://a.test/real-1.jpg",
-    "https://a.test/frame-0.png",
-    "https://a.test/frame-1.png",
-    "https://a.test/frame-2.png",
-    "https://a.test/frame-3.png",
-  ]);
 });
 
 test("所有故事板 run 状态写入都是带源状态的 updateMany（静态守卫）", async () => {

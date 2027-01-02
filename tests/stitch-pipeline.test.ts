@@ -9,9 +9,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { readFileSync, writeFileSync } from "node:fs";
-import { probeMedia, runFfmpeg } from "../src/lib/media/ffmpeg-bin";
-import { __test__ as fontsTest, ensureMediaFonts } from "../src/lib/media/media-fonts";
+import { readFileSync } from "node:fs";
+import { probeMedia } from "../src/lib/media/ffmpeg-bin";
+import { __test__ as fontsTest } from "../src/lib/media/media-fonts";
 import {
   buildTimelineFilterGraph,
   composeTimeline,
@@ -29,10 +29,7 @@ import {
   thumbnailSeekSeconds,
 } from "../src/lib/media/stitch-pipeline";
 import {
-  buildTimedCues,
-  renderAssCaptions,
   splitScriptByDurations,
-  type CaptionWord,
 } from "../src/lib/video-generation/audio-post-production";
 import { splitVoiceoverScript } from "../src/lib/video-generation/prompt-intelligence";
 import type { PostProductionPlan } from "../src/types/video-generation";
@@ -70,17 +67,6 @@ function plan(overrides: {
     },
   } as PostProductionPlan;
 }
-
-/// 夹具：「一拧即开，随时补水。点击下方链接立即预约。」的逐词时间戳（毫秒，相对成片起点）
-const KARAOKE_WORDS: CaptionWord[] = [
-  { text: "一拧", startMs: 150, endMs: 650 },
-  { text: "即开，", startMs: 650, endMs: 1_200 },
-  { text: "随时", startMs: 1_350, endMs: 1_850 },
-  { text: "补水。", startMs: 1_850, endMs: 2_500 },
-  { text: "点击", startMs: 2_800, endMs: 3_200 },
-  { text: "下方链接", startMs: 3_200, endMs: 3_800 },
-  { text: "立即预约。", startMs: 3_800, endMs: 4_600 },
-];
 
 // ---------------------------------------------------------------------------
 // 纯函数
@@ -280,7 +266,7 @@ test("integration：要口播但 AI 段全都没有音轨 → VOICEOVER_TRACK_MI
   );
   await assert.rejects(
     composeTimeline({
-      clips: [{ path: mute, intendedDurationSec: null, trimToFit: false, role: "broll", requireAudio: true }],
+      clips: [{ path: mute, intendedDurationSec: null, trimToFit: false, role: "other", requireAudio: true }],
       aspectRatio: "9:16",
       postProduction: null,
       workDir: path.join(dir, "work2"),
@@ -431,41 +417,6 @@ test("integration：legacy 段 + 语音安全裁尾 + 无持久化台词 → 字
   /// 窗口位置仍按实测：段 0 的字幕在 3.2s 前结束，段 1 从 3.2s 起
   assert.ok(dialogues.filter((d) => (d.startMs + d.endMs) / 2 < boundaryMs).every((d) => d.endMs <= boundaryMs + 10));
   assert.ok(dialogues.filter((d) => (d.startMs + d.endMs) / 2 >= boundaryMs).every((d) => d.startMs >= boundaryMs - 10));
-});
-
-test("integration：P04-B karaoke 字幕夹具实烧——Karaoke 样式 + 逐词 \\kf 标签，libass 用打包字体、无报错", async (t) => {
-  if (!(await ffmpegUsable()) || !(await ffmpegHasLibass())) return t.skip("ffmpeg with libass not installed");
-  if (!useBundledCjkFont(t)) return t.skip("bundled CJK font package not installed");
-  const dir = mkdtempSync(path.join(tmpdir(), "pipeline-karaoke-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const main = await makeClip(path.join(dir, "main.mp4"), { durationSec: 5, audio: { kind: "tone", hz: 330, speechSec: 5 } });
-  /// Phase 1 没有逐词时间戳来源，合成器不会走到这里；这条锁的是渲染器产物真的能被 libass 吃下
-  const cues = buildTimedCues(KARAOKE_WORDS, { language: "zh-CN" });
-  const ass = renderAssCaptions(cues, { aspectRatio: "9:16", position: "bottom", style: "karaoke", language: "zh-CN" });
-  assert.match(ass, /^Style: Captions,Noto Sans SC,/mu, "Captions 样式原样");
-  assert.match(ass, /^Style: Karaoke,Noto Sans SC,88,&H0000D7FF,&H00FFFFFF,/mu);
-  assert.match(ass, /^; Language: zh-CN$/mu);
-  const dialogues = ass.split("\n").filter((line) => line.startsWith("Dialogue:"));
-  assert.equal(dialogues.length, 2, "两句 → 两条 karaoke Dialogue");
-  assert.ok(dialogues.every((line) => line.includes(",Karaoke,,") && /\{\\kf\d+\}一拧|\{\\kf\d+\}点击/u.test(line)));
-  const assPath = path.join(dir, "captions.ass");
-  writeFileSync(assPath, ass, "utf8");
-  const { fontDir } = ensureMediaFonts();
-  assert.ok(fontDir, "bundled font dir");
-  const escape = (value: string) => value.replaceAll("\\", "\\\\").replaceAll(":", "\\:").replaceAll("'", "\\'");
-  const burn = await runFfmpeg(
-    [
-      "-hide_banner", "-loglevel", "info", "-nostats",
-      "-i", main,
-      "-vf", `scale=1080:1920,ass=filename='${escape(assPath)}':fontsdir='${escape(fontDir as string)}'`,
-      "-t", "2", "-f", "null", "-",
-    ],
-    { timeoutMs: 60_000 },
-  );
-  /// libass：字体选中打包的 Noto Sans SC，没有缺字回退、没有解析报错
-  assert.match(burn.stderr, /fontselect: \([^)]*\) -> [^\n]*NotoSansSC/);
-  assert.doesNotMatch(burn.stderr, /failed to find any fallback with glyph/);
-  assert.doesNotMatch(burn.stderr, /\[ass\][^\n]*(?:error|Error|failed|invalid)/u);
 });
 
 test("integration：卡在无限流上的 ffmpeg 到点被 SIGKILL 准时停；被预算封顶的超时转成预算异常", async (t) => {

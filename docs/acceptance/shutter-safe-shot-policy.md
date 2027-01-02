@@ -5,6 +5,10 @@
 > **客户范围：仅 `sunnyshutter`（Sunny Shutter）——该客户名下所有产品共用本套通用锁死前置。**  
 > **其他客户：默认不启用。** 后续接入新客户时，再单独讨论并新增其 `ClientLockProfileId` 模版。  
 > 工程入口：`src/lib/video-generation/client-lock-profiles.ts`
+>
+> **2027-01-02 核过代码：拍法规矩（第 1–7 节）照旧，工程实现只剩三样**——`client-lock-profiles.ts`（认出这个客户）、
+> `shutter-shot-policy.ts` 的 `findUnsafeShutterPromptViolations`（危险动作的提示词一律拦下）、`storyboard-lock.ts`（没有确认过的开场画面不出片）。
+> 下面提到的提示词拼装函数（`renderSafeShutterPrompt`）、抽卡择优、抽帧文字质检和各验收脚本，都随 2026-11 的瘦身删掉了，只作记录。
 
 ---
 

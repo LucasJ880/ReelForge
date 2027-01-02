@@ -7,14 +7,14 @@
  *   - 模块对所有客户通用：传 logo + 联系方式即可；锁死客户走内置 profile。
  *
  * 流程：语音安全裁尾（杀模型假名片幻觉、不切口播）→ logo 角标 →
- * 追加镜头（静帧英雄镜头等）→ 名片尾卡渲染 → 拼接（字幕只铺主片窗口）。
+ * 名片尾卡渲染 → 拼接（字幕只铺主片窗口）。
  *
  * 运行时（2026-10-25）：整条链在 /api/brand-packaging 函数内联执行，ffmpeg、
  * 中文字体与 BGM 由 next.config.ts 的 outputFileTracingIncludes 精确打进该函数，
  * 调用统一经 src/lib/media/ffmpeg-bin；拼接保留主片源帧率。
  */
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { applyBrandOverlay } from "@/lib/video-generation/brand-overlay-renderer";
@@ -28,7 +28,6 @@ import {
 } from "@/lib/video-generation/tail-trim";
 import {
   SUNNYSHUTTER_END_CARD_COPY,
-  SUNNYSHUTTER_LOGO_OVERLAY_PLACEMENT,
   SUNNYSHUTTER_LOGO_RELATIVE,
   applySunnyShutterBrandPack,
   sunnyShutterLogoFileUrl,
@@ -52,26 +51,12 @@ export type BrandPackagingOptions = {
   includeLogo?: boolean;
   /** 名片尾卡；默认 true */
   includeEndCard?: boolean;
-  /** 拼尾卡前裁掉原片尾部秒数（模型假名片高发区）；默认 0.8 */
-  tailTrimSeconds?: number;
-  logoPlacement?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
-  endCardDurationSeconds?: number;
   aspectRatio?: "9:16" | "16:9";
   /**
    * 批次级后期（口播 / BGM / 字幕）。与 logo/尾卡在同一次 ffmpeg 归一化里烧录，
    * 避免二次转码掉画质。null / 省略 = 不做后期，输出干净视频。
    */
   postProduction?: PostProductionPlan | null;
-  /**
-   * 追加在主片之后、尾卡之前的后期镜头（如静帧 logo 英雄镜头，
-   * 见 still-motion-clip.ts）。走同一次归一化拼接；字幕窗口自动锁在
-   * 主片时长内，不会摊到这些镜头上。
-   */
-  insertClips?: Array<{
-    url: string;
-    intendedDurationSec?: number | null;
-    trimToFit?: boolean;
-  }>;
 };
 
 export type BrandPackagingInput = {
@@ -90,7 +75,6 @@ export type BrandPackagingInput = {
 };
 
 export type BrandPackagingResult = {
-  localPath: string;
   blobUrl: string;
   steps: {
     /** 实际裁掉的秒数（语音安全裁尾可能小于请求值，0 = 保语音放弃裁尾） */
@@ -138,10 +122,7 @@ function sunnyShutterPlan(aspectRatio: "9:16" | "16:9"): BrandPackagingPlan {
   );
 }
 
-function customPlan(
-  card: BrandContactCard,
-  durationSeconds: number,
-): BrandPackagingPlan {
+function customPlan(card: BrandContactCard): BrandPackagingPlan {
   const contactLines = [
     ...(card.phone ? [card.phone] : []),
     ...(card.addressLines ?? []),
@@ -149,7 +130,7 @@ function customPlan(
   return {
     mode: "auto_end_card",
     logoAssetId: null,
-    endCardDurationSeconds: durationSeconds,
+    endCardDurationSeconds: 3,
     brandName: card.brandName,
     slogan: card.slogan ?? null,
     cta: card.cta ?? null,
@@ -172,7 +153,6 @@ export async function applyClientBrandPackaging(
   const opts = input.options ?? {};
   const includeLogo = opts.includeLogo ?? true;
   const includeEndCard = opts.includeEndCard ?? true;
-  const tailTrim = opts.tailTrimSeconds ?? DEFAULT_TAIL_TRIM_SECONDS;
   const aspectRatio = opts.aspectRatio ?? "9:16";
   const postProduction = opts.postProduction ?? null;
   const isSunnyShutter = input.clientProfileId === "sunnyshutter";
@@ -186,7 +166,7 @@ export async function applyClientBrandPackaging(
 
   // 1) 裁尾 — 无条件执行且语音安全：假名片不流向客户，片尾口播也不许切
   const trimmed = await trimVideoTailSpeechSafe(input.sourceVideoPath, {
-    tailSeconds: tailTrim,
+    tailSeconds: DEFAULT_TAIL_TRIM_SECONDS,
   });
   if (trimmed.speechLimited) {
     warnings.push(
@@ -194,12 +174,14 @@ export async function applyClientBrandPackaging(
     );
   }
   const trimmedPath = trimmed.path;
-  /// 字幕窗口 = 主片（裁尾后）时长：尾卡/追加镜头不背台词
+  /// 字幕窗口 = 主片（裁尾后）时长：尾卡不背台词
   const mainDurationSec = await probeDurationSeconds(trimmedPath);
 
   // 2) logo 角标
   let workingUrl = trimmedPath;
   if (includeLogo) {
+    /// turbopackIgnore（本函数里所有运行时路径）：动态路径会让文件追踪把整个项目
+    /// 打进品牌封装函数，叠加 ffmpeg 后超过 250MB（4.7 实测）。
     const logoPath = isSunnyShutter
       ? resolve(/*turbopackIgnore: true*/ process.cwd(), SUNNYSHUTTER_LOGO_RELATIVE)
       : input.custom!.logoPath;
@@ -210,9 +192,7 @@ export async function applyClientBrandPackaging(
     const overlay = await applyBrandOverlay({
       sourceVideo: trimmedPath,
       logo: logoPath,
-      placement: isSunnyShutter
-        ? SUNNYSHUTTER_LOGO_OVERLAY_PLACEMENT
-        : (opts.logoPlacement ?? "top-left"),
+      placement: logoCfg.placement,
       durationMode: logoCfg.durationMode,
       logoWidthRatio: logoCfg.logoWidthRatio,
       opacity: logoCfg.opacity,
@@ -222,29 +202,19 @@ export async function applyClientBrandPackaging(
     workingUrl = overlay.outputUrl;
   }
 
-  // 3) 追加镜头 + 尾卡渲染 + 拼接（同一次归一化，避免多次转码）
-  const insertClips = (opts.insertClips ?? []).map((clip) => ({
-    url: asClipUrl(clip.url),
-    intendedDurationSec: clip.intendedDurationSec ?? null,
-    trimToFit: clip.trimToFit ?? false,
-  }));
+  // 3) 尾卡渲染 + 拼接（同一次归一化，避免多次转码）
   let endCardApplied = false;
-  let finalUrl = workingUrl;
   const clips: Array<{
     url: string;
     intendedDurationSec: number | null;
     trimToFit: boolean;
   }> = [
     { url: asClipUrl(workingUrl), intendedDurationSec: null, trimToFit: false },
-    ...insertClips,
   ];
   if (includeEndCard) {
     const plan = isSunnyShutter
       ? sunnyShutterPlan(aspectRatio)
-      : customPlan(
-          input.custom!.card,
-          Math.max(2, Math.round(opts.endCardDurationSeconds ?? 3)),
-        );
+      : customPlan(input.custom!.card);
     /// 本流程就在当前进程内联跑 ffmpeg（函数里打包了静态二进制），尾卡也必须
     /// 当场渲染；不 forceLocal 的话生产（STITCH_RUNTIME=external）永远拿不到尾卡 URL。
     const endCard = await renderBrandEndCard(
@@ -270,7 +240,7 @@ export async function applyClientBrandPackaging(
   /// 「裁尾即走」），也必须把产物落到 Blob 并保证成片规格一致 ——
   /// 旧的跳过分支会把本地裁尾路径当 URL fetch（0804 asClipUrl 修的是
   /// clip 侧，这里是终端产物侧的同款坑，walkthrough 交付实锤）。
-  finalUrl = (
+  const finalUrl = (
     await runFfmpegNormalizeAndConcatWithPostProduction({
       finalVideoId: `${input.outputId}-branded`,
       aspectRatio,
@@ -280,18 +250,7 @@ export async function applyClientBrandPackaging(
     })
   ).stitchedVideoUrl;
 
-  /// turbopackIgnore（本函数里所有运行时路径）：动态路径会让文件追踪把整个项目
-  /// 打进品牌封装函数，叠加 ffmpeg 后超过 250MB（4.7 实测）。
-  const localPath = resolve(
-    /*turbopackIgnore: true*/ input.outputDir,
-    `${input.outputId}-branded.mp4`,
-  );
-  const response = await fetch(finalUrl);
-  if (!response.ok) throw new Error(`download branded ${response.status}`);
-  writeFileSync(localPath, Buffer.from(await response.arrayBuffer()));
-
   return {
-    localPath,
     blobUrl: finalUrl,
     steps: {
       tailTrimmedSeconds: trimmed.trimmedSeconds,

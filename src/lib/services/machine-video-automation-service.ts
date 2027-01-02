@@ -299,7 +299,7 @@ function isAspectRatio(value: string): value is "9:16" | "16:9" | "1:1" {
 }
 
 export async function advanceMachineVideoAutomations(
-  input: { limit?: number; deadlineMs: number },
+  input: { deadlineMs: number },
   deps: MachineAutomationDeps = prismaDeps,
 ): Promise<MachineAutomationTickResult> {
   const callbackConfig = deps.callbackConfig();
@@ -317,7 +317,7 @@ export async function advanceMachineVideoAutomations(
   };
   let due: MachineAutomationRecord[];
   try {
-    due = await deps.listDue({ now: deps.now(), limit: input.limit ?? 20, includeCallbacks: callbackConfig != null });
+    due = await deps.listDue({ now: deps.now(), limit: 20, includeCallbacks: callbackConfig != null });
   } catch (error) {
     if (isMissingTableError(error)) {
       console.warn(`${LOG} automation table missing; run the migration before enabling auto-start`);
@@ -1079,4 +1079,4 @@ export function cancelMachineVideoTask(userId: string, taskId: string): Promise<
   return cancelMachineVideoTaskWithDeps(userId, taskId, prismaCancelDeps);
 }
 
-export const __test__ = { prismaDeps, checkGenerationUser };
+export const __test__ = { prismaDeps };

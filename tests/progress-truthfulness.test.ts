@@ -82,7 +82,7 @@ test("进度真实性：STITCHING = 合成执行中（active），进度高于�
   assert.ok(active.progressHint > waiting.progressHint);
 });
 
-test("进度真实性：C 端排队等待合成的 progressHint_text 也说真话", () => {
+test("进度真实性：C 端排队等待合成也算合成中，进度低于合成执行中", () => {
   const personal = derivePersonalStatus({
     briefStatus: null,
     finalVideoStatus: FinalVideoStatus.PENDING,
@@ -91,7 +91,7 @@ test("进度真实性：C 端排队等待合成的 progressHint_text 也说真�
     jobStatuses: [VideoJobStatus.SUCCEEDED],
   });
   assert.equal(personal.status, "assembling");
-  assert.ok(personal.progressHint_text?.includes("排队"));
+  assert.equal(personal.progressHint, 0.85);
   const stitching = derivePersonalStatus({
     briefStatus: null,
     finalVideoStatus: FinalVideoStatus.STITCHING,
@@ -99,7 +99,8 @@ test("进度真实性：C 端排队等待合成的 progressHint_text 也说真�
     segmentsTotal: 1,
     jobStatuses: [VideoJobStatus.SUCCEEDED],
   });
-  assert.equal(stitching.progressHint_text, "正在合成最终视频");
+  assert.equal(stitching.status, "assembling");
+  assert.ok(stitching.progressHint > personal.progressHint);
 });
 
 test("进度真实性：ready / failed 的进度保持终态语义", () => {

@@ -153,9 +153,9 @@ const SEGMENT_EXPECTED_MIN = () => {
  * 出片耗时是长尾分布（中位 10 分钟，十条里有一条要 40 分钟以上），线性推进到点就僵住；
  * 这条曲线在中位时长走到约六成，两倍中位走到八成半，之后越走越慢但仍在动。
  */
-export function estimateIntraProgress(elapsedMs: number, typicalMin: number = SEGMENT_EXPECTED_MIN()): number {
-  if (!(elapsedMs > 0) || !(typicalMin > 0)) return 0;
-  return SEGMENT_INTRA_CAP * (1 - Math.exp(-elapsedMs / (typicalMin * 60_000)));
+export function estimateIntraProgress(elapsedMs: number): number {
+  if (!(elapsedMs > 0)) return 0;
+  return SEGMENT_INTRA_CAP * (1 - Math.exp(-elapsedMs / (SEGMENT_EXPECTED_MIN() * 60_000)));
 }
 /// 段内估算封顶：估算永远到不了 100%，真实完成信号（段 SUCCEEDED）才能推满
 const SEGMENT_INTRA_CAP = 0.95;
@@ -370,10 +370,8 @@ function pickStatus(input: BusinessStatusInput): BusinessVideoStatus {
 }
 
 export const __test__ = {
-  pickStatus,
   LABELS,
   SHORT_LABELS,
   CTAS,
-  PROGRESS_HINT,
   BANNED_CUSTOMER_TERMS,
 };

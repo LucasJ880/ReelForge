@@ -1,7 +1,6 @@
 import {
   getShuyuVideoTask,
   SHUYU_VIDEO_MODEL,
-  shuyuApiKey,
   createShuyuVideoTask,
   isShuyuSameKeyRetryable,
   isShuyuVideoPlanCoolingDown,
@@ -17,7 +16,6 @@ import {
   ShuyuApiError,
   type AuditedShuyuVideoPlan,
   type ShuyuFetchOptions,
-  type ShuyuVideoPlanTier,
 } from "@/lib/providers/shuyu";
 import { ProviderSubmissionError } from "./submission-error";
 import type {
@@ -30,30 +28,10 @@ import type {
 import { getShuyuRouteRuntimeAvailability } from "../shuyu-runtime";
 
 /**
- * 本次任务**诉求**的套餐档(P03-A1)。缺省不带 tier = 默认线路(Seedance 2.5 · 1080P,
- * 线路缺席回落 draft 首位);显式 "draft" 才取最便宜的 720P。
- *
- * 诉求 ≠ 授权。`qualityTier === "final"` 只表达「这次想要 1080P」,**不**推出「准许 1080P」:
- * 授权来自 resolveShuyuVideoPlan 的 allowFinal 闸门(服务端 env SHUYU_ALLOW_FINAL_TIER,
- * 生产忽略;或调用链显式 allowFinal:true)。适配器一律不传 allowFinal(交给闸门);
- * 将来若要按调用方放开 final 档,必须另设**独立的授权标记**,不得复用 qualityTier。
- *
- * **不能**从 `options.resolution === "1080p"` 推断:模板锁参(generic/sunnyshutter
- * commerce template)与 video-service 今天一律传 "1080p"(成片拉伸口径),按它推断
- * 会把全部客户任务静默切到 1080P 档计费,直接违反「默认档必须仍是最便宜的 720P」。
- */
-function requestedShuyuVideoPlanTier(
-  options: CreateVideoJobOptions,
-): ShuyuVideoPlanTier | undefined {
-  return options.qualityTier;
-}
-
-/**
  * 同键重投（Shuyu 明说没建任务、没扣点、要求用同一个 Idempotency-Key 重试的拒单，见
  * isShuyuSameKeyRetryable）：退避 2s、5s，最多重投两次，且必须在首次提交后 15s 内开始——
  * 单条派发是客户在等的同步请求（单次提交的确认上限见 SHUYU_VIDEO_SUBMIT_TIMEOUT_MS）。
- * 用完仍被拒就原样抛出（确认未建任务、可重试）：单条视频这一条明确失败（没有备用线路，可重试、可免费取消），
- * 批量由队列按自己的上限换新键退避。
+ * 用完仍被拒就原样抛出（确认未建任务、可重试）：这一条明确失败（没有备用线路，可重试、可免费取消）。
  */
 const SAME_KEY_RETRY_DELAYS_MS: readonly number[] = [2_000, 5_000];
 const SAME_KEY_RETRY_WINDOW_MS = 15_000;
@@ -71,25 +49,12 @@ const SYSTEM_CLOCK: ShuyuSubmitRetryClock = {
 
 export class ShuyuVideoProvider implements VideoProvider {
   readonly id = "shuyu" as const;
-  readonly displayName = "Shuyu API (Seedance partner route)";
-  readonly manualRetryBillingRisk = "possible" as const;
-  /// Shuyu 请求体没有经过审计的音频/视频参考字段(P03-D″ 以 E2″ 实证为准再接)。
-  readonly supportsReferenceAudio = false;
-  readonly maxReferenceImages = SHUYU_MAX_REFERENCE_IMAGES;
 
   constructor(
     private readonly model: string = SHUYU_VIDEO_MODEL,
     private readonly options: ShuyuFetchOptions = {},
     private readonly clock: ShuyuSubmitRetryClock = SYSTEM_CLOCK,
   ) {}
-
-  isConfigured(): boolean {
-    return Boolean(shuyuApiKey(this.options.env));
-  }
-
-  isMockMode(): boolean {
-    return false;
-  }
 
   async createVideoJob(
     options: CreateVideoJobOptions,
@@ -150,33 +115,19 @@ export class ShuyuVideoProvider implements VideoProvider {
         { providerId: this.id, stage: "preflight", retryable: false },
       );
     }
-    /// 静默丢弃会让客户以为声音/动作参考生效了;必须在任何网络请求前拒绝。
-    if ((options.referenceAudios?.length ?? 0) > 0) {
-      throw new ProviderSubmissionError(
-        "Shuyu route does not support reference audio",
-        { providerId: this.id, stage: "preflight", retryable: false },
-      );
-    }
-    if ((options.referenceVideos?.length ?? 0) > 0) {
-      throw new ProviderSubmissionError(
-        "Shuyu route does not support reference videos",
-        { providerId: this.id, stage: "preflight", retryable: false },
-      );
-    }
 
     /// 套餐从 /prices 动态解析:默认取所在档审计清单首位(draft 档 = 最便宜的 720P,
     /// 跳过提交被拒后处于冷却中的套餐);调用方显式指定的套餐必须在审计清单内,
     /// 否则 fail-closed,且显式选择绝不静默替换。final 档(1080P)的授权只来自闸门
-    /// (服务端 env SHUYU_ALLOW_FINAL_TIER,生产忽略)——
-    /// 适配器不传 allowFinal,也不从 qualityTier 诉求推出授权;默认解析仍在 draft 档内。
-    const requestedTier = requestedShuyuVideoPlanTier(options);
+    /// (服务端 env SHUYU_ALLOW_FINAL_TIER,生产忽略),适配器不传 allowFinal。
+    /// **不能**从 options.resolution === "1080p" 推断要 1080P 档:video-service 一律传
+    /// "1080p"(成片拉伸口径),按它推断会把全部客户任务静默切到 1080P 档计费。
     const explicitPlanId = options.providerPlanId?.trim() || null;
     let plan: AuditedShuyuVideoPlan;
     try {
       plan = await resolveShuyuVideoPlanWithCooldown({
         ...this.options,
         planId: explicitPlanId,
-        tier: requestedTier,
         minDurationSec: duration,
       });
     } catch (error) {
@@ -191,13 +142,6 @@ export class ShuyuVideoProvider implements VideoProvider {
             error instanceof ShuyuApiError && error.code !== "not_found",
           cause: error,
         },
-      );
-    }
-    /// 诉求 final 却解析出 draft(显式 planId 指向 720P/480P):如实拒绝,不静默降档出片。
-    if (requestedTier === "final" && plan.tier !== "final") {
-      throw new ProviderSubmissionError(
-        `Shuyu plan ${plan.planId} is ${plan.tier} tier but a final-tier (1080P) video was requested`,
-        { providerId: this.id, stage: "preflight", retryable: false },
       );
     }
     if (duration > plan.maxDurationSec) {
@@ -274,7 +218,6 @@ export class ShuyuVideoProvider implements VideoProvider {
         });
         return {
           providerJobId: created.taskId,
-          providerId: this.id,
           providerPlanId: plan.planId,
           providerUnitPoints: shuyuVideoPlanPointsForDuration(plan, duration),
         };
@@ -359,20 +302,6 @@ export class ShuyuVideoProvider implements VideoProvider {
       errorMessage: [outcome, task.failureDetail].filter(Boolean).join(" | ") || undefined,
       rawProviderResponse: task,
     };
-  }
-
-  async cancelVideoJob(
-    _providerJobId: string,
-  ): Promise<{ supported: boolean; cancelled?: boolean; error?: string }> {
-    void _providerJobId;
-    return {
-      supported: false,
-      error: "Shuyu API does not document a task cancellation endpoint",
-    };
-  }
-
-  getGeneratedVideoUrl(status: VideoJobStatusResult): string | null {
-    return status.videoUrl ?? null;
   }
 
   normalizeProviderStatus(raw: string): NormalizedVideoStatus {

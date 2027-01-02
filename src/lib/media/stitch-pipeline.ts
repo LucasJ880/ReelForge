@@ -145,7 +145,6 @@ export type StitchStep =
   | "encode"
   | "thumbnail"
   | "download"
-  | "broll_compose"
   | "speech_audio"
   | "loudness";
 
@@ -163,7 +162,6 @@ export function scaledStepTimeoutMs(step: StitchStep, mediaSec: number): number 
     case "loudness":
       return 15_000 + Math.round(500 * sec);
     case "encode":
-    case "broll_compose":
       return 45_000 + Math.round(6_000 * sec);
     case "thumbnail":
       return 20_000;
@@ -217,14 +215,13 @@ export async function runStitchStep(
     label: string;
     mediaSec: number;
     budget?: MediaBudget;
-    maxBuffer?: number;
   },
 ) {
   const { timeoutMs, capped } = stepTimeout(opts.budget, opts.step, opts.mediaSec);
   try {
     return await runFfmpeg(args, {
       timeoutMs,
-      maxBuffer: opts.maxBuffer ?? 1024 * 1024 * 50,
+      maxBuffer: 1024 * 1024 * 50,
     });
   } catch (err) {
     const failure = err as ExecFailure;
@@ -246,7 +243,6 @@ export type TimelineClipRole =
   | "ai_generated"
   | "uploaded"
   | "end_card"
-  | "broll"
   | "other";
 
 export interface TimelineClip {
@@ -955,7 +951,7 @@ export async function composeTimeline(
         "bundled CJK caption font is missing in this runtime; refusing to burn tofu captions",
       );
     }
-    /// 台词只属于口播所在的主片段：窗口外（尾卡/静帧英雄镜头）不背字幕。
+    /// 台词只属于口播所在的主片段：窗口外（尾卡）不背字幕。
     const captionSpanSec =
       captionWindowSec && captionWindowSec > 0 ? Math.min(totalSec, captionWindowSec) : totalSec;
     /// P04-B：按 AI 段窗口铺字幕（窗口位置 = 量化后的实测段时长；台词 = 派发时持久化的 chunk，
@@ -1010,7 +1006,6 @@ export async function composeTimeline(
         aspectRatio,
         position: postProduction.captions.position,
         style: postProduction.captions.style,
-        language: postProduction.captions.language,
         platform: input.platform ?? null,
         topInset: topCornersBottom({ badge: burnBadge ? badge : null, cornerLogoAspect: input.cornerLogoAspect, width, height }),
       }),

@@ -13,7 +13,7 @@ import { markCapability } from "@/lib/services/capability-status-service";
  * 「片子做好了 / 没做成」的邮件在 video-notification-service.ts（自己的定时任务、去重与重试），只借这里的 sendEmail。
  *
  *  - 配了 RESEND_API_KEY + EMAIL_FROM 才发邮件：直接调 Resend REST，不引 SDK。
- *  - 没配就只打一行日志（站内角标与每日汇总兜底）；发信 key 与域名 DNS 是创始人提供的外部依赖。
+ *  - 没配就只打一行日志（站内角标兜底）；发信 key 与域名 DNS 是创始人提供的外部依赖。
  *  - 发送成功才写 notifiedAt（条件更新，重复调用不重复写）；任何失败都只记日志、绝不抛出——
  *    表单提交永远不被邮件拖住（路由里用 runAfterResponse 在响应之后跑）。
  *  - 这里的三种正文只用纯文本：不带样式，也就不会把颜色字面量带进源码。
@@ -26,7 +26,7 @@ const SEND_TIMEOUT_MS = 8_000;
 
 export type NotifyOutcome =
   | { sent: true }
-  | { sent: false; reason: "not_configured" | "no_recipient" | "already_notified" | "not_found" | "send_failed" };
+  | { sent: false; reason: "not_configured" | "already_notified" | "not_found" | "send_failed" };
 
 type EmailConfig = { apiKey: string; from: string };
 
@@ -36,7 +36,7 @@ export function emailConfig(env: NodeJS.ProcessEnv = process.env): EmailConfig |
   return apiKey && from ? { apiKey, from } : null;
 }
 
-export function founderEmail(env: NodeJS.ProcessEnv = process.env): string | null {
+export function founderEmail(env: NodeJS.ProcessEnv = process.env): string {
   return founderNotifyEmail(env);
 }
 
@@ -223,11 +223,9 @@ async function noticeInquiryWaiting(
   env: NodeJS.ProcessEnv,
   deps: NotifyDeps,
 ): Promise<NotifyOutcome> {
-  const founder = founderEmail(env);
-  if (!founder) return { sent: false, reason: "no_recipient" };
   const ok = await sendEmail(
     {
-      to: [founder],
+      to: [founderEmail(env)],
       subject: `有询盘等人处理 Inquiry waiting: ${lead.workspace.name}`,
       text: [
         `工作区「${lead.workspace.name}」收到一条新询盘，但它的负责人账号已停用，没有通知到任何人。`,
@@ -244,7 +242,7 @@ async function noticeInquiryWaiting(
   return { sent: true };
 }
 
-/** 试点申请 → 创始人（AIVORA_FOUNDER_EMAIL）。没配收件人就只记日志。 */
+/** 试点申请 → 创始人（AIVORA_FOUNDER_EMAIL，没配就是对外联系邮箱）。 */
 export async function notifyPilotApplication(applicationId: string, deps: NotifyDeps = {}): Promise<NotifyOutcome> {
   const env = deps.env ?? process.env;
   try {
@@ -252,11 +250,6 @@ export async function notifyPilotApplication(applicationId: string, deps: Notify
     if (!config) {
       console.info("[notify] 未配置 RESEND_API_KEY / EMAIL_FROM，跳过试点申请邮件", { applicationId });
       return { sent: false, reason: "not_configured" };
-    }
-    const founder = founderEmail(env);
-    if (!founder) {
-      console.info("[notify] 未配置 AIVORA_FOUNDER_EMAIL，跳过试点申请邮件", { applicationId });
-      return { sent: false, reason: "no_recipient" };
     }
     const application = await db.pilotApplication.findUnique({
       where: { id: applicationId },
@@ -309,7 +302,7 @@ export async function notifyPilotApplication(applicationId: string, deps: Notify
       .trim();
 
     const ok = await sendEmail(
-      { to: [founder], subject: `试点申请 Pilot application: ${who}`, text },
+      { to: [founderEmail(env)], subject: `试点申请 Pilot application: ${who}`, text },
       config,
       deps.fetchImpl,
     );

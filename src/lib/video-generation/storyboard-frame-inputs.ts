@@ -7,17 +7,16 @@
  *
  * 规则（总数 ≤ max，默认 6）：
  * 1. 商家实拍至少 min(实拍数, 3) 张排最前（产品身份优先于一切，含前帧）；
- * 2. 商品锚点切片其次（取 anchorCutoutUrls 列；P02-E 写入之前恒为空数组）；
- * 3. 主播参考图只在第 0 帧（`isFirstFrame`，含重做第 0 帧）且最多 1 张——帧是流水线提交的，
+ * 2. 主播参考图只在第 0 帧（`isFirstFrame`，含重做第 0 帧）且最多 1 张——帧是流水线提交的，
  *    前帧有没有出来不能当首帧判据；
- * 4. 前帧只留 1 张（最近一张已成功的），放最后；没有已成功的前帧就不占位；
- * 5. 还有余位时按「切片 → 更多实拍」补满。
+ * 3. 前帧只留 1 张（最近一张已成功的），放最后；没有已成功的前帧就不占位；
+ * 4. 还有余位时拿更多实拍补满。
  *
  * max 默认 6（P02-B2）：E1 实测 Shuyu 图像档 `input_images_max` 全部 = 6；提交时仍以选中套餐的
  * inputImagesMax 为准（submitShuyuImageTask 选套餐后截断，shuyu.ts 按硬顶 6 兜底截断，不再硬拒）。
  *
  * 另附出帧提示词的 5000 字预算（Shuyu 图像提示词 >5000 字硬拒且不可重试）：
- * STORY CONTEXT 在建 run 时按「5000 − 固定行 − REFERENCE ROLES 最坏长度 − PRESENTER LOCK − 重做余量」截断，
+ * STORY CONTEXT 在重做时按「5000 − 固定行 − REFERENCE ROLES 最坏长度 − PRESENTER LOCK」截断，
  * 提交前再按同一上限兜底一次。
  *
  * 纯数据模块：服务端 storyboard-service 与测试共用，不得引入服务端依赖。
@@ -27,7 +26,7 @@ export const STORYBOARD_FRAME_INPUT_IMAGES_DEFAULT_MAX = 6;
 /// 实拍保底张数：商家传够时，任何一帧至少喂这么多张实拍（产品身份比前帧连续性优先）。
 export const STORYBOARD_FRAME_GUARANTEED_PRODUCT_IMAGES = 3;
 
-export type StoryboardFrameInputRole = "product" | "anchor_cutout" | "person" | "prior_frame";
+export type StoryboardFrameInputRole = "product" | "person" | "prior_frame";
 
 export interface StoryboardFrameInputImage {
   url: string;
@@ -37,8 +36,6 @@ export interface StoryboardFrameInputImage {
 export interface ComposeStoryboardFrameInputImagesInput {
   /// 商家实拍（StoryboardRun.inputImageUrls）
   productImages: readonly string[];
-  /// 商品锚点切片（StoryboardRun.anchorCutoutUrls；P02-E 之前恒空）
-  anchorCutouts?: readonly string[];
   /// 主播参考图 URL（按 StoryboardRun.personAssetIds 解析，首张 = 主播）
   personImages?: readonly string[];
   /// 已成功的前帧输出，按 ordinal 升序；为空表示前帧还没出来（或都失败了），只影响 prior_frame 槽位
@@ -58,8 +55,6 @@ export function composeStoryboardFrameInputImages(
 ): StoryboardFrameInputImage[] {
   const max = Math.max(1, Math.floor(input.max ?? STORYBOARD_FRAME_INPUT_IMAGES_DEFAULT_MAX));
   const products = uniqueUrls(input.productImages);
-  const productSet = new Set(products);
-  const cutouts = uniqueUrls(input.anchorCutouts).filter((url) => !productSet.has(url));
   const persons = uniqueUrls(input.personImages);
   const priors = uniqueUrls(input.priorFrames);
 
@@ -75,9 +70,6 @@ export function composeStoryboardFrameInputImages(
   const person = input.isFirstFrame && persons.length > 0 && remaining > 0 ? [persons[0]] : [];
   remaining -= person.length;
 
-  const pickedCutouts = cutouts.slice(0, Math.max(0, remaining));
-  remaining -= pickedCutouts.length;
-
   const extraProducts = products.slice(
     guaranteedProducts.length,
     guaranteedProducts.length + Math.max(0, remaining),
@@ -86,33 +78,9 @@ export function composeStoryboardFrameInputImages(
   return [
     ...guaranteedProducts.map((url): StoryboardFrameInputImage => ({ url, role: "product" })),
     ...extraProducts.map((url): StoryboardFrameInputImage => ({ url, role: "product" })),
-    ...pickedCutouts.map((url): StoryboardFrameInputImage => ({ url, role: "anchor_cutout" })),
     ...person.map((url): StoryboardFrameInputImage => ({ url, role: "person" })),
     ...priorFrame.map((url): StoryboardFrameInputImage => ({ url, role: "prior_frame" })),
   ];
-}
-
-/**
- * 建 run 时还没有任何图片 URL（前帧还没出），用占位符按同一套规则预演第 ordinal 帧的入参布局，
- * 只为生成 REFERENCE ROLES 序号与首帧 PRESENTER LOCK。提交时按真实图片重算并对齐（applyStoryboardReferenceRoles）。
- */
-export function planStoryboardFrameInputs(input: {
-  ordinal: number;
-  productImageCount: number;
-  anchorCutoutCount?: number;
-  personImageCount?: number;
-  max?: number;
-}): StoryboardFrameInputImage[] {
-  const tokens = (prefix: string, count: number): string[] =>
-    Array.from({ length: Math.max(0, Math.floor(count)) }, (_, index) => `${prefix}:${index + 1}`);
-  return composeStoryboardFrameInputImages({
-    productImages: tokens("product", input.productImageCount),
-    anchorCutouts: tokens("cutout", input.anchorCutoutCount ?? 0),
-    personImages: tokens("person", input.personImageCount ?? 0),
-    priorFrames: input.ordinal > 0 ? ["prior:1"] : [],
-    isFirstFrame: input.ordinal === 0,
-    max: input.max,
-  });
 }
 
 export const STORYBOARD_REFERENCE_ROLES_PREFIX = "REFERENCE ROLES:";
@@ -121,7 +89,6 @@ export const STORYBOARD_PRESENTER_LOCK =
 
 const ROLE_DESCRIPTION: Record<StoryboardFrameInputRole, string> = {
   product: "real photo of the merchant's product — match it exactly",
-  anchor_cutout: "clean cutout of the product — shape, print and hardware reference",
   person: "presenter reference photo — the real on-camera person",
   prior_frame:
     "previous approved storyboard keyframe — continuity only (same room, person, wardrobe, light); do not copy its composition",
@@ -155,7 +122,7 @@ const PRODUCT_IDENTITY_LOCK_PREFIX = "PRODUCT IDENTITY LOCK:";
 /**
  * 把 REFERENCE ROLES / PRESENTER LOCK 行按给定入参重写进出帧提示词（幂等）：
  * 先剥掉旧的两行，再插到 PRODUCT IDENTITY LOCK 之前（没有就追加到末尾）。
- * 建 run 时与提交时都走这里——布局一致则字符串完全相同，提交时无需回写。
+ * 重做时与提交时都走这里——布局一致则字符串完全相同，提交时无需回写。
  */
 export function applyStoryboardReferenceRoles(
   prompt: string,
@@ -197,8 +164,7 @@ export function readStoryContextFromFramePrompt(prompt: string | null | undefine
   const story = line?.slice(STORYBOARD_STORY_CONTEXT_PREFIX.length).trim();
   return story ? story : null;
 }
-/// 重做一帧时的尾行。P05-A 起重做从 plan 重建提示词、只带这一行一次；建 run 的预算仍按 3 次留余量，
-/// 兜住 P05-A 之前按旧逻辑累加过的帧行。
+/// 重做一帧时的尾行。P05-A 起重做从 plan 重建提示词、只带这一行一次。
 export const STORYBOARD_REGENERATION_LINE =
   "REGENERATION: create a distinct but continuity-faithful alternative for this same beat.";
 
@@ -230,19 +196,17 @@ export function worstCaseStoryboardReferenceRolesLine(maxInputImages: number): s
 }
 
 /**
- * STORY CONTEXT 可用字数 = 5000 − 固定行 − REFERENCE ROLES 最坏长度 − PRESENTER LOCK − regenerations 次重做追加行 − 余量。
+ * STORY CONTEXT 可用字数 = 5000 − 固定行 − REFERENCE ROLES 最坏长度 − PRESENTER LOCK − 余量。
  * fixedPromptLength 是「故事为空」时整段提示词的长度（含 STORY CONTEXT 前缀与所有换行）。
  */
 export function storyboardFrameStoryBudget(input: {
   fixedPromptLength: number;
   maxInputImages: number;
-  regenerations: number;
 }): number {
   const reserved =
     input.fixedPromptLength +
     worstCaseStoryboardReferenceRolesLine(input.maxInputImages).length + 1 +
     STORYBOARD_PRESENTER_LOCK.length + 1 +
-    Math.max(0, Math.floor(input.regenerations)) * (STORYBOARD_REGENERATION_LINE.length + 1) +
     STORY_BUDGET_SAFETY;
   return Math.max(0, STORYBOARD_FRAME_PROMPT_LIMIT - reserved);
 }
@@ -260,10 +224,8 @@ export function truncateStoryText(text: string, budget: number): string {
  * 提交前的兜底：超过上限就先缩 STORY CONTEXT（锁行与 REFERENCE ROLES 原样保留），
  * 没有故事行可缩才硬截——那是旧数据或手工提示词，调用方应记日志。
  */
-export function fitStoryboardFramePrompt(
-  prompt: string,
-  limit: number = STORYBOARD_FRAME_PROMPT_LIMIT,
-): string {
+export function fitStoryboardFramePrompt(prompt: string): string {
+  const limit = STORYBOARD_FRAME_PROMPT_LIMIT;
   if (prompt.length <= limit) return prompt;
   const lines = prompt.split("\n");
   const storyAt = lines.findIndex((line) => line.startsWith(STORYBOARD_STORY_CONTEXT_PREFIX));

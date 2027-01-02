@@ -2,15 +2,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { getServerLocale } from "@/i18n/server";
 
-export type SurfaceRouteArea = "public";
-
-export async function SurfaceRouteLoading({
-  area,
-}: {
-  area: SurfaceRouteArea;
-}) {
+export async function SurfaceRouteLoading() {
   const copy = getPlatformCopy(await getServerLocale()).routeStates;
-  const areaLabel = copy.areas[area];
 
   return (
     <section
@@ -21,7 +14,7 @@ export async function SurfaceRouteLoading({
       className="mx-auto w-full max-w-7xl space-y-6 px-4 py-10 text-foreground sm:px-8"
     >
       <span className="sr-only">
-        {copy.loading.replace("{area}", areaLabel)}
+        {copy.loading.replace("{area}", copy.areas.public)}
       </span>
       <div className="space-y-3" aria-hidden="true">
         <Skeleton className="h-3 w-28 motion-reduce:animate-none" />

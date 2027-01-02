@@ -5,7 +5,7 @@
  *
  *   import { getAiProvider } from "@/lib/ai";
  *   const ai = getAiProvider();
- *   const result = await ai.chatJsonByTier({ tier: "script", system, user });
+ *   const result = await ai.chatJsonByTier({ tier: "fast", system, user });
  *
  * Provider 选择由 env AI_PROVIDER 决定（详见 src/lib/config/env.ts）：
  *   - openai（默认，也是唯一实现；火山大模型随国内版部署 2026-11-16 一起删了，
@@ -17,13 +17,12 @@ import { OpenAiProvider } from "./providers/openai-provider";
 import type { AiProvider } from "./types";
 import type {
   AiChatJsonByTierOptions,
-  AiChatJsonOptions,
   AiChatJsonResult,
   AiVisionAnalyzeOptions,
 } from "./types";
 
 /** analyzeImages 的可选参数：只有精度与输出上限，图与提示词走位置参数。 */
-export type AiVisionCallOptions = Pick<AiVisionAnalyzeOptions, "detail" | "maxTokens" | "tier">;
+export type AiVisionCallOptions = Pick<AiVisionAnalyzeOptions, "detail" | "maxTokens">;
 
 let cached: AiProvider | null = null;
 
@@ -62,22 +61,13 @@ export function isLLMForcedMock(): boolean {
   return getAiProvider().isForceMock();
 }
 
-export function chatJson<T = unknown>(
-  options: AiChatJsonOptions,
-): Promise<AiChatJsonResult<T>> {
-  return getAiProvider().chatJson<T>(options);
-}
-
 export function chatJsonByTier<T = unknown>(
   options: AiChatJsonByTierOptions,
 ): Promise<AiChatJsonResult<T>> {
   return getAiProvider().chatJsonByTier<T>(options);
 }
 
-/**
- * 视觉分析。位置参数保持兼容（storyboard-gacha / visual-reference 都这样调），
- * 第四个参数透传 detail / maxTokens（P01-A：帧质检要能调精度与输出上限，不再写死在 provider 里）。
- */
+/** 视觉分析。第四个参数透传 detail / maxTokens，不写死在 provider 里。 */
 export function analyzeImages(
   imageUrls: string[],
   system: string,
@@ -87,5 +77,4 @@ export function analyzeImages(
   return getAiProvider().analyzeImages({ imageUrls, system, user, ...options });
 }
 
-export type { AiProvider, AiTier, AiChatJsonResult, AiChatJsonByTierOptions, AiVisionAnalyzeOptions } from "./types";
-export { ProviderCapabilityNotImplementedError } from "./types";
+export type { AiChatJsonByTierOptions } from "./types";

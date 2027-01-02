@@ -1,6 +1,5 @@
 import { isInternalRole, type AccountRole } from "@/lib/auth-role-policy";
 import {
-  CAPABILITY_KEYS,
   capabilitiesForCustomers,
   isCapabilityKey,
   isCapabilityReason,
@@ -207,7 +206,7 @@ function has(env: EnvLike, name: string): boolean {
 }
 
 /**
- * 每个能力的配置是否齐全（只看 env，不发请求）。与各 provider 的 isXxxAvailable() 同一判据，
+ * 每个能力的配置是否齐全（只看 env，不发请求）。与各 provider 自己的判据一样，
  * 但在这里重写一遍而不 import provider：provider 反过来要 import 本模块做回写，不能成环。
  */
 export function capabilityConfiguration(env: EnvLike = process.env): Record<CapabilityKey, boolean> {
@@ -268,8 +267,8 @@ export function __resetCapabilityCacheForTests(): void {
   inflight.clear();
 }
 
-async function loadRecords(options: { now: Date; store: CapabilityStore; fresh: boolean }): Promise<CapabilityRecord[]> {
-  if (!options.fresh && cache && cache.loadedAt > 0 && options.now.getTime() - cache.loadedAt < CAPABILITY_CACHE_TTL_MS) {
+async function loadRecords(options: { now: Date; store: CapabilityStore }): Promise<CapabilityRecord[]> {
+  if (cache && cache.loadedAt > 0 && options.now.getTime() - cache.loadedAt < CAPABILITY_CACHE_TTL_MS) {
     return [...cache.records.values()];
   }
   try {
@@ -291,13 +290,13 @@ export async function getCapabilitiesFor(role: AccountRole | null | undefined): 
 
 /** 整份视图。永不抛出。 */
 export async function getCapabilities(
-  options: { now?: Date; env?: EnvLike; store?: CapabilityStore; fresh?: boolean } = {},
+  options: { now?: Date; env?: EnvLike; store?: CapabilityStore } = {},
 ): Promise<PublicCapabilities> {
   const now = options.now ?? new Date();
   const env = options.env ?? process.env;
   let records: CapabilityRecord[] = [];
   try {
-    records = await loadRecords({ now, store: options.store ?? defaultCapabilityStore(), fresh: options.fresh ?? false });
+    records = await loadRecords({ now, store: options.store ?? defaultCapabilityStore() });
   } catch {
     records = [];
   }
@@ -420,5 +419,3 @@ export async function recordCapabilityObservations(
   }
   return written;
 }
-
-export const __test__ = { CAPABILITY_KEYS, loadRecords };

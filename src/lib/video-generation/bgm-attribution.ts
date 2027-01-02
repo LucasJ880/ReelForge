@@ -1,7 +1,7 @@
 /**
  * 授权配乐署名（CC BY 4.0）。
  *
- * 曲库目前只有 Kevin MacLeod 的「Wholesome」（audio-post-production 的 BGM_TRACKS），
+ * 曲库里要署名的只有 Kevin MacLeod 的「Wholesome」（另外几首是自己做的，见 bgm-catalog），
  * CC BY 4.0 要求发布方随作品署名：成片里混了这首曲子，商家发广告时就得带上这一行。
  * 所以交付面（成品库详情 / 下载处、对外 API 的成片描述）要把它原样交给客户，
  * 选曲处也要提前说清楚。
@@ -34,7 +34,7 @@ function record(value: unknown): Record<string, unknown> | null {
 /**
  * 从成片的后期快照读出需要随交付附上的配乐署名。
  *
- * 入参就是落库的快照 JSON：单条走 `FinalVideo.postProduction`，批量走
+ * 入参就是落库的快照 JSON：单条走 `FinalVideo.postProduction`，以前的批量成片走
  * `VideoJob.templateSnapshot` 里的批次后期（形状同为 `{ audio: { bgm: { trackId, volume } } }`）。
  * 只有曲目需要署名且音量 > 0 才算真的混进了成片——与 stitch-service 的 bgmEnabled
  * 同口径；读不懂的快照一律返回 null，不猜。

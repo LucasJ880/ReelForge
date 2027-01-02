@@ -119,7 +119,6 @@ export function mapPlanToDirectorPlan(args: MapToDirectorArgs): DirectorPlan {
     editingPlan,
     qualityChecklist: [
       ...plan.qualityReview.warnings.map((w) => w.message),
-      ...plan.qualityReview.suggestions.map((s) => s.message),
     ],
   };
 

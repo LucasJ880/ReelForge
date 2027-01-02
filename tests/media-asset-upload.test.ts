@@ -57,7 +57,6 @@ test("media asset persistence hashes bytes and inspects image dimensions", async
     );
     const asset = await createOwnedMediaAsset({
       userId: "user-a",
-      workspaceId: "workspace-a",
       storageKey: "uploads/user-a/reference.png",
       url: "https://assets.example.test/uploads/user-a/reference.png",
       mimeType: "image/png",

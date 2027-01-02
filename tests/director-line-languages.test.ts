@@ -189,7 +189,7 @@ test("停掉信号一路传到 OpenAI 的请求上；停掉之后不换下一个
   }) as never);
   try {
     await assert.rejects(
-      () => createOpenAiDirectorCompleter()({ system: "s", user: "u", images: ["https://blob.example/a.jpg"], schemaName: "draft", signal: controller.signal }),
+      () => createOpenAiDirectorCompleter()({ system: "s", user: "u", images: ["https://blob.example/a.jpg"], signal: controller.signal }),
       /aborted/u,
     );
     assert.deepEqual(received, [controller.signal]);

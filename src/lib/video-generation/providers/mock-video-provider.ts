@@ -13,7 +13,6 @@ interface EncodedMockJob {
   l: number; // latency ms
   o: "success" | "failure" | "stall";
   s: number; // deterministic seed
-  i: number; // batch index
   d: number; // duration sec
   r: string; // aspect ratio
   b: string; // batch/brief id
@@ -124,7 +123,6 @@ export class MockVideoProvider implements VideoProvider {
           ? "success"
           : chooseOutcome(seed, options.mockHints?.segmentIndex),
       s: seed,
-      i: options.mockHints?.segmentIndex ?? 0,
       d: options.durationSec ?? 10,
       r: options.aspectRatio ?? "9:16",
       b: options.mockHints?.briefId ?? "batch",
@@ -201,12 +199,5 @@ export class MockVideoProvider implements VideoProvider {
 }
 
 export const __test__ = {
-  encodeJob,
   decodeJob,
-  chooseOutcome,
-  latencyForSeed,
-  unitFromSeed,
-  resetOutputCache(): void {
-    generatedOutputs.clear();
-  },
 };

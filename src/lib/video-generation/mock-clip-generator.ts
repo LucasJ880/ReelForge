@@ -39,9 +39,6 @@ export interface MockClipHints {
 
 export interface MockClipResult {
   url: string;
-  thumbnailUrl: string | null;
-  source: "ffmpeg-dynamic" | "static-fallback" | "ffmpeg-dynamic-blob";
-  cacheKey: string;
 }
 
 interface AspectDimensions {
@@ -223,14 +220,11 @@ async function renderClipWithFfmpeg(
 async function persistMockClipFile(
   filePath: string,
   cacheKey: string,
-): Promise<{ url: string; uploaded: boolean }> {
+): Promise<MockClipResult> {
   const { getStorageProvider } = await import("@/lib/storage");
   const storage = getStorageProvider();
   if (!storage.isConfigured()) {
-    return {
-      url: pathToFileURL(filePath).toString(),
-      uploaded: false,
-    };
+    return { url: pathToFileURL(filePath).toString() };
   }
   try {
     const buffer = await readFile(filePath);
@@ -241,16 +235,13 @@ async function persistMockClipFile(
       addRandomSuffix: false,
       overwrite: true,
     });
-    return { url: obj.url, uploaded: true };
+    return { url: obj.url };
   } catch (err) {
     /// 上传失败不让 mock 流程整体崩 —— 退回 file:// URL，stitch 会读本地文件
     console.warn(
       `[mock-clip-generator] 对象存储上传失败，退回 file:// URL：${(err as Error).message}`,
     );
-    return {
-      url: pathToFileURL(filePath).toString(),
-      uploaded: false,
-    };
+    return { url: pathToFileURL(filePath).toString() };
   }
 }
 
@@ -279,12 +270,7 @@ export async function generateMockClip(
   const { getStorageProvider } = await import("@/lib/storage");
   const storageConfigured = getStorageProvider().isConfigured();
   if (await fileExists(cachedPath) && !storageConfigured) {
-    return {
-      url: pathToFileURL(cachedPath).toString(),
-      thumbnailUrl: null,
-      source: "ffmpeg-dynamic",
-      cacheKey,
-    };
+    return { url: pathToFileURL(cachedPath).toString() };
   }
 
   if (await ffmpegAvailable()) {
@@ -292,24 +278,13 @@ export async function generateMockClip(
     if (!(await fileExists(cachedPath))) {
       await renderClipWithFfmpeg(hints, cachedPath);
     }
-    const persisted = await persistMockClipFile(cachedPath, cacheKey);
-    return {
-      url: persisted.url,
-      thumbnailUrl: null,
-      source: persisted.uploaded ? "ffmpeg-dynamic-blob" : "ffmpeg-dynamic",
-      cacheKey,
-    };
+    return persistMockClipFile(cachedPath, cacheKey);
   }
 
   /// ffmpeg 缺失：使用静态占位
   const staticPath = staticFallbackPath(hints.aspectRatio);
   if (await fileExists(staticPath)) {
-    return {
-      url: pathToFileURL(staticPath).toString(),
-      thumbnailUrl: null,
-      source: "static-fallback",
-      cacheKey,
-    };
+    return { url: pathToFileURL(staticPath).toString() };
   }
 
   throw new Error(
@@ -323,6 +298,4 @@ export const __test__ = {
   computeCacheKey,
   resolveAspect,
   staticFallbackPath,
-  STATIC_FALLBACK_DIR,
-  DEFAULT_CACHE_DIR,
 };

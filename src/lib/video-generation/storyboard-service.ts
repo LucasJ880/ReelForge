@@ -859,7 +859,6 @@ async function composeRunFrameInputImages(input: {
   run: {
     id: string;
     userId: string;
-    anchorCutoutUrls?: string[] | null;
     personAssetIds?: string[] | null;
     frames?: Array<{
       isCurrent: boolean;
@@ -906,8 +905,6 @@ async function composeRunFrameInputImages(input: {
   }
   return composeStoryboardFrameInputImages({
     productImages: input.productImages,
-    /// anchorCutoutUrls 由 P02-E 写入；之前恒为空数组，这里只是把接口接上。
-    anchorCutouts: run.anchorCutoutUrls ?? [],
     personImages: personAssets.map((asset) => asset.url),
     priorFrames,
     isFirstFrame: input.ordinal === 0,
@@ -1522,10 +1519,10 @@ export async function getStoryboardRunForUser(
 const STORYBOARD_RESUME_WINDOW_MS = 14 * 24 * 60 * 60_000;
 
 /** 还能接着做的那些轮：没交去出片、在保留期内。恢复与成品库的提示用同一个条件。 */
-function resumableStoryboardWhere(userId: string, now: Date = new Date()): Prisma.StoryboardRunWhereInput {
+function resumableStoryboardWhere(userId: string): Prisma.StoryboardRunWhereInput {
   return {
     userId,
-    updatedAt: { gte: new Date(now.getTime() - STORYBOARD_RESUME_WINDOW_MS) },
+    updatedAt: { gte: new Date(Date.now() - STORYBOARD_RESUME_WINDOW_MS) },
     purpose: "single-video-storyboard",
     videoBriefId: null,
     videoJobId: null,

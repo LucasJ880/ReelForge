@@ -205,8 +205,6 @@ export function buildCoverOverlaySvg(args: {
 
 export interface DouyinCoverResult {
   jpeg: Buffer;
-  width: number;
-  height: number;
   lines: string[];
 }
 
@@ -238,5 +236,5 @@ export async function composeDouyinCover(args: {
     .composite([{ input: overlay, top: 0, left: 0 }])
     .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
     .toBuffer();
-  return { jpeg, width: args.width, height: args.height, lines };
+  return { jpeg, lines };
 }

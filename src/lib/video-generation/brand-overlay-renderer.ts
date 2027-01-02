@@ -78,7 +78,6 @@ export interface BrandOverlayResult {
   outputPath: string;
   /// file:// URL form (handy for stitch-service downstream).
   outputUrl: string;
-  warnings: string[];
 }
 
 export interface ResolvedOverlayParams {
@@ -254,7 +253,6 @@ function truncate(s: string, n: number): string {
 export interface ProbedVideo {
   durationSec: number;
   width: number;
-  height: number;
 }
 
 export async function probeVideo(localPath: string): Promise<ProbedVideo> {
@@ -265,7 +263,7 @@ export async function probeVideo(localPath: string): Promise<ProbedVideo> {
   if (!w || !h || !Number.isFinite(d) || d <= 0) {
     throw new Error("video metadata probe returned malformed values");
   }
-  return { durationSec: d, width: w, height: h };
+  return { durationSec: d, width: w };
 }
 
 // ---------- Main entry ----------
@@ -288,7 +286,6 @@ export async function applyBrandOverlay(
   assertSafeOverlayPath(opts.logo);
 
   const params = resolveOverlayParams(opts);
-  const warnings: string[] = [];
   const outDir = opts.outputDir ?? DEFAULT_OUTPUT_DIR;
   await mkdir(outDir, { recursive: true });
 
@@ -373,7 +370,6 @@ export async function applyBrandOverlay(
     return {
       outputPath,
       outputUrl: pathToFileURL(outputPath).toString(),
-      warnings,
     };
   } finally {
     await rm(work, { recursive: true, force: true });
@@ -467,7 +463,7 @@ export async function applyBrandOverlayIfConfigured(
     return {
       overlayUrl: result.outputUrl,
       applied: true,
-      warnings: result.warnings,
+      warnings: [],
     };
   } catch (err) {
     return {

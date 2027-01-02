@@ -37,11 +37,8 @@ export function canSubmitStoryboardPersonRefs(input: {
  * 文字锚只认开关放行后的主播参考图：开关 off 时，即便素材标了 person 也当不存在
  * （它仍然不算商品图、不进时间轴——那是 AssetRole 的语义，与开关无关）。
  */
-export function presenterReferenceAssets<T extends UploadedAsset>(
-  assets: readonly T[],
-  mode: StoryboardPersonRefsMode = storyboardPersonRefsMode(),
-): T[] {
-  if (mode === "off") return [];
+export function presenterReferenceAssets<T extends UploadedAsset>(assets: readonly T[]): T[] {
+  if (storyboardPersonRefsMode() === "off") return [];
   return assets.filter((asset) => effectiveAssetRole(asset) === "person");
 }
 

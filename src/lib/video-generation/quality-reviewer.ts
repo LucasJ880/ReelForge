@@ -1,20 +1,15 @@
 /**
  * Phase 5 — Quality reviewer.
  *
- * 跑一组硬规则 + 软规则检查，给 VideoGenerationPlan 一个 0..100 分 + blockers/warnings/suggestions。
+ * 跑一组硬规则 + 软规则检查，给 VideoGenerationPlan 一个 0..100 分 + blockers/warnings。
  *
  * 硬规则（blocker，禁止 dispatch）：
  *  - Seedance prompt 含 logo URL / 精确 brand text / "render text" / QR / promo text
  *  - image_to_video mode 但没有 product_image
- *  - Aspect ratio / duration 不在支持列表（理论上 zod 已挡住，这里是兜底）
  *
  * 软规则（warning）：
  *  - auto end card 但没有 logo
- *  - prompt 整体过短（< 30 字符）
- *  - 9:16 但上传 16:9 素材为主
- *
- * suggestion：
- *  - 可优化 prompt 的建议
+ *  - prompt 整体过短（< 20 字符）
  */
 
 import type {
@@ -89,7 +84,6 @@ export interface BuildQualityReviewArgs {
 export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview {
   const blockers: QualityIssue[] = [];
   const warnings: QualityIssue[] = [];
-  const suggestions: QualityIssue[] = [];
 
   const { classification, classifiedAssets, brandPackaging, segments, creativeBrief } = args;
   const clientLockProfileId = resolveClientLockProfile({
@@ -241,14 +235,14 @@ export function buildQualityReview(args: BuildQualityReviewArgs): QualityReview 
   /// 评分：100 起，blocker 大扣，warning 小扣
   const score = Math.max(
     0,
-    100 - blockers.length * 30 - warnings.length * 5 - suggestions.length * 1,
+    100 - blockers.length * 30 - warnings.length * 5,
   );
 
   return {
     score,
     blockers,
     warnings,
-    suggestions,
+    suggestions: [],
     canDispatch: blockers.length === 0,
   };
 }

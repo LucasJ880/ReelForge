@@ -41,10 +41,10 @@ export function stripProductSize(prompt: string): string {
  * 给描述写上 / 换掉 / 去掉尺寸行。size 为空（或只有空白）= 去掉。尺寸行总在最后、另起一行。
  * 描述为空时不加（先让商家写要拍什么）；加上去会超过上限就原样返回。
  */
-export function applyProductSize(prompt: string, size: string, language: SizeLanguage, maxChars = 4000): string {
+export function applyProductSize(prompt: string, size: string, language: SizeLanguage): string {
   const base = stripProductSize(prompt);
   const text = Array.from(size.replace(/[\r\n]+/gu, " ").replace(/^\s+/u, "")).slice(0, PRODUCT_SIZE_MAX).join("");
   if (!text.trim() || !base) return base;
   const next = `${base}\n${LEADS[language]}${text}`;
-  return Array.from(next).length > maxChars ? prompt : next;
+  return Array.from(next).length > 4000 ? prompt : next;
 }

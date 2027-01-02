@@ -54,7 +54,6 @@ export const SUNNYSHUTTER_END_CARD_STILL_16X9_RELATIVE =
 export type SunnyShutterEndCardLanguage = "en" | "zh";
 
 export type SunnyShutterLockedEndCardCopy = {
-  language: SunnyShutterEndCardLanguage;
   brandName: string;
   slogan: string;
   cta: string;
@@ -70,7 +69,6 @@ export const SUNNYSHUTTER_END_CARD_COPY: Record<
   /// 0805 联系方式帧改版：补上官网（此前缺失）、电话标注可短信、CTA 转向
   /// 预约动作 —— 这一帧承担全部转化信息（角标已停用）。
   en: {
-    language: "en",
     brandName: "SUNNY Shutters",
     slogan: "Custom Shutters · Shades · Curtains",
     cta: "Book Your FREE In-Home Measure",
@@ -82,7 +80,6 @@ export const SUNNYSHUTTER_END_CARD_COPY: Record<
     endCardDurationSeconds: 3,
   },
   zh: {
-    language: "zh",
     brandName: "SUNNY 定制百叶窗",
     slogan: "上门量尺 · 工厂直供 · 专业安装",
     cta: "免费上门量尺 · 现在预约",

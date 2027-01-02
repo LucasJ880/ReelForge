@@ -922,7 +922,6 @@ export interface DirectorVideoPlan {
   unitSalePoints: number;
   /// 这条视频（按它的时长）要花的点数
   points: number;
-  inputImagesMax: number;
 }
 
 /** 导演线路的默认出片档（见 maxResolution 的说明）。 */
@@ -982,7 +981,6 @@ export function rankDirectorVideoPlans(
           billingUnit: plan.unit,
           unitSalePoints: plan.sale_points,
           points: plan.unit === "second" ? plan.sale_points * options.durationSec : plan.sale_points,
-          inputImagesMax: plan.capabilities.input_images_max,
         },
       ];
     })

@@ -792,7 +792,6 @@ test("P02-B：每帧入参 ≤6（P02-B2，E1 图像档上限）；商家 5 张�
   for (const priorCount of [0, 1, 2, 3]) {
     const composed = composeStoryboardFrameInputImages({
       productImages: PRODUCTS,
-      anchorCutouts: [],
       personImages: [PRESENTER],
       priorFrames: FRAMES.slice(0, priorCount),
       isFirstFrame: priorCount === 0,
@@ -847,16 +846,14 @@ test("P02-B：主播参考图只进第 0 帧（isFirstFrame 显式判定）且�
   assert.deepEqual(capped.map((image) => image.role), ["product", "product", "product", "product", "person"]);
 });
 
-test("P02-B：切片接口就位（排在实拍之后、主播之前）；去重与 max 生效；纯文字起稿为空", () => {
-  const cutout = "https://assets.example.test/cutout.png";
-  const withCutout = composeStoryboardFrameInputImages({
+test("P02-B：去重与 max 生效；纯文字起稿为空", () => {
+  const repeated = composeStoryboardFrameInputImages({
     productImages: [PRODUCTS[0], PRODUCTS[0]],
-    anchorCutouts: [cutout, PRODUCTS[0]],
     personImages: [PRESENTER],
     priorFrames: [],
     isFirstFrame: true,
   });
-  assert.deepEqual(withCutout.map((image) => image.role), ["product", "anchor_cutout", "person"]);
+  assert.deepEqual(repeated.map((image) => image.role), ["product", "person"]);
   const capped = composeStoryboardFrameInputImages({ productImages: PRODUCTS, priorFrames: [FRAMES[0]], isFirstFrame: false, max: 4 });
   assert.deepEqual(capped.map((image) => image.url), [PRODUCTS[0], PRODUCTS[1], PRODUCTS[2], FRAMES[0]]);
   // 上限只够 3 张时实拍保底优先于前帧（产品身份 > 连续性）

@@ -7,11 +7,10 @@
  *
  * 规则（总数 ≤ max，默认 6）：
  * 1. 商家实拍至少 min(实拍数, 3) 张排最前（产品身份优先于一切，含前帧）；
- * 2. 商品锚点切片其次（取 anchorCutoutUrls 列；P02-E 写入之前恒为空数组）；
- * 3. 主播参考图只在第 0 帧（`isFirstFrame`，含重做第 0 帧）且最多 1 张——帧是流水线提交的，
+ * 2. 主播参考图只在第 0 帧（`isFirstFrame`，含重做第 0 帧）且最多 1 张——帧是流水线提交的，
  *    前帧有没有出来不能当首帧判据；
- * 4. 前帧只留 1 张（最近一张已成功的），放最后；没有已成功的前帧就不占位；
- * 5. 还有余位时按「切片 → 更多实拍」补满。
+ * 3. 前帧只留 1 张（最近一张已成功的），放最后；没有已成功的前帧就不占位；
+ * 4. 还有余位时拿更多实拍补满。
  *
  * max 默认 6（P02-B2）：E1 实测 Shuyu 图像档 `input_images_max` 全部 = 6；提交时仍以选中套餐的
  * inputImagesMax 为准（submitShuyuImageTask 选套餐后截断，shuyu.ts 按硬顶 6 兜底截断，不再硬拒）。
@@ -27,7 +26,7 @@ export const STORYBOARD_FRAME_INPUT_IMAGES_DEFAULT_MAX = 6;
 /// 实拍保底张数：商家传够时，任何一帧至少喂这么多张实拍（产品身份比前帧连续性优先）。
 export const STORYBOARD_FRAME_GUARANTEED_PRODUCT_IMAGES = 3;
 
-export type StoryboardFrameInputRole = "product" | "anchor_cutout" | "person" | "prior_frame";
+export type StoryboardFrameInputRole = "product" | "person" | "prior_frame";
 
 export interface StoryboardFrameInputImage {
   url: string;
@@ -37,8 +36,6 @@ export interface StoryboardFrameInputImage {
 export interface ComposeStoryboardFrameInputImagesInput {
   /// 商家实拍（StoryboardRun.inputImageUrls）
   productImages: readonly string[];
-  /// 商品锚点切片（StoryboardRun.anchorCutoutUrls；P02-E 之前恒空）
-  anchorCutouts?: readonly string[];
   /// 主播参考图 URL（按 StoryboardRun.personAssetIds 解析，首张 = 主播）
   personImages?: readonly string[];
   /// 已成功的前帧输出，按 ordinal 升序；为空表示前帧还没出来（或都失败了），只影响 prior_frame 槽位
@@ -58,8 +55,6 @@ export function composeStoryboardFrameInputImages(
 ): StoryboardFrameInputImage[] {
   const max = Math.max(1, Math.floor(input.max ?? STORYBOARD_FRAME_INPUT_IMAGES_DEFAULT_MAX));
   const products = uniqueUrls(input.productImages);
-  const productSet = new Set(products);
-  const cutouts = uniqueUrls(input.anchorCutouts).filter((url) => !productSet.has(url));
   const persons = uniqueUrls(input.personImages);
   const priors = uniqueUrls(input.priorFrames);
 
@@ -75,9 +70,6 @@ export function composeStoryboardFrameInputImages(
   const person = input.isFirstFrame && persons.length > 0 && remaining > 0 ? [persons[0]] : [];
   remaining -= person.length;
 
-  const pickedCutouts = cutouts.slice(0, Math.max(0, remaining));
-  remaining -= pickedCutouts.length;
-
   const extraProducts = products.slice(
     guaranteedProducts.length,
     guaranteedProducts.length + Math.max(0, remaining),
@@ -86,7 +78,6 @@ export function composeStoryboardFrameInputImages(
   return [
     ...guaranteedProducts.map((url): StoryboardFrameInputImage => ({ url, role: "product" })),
     ...extraProducts.map((url): StoryboardFrameInputImage => ({ url, role: "product" })),
-    ...pickedCutouts.map((url): StoryboardFrameInputImage => ({ url, role: "anchor_cutout" })),
     ...person.map((url): StoryboardFrameInputImage => ({ url, role: "person" })),
     ...priorFrame.map((url): StoryboardFrameInputImage => ({ url, role: "prior_frame" })),
   ];
@@ -98,7 +89,6 @@ export const STORYBOARD_PRESENTER_LOCK =
 
 const ROLE_DESCRIPTION: Record<StoryboardFrameInputRole, string> = {
   product: "real photo of the merchant's product — match it exactly",
-  anchor_cutout: "clean cutout of the product — shape, print and hardware reference",
   person: "presenter reference photo — the real on-camera person",
   prior_frame:
     "previous approved storyboard keyframe — continuity only (same room, person, wardrobe, light); do not copy its composition",
@@ -234,10 +224,8 @@ export function truncateStoryText(text: string, budget: number): string {
  * 提交前的兜底：超过上限就先缩 STORY CONTEXT（锁行与 REFERENCE ROLES 原样保留），
  * 没有故事行可缩才硬截——那是旧数据或手工提示词，调用方应记日志。
  */
-export function fitStoryboardFramePrompt(
-  prompt: string,
-  limit: number = STORYBOARD_FRAME_PROMPT_LIMIT,
-): string {
+export function fitStoryboardFramePrompt(prompt: string): string {
+  const limit = STORYBOARD_FRAME_PROMPT_LIMIT;
   if (prompt.length <= limit) return prompt;
   const lines = prompt.split("\n");
   const storyAt = lines.findIndex((line) => line.startsWith(STORYBOARD_STORY_CONTEXT_PREFIX));

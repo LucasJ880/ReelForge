@@ -96,9 +96,8 @@ function escapeXml(value: string): string {
 export function buildFontconfigXml(args: {
   fontDirs: string[];
   cacheDir: string;
-  family?: string;
 }): string {
-  const family = escapeXml(args.family ?? CJK_FONT_FAMILY);
+  const family = escapeXml(CJK_FONT_FAMILY);
   const dirs = args.fontDirs.map((dir) => `  <dir>${escapeXml(dir)}</dir>`);
   const aliases = FAMILY_ALIASES.map(
     (alias) =>

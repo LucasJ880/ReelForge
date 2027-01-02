@@ -17,7 +17,6 @@ import {
   DIRECTOR_WRITER_EXAMPLE_DURATION_SEC,
   DIRECTOR_WRITER_MAX_ATTEMPTS,
   DIRECTOR_WRITER_PHOTOS_MAX,
-  DIRECTOR_WRITER_SCHEMA_NAME,
   __test__,
   buildDirectorWriterUserMessage,
   compactDirectorJob,
@@ -40,7 +39,7 @@ import { DIRECTOR_WRITER_MODEL_ENV, createOpenAiDirectorCompleter, directorWrite
  * 和 30 秒那份（bib-30s-01），把 image N 换成了写手用的 photo-N。
  */
 
-type Call = { system: string; user: string; images: string[]; schemaName: string };
+type Call = { system: string; user: string; images: string[] };
 
 /** 这些草稿都是中文片：台词、场景卡、镜头说明都是中文。 */
 const MANDARIN_SYSTEM_PROMPT = directorWriterSystemPrompt("zh-CN", "zh-CN");
@@ -349,7 +348,6 @@ test("好的草稿一稿通过：拼出的脚本零错误，提示词各段按�
   assert.equal(result.model, "fake-model");
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.system, MANDARIN_SYSTEM_PROMPT);
-  assert.equal(calls[0]!.schemaName, DIRECTOR_WRITER_SCHEMA_NAME);
   assert.deepEqual(calls[0]!.images, BIB_INPUT.photos.map((photo) => photo.url));
 
   const { job } = result;

@@ -6,57 +6,10 @@ import {
   buildSegmentSubmitInput,
   segmentReferenceImageLimit,
 } from "../src/lib/services/video-service";
-import {
-  STORYBOARD_BEATS_SHORT,
-  groundSegmentPromptInStoryboard,
-} from "../src/lib/video-generation/storyboard-beats";
-import { groundingMatrixDigest } from "./fixtures/grounding-golden-matrix";
 
 /**
- * P02-F(v)：参考图里有切片 / 主播时，提示词里的帧序号必须跳过它们；
- * 没有切片与主播时改写结果与改动前逐字节一致；重试 / 重做与首派用同一套张数。
+ * 首派把参考图的张数和上限写回 directorPlan.referenceLayout，重试 / 重做与首派用同一套。
  */
-
-/// 改动前（P02-F(v) 之前）的代码跑出的摘要：变了就说明无切片 / 无主播的改写结果被改动了。
-const GROUNDING_MATRIX_DIGEST_BEFORE = "a519bf8d93fc3bccaddb6a93ca8d258de8780b3f259aafe0bbfe6f3e0be91f9f";
-
-test("无切片与主播：grounding 48 组输出与改动前逐字节一致（anchorCount / personCount 缺省或 0）", () => {
-  assert.equal(groundingMatrixDigest(), GROUNDING_MATRIX_DIGEST_BEFORE);
-});
-
-test("grounding：帧序号跳过切片与主播，角色说明按序写清", () => {
-  const out = groundSegmentPromptInStoryboard("PRODUCT SHAPE LOCK: keep it.", {
-    aspectRatio: "9:16",
-    story: "金毛在公园奔跑",
-    beats: STORYBOARD_BEATS_SHORT,
-    productPhotoCount: 2,
-    anchorCount: 1,
-    personCount: 1,
-    totalDurationSec: 15,
-    fromSec: 0,
-    toSec: 15,
-  });
-  assert.match(
-    out,
-    /REFERENCE IMAGES: images 1-2 are real photos of the product — match it exactly\. Image 3 is a cut-out view of the same product — match it exactly\. Image 4 is the presenter reference photo — the on-camera person must be this exact person \(same face, hair, skin tone and build\)\. Images 5-8 are the approved storyboard keyframes in story order — match their people, location, wardrobe, light and framing\./,
-  );
-  assert.match(out, /^0-4s: recreate storyboard keyframe 1 \(reference image 5\)/m);
-  assert.match(out, /^11-15s: recreate storyboard keyframe 4 \(reference image 8\)/m);
-
-  const personOnly = groundSegmentPromptInStoryboard("PRODUCT SHAPE LOCK: keep it.", {
-    aspectRatio: "9:16",
-    story: "金毛在公园奔跑",
-    beats: STORYBOARD_BEATS_SHORT,
-    productPhotoCount: 0,
-    personCount: 1,
-    totalDurationSec: 15,
-    fromSec: 0,
-    toSec: 15,
-  });
-  assert.match(personOnly, /REFERENCE IMAGES: image 1 is the presenter reference photo/);
-  assert.match(personOnly, /Images 2-5 are the approved storyboard keyframes in story order — match their people, location, wardrobe, light, framing and the product they show\./);
-  assert.match(personOnly, /^0-4s: recreate storyboard keyframe 1 \(reference image 2\)/m);
-});
 
 /// 2026-11-17 之前按故事板帧派发的两段片：参考图、段提示词和张数都写在 brief 上，重试 / 重做只读这一份
 const STORED_REFERENCES = [
@@ -120,6 +73,7 @@ test("张数上限：显式参数 > 首派写回的 limit > 默认 8；旧计划
   assert.equal(segmentReferenceImageLimit({ segmentPlan: [] }), 8);
   assert.equal(segmentReferenceImageLimit({ referenceLayout: { productPhotoCount: 1, anchorCount: 0, personCount: 0, frameCount: 4, limit: 6 } }), 6);
   assert.equal(segmentReferenceImageLimit({ referenceLayout: { productPhotoCount: 1, anchorCount: 0, personCount: 0, frameCount: 4, limit: 6 } }, 5), 5);
+  assert.equal(segmentReferenceImageLimit({ referenceLayout: { productPhotoCount: 2, anchorCount: 0, personCount: 0, frameCount: 7, limit: 9 } }), 9);
   assert.equal(segmentReferenceImageLimit({ referenceLayout: { productPhotoCount: -1, limit: 6 } }), 8, "坏数据不采信");
 });
 

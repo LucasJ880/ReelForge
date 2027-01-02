@@ -14,8 +14,6 @@ import {
   pollShuyuImageTask,
   submitShuyuImageTask,
 } from "@/lib/providers/shuyu-image-provider";
-import { SHUYU_MAX_REFERENCE_IMAGES } from "@/lib/providers/shuyu";
-import type { VideoProviderAdapterSnapshot } from "@/lib/video-generation/video-route-registry";
 import type { PlanningStage } from "@/types/video-generation";
 import {
   createOwnedMediaAsset,
@@ -2002,10 +2000,7 @@ export async function getApprovedStoryboardVideoReferences(input: {
   return refs;
 }
 
-async function loadApprovedStoryboardForBrief(briefId: string): Promise<{
-  run: StoryboardRunRecord;
-  frameUrls: string[];
-}> {
+export async function requireApprovedStoryboardForBrief(briefId: string): Promise<string[]> {
   const run = await db.storyboardRun.findUnique({
     where: { videoBriefId: briefId },
     include: storyboardInclude,
@@ -2024,98 +2019,11 @@ async function loadApprovedStoryboardForBrief(briefId: string): Promise<{
   if (refs.length !== expectedStoryboardFrameCount(run)) {
     throw new StoryboardRequestError("故事板图片不完整。", "STORYBOARD_INCOMPLETE", 409);
   }
-  return { run, frameUrls: refs };
+  return refs;
 }
 
-export async function requireApprovedStoryboardForBrief(
-  briefId: string,
-): Promise<string[]> {
-  return (await loadApprovedStoryboardForBrief(briefId)).frameUrls;
-}
-
-/// 单条视频随每段下发的参考图上限（线路未知 / 历史行的缺省）：Omni-Reference 最多 9 张，留 1 张余量。
+/// 重试 / 重做一段时带几张参考图：首派没写回上限（directorPlan.referenceLayout.limit）的历史行按这个数。
 export const SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT = 8;
-
-/**
- * P02-F2 · 参考图上限按线路适配器取：Shuyu（buddy）按 E1 实测的视频档 input_images_max = 9 给满
- * （适配器提交前还会按选中套餐的上限截断，从队尾的帧开始丢，实拍不受影响）；其它适配器与
- * 历史行沿用 8。首派把它写进 directorPlan.referenceLayout.limit，重试 / 重做按同一个数对齐。
- */
-export function singleVideoReferenceImageLimitForAdapter(
-  adapter: VideoProviderAdapterSnapshot | null | undefined,
-): number {
-  if (adapter === "shuyu") return SHUYU_MAX_REFERENCE_IMAGES;
-  return SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT;
-}
-
-/**
- * 单条视频的参考图编排：商家实拍在前、故事板帧在后（去重），按上限截断。
- *
- * 此前单条路径用故事板帧整体覆盖了原图，视频模型从头到尾看不到商家实拍，
- * 产品细节只能靠 AI 帧转述而漂移。实拍锚产品外观、故事板帧锚镜头连续性，
- * 两者都要：帧之外的位置是「上限 − 帧数」个（至少 1 张），保证在常规上限内
- * 故事板帧不被挤掉；供应商侧若再按套餐上限截断，也是从队尾（帧）开始丢。
- *
- * P02-F(s) 起按角色分组，顺序 实拍 → 切片 → 主播 → 帧（切片在 P02-E 之前恒为空）。帧之外的位置先给
- * 实拍保底 min(实拍数, 2)，再给主播 1 张（首张 = 主播，其余角度只进故事板首帧），再给切片，余下补实拍。
- * 没有切片与主播时与分组前逐张一致。
- */
-export const SINGLE_VIDEO_GUARANTEED_PRODUCT_PHOTOS = 2;
-
-export interface SingleVideoReferenceGroups {
-  references: string[];
-  productPhotoCount: number;
-  anchorCount: number;
-  personCount: number;
-  frameCount: number;
-}
-
-export function composeSingleVideoReferenceGroups(input: {
-  productImageUrls: readonly string[];
-  anchorCutoutUrls?: readonly string[];
-  personUrls?: readonly string[];
-  storyboardFrameUrls: readonly string[];
-  limit?: number;
-}): SingleVideoReferenceGroups {
-  const limit = Math.max(1, input.limit ?? SINGLE_VIDEO_REFERENCE_IMAGE_LIMIT);
-  const taken = new Set<string>();
-  const unique = (urls: readonly string[] | undefined) => {
-    const out = [...new Set((urls ?? []).filter(Boolean))].filter((url) => !taken.has(url));
-    out.forEach((url) => taken.add(url));
-    return out;
-  };
-  const frames = unique(input.storyboardFrameUrls);
-  const photos = unique(input.productImageUrls);
-  const cutouts = unique(input.anchorCutoutUrls);
-  const persons = unique(input.personUrls);
-  let slots = Math.max(1, limit - frames.length);
-  const guaranteedPhotos = photos.slice(0, Math.min(photos.length, SINGLE_VIDEO_GUARANTEED_PRODUCT_PHOTOS, slots));
-  slots -= guaranteedPhotos.length;
-  const person = persons.length > 0 && slots > 0 ? [persons[0]] : [];
-  slots -= person.length;
-  const pickedCutouts = cutouts.slice(0, Math.max(0, slots));
-  slots -= pickedCutouts.length;
-  const pickedPhotos = photos.slice(0, guaranteedPhotos.length + Math.max(0, slots));
-  /// 只有帧数 ≥ 上限时这里才会截掉队尾的帧；张数按截断后的真实列表数。
-  const references = [...pickedPhotos, ...pickedCutouts, ...person, ...frames].slice(0, limit);
-  const count = (group: readonly string[]) => references.filter((url) => group.includes(url)).length;
-  return {
-    references,
-    productPhotoCount: count(pickedPhotos),
-    anchorCount: count(pickedCutouts),
-    personCount: count(person),
-    frameCount: count(frames),
-  };
-}
-
-export interface StoryboardVideoInputs extends SingleVideoReferenceGroups {
-  story: string;
-  beats: string[];
-  /// 与 beats 对齐的镜头卡正文（从帧提示词读回）；旧 run 全为 null。
-  shotCards: Array<string | null>;
-  totalDurationSec: number;
-  aspectRatio: string;
-}
 
 /**
  * 派发视频前读回这轮故事板的镜头脚本（导演线路才有）。只读本人的 run；不是导演线路、读不懂、读库失败都返回 null——
@@ -2136,49 +2044,6 @@ export async function readStoryboardDirectorScriptForUser(
     console.warn("[storyboard] could not read the stored director script:", (error as Error).message);
     return null;
   }
-}
-
-/**
- * 派发单条视频需要的故事板全部输入：参考图（实拍 → 切片 → 主播 → 帧）+ 各组张数 + 商家原话 + 各帧节奏。
- * 视频提示词据此改写成「按已确认故事板拍」（storyboard-beats.groundSegmentPromptInStoryboard）。
- *
- * 按列切分（P02-F(s)）：实拍 = inputImageUrls，切片 = anchorCutoutUrls，主播 = personAssetIds 按本人素材解析。
- * `includeAnchorAndPersonReferences` 默认 false：不把 anchorCount / personCount 传给 grounding 的调用方
- * 打开它会让帧序号错位。单条派发（P02-F(v)）已打开并传张数。关着时两组恒为 0、不查主播素材。
- */
-export async function requireApprovedStoryboardVideoInputsForBrief(
-  briefId: string,
-  options: {
-    includeAnchorAndPersonReferences?: boolean;
-    limit?: number;
-    /// 首帧版（Shuyu 单段，10-29）：帧组只带开场的第一张，后面的剧情交给提示词时间线；参考图顺序约定不变
-    openingFrameOnly?: boolean;
-  } = {},
-): Promise<StoryboardVideoInputs> {
-  const { run, frameUrls } = await loadApprovedStoryboardForBrief(briefId);
-  const grouped = options.includeAnchorAndPersonReferences === true;
-  const personUrls = grouped
-    ? (await resolveStoryboardPersonImages(run.userId, run.personAssetIds ?? [])).map((asset) => asset.url)
-    : [];
-  const groups = composeSingleVideoReferenceGroups({
-    productImageUrls: run.inputImageUrls,
-    anchorCutoutUrls: grouped ? run.anchorCutoutUrls ?? [] : [],
-    personUrls,
-    storyboardFrameUrls: options.openingFrameOnly ? frameUrls.slice(0, 1) : frameUrls,
-    limit: options.limit,
-  });
-  const approvedFrames = run.frames
-    .filter((frame) => frame.isCurrent !== false && frame.status === StoryboardFrameStatus.SUCCEEDED)
-    .sort((a, b) => a.ordinal - b.ordinal);
-  return {
-    ...groups,
-    /// 视频提示词全程英文（10-29）：读回建 run 时写进帧提示词的英文故事；旧 run 没有英文版就用原话
-    story: readStoryContextFromFramePrompt(approvedFrames[0]?.prompt) ?? run.sourcePrompt,
-    beats: approvedFrames.map((frame) => frame.beat),
-    shotCards: approvedFrames.map((frame) => readShotCardFromFramePrompt(frame.prompt)),
-    totalDurationSec: run.durationSec,
-    aspectRatio: run.aspectRatio,
-  };
 }
 
 /// 一轮轮询先捞多少条候选再按「最久没看过」排：卡住的画面 45 分钟就到期离队，积不到这么多

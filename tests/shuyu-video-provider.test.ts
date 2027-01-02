@@ -13,6 +13,7 @@ import {
   shouldAutomaticallyRetrySubmission,
 } from "../src/lib/video-generation/providers/submission-error";
 import { looksLikeContentRefusal } from "../src/lib/video-generation/refund-auto-retry-policy";
+import { NEGATIVE_CONSTRAINTS_SEPARATOR } from "../src/lib/video-generation/storyboard-beats";
 
 const pricePayload = {
   object: "list",
@@ -106,8 +107,8 @@ test("Shuyu provider sends the exact documented body and persisted Idempotency-K
     plan_id: "video-plan-02",
     model: "studio-video",
     mode: "image2video",
-    prompt:
-      "Show the product clearly\nNegative constraints: watermark, morphing",
+    /// 重做一段时也按这个分隔符算提示词还装得下多少字（segment-redo.ts）
+    prompt: `Show the product clearly${NEGATIVE_CONSTRAINTS_SEPARATOR}watermark, morphing`,
     duration: 10,
     aspect_ratio: "9:16",
     input_images: ["https://example.com/product.jpg"],

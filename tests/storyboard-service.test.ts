@@ -580,7 +580,6 @@ import { createHash } from "node:crypto";
 import { __setMediaAssetRepositoryForTests } from "../src/lib/services/media-asset-service";
 import {
   createStoryboardRun,
-  requireApprovedStoryboardVideoInputsForBrief,
   StoryboardRequestError,
 } from "../src/lib/video-generation/storyboard-service";
 import { STORYBOARD_BEATS_LONG } from "../src/lib/video-generation/storyboard-beats";
@@ -733,40 +732,6 @@ test("P02-D(s)：开关未放行且带主播图 → VALIDATION_FAILED、不建 r
   const replay = await createStoryboardRun(input);
   assert.equal(replay.id, "run-existing");
   assert.equal(h.creates.length, 0);
-});
-
-test("P02-D(s)：派发取参考图时主播图不算实拍——productPhotoCount 只数 inputImageUrls", async (t) => {
-  const runModel = db.storyboardRun as unknown as Record<string, unknown>;
-  const original = runModel.findUnique;
-  t.after(() => { runModel.findUnique = original; });
-  const frameUrls = [0, 1, 2, 3].map((i) => `https://assets.example.test/frame-${i}.png`);
-  runModel.findUnique = async () => ({
-    id: "run-approved",
-    userId: "owner-1",
-    status: "APPROVED",
-    durationSec: 15,
-    aspectRatio: "9:16",
-    sourcePrompt: "story",
-    inputAssetIds: ["prod-1", "prod-2"],
-    inputImageUrls: ["https://assets.example.test/prod-1.jpg", "https://assets.example.test/prod-2.jpg"],
-    personAssetIds: ["person-1"],
-    anchorCutoutUrls: [],
-    frames: frameUrls.map((url, ordinal) => fakeFrame({
-      id: `f${ordinal}`,
-      ordinal,
-      status: "SUCCEEDED",
-      outputUrl: url,
-      outputAsset: { userId: "owner-1", url },
-    })),
-  });
-  const inputs = await requireApprovedStoryboardVideoInputsForBrief("brief-1");
-  assert.equal(inputs.productPhotoCount, 2);
-  assert.deepEqual(inputs.references, [
-    "https://assets.example.test/prod-1.jpg",
-    "https://assets.example.test/prod-2.jpg",
-    ...frameUrls,
-  ]);
-  assert.ok(inputs.references.every((url) => !/person/.test(url)));
 });
 
 // ---------------------------------------------------------------------------

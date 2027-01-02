@@ -130,6 +130,12 @@ export const captionSettingsSchema = z
   })
   .strict();
 
+/**
+ * 角上和片尾用哪一张 Logo：商家选的那个品牌的 Logo 素材。只收素材的编号，图由服务端按这条片的主人去取
+ *（不是他的就拒绝）。没有这一项的请求和旧快照，用他当时默认的那个品牌的。
+ */
+export const logoAssetIdSchema = z.string().min(1).max(64);
+
 export const unifiedVideoGenerationRequestSchema = z.object({
   userType: userTypeSchema,
   rawPrompt: z.string().min(1).max(4000),
@@ -149,6 +155,7 @@ export const unifiedVideoGenerationRequestSchema = z.object({
   signoff: signoffSettingsSchema.optional(),
   /// 右上角 Logo：只是一个开关，图片由服务端按成片主人取（客户端传不了图片地址）
   cornerLogo: z.boolean().optional(),
+  logoAssetId: logoAssetIdSchema.optional(),
   /// 「AI 生成」角标：只是一个开关，字由服务端按片子的语言写
   aiLabel: z.boolean().optional(),
 });
@@ -169,6 +176,7 @@ export const postProductionPlanSchema = z.object({
   signoff: signoffSettingsSchema.optional(),
   /// 右上角 Logo：可选；旧快照 / 没勾的成片没有这个键
   cornerLogo: z.boolean().optional(),
+  logoAssetId: logoAssetIdSchema.optional(),
   /// 「AI 生成」角标：可选；旧快照 / 没勾的成片没有这个键
   aiLabel: z.boolean().optional(),
 });

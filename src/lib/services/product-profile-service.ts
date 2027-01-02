@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { isPathId } from "@/lib/api/path-id";
+import type { Locale } from "@/i18n/config";
 import { db } from "@/lib/db";
 import { isMissingTableError } from "@/lib/prisma-errors";
 import {
@@ -17,6 +18,7 @@ import {
   loadCreateRetryPrefill,
   type RecentCreateSource,
 } from "@/lib/services/create-retry-prefill-service";
+import { loadLibraryWall } from "@/lib/services/unified-library-service";
 
 /**
  * 商品档案（2026-11-10）：商家常拍的商品存一次，以后点一下就带着商品图和卖点进创作页。
@@ -233,15 +235,10 @@ export interface ProductShelf {
   archived: ArchivedProduct[];
 }
 
-/** 这个账号开拍过的每条视频：用的第一张商品照片和时间。 */
-async function filmedVideos(userId: string): Promise<Array<{ firstAssetId: string; at: Date }>> {
-  const runs = await db.storyboardRun.findMany({
-    where: { userId, videoBriefId: { not: null } },
-    orderBy: { createdAt: "desc" },
-    take: 2_000,
-    select: { inputAssetIds: true, createdAt: true },
-  });
-  return runs.flatMap((run) => (run.inputAssetIds[0] ? [{ firstAssetId: run.inputAssetIds[0], at: run.createdAt }] : []));
+/** 成品库里摆着的、算在某件商品上的每一条视频（样片不算）。 */
+async function filmedVideos(userId: string, locale: Locale): Promise<Array<{ productId: string; at: Date }>> {
+  const { rows } = await loadLibraryWall(userId, { locale });
+  return rows.flatMap((row) => (row.product && !row.isShowcase ? [{ productId: row.product.id, at: row.madeAt }] : []));
 }
 
 async function listArchivedProducts(userId: string): Promise<ArchivedProduct[]> {
@@ -255,7 +252,7 @@ async function listArchivedProducts(userId: string): Promise<ArchivedProduct[]> 
   return rows.map((row) => ({ id: row.id, name: row.name, imageUrl: images.get(row.imageAssetIds[0] ?? "")?.url ?? null }));
 }
 
-export async function loadProductShelf(userId: string): Promise<ProductShelf> {
+export async function loadProductShelf(userId: string, locale: Locale): Promise<ProductShelf> {
   let products: ProductProfileView[];
   try {
     products = await listProductProfiles(userId);
@@ -264,7 +261,7 @@ export async function loadProductShelf(userId: string): Promise<ProductShelf> {
     console.warn("[products] product profile table is not ready");
     return { available: false, products: [], unsaved: [], archived: [] };
   }
-  const [filmed, recent, archived] = await Promise.all([filmedVideos(userId), listRecentCreateSources(userId, 8), listArchivedProducts(userId)]);
+  const [filmed, recent, archived] = await Promise.all([filmedVideos(userId, locale), listRecentCreateSources(userId, 8), listArchivedProducts(userId)]);
   return { available: true, products: shelveProducts(products, filmed), unsaved: unsavedSources(recent, products), archived };
 }
 

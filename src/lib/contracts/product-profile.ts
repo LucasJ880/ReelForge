@@ -105,16 +105,16 @@ export type ArchivedProduct = { id: string; name: string; imageUrl: string | nul
 
 /**
  * 每件商品拍过几条、最后一次用是什么时候，并按最后一次用排好（最近的在前）。
- * `filmed`：每条视频用的第一张商品照片和开拍的时间；一条视频算在「照片里有这一张」的那件商品上（成品库按商品筛用的是同一条规则）。
+ * `filmed`：成品库里摆着的每一条视频算在哪件商品上、什么时候做的。就用成品库自己的那些行：
+ * 这里写「3 条视频」，点过去（`/app/library?product=<id>`）摆出来的就是 3 条。
  */
 export function shelveProducts(
   products: readonly ProductProfileView[],
-  filmed: ReadonlyArray<{ firstAssetId: string; at: Date }>,
+  filmed: ReadonlyArray<{ productId: string; at: Date }>,
 ): ShelfProduct[] {
   return products
     .map((product) => {
-      const photos = new Set(product.images.map((image) => image.assetId));
-      const videos = filmed.filter((video) => photos.has(video.firstAssetId));
+      const videos = filmed.filter((video) => video.productId === product.id);
       const lastUsed = Math.max(Date.parse(product.updatedAt), ...videos.map((video) => video.at.getTime()));
       return { ...product, videoCount: videos.length, lastUsedAt: new Date(lastUsed).toISOString() };
     })

@@ -127,9 +127,18 @@ const storyboardInclude = {
   },
 } as const;
 
+/// 退下来的那些画面（重画之前的、没画成又换回去的）里，算次数和「这是不是换回来的」要看的几项
+type PastFrame = Pick<
+  Prisma.StoryboardFrameGetPayload<object>,
+  "ordinal" | "attempt" | "status" | "submissionState" | "lastProviderStatus" | "planId" | "errorCode"
+> & { id?: string };
+
 type StoryboardRunRecord = Prisma.StoryboardRunGetPayload<{
   include: typeof storyboardInclude;
-}>;
+}> & {
+  /** 不再是当前画面的那些尝试；findRun 带上。没带（刚建的一轮）= 还没有 */
+  pastFrames?: PastFrame[];
+};
 
 type StoryboardFrameRecord = Prisma.StoryboardFrameGetPayload<{
   include: {
@@ -205,6 +214,10 @@ export interface StoryboardRunView {
     errorCode: CustomerErrorTextCode | null;
     errorMessage: string | null;
     canRegenerate: boolean;
+    /// 这张画面还能重画几次。没画出来、钱也没花的那几次不算（见 redrawsUsed）
+    redrawsLeft: number;
+    /// 上一次重画没画出来，现在看到的是之前那一张
+    redrawFailed: boolean;
     /// 这一帧还没好的话，已经等了多少秒（从交给出图服务算起，还没交出去就从建帧算起）；好了 / 失败了是 null。
     /// 在服务端按服务器时间算好：面板直接用，不拿客户端的钟去比（手机的钟不准会把等待时间算错）。
     waitedSec: number | null;
@@ -403,9 +416,31 @@ function customerFrameErrorCode(
   return canRegenerateStoryboardFrame(frame) ? "FRAME_FAILED" : "BILLING_STATE_UNCONFIRMED";
 }
 
+/** 没画出来、也确定没花钱的一次：供应商拒收、退了款、我们等过了期限自己停掉、线路已下线。 */
+function broughtNothingForFree(frame: Pick<PastFrame, "status" | "submissionState" | "lastProviderStatus" | "planId" | "errorCode">): boolean {
+  return (
+    frame.status === StoryboardFrameStatus.FAILED &&
+    (frame.errorCode === STORYBOARD_FRAME_TIMED_OUT_CODE ||
+      isRetiredStoryboardFramePlan(frame.planId) ||
+      frame.submissionState === ProviderSubmissionState.REJECTED ||
+      frame.lastProviderStatus === "refunded")
+  );
+}
+
+/**
+ * 这一个位置的画面已经重画了几次。第一张不算；没画出来、也没花钱的那几次不算（商家什么都没得到，
+ * 不能让供应商的故障吃掉他的三次机会）。确认未知、退款没确认的照算：那一次可能真的花了钱。
+ */
+function redrawsUsed(attempts: ReadonlyArray<Pick<PastFrame, "attempt" | "status" | "submissionState" | "lastProviderStatus" | "planId" | "errorCode">>): number {
+  return attempts.filter((frame) => frame.attempt > 1 && !broughtNothingForFree(frame)).length;
+}
+
 export function storyboardRunView(run: StoryboardRunRecord): StoryboardRunView {
   const cancelled = run.status === StoryboardRunStatus.CANCELLED;
   const viewedAt = Date.now();
+  const past = run.pastFrames ?? [];
+  const redrawsLeft = (frame: PastFrame) =>
+    Math.max(0, STORYBOARD_FRAME_MAX_REGENERATIONS - redrawsUsed([...past.filter((other) => other.ordinal === frame.ordinal), frame]));
   const frames = [...run.frames]
     .filter((frame) => frame.isCurrent !== false)
     .sort((a, b) => a.ordinal - b.ordinal)
@@ -419,8 +454,13 @@ export function storyboardRunView(run: StoryboardRunRecord): StoryboardRunView {
       imageUrl: frame.outputAsset?.url ?? frame.outputUrl ?? null,
       errorCode: customerFrameErrorCode(run.status, frame, viewedAt),
       errorMessage: frame.errorMessage ?? null,
-      // 已取消的一轮不再出帧：任何分镜都不能重做。
-      canRegenerate: !cancelled && canRegenerateStoryboardFrame(frame),
+      // 已取消的一轮不再出帧：任何分镜都不能重做。次数用完了也不能：以前按钮还在，点了只会被拒
+      canRegenerate: !cancelled && canRegenerateStoryboardFrame(frame) && redrawsLeft(frame) > 0,
+      redrawsLeft: redrawsLeft(frame),
+      /// 换回来的那一张：它后面还有更晚的尝试（只有「重画没成、换回之前那张」会这样）
+      redrawFailed:
+        frame.status === StoryboardFrameStatus.SUCCEEDED &&
+        past.some((other) => other.ordinal === frame.ordinal && other.attempt > frame.attempt),
       waitedSec: frameWaitedSec(frame, viewedAt),
     }));
   const expected = expectedStoryboardFrameCount(run);
@@ -583,10 +623,17 @@ function frameRequestKey(runId: string, ordinal: number, attempt: number): strin
 }
 
 async function findRun(runId: string, userId?: string): Promise<StoryboardRunRecord | null> {
-  return db.storyboardRun.findFirst({
+  /// 一次把这一轮的每一次尝试都取来，再分成「当前的」和「退下来的」：后一半只用来算重画次数、认出换回来的那张
+  const run = await db.storyboardRun.findFirst({
     where: { id: runId, ...(userId ? { userId } : {}) },
-    include: storyboardInclude,
+    include: { frames: { include: { outputAsset: true }, orderBy: { ordinal: "asc" } } },
   });
+  if (!run) return null;
+  return {
+    ...run,
+    frames: run.frames.filter((frame) => frame.isCurrent !== false),
+    pastFrames: run.frames.filter((frame) => frame.isCurrent === false),
+  };
 }
 
 /** 同一把幂等键已经建过的那一轮；没有 → null，同一把键交来别的内容 → 拒绝。 */
@@ -1347,12 +1394,73 @@ async function harvestStoryboardFrame(
   }
 }
 
+/// 还能改画面的状态：已确认交给出片、已取消的一轮，画面不再换
+const FRAMES_STILL_OPEN: StoryboardRunStatus[] = [
+  StoryboardRunStatus.GENERATING,
+  StoryboardRunStatus.AWAITING_APPROVAL,
+  StoryboardRunStatus.FAILED,
+];
+
+/**
+ * 重画没画出来：把之前那张好的换回来。商家点「重画」时手上那张是好的，供应商这一次失败不该让他连原来的也没了。
+ *
+ * 只在结果定了之后换：还在核对的（确认未知且有任务号、后台会自己重投一次的）不动，它可能还会画出来。
+ * 放在 advanceRun 里，是因为一张画面不管怎么失败（拒收、退款、超时、提交中断），这一轮的状态都从这里重算。
+ * 一个事务、两步都带着旧值做条件：两边同时来，只有一边换成，另一边什么都不改；换回来之后这一轮照常往下走，
+ * 和没点过重画一样。返回「手上这份是不是旧了」：自己换成了、或者发现别人刚换过，调用方都要重读一遍再判这一轮——
+ * 拿着换之前的那份接着算，会把刚换好的一轮又判成失败。
+ */
+async function restoreEarlierPictures(run: StoryboardRunRecord): Promise<boolean> {
+  if (!FRAMES_STILL_OPEN.includes(run.status) || run.dispatchReservationKey || run.videoBriefId) return false;
+  const nowMs = Date.now();
+  let stale = false;
+  for (const failed of run.frames) {
+    if (failed.status !== StoryboardFrameStatus.FAILED) continue;
+    if (customerFrameErrorCode(run.status, failed, nowMs) === "FRAME_CHECKING") continue;
+    const earlier = (run.pastFrames ?? [])
+      .filter((frame) => frame.ordinal === failed.ordinal && frame.status === StoryboardFrameStatus.SUCCEEDED && frame.attempt < failed.attempt)
+      .sort((a, b) => b.attempt - a.attempt)[0];
+    const earlierId = earlier?.id;
+    if (!earlier || !earlierId) continue;
+    const swapped = await db.$transaction(async (tx) => {
+      const retired = await tx.storyboardFrame.updateMany({
+        where: { id: failed.id, isCurrent: true, status: StoryboardFrameStatus.FAILED },
+        data: { isCurrent: false },
+      });
+      if (retired.count !== 1) return false;
+      const back = await tx.storyboardFrame.updateMany({
+        where: { id: earlierId, isCurrent: false, status: StoryboardFrameStatus.SUCCEEDED },
+        data: { isCurrent: true },
+      });
+      /// 那一张刚被别处动过：整个退回去，不留下一个没有当前画面的位置
+      if (back.count !== 1) throw new RestoreLostRace();
+      return true;
+    }).catch((error: unknown) => {
+      if (error instanceof RestoreLostRace) return false;
+      throw error;
+    });
+    stale = true;
+    if (swapped) {
+      console.info("[storyboards] redraw did not come out, earlier picture is current again", {
+        runId: run.id,
+        ordinal: failed.ordinal,
+        failedAttempt: failed.attempt,
+        restoredAttempt: earlier.attempt,
+      });
+    }
+  }
+  return stale;
+}
+
+class RestoreLostRace extends Error {}
+
 async function advanceRun(runId: string): Promise<StoryboardRunRecord> {
   let run = await findRun(runId);
   if (!run) throw new StoryboardRequestError("故事板不存在。", "NOT_FOUND", 404);
   // 已取消的一轮只收割已提交的帧（reconcile 在帧级完成），run 本身不再迁移、
   // 不再提交排队帧。
   if (run.status === StoryboardRunStatus.CANCELLED) return run;
+  if (await restoreEarlierPictures(run)) run = (await findRun(run.id))!;
   const expected = expectedStoryboardFrameCount(run);
   const settled =
     run.frames.length === expected &&
@@ -1691,7 +1799,8 @@ export async function regenerateStoryboardFrame(input: {
         isCurrent: true,
         storyboardRun: { userId: input.userId },
       },
-      include: { storyboardRun: { include: { frames: { where: { isCurrent: true } } } } },
+      /// 这一轮的每一次尝试都要（不只当前的）：下面按它们数重画了几次、给新的一次排编号
+      include: { storyboardRun: { include: { frames: true } } },
     });
     if (!existing) throw new StoryboardRequestError("故事板分镜不存在。", "NOT_FOUND", 404);
     if (existing.storyboardRun.status === StoryboardRunStatus.CANCELLED) {
@@ -1701,7 +1810,13 @@ export async function regenerateStoryboardFrame(input: {
         409,
       );
     }
-    if (existing.attempt - 1 >= STORYBOARD_FRAME_MAX_REGENERATIONS) {
+    /// 这个位置画过的每一次：次数按它们算，新的一次排在最大的编号后面。不能用「当前这张 + 1」——
+    /// 换回来的那张编号小，+1 会撞上已经用过的编号，而编号就是交给供应商的幂等键，用第二次会拿回上一次的结果
+    const attempts = [
+      existing,
+      ...existing.storyboardRun.frames.filter((frame) => frame.ordinal === existing.ordinal && frame.id !== existing.id),
+    ];
+    if (redrawsUsed(attempts) >= STORYBOARD_FRAME_MAX_REGENERATIONS) {
       throw new StoryboardRequestError(
         `这一帧已经重做了 ${STORYBOARD_FRAME_MAX_REGENERATIONS} 次。继续重抽很少变好：建议换一张更清楚的产品照片，或把创作描述写得更具体，再开新的一轮。`,
         "FRAME_REGENERATION_LIMIT",
@@ -1753,7 +1868,7 @@ export async function regenerateStoryboardFrame(input: {
     if (invalidated.count !== 1) {
       throw new StoryboardRequestError("故事板分镜已变化，请刷新后再试。", "INVALID_STATE", 409);
     }
-    const attempt = existing.attempt + 1;
+    const attempt = Math.max(...attempts.map((frame) => frame.attempt)) + 1;
     const run = existing.storyboardRun;
     /// 导演线路的开场帧：提示词与入参都来自镜头脚本（image N 的编号写在脚本里），重做只多一行补充要求。
     const directorScript = readStoredDirectorScript(run.visualReference);

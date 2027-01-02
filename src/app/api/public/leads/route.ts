@@ -8,7 +8,7 @@ import {
   submitPublicLead,
 } from "@/lib/services/lead-service";
 import { clientIpFromHeaders } from "@/lib/services/tracked-link-service";
-import { notifyNewLead, runAfterResponse } from "@/lib/services/notification-service";
+import { notifyLeadWroteAgain, notifyNewLead, runAfterResponse } from "@/lib/services/notification-service";
 import { honeypotTripped, publicFailure, publicSuccess, readLimitedJson } from "../_shared";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
  *
  * 守卫：体积上限 → 蜜罐（命中假装成功）→ zod（含同意 + 版本号）→ 询盘页必须已开通且 owner 未停用 →
  * 按访客网段（IPv4 /24、IPv6 /48）哈希限流（超限回 429 并附商家电话）→ 页级繁忙线（照收不发信）/ 安全阀 →
- * 7 天去重落库 → 响应之后发通知。
+ * 7 天去重落库 → 响应之后发通知（同一位客人又写了不一样的内容，另发一封，一条询盘一小时最多一封）。
  */
 export async function POST(req: NextRequest) {
   const read = await readLimitedJson(req);
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       visitorHash: hashVisitorNetwork(clientIpFromHeaders(req.headers)),
     });
     if (result.needsNotify) runAfterResponse(() => notifyNewLead(result.leadId));
+    else if (result.wroteAgain) runAfterResponse(() => notifyLeadWroteAgain(result.leadId));
     return publicSuccess();
   } catch (error) {
     if (error instanceof LeadPageNotFoundError) return publicFailure("not_found");

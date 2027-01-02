@@ -171,7 +171,7 @@ export function signoffGeometry(args: {
 }): SignoffGeometry {
   const shortSide = Math.min(args.width, args.height);
   const margins = captionMarginsFor({ ...args, position: "bottom" });
-  const padding = Math.round(shortSide * 0.017);
+  const padding = Math.round(shortSide * 0.024);
   const roomPx = args.width - margins.marginL - margins.marginR - padding * 2;
   const line = (text: string | null | undefined, size: number): SignoffLine => {
     const fontSize = Math.round(shortSide * size);

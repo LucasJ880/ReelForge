@@ -24,7 +24,13 @@ export type ExchangePulse = {
   /** 未归档的新询盘（金色徽标）。 */
   newLeads: number;
   /** 本月（UTC 自然月）视频派发用量与生效上限。 */
-  quota: { used: number; limit: number; plan: PulsePlan };
+  quota: {
+    used: number;
+    limit: number;
+    plan: PulsePlan;
+    /** 这个月真的还能开拍几条：剩下的条数，和「新拍、重拍合起来还能拍几次」里小的那个 */
+    canMake: number;
+  };
   /**
    * 近 7 天里最新做好的一条、最新没做成的一条（没做成的不含点过「看过了」的）；没有就是 null。
    * 壳层据此提示商家（useReadyAnnouncement），不计入任何读数。

@@ -126,28 +126,28 @@ const VIDEO_MODEL = "Seedance 2.5";
  */
 export const CAPABILITY_COPY: Record<CapabilityKey, CapabilityCopy> = {
   text: {
-    label: { "en-US": "AI writing", "fr-CA": "Écriture par IA", "zh-CN": "写脚本" },
+    label: { "en-US": "Script writing", "fr-CA": "Écriture des scénarios", "zh-CN": "写脚本" },
     messages: {
       available: {
-        "en-US": "AI writing is on: our AI director writes your scripts.",
-        "fr-CA": "L'écriture par IA fonctionne\u00a0: notre réalisateur IA écrit vos scénarios.",
+        "en-US": "Script writing is on: our AI director writes your scripts.",
+        "fr-CA": "L'écriture des scénarios fonctionne\u00a0: notre réalisateur IA écrit vos scénarios.",
         "zh-CN": "写脚本正常。",
       },
       degraded: {
         "en-US":
-          "AI writing is having trouble: a script may take longer, or fail now and then. If one fails, try again; it doesn't use up a video.",
+          "Script writing is having trouble: a script may take longer, or fail now and then. If one fails, try again; it doesn't use up a video.",
         "fr-CA":
-          "L'écriture par IA est instable\u00a0: un scénario peut prendre plus de temps, ou échouer à l'occasion. Un essai qui échoue ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
+          "L'écriture des scénarios est instable\u00a0: un scénario peut prendre plus de temps, ou échouer à l'occasion. Un essai qui échoue ne compte pas dans vos vidéos du mois; il suffit de réessayer.",
         "zh-CN": "写脚本不稳定：可能慢一些，偶尔写不成；写不成不算条数，再点一次就行。",
       },
       unavailable: {
-        "en-US": "AI writing is paused: scripts can't be written right now. It will come back on its own.",
-        "fr-CA": "L'écriture par IA est en pause\u00a0: aucun scénario ne peut être écrit pour l'instant. Revenez un peu plus tard.",
+        "en-US": "Script writing is paused: scripts can't be written right now. It will come back on its own.",
+        "fr-CA": "L'écriture des scénarios est en pause\u00a0: aucun scénario ne peut être écrit pour l'instant. Revenez un peu plus tard.",
         "zh-CN": "写脚本暂停：现在写不了，恢复后就能用。",
       },
       not_configured: {
-        "en-US": "AI writing isn't set up yet, so scripts can't be written.",
-        "fr-CA": "L'écriture par IA n'est pas encore configurée\u00a0: aucun scénario ne peut être écrit.",
+        "en-US": "Script writing isn't set up yet, so scripts can't be written.",
+        "fr-CA": "L'écriture des scénarios n'est pas encore configurée\u00a0: aucun scénario ne peut être écrit.",
         "zh-CN": "写脚本未开通。",
       },
     },

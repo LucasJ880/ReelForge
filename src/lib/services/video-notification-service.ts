@@ -2,12 +2,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { DeliveryOrderStatus, FinalVideoStatus, Prisma, VideoBriefStatus, VideoJobStatus } from "@prisma/client";
 import type { Locale } from "@/i18n/config";
 import { getFilmEmailCopy, toEmailLocale, type EmailLocale } from "@/i18n/film-email-copy";
-import { contactEmail } from "@/lib/config/contact";
+import { contactAffiliateNote, contactEmail } from "@/lib/config/contact";
 import { db } from "@/lib/db";
 import { isDemoAccountEmail, isReservedTestEmail } from "@/lib/demo-account";
 import { libraryHeadline } from "@/lib/library/display-title";
 import { isMissingTableError } from "@/lib/prisma-errors";
-import { emailHtml } from "@/lib/services/email-template";
+import { EMAIL_SENDER_LINE, emailHtml } from "@/lib/services/email-template";
 import { appBaseUrl, emailConfig, sendEmail, type EmailMessage } from "@/lib/services/notification-service";
 import { CUSTOMER_CANCELLED_CLASS } from "@/lib/services/single-video-cancel-service";
 
@@ -239,13 +239,15 @@ export function filmEmailMessage(args: {
   const text = args.kind === "READY" ? copy.ready : copy.failed;
   const title = emailTitle(args.title);
   const body = text.body.replace("{title}", () => title);
-  const contact = copy.footer.contact.replace("{contact}", args.contact);
+  const locale = INTERFACE_LOCALE[args.locale];
+  /// 联系邮箱还挂在关联公司域名上时，跟一句说明这是谁的邮箱
+  const contact = [copy.footer.contact.replace("{contact}", args.contact), contactAffiliateNote(args.contact, locale)].filter(Boolean).join(" ");
   const html = emailHtml({
-    locale: INTERFACE_LOCALE[args.locale],
+    locale,
     heading: text.heading,
     paragraphs: [body],
     action: { label: text.action, url: args.filmUrl },
-    footer: [copy.footer.reason, contact, { label: copy.footer.turnOff, url: args.settingsUrl }],
+    footer: [copy.footer.reason, contact, { label: copy.footer.turnOff, url: args.settingsUrl }, EMAIL_SENDER_LINE[locale]],
   });
   return {
     to: [args.to],
@@ -264,6 +266,8 @@ export function filmEmailMessage(args: {
       "",
       copy.footer.turnOff,
       args.settingsUrl,
+      "",
+      EMAIL_SENDER_LINE[locale],
     ].join("\n"),
     html,
     replyTo: args.contact,

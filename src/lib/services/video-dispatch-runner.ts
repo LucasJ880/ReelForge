@@ -23,6 +23,7 @@ import {
   evaluateDispatchBreaker,
 } from "@/lib/services/dispatch-breaker";
 import { db } from "@/lib/db";
+import { ownLogoAssetUrl } from "@/lib/services/video-logo-asset";
 import { signoffRefusal } from "@/lib/video-generation/brand-signoff";
 import { buildPlan } from "@/lib/video-generation/generation-supervisor";
 import { ClipNotPlacedError } from "@/lib/video-generation/segment-planner-adapter";
@@ -167,6 +168,8 @@ export async function executeVideoDispatch({
       userId: session.user.id,
       request: reqParsed.data,
     });
+    /// 点名的 Logo 也得是自己的图：别家的编号和别家的素材一样拒绝
+    if (request.logoAssetId && !(await ownLogoAssetUrl(session.user.id, request.logoAssetId))) throw new MediaAssetNotFoundError();
   } catch (error) {
     if (error instanceof MediaAssetNotFoundError) {
       return dispatchErrorResponse(404, {

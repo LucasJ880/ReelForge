@@ -20,6 +20,7 @@ import {
   findStoryboardRunToResume,
   getStoryboardRunForUser,
 } from "@/lib/video-generation/storyboard-service";
+import { storyboardWritingState } from "@/lib/video-generation/storyboard-writing-claim";
 import {
   attachMachineVideoTaskStoryboard,
   findLinkedMachineVideoStoryboard,
@@ -37,16 +38,26 @@ import {
  * approval, approved-but-undispatched, or failed), plus the creation context
  * needed to rehydrate the studio form. `?run=<id>` asks for that round instead
  * (the library lists every waiting round); `resume: null` = nothing to pick up.
+ *
+ * 带着 `Idempotency-Key` 来问的，是刷新之后在等那一次提交的页面：另外告诉它这一次还在不在写（`writing`）、
+ * 是不是取消了（`cancelled`），没写成的不用干等几分钟。
  */
 export async function GET(req: NextRequest) {
   const guard = await requireAuth();
   if (!guard.ok) return guard.response;
   const runId = req.nextUrl.searchParams.get("run");
+  const idempotencyKey = readIdempotencyKey(req);
   try {
+    /// 先看登记、再找那一轮（和 joinStoryboardBeingWritten 同一个顺序）：反过来的话，两次读之间刚写完的那一份，会被看成「没在写、也没有」
+    const submission = idempotencyKey ? await storyboardWritingState(guard.session.user.id, idempotencyKey) : undefined;
     const resume = runId
       ? await findStoryboardRunToResume(guard.session.user.id, runId)
       : await findResumableStoryboardRunForUser(guard.session.user.id);
-    return NextResponse.json({ ok: true, resume });
+    return NextResponse.json({
+      ok: true,
+      resume,
+      ...(idempotencyKey ? { writing: submission === "writing", cancelled: submission === "cancelled" } : {}),
+    });
   } catch (error) {
     return storyboardErrorResponse(error, "GET");
   }

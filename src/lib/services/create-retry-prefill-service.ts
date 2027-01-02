@@ -213,7 +213,7 @@ export async function listRecentCreateSources(userId: string, limit = 4): Promis
 function finishingFrom(postProduction: unknown): CreateRetryPrefill["finishing"] {
   const parsed = postProductionPlanSchema.safeParse(postProduction);
   if (!parsed.success) return null;
-  const { captions, signoff, cornerLogo, aiLabel } = parsed.data;
+  const { captions, signoff, cornerLogo, logoAssetId, aiLabel } = parsed.data;
   return {
     captionsEnabled: captions.enabled,
     captionStyle: captions.style,
@@ -223,6 +223,7 @@ function finishingFrom(postProduction: unknown): CreateRetryPrefill["finishing"]
     signoffBrand: signoff?.brandName ?? "",
     signoffCta: signoff?.cta ?? "",
     signoffLogo: signoff?.logo === true,
+    ...(logoAssetId ? { logoAssetId } : {}),
     aiLabel: aiLabel === true,
   };
 }

@@ -23,6 +23,13 @@ export interface EmailParts {
   footer: Array<string | { label: string; url: string }>;
 }
 
+/** 写给商家的每封信最后一行：这是谁写来的。发给我们自己团队的提醒不带。HTML 和纯文本用同一句。 */
+export const EMAIL_SENDER_LINE: Record<Locale, string> = {
+  "en-US": "Aivora makes video ads from product photos. Designed and developed in Canada.",
+  "fr-CA": "Aivora transforme des photos de produits en publicités vidéo. Conçu et développé au Canada.",
+  "zh-CN": "Aivora 用商品照片做视频广告，在加拿大设计开发。",
+};
+
 const color = designTokens.colors;
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,'PingFang SC','Microsoft YaHei',sans-serif";
 

@@ -13,6 +13,7 @@ import {
   type TimelineClipReport,
 } from "@/lib/media/stitch-pipeline";
 import { readDirectorPlanVoiceoverChunks } from "@/lib/schemas/director-plan";
+import { ownLogoAssetUrl } from "@/lib/services/video-logo-asset";
 import { DEFAULT_TAIL_TRIM_SECONDS } from "@/lib/video-generation/tail-trim";
 import type { UploadedAsset } from "@/types/video-generation";
 import {
@@ -116,9 +117,9 @@ export function legacySegmentsToTimeline(
 }
 
 /**
- * 片尾落款要带的 Logo：只在落款开着且勾了「带 Logo」时取；取成片主人**自己工作区**的品牌包
- *（默认的那个优先），不取全局包——10-28 的「保温杯配窗帘厂 logo」就是别人的品牌被带了进来。
- * 取不到（没有品牌包 / 读库失败）= 不带 Logo，落款文字照常。
+ * 片尾落款要带的 Logo：只在落款开着且勾了「带 Logo」时取。快照里点了名（logoAssetId，下单时选的那个品牌的）就取那一张，
+ * 而且得是成片主人自己的图；没点名的旧快照取他**自己工作区**里默认的那个品牌的，不取全局包——10-28 的
+ *「保温杯配窗帘厂 logo」就是别人的品牌被带了进来。取不到（没有品牌 / 图不是他的 / 读库失败）= 不带 Logo，落款文字照常。
  */
 export async function resolveSignoffLogoUrl(
   postProduction: PostProductionPlan | null,
@@ -126,22 +127,28 @@ export async function resolveSignoffLogoUrl(
 ): Promise<string | null> {
   const signoff = postProduction?.signoff;
   if (!signoffActive(signoff) || !signoff.logo || !ownerUserId) return null;
-  return resolveOwnerBrandLogoUrl(ownerUserId, "sign-off");
+  return resolveVideoLogoUrl(postProduction?.logoAssetId, ownerUserId, "sign-off");
 }
 
 /**
- * 右上角 Logo 要用的图：快照里 cornerLogo 开着才取，来源和片尾落款的 Logo 一样（成片主人自己工作区的默认品牌包）。
+ * 右上角 Logo 要用的图：快照里 cornerLogo 开着才取，和片尾落款的 Logo 是同一张。
  */
 export async function resolveCornerLogoUrl(
   postProduction: PostProductionPlan | null,
   ownerUserId: string | null,
 ): Promise<string | null> {
   if (postProduction?.cornerLogo !== true || !ownerUserId) return null;
-  return resolveOwnerBrandLogoUrl(ownerUserId, "corner");
+  return resolveVideoLogoUrl(postProduction.logoAssetId, ownerUserId, "corner");
 }
 
-async function resolveOwnerBrandLogoUrl(ownerUserId: string, purpose: "sign-off" | "corner"): Promise<string | null> {
+async function resolveVideoLogoUrl(
+  logoAssetId: string | undefined,
+  ownerUserId: string,
+  purpose: "sign-off" | "corner",
+): Promise<string | null> {
   try {
+    /// 点了名的那一张：之后换了默认品牌，这条片再合成一遍还是它。不是主人自己的图就不带，也不拿默认的顶上
+    if (logoAssetId) return await ownLogoAssetUrl(ownerUserId, logoAssetId);
     /// 新视频用的那个品牌的 Logo：它没有 Logo 就是没有，不去拿别的品牌的图顶上
     const { loadShopBrand } = await import("@/lib/services/workspace-brand-package-service");
     return (await loadShopBrand(ownerUserId))?.logo?.url ?? null;

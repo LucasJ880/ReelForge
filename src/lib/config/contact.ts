@@ -19,7 +19,7 @@ export function founderNotifyEmail(env: NodeJS.ProcessEnv = process.env): string
 
 const AFFILIATE_NOTE = {
   "en-US": "SunnyShutter is our affiliate; your message reaches the Aivora team.",
-  "fr-CA": "Pour l'instant, cette adresse appartient au domaine de SunnyShutter, une entreprise affiliée à Aivora.",
+  "fr-CA": "SunnyShutter est une entreprise affiliée à Aivora; votre message parvient à notre équipe.",
   "zh-CN": "SunnyShutter 是我们的关联公司，现在先用它的邮箱收信。",
 } as const;
 

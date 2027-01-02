@@ -28,8 +28,8 @@ const SAMPLE_SIDE = 128;
 /// 按内容认，只认这几种；SVG 之类会去读别的文件的格式一概不开
 const PICTURE_FORMATS: ReadonlyArray<string | undefined> = ["png", "jpeg", "webp"];
 
-/** 这张图当不了 Logo：读不了（坏了、不是图、太大），或者是会动的（落款和角标是一张静止的图）。 */
-export type BrandLogoProblem = "unreadable" | "animated";
+/** 这张图当不了 Logo：读不了（坏了、不是图），像素太多（图是好的，只是解不起），或者是会动的（落款和角标是一张静止的图）。 */
+export type BrandLogoProblem = "unreadable" | "too_large" | "animated";
 
 class BrandLogoError extends Error {
   constructor(readonly problem: BrandLogoProblem) {
@@ -41,10 +41,12 @@ class BrandLogoError extends Error {
 /** 一张图（文件或字节）→ 摆正、缩小的 PNG，外加一小块取样。方向标记三种格式都认。 */
 async function prepareBrandLogo(source: string | Buffer) {
   try {
-    const picture = sharp(source, { limitInputPixels: MAX_PIXELS, pages: -1 });
-    const { format, pages = 1 } = await picture.metadata();
+    /// 先只读文件头看尺寸（不解像素）：太大的图是好图，要说「太大」，不说「坏了」
+    const { format, pages = 1, width = 0, height = 0, pageHeight = height } = await sharp(source, { limitInputPixels: false, pages: -1 }).metadata();
     if (!PICTURE_FORMATS.includes(format)) throw new BrandLogoError("unreadable");
     if (pages > 1) throw new BrandLogoError("animated");
+    if (width * pageHeight > MAX_PIXELS) throw new BrandLogoError("too_large");
+    const picture = sharp(source, { limitInputPixels: MAX_PIXELS });
     const logo = await picture
       .rotate()
       .resize(MAX_SIDE, MAX_SIDE, { fit: "inside", withoutEnlargement: true })

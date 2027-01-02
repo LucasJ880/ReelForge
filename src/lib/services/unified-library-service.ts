@@ -29,6 +29,7 @@ import { firstSpokenLine, spokenScript } from "@/lib/library/group-rows";
 import { splitSentences } from "@/lib/library/display-title";
 import { FILM_FAILURE_JOB_SELECT, describeFilmFailure, describeTakeFailure, filmFailedAt, type FilmFailureJob } from "@/lib/library/film-failure";
 import { isMissingTableError } from "@/lib/prisma-errors";
+import { loadProductsByPhoto, type SavedProduct } from "@/lib/services/product-by-photo";
 import { isStoredDirectorScript, readStoredDirectorScript } from "@/lib/video-generation/director-line";
 import { directorSpokenLines } from "@/lib/video-generation/director-plan";
 import { filmFollowState } from "@/lib/video-generation/film-follow-state";
@@ -37,7 +38,6 @@ import { SHOWCASE_SAMPLES, type ShowcaseSample } from "@/lib/config/showcase-all
 import { RESTITCH_CANCEL_MESSAGE } from "@/lib/services/single-video-cancel-service";
 import { resolveShowcaseFor, type ShowcaseAllowlist } from "@/lib/services/showcase-library";
 import { needsAttentionSince } from "@/lib/services/exchange-readings";
-import { getUsageSummary } from "@/lib/services/quota-service";
 import { listPendingStoryboardsForUser, type PendingStoryboardSummary } from "@/lib/video-generation/storyboard-service";
 import { bgmAttributionFor } from "@/lib/video-generation/bgm-attribution";
 import { readTemplateSnapshot } from "@/lib/video-generation/creative-recipe";
@@ -199,26 +199,7 @@ type UnifiedLibraryDetailOrder = Prisma.DeliveryOrderGetPayload<{
   select: typeof unifiedLibraryDetailSelect;
 }>;
 
-type LibraryProduct = { id: string; name: string };
-
-/**
- * 商品图 → 存好的商品。订单上没有商品编号，和「接着拍这些商品」同一个认法：看这一单的第一张商品图。
- * 归档过的也认（在用的优先），归过栏的片不会因为归档散开；表还没建当作没存过商品。
- */
-async function loadProductsByPhoto(userId: string): Promise<Map<string, LibraryProduct>> {
-  const products = await db.productProfile
-    .findMany({
-      where: { userId },
-      orderBy: [{ archivedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "asc" }],
-      select: { id: true, name: true, imageAssetIds: true },
-    })
-    .catch((error: unknown) => {
-      if (!isMissingTableError(error)) throw error;
-      console.warn("[unified-library] product profiles are not set up yet");
-      return [];
-    });
-  return new Map(products.flatMap(({ id, name, imageAssetIds }) => imageAssetIds.map((photo) => [photo, { id, name }] as const)));
-}
+type LibraryProduct = SavedProduct;
 
 function latestDate(
   values: Array<Date | null | undefined>,
@@ -591,6 +572,8 @@ export function restitchDefaultsFor(postProduction: unknown, options: { director
     bgm: parsed.data.audio.bgm,
     signoff: parsed.data.signoff ?? null,
     cornerLogo: parsed.data.cornerLogo === true,
+    /// 这条片点名用的那张 Logo；旧片没有这一项
+    ...(parsed.data.logoAssetId ? { logoAssetId: parsed.data.logoAssetId } : {}),
     /// 这条片自带模型原生配的音乐（导演线路）：表单不再摆曲库
     nativeMusic: parsed.data.audio.nativeMusic === true || options.directorLine === true,
   };
@@ -1043,7 +1026,7 @@ async function loadLikedBriefIds(userId: string): Promise<Set<string>> {
 
 /**
  * 成品库那面墙：本人的片在前，白名单里的样片在后（白名单默认空：新账号看到的是真实空态）。
- * 没做成的也在里面（墙的最后一栏，看过了也还找得到）；自己取消、又没留下能放的片的不列——那是商家自己的决定，不是待办。
+ * 没做成的、自己取消的也在里面（墙的最后一栏，看过了也还找得到）：取消了的那条还留着「用同样的照片重新开始」这条路。
  */
 export async function loadLibraryWall(
   userId: string,
@@ -1060,7 +1043,7 @@ export async function loadLibraryWall(
     db.workspace.findUnique({ where: { ownerId: userId }, select: { failuresAckedAt: true } }),
   ]);
   return {
-    rows: [...own.rows.filter((row) => row.status !== "cancelled" || Boolean(row.videoUrl)), ...samples].map((row) => ({
+    rows: [...own.rows, ...samples].map((row) => ({
       ...row,
       liked: !row.isShowcase && row.briefId !== null && liked.has(row.briefId),
     })),
@@ -1068,12 +1051,6 @@ export async function loadLibraryWall(
     truncated: own.truncated,
     perSourceLimit: LIBRARY_ROWS_PER_SOURCE,
   };
-}
-
-/** 这个月还能拍几条（新拍和重拍用的是同一份总量）：重拍那一栏按下去之前先说。 */
-export async function loadFilmingLeft(userId: string): Promise<number> {
-  const { meters } = await getUsageSummary(userId);
-  return meters.find((meter) => meter.resource === "SEEDANCE_SEGMENT")?.remaining ?? 0;
 }
 
 /** 店名（注册时填的）：片尾落款第一次打开时先填它。 */

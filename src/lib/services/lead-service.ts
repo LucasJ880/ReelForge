@@ -2,7 +2,7 @@ import { Prisma, type LeadStatus } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/i18n/config";
-import { PHONE_MAX_LENGTH, isPlausiblePhone, splitPhone } from "@/lib/leads/phone";
+import { PHONE_MAX_LENGTH, isPlausiblePhone, splitPhone, tidyPhone } from "@/lib/leads/phone";
 import { findAccountByEmail } from "@/lib/services/account-lookup-service";
 import {
   LEAD_CONSENT_VERSION,
@@ -124,8 +124,12 @@ const PUBLIC_WORKSPACE_SELECT = {
   owner: { select: { disabledAt: true } },
 } satisfies Prisma.WorkspaceSelect;
 
-/** 公开询盘页：格式不对、保留词、未开通、owner 账号已停用，一律当不存在（404）。 */
-export async function getPublicLeadPage(slug: string): Promise<PublicLeadPage | null> {
+/**
+ * 公开询盘页：格式不对、保留词、未开通、owner 账号已停用，一律当不存在（404）。
+ * 地址存的时候一律小写（leadPageAdminInputSchema），印在传单上被人敲成「/l/Maple-Clay」的按小写找。
+ */
+export async function getPublicLeadPage(address: string): Promise<PublicLeadPage | null> {
+  const slug = address.toLowerCase();
   if (checkLeadSlug(slug)) return null;
   const workspace = await db.workspace.findUnique({
     where: { publicSlug: slug },
@@ -194,13 +198,14 @@ const optionalPhone = (message: string) =>
     .trim()
     .max(PHONE_MAX_LENGTH)
     .nullish()
-    .transform((value) => (value ? value : null))
+    .transform((value) => (value ? tidyPhone(value) : null))
     .refine((value) => value === null || isPlausiblePhone(value), { message });
 
 export const publicLeadInputSchema = z.object({
-  slug: z.string().regex(LEAD_SLUG_RE),
+  slug: z.string().toLowerCase().regex(LEAD_SLUG_RE),
   name: z.string().trim().min(1).max(80),
-  phone: z.string().trim().max(PHONE_MAX_LENGTH).refine(isPlausiblePhone, { message: "phone_invalid" }),
+  /// 存进库的是归成一种写法的号码：商家在询盘页、邮件里看到的和拨出去的是同一串
+  phone: z.string().trim().max(PHONE_MAX_LENGTH).transform(tidyPhone).refine(isPlausiblePhone, { message: "phone_invalid" }),
   email: optionalEmail,
   serviceInterest: optionalText(120),
   preferredTime: optionalText(80),
@@ -318,6 +323,26 @@ function jsonObject(value: Prisma.JsonValue | null | undefined): Record<string, 
 
 const LEAD_OPTIONAL_FIELDS = ["phone", "email", "serviceInterest", "preferredTime", "selfReportedSource", "message"] as const;
 
+/** 同一位客人又填了一次表时这一次说的：要什么、什么时候方便、留言。姓名、电话、邮箱以登记的那条为准，不在里面。 */
+export type LeadFollowUp = { at: string; message: string | null; serviceInterest: string | null; preferredTime: string | null };
+type LeadRequest = Pick<LeadFollowUp, "message" | "serviceInterest" | "preferredTime">;
+
+const REQUEST_FIELDS = ["message", "serviceInterest", "preferredTime"] as const;
+const sameRequest = (a: LeadRequest, b: LeadRequest) => REQUEST_FIELDS.every((key) => (a[key] ?? "").trim() === (b[key] ?? "").trim());
+
+/**
+ * 这条询盘的客人后来又写了什么（meta.lastSubmission）。没再写过、这一次什么都没说、或者和登记的那条一字不差
+ *（连点两下）→ null。
+ */
+export function leadFollowUp(lead: LeadRequest & { meta: Prisma.JsonValue | null }): LeadFollowUp | null {
+  const last = jsonObject(jsonObject(lead.meta).lastSubmission);
+  const text = (key: string) => (typeof last[key] === "string" && last[key].trim() ? last[key] : null);
+  const at = text("at");
+  const again = { message: text("message"), serviceInterest: text("serviceInterest"), preferredTime: text("preferredTime") };
+  if (!at || REQUEST_FIELDS.every((key) => !again[key]) || sameRequest(again, lead)) return null;
+  return { at, ...again };
+}
+
 /**
  * 7 天内同一去重键的未归档询盘：有就更新它，没有就新建；来源归因保留首次触达。
  * 返回 deduped 让调用方决定是否再通知。
@@ -326,7 +351,8 @@ const LEAD_OPTIONAL_FIELDS = ["phone", "email", "serviceInterest", "preferredTim
  *  - manual：商家本人在工作台录入，最新一次的非空字段覆盖旧值；
  *  - public：匿名访客只凭一个电话 / 邮箱就能撞上已有询盘（包括商家手录的、已预约 / 已成交的），
  *    所以只补原来为空的字段，姓名、电话、邮箱、留言等已有内容一律不改；
- *    这次提交原样记进 meta.lastSubmission，商家仍看得到对方又来过、这次说了什么。
+ *    这次说的和商家上一次看到的不一样时，原样记进 meta.lastSubmission：询盘页把它摆在这一条上（「又来留言」）、
+ *    排到最前，并再给商家发一封信（wroteAgain）。一字不差的重复提交（连点两下）什么都不记。
  */
 async function upsertLeadWithinWindow(args: {
   workspaceId: string;
@@ -336,7 +362,7 @@ async function upsertLeadWithinWindow(args: {
   mode: "public" | "manual";
   create: Omit<Prisma.LeadUncheckedCreateInput, keyof LeadFields | "workspaceId" | "dedupeKey">;
   touch: Record<string, Prisma.JsonValue>;
-}): Promise<{ leadId: string; deduped: boolean; needsNotify: boolean }> {
+}): Promise<{ leadId: string; deduped: boolean; needsNotify: boolean; wroteAgain: boolean }> {
   const existing = args.dedupeKey
     ? await db.lead.findFirst({
         where: {
@@ -371,6 +397,7 @@ async function upsertLeadWithinWindow(args: {
       lastSubmittedAt: args.now.toISOString(),
     };
     const patch: Prisma.LeadUpdateInput = {};
+    let wroteAgain = false;
     if (args.mode === "manual") {
       patch.name = args.fields.name;
       for (const key of LEAD_OPTIONAL_FIELDS) {
@@ -381,11 +408,12 @@ async function upsertLeadWithinWindow(args: {
       for (const key of LEAD_OPTIONAL_FIELDS) {
         if (args.fields[key] && !existing[key]) patch[key] = args.fields[key];
       }
-      nextMeta.lastSubmission = { ...args.fields, at: args.now.toISOString() };
+      wroteAgain = REQUEST_FIELDS.some((key) => args.fields[key]) && !sameRequest(args.fields, leadFollowUp(existing) ?? existing);
+      if (wroteAgain) nextMeta.lastSubmission = { ...args.fields, at: args.now.toISOString() };
     }
     patch.meta = nextMeta;
     await db.lead.update({ where: { id: existing.id }, data: patch });
-    return { leadId: existing.id, deduped: true, needsNotify: existing.notifiedAt === null };
+    return { leadId: existing.id, deduped: true, needsNotify: existing.notifiedAt === null, wroteAgain };
   }
 
   const lead = await db.lead.create({
@@ -398,13 +426,13 @@ async function upsertLeadWithinWindow(args: {
     },
     select: { id: true },
   });
-  return { leadId: lead.id, deduped: false, needsNotify: true };
+  return { leadId: lead.id, deduped: false, needsNotify: true, wroteAgain: false };
 }
 
 export async function submitPublicLead(
   input: PublicLeadInput,
   context: { visitorHash: string; now?: Date },
-): Promise<{ leadId: string; deduped: boolean; needsNotify: boolean }> {
+): Promise<{ leadId: string; deduped: boolean; needsNotify: boolean; wroteAgain: boolean }> {
   const now = context.now ?? new Date();
   const workspace = await db.workspace.findUnique({
     where: { publicSlug: input.slug },
@@ -472,7 +500,7 @@ export async function submitPublicLead(
       lastConsentAt: now.toISOString(),
     },
   });
-  return busy ? { ...result, needsNotify: false } : result;
+  return busy ? { ...result, needsNotify: false, wroteAgain: false } : result;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -622,10 +650,12 @@ export async function loadLeadsDashboard(workspaceId: string) {
     }),
     db.lead.findMany({
       where: { workspaceId, archivedAt: null },
-      orderBy: { createdAt: "desc" },
+      /// 又来留言的那条 updatedAt 是新的：按它取，七天前登记、今天又写的才进得了这 200 条
+      orderBy: { updatedAt: "desc" },
       take: 200,
       select: {
         id: true,
+        meta: true,
         source: true,
         name: true,
         phone: true,
@@ -661,7 +691,13 @@ export async function loadLeadsDashboard(workspaceId: string) {
     new Map(channelRows.map((row) => [row.id, row.channel])),
   );
 
-  return { inquiries7, inquiries30, clicks7, clicks30, topSource, leads, links };
+  /// 摆给商家看的顺序：客人最后一次写来的时间（改状态也会动 updatedAt，不拿它排，不然一改状态这一行就跳走）
+  const lastWrote = (lead: { createdAt: Date; followUp: LeadFollowUp | null }) =>
+    Math.max(lead.createdAt.getTime(), lead.followUp ? Date.parse(lead.followUp.at) : 0);
+  const listed = leads
+    .map(({ meta, ...lead }) => ({ ...lead, followUp: leadFollowUp({ ...lead, meta }) }))
+    .sort((a, b) => lastWrote(b) - lastWrote(a));
+  return { inquiries7, inquiries30, clicks7, clicks30, topSource, leads: listed, links };
 }
 
 // ─────────────────────────────────────────────────────────────

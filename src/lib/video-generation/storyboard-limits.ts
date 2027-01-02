@@ -26,6 +26,7 @@ import {
   dailyWindowKey,
   hourlyWindowKey,
   RateLimitExceededError,
+  readRateLimitCount,
   releaseRateLimit,
 } from "@/lib/services/rate-limit-service";
 import { DIRECTOR_OPENING_CANDIDATES } from "@/lib/video-generation/director-line";
@@ -77,16 +78,36 @@ function hourlyMeter(action: StoryboardPaidAction, userId: string): Meter {
   };
 }
 
+/** 这个账号这个月能写几份脚本（套餐定的，环境变量可以改）。 */
+function monthlyRounds(plan: Awaited<ReturnType<typeof resolveQuotaPlan>>): number {
+  return limitFromEnv(`STORYBOARD_MONTHLY_LIMIT_${plan.toUpperCase()}`, STORYBOARD_ROUNDS_PER_MONTH[plan], { min: 1, max: 100_000 });
+}
+
+const monthlyRoundsBucket = (userId: string) => `storyboard-month:user:${userId}`;
+
+/**
+ * 这个月还能写几份脚本：给创作页提前说的（快用完时写在按钮下面，用完了就不让人白填表）。
+ * 不限量的时候、读不到的时候 → null，页面什么都不说；真正拦不拦还是 takeStoryboardSlots 说了算。
+ */
+export async function readStoryboardRoundsLeft(userId: string): Promise<{ left: number; limit: number } | null> {
+  if (!isQuotaEnforced()) return null;
+  try {
+    const limit = monthlyRounds(await resolveQuotaPlan(userId));
+    const used = await readRateLimitCount(monthlyRoundsBucket(userId), currentUsagePeriodKey());
+    return { left: Math.max(0, limit - used), limit };
+  } catch (error) {
+    console.warn("[storyboard-limit] monthly count unavailable", error);
+    return null;
+  }
+}
+
 async function longTermMeters(action: StoryboardPaidAction, userId: string): Promise<Meter[]> {
   const plan = await resolveQuotaPlan(userId);
   const meters: Meter[] = [];
   if (action === "create") {
-    const max = limitFromEnv(`STORYBOARD_MONTHLY_LIMIT_${plan.toUpperCase()}`, STORYBOARD_ROUNDS_PER_MONTH[plan], {
-      min: 1,
-      max: 100_000,
-    });
+    const max = monthlyRounds(plan);
     meters.push({
-      bucket: `storyboard-month:user:${userId}`,
+      bucket: monthlyRoundsBucket(userId),
       window: currentUsagePeriodKey(),
       max,
       units: 1,

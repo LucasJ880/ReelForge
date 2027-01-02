@@ -96,6 +96,7 @@ const SAVE_FAILURES = new Map<string, { code: CustomerErrorTextCode; reason?: st
   ["too many brands", { code: "VALIDATION_FAILED" }],
   ["logo unreadable", { code: "FILE_DAMAGED", reason: "LOGO_UNREADABLE" }],
   ["logo animated", { code: "FILE_TYPE_NOT_SUPPORTED", reason: "LOGO_ANIMATED" }],
+  ["logo too_large", { code: "FILE_TOO_LARGE", reason: "LOGO_TOO_MANY_PIXELS" }],
 ]);
 
 async function saveFailure(action: string, error: unknown): Promise<NextResponse> {

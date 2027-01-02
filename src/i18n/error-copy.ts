@@ -68,7 +68,7 @@ const zhCN = {
   FILE_TYPE_NOT_SUPPORTED: "这种格式用不了，请换 JPG、PNG 或 WebP。",
   FILE_DAMAGED: "这张照片打不开，可能存坏了。请换一张，或者重新导出一次再传。",
   FILE_HEIC:
-    "这是 iPhone 的 HEIC 照片，我们读不了。打开它截个图、传截图就行，或者导出成 JPG。以后想直接拍成 JPG：设置 → 相机 → 格式 → 兼容性最佳。",
+    "这是 iPhone 的 HEIC 照片，我们读不了。打开它截个图、传截图就行，或者导出成 JPG。在 Mac 上：用「预览」打开，文件 → 导出，格式选 JPEG。以后想直接拍成 JPG：设置 → 相机 → 格式 → 兼容性最佳。",
   UPLOAD_QUOTA_EXCEEDED: "这个月的上传空间用完了。可以先用已经传好的图；要再传请联系我们。",
   REDO_NOT_AVAILABLE: "这条视频不能再重拍了，照样能看、能下载。想换效果，就用同样的素材再做一条。",
   REDO_NOTE_TOO_LONG: "你写的要求太长，放不下了。请写短一点再试。",
@@ -147,7 +147,7 @@ const enUS: ErrorCopy = {
   FILE_TYPE_NOT_SUPPORTED: "We can't use that format. Choose a JPG, PNG or WebP photo.",
   FILE_DAMAGED: "We can't open this photo. The file may be damaged. Choose another one, or export it again.",
   FILE_HEIC:
-    "This is an iPhone HEIC photo, which we can't read. Take a screenshot of it and upload that, or export it as JPG. To take JPG photos from now on: Settings, Camera, Formats, Most Compatible.",
+    "This is an iPhone HEIC photo, which we can't read. Take a screenshot of it and upload that, or export it as JPG. On a Mac: open it in Preview, then File, Export, and choose JPEG. To take JPG photos from now on: Settings, Camera, Formats, Most Compatible.",
   UPLOAD_QUOTA_EXCEEDED: "You've used this month's upload space. You can go on with the photos already here; contact us if you need more.",
   REDO_NOT_AVAILABLE:
     "This video can't be remade, but you can still watch and download it. For a new version, make another one with the same photos.",
@@ -232,7 +232,7 @@ const frCA: ErrorCopy = {
   PERSON_REFERENCE_NOT_SUPPORTED:
     "Pour l'instant, nous travaillons seulement à partir de photos de produits. Retirez la photo de la personne, puis réessayez.",
   FILE_HEIC:
-    "C'est une photo HEIC d'iPhone, que nous ne pouvons pas lire. Faites-en une capture d'écran et téléversez-la, ou exportez la photo en JPG. Pour photographier en JPG dorénavant\u00a0: Réglages, Appareil photo, Formats, Le plus compatible.",
+    "C'est une photo HEIC d'iPhone, que nous ne pouvons pas lire. Faites-en une capture d'écran et téléversez-la, ou exportez la photo en JPG. Sur un Mac\u00a0: ouvrez-la dans Aperçu, puis Fichier, Exporter, et choisissez JPEG. Pour photographier en JPG dorénavant\u00a0: Réglages, Appareil photo, Formats, Le plus compatible.",
   UPLOAD_QUOTA_EXCEEDED:
     "Vous avez utilisé tout votre espace de téléversement du mois. Vous pouvez continuer avec les photos déjà téléversées; écrivez-nous s'il vous en faut plus.",
   REDO_NOT_AVAILABLE:

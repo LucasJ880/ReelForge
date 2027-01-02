@@ -10,6 +10,8 @@ import {
 } from "@/lib/library/film-failure";
 import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
 import { countNewLeads } from "@/lib/services/lead-service";
+import { savedProductNameForPhoto } from "@/lib/services/product-by-photo";
+import { CANCELLABLE_JOB_STATUSES, COMPOSING_STATUSES } from "@/lib/video-generation/film-cancel";
 import { getUsageSummary, type UsageMeterSnapshot } from "@/lib/services/quota-service";
 import { CUSTOMER_CANCELLED_CLASS } from "@/lib/services/single-video-cancel-service";
 
@@ -145,24 +147,52 @@ export function orderReadyWhere(userId: string, range?: Range): Prisma.VideoBrie
   };
 }
 
+const ORDER_GENERATING: Prisma.VideoBriefWhereInput = {
+  NOT: [ORDER_FAILED_ANY, ORDER_READY],
+  OR: [
+    { videoJobs: { some: { status: "RUNNING", batchJobId: null } } },
+    { finalVideo: { is: { status: "STITCHING" } } },
+  ],
+};
+
+const ORDER_QUEUED: Prisma.VideoBriefWhereInput = {
+  NOT: [ORDER_FAILED_ANY, ORDER_READY, { finalVideo: { is: { status: "STITCHING" } } }],
+  videoJobs: { some: { status: "QUEUED", batchJobId: null }, none: { status: "RUNNING" } },
+};
+
 /** 单条「真在生成」：有分段在供应商侧跑，或分段都好了正在合成。 */
 export function orderGeneratingWhere(userId: string): Prisma.VideoBriefWhereInput {
-  return {
-    ...ownedBriefWhere(userId),
-    NOT: [ORDER_FAILED_ANY, ORDER_READY],
-    OR: [
-      { videoJobs: { some: { status: "RUNNING", batchJobId: null } } },
-      { finalVideo: { is: { status: "STITCHING" } } },
-    ],
-  };
+  return { ...ownedBriefWhere(userId), ...ORDER_GENERATING };
 }
 
 /** 单条「排队中」：有分段在排队、没有分段在跑、也没在合成。 */
 export function orderQueuedWhere(userId: string): Prisma.VideoBriefWhereInput {
+  return { ...ownedBriefWhere(userId), ...ORDER_QUEUED };
+}
+
+/**
+ * 做好的片正在重做一段、或者正在换字幕 / 配乐 / 落款：成品库把它列在「正在做」里（wallPlaces），侧栏的数也要算上。
+ * 与成品库同一套认法：重做 = 还没换上去的候选段在排队 / 在跑 / 停着 / 出完了等合成（redoInFlight）；
+ * 换设置 = 旧成片还留着、新的一版在等合成或正在合成（restitchInFlight）。
+ * 上面两种已经数过的不再数一遍。
+ */
+export function orderChangingWhere(userId: string): Prisma.VideoBriefWhereInput {
   return {
     ...ownedBriefWhere(userId),
-    NOT: [ORDER_FAILED_ANY, ORDER_READY, { finalVideo: { is: { status: "STITCHING" } } }],
-    videoJobs: { some: { status: "QUEUED", batchJobId: null }, none: { status: "RUNNING" } },
+    OR: [
+      {
+        videoJobs: {
+          some: {
+            replacesJobId: { not: null },
+            finalVideoId: null,
+            supersededAt: null,
+            status: { in: [...CANCELLABLE_JOB_STATUSES, "SUCCEEDED"] },
+          },
+        },
+      },
+      { finalVideo: { is: { previousStitchedVideoUrl: { not: null }, status: { in: [...COMPOSING_STATUSES] } } } },
+    ],
+    NOT: [ORDER_GENERATING, ORDER_QUEUED],
   };
 }
 
@@ -181,15 +211,18 @@ function pulsePlan(plan: string): PulsePlan {
 /**
  * 本月视频额度：读 UserUsagePeriod（UTC 自然月），上限按生效档（试用 3 条，不是 PlanEntitlement 的 30）。
  * filmingUsedUp：能拍的总量先用完了（重拍也算在里面）。这时条数还有剩，却一条也开不了拍。
+ * canMake：所以给人看的「还剩几条」取两边小的那个，侧栏和账号页都写它。
  */
 export async function loadVideoQuota(userId: string): Promise<ExchangePulse["quota"] & { filmingUsedUp: boolean }> {
   const { plan, meters } = await getUsageSummary(userId);
   const videos = meters.find((item) => item.resource === "VIDEO_DISPATCH");
   const filming = meters.find((item) => item.resource === "SEEDANCE_SEGMENT");
+  const videosLeft = Math.max(0, videos?.remaining ?? 0);
   return {
     used: videos?.used ?? 0,
     limit: videos?.limit ?? 0,
     plan: pulsePlan(plan),
+    canMake: filming ? Math.max(0, Math.min(videosLeft, filming.remaining)) : videosLeft,
     filmingUsedUp: filming !== undefined && filming.remaining < 1,
   };
 }
@@ -212,13 +245,17 @@ export async function countNeedsAttention(userId: string, since: Date): Promise<
 
 export type ProductionCounts = Pick<ExchangePulse, "generating" | "queued">;
 
-/** 生产线现在的样子：生成中 / 排队中。页面读数与壳层同源。批量生产 2026-11-17 下线，这里只数单条。 */
+/**
+ * 生产线现在的样子：生成中 / 排队中。页面读数与壳层同源。批量生产 2026-11-17 下线，这里只数单条。
+ * 正在重做、正在换设置的成片算进「生成中」：成品库的「正在做」里有它，侧栏的数不能比那一栏少。
+ */
 export async function loadProductionCounts(userId: string): Promise<ProductionCounts> {
-  const [generating, queued] = await Promise.all([
+  const [generating, queued, changing] = await Promise.all([
     db.videoBrief.count({ where: orderGeneratingWhere(userId) }),
     db.videoBrief.count({ where: orderQueuedWhere(userId) }),
+    db.videoBrief.count({ where: orderChangingWhere(userId) }),
   ]);
-  return { generating, queued };
+  return { generating: generating + changing, queued };
 }
 
 /**
@@ -257,18 +294,23 @@ async function loadLatestReady(userId: string, now: Date): Promise<ExchangePulse
   const brief = await db.videoBrief.findFirst({
     where: {
       ...ownedBriefWhere(userId),
-      finalVideo: { status: "READY", finishedAt: { gte: new Date(now.getTime() - LATEST_READY_WINDOW_MS) } },
+      /// 成片是 READY 却带着报错，只有一种来历：改字幕 / 重做没成，退回了旧的那一版（rollbackRestitch，它把 finishedAt 写成了此刻）。
+      /// 那不是「做好了」：片子还是原来那条，不能再报一次喜
+      finalVideo: { status: "READY", ffmpegError: null, finishedAt: { gte: new Date(now.getTime() - LATEST_READY_WINDOW_MS) } },
     },
     orderBy: { finalVideo: { finishedAt: "desc" } },
     select: {
       finalVideo: { select: { finishedAt: true } },
+      storyboardRun: { select: { inputAssetIds: true } },
       contentAngle: { select: { round: { select: { deliveryOrder: { select: { id: true, title: true } } } } } },
     },
   });
   const order = brief?.contentAngle?.round?.deliveryOrder;
   const finishedAt = brief?.finalVideo?.finishedAt;
   if (!order || !finishedAt) return null;
-  return { id: order.id, title: order.title, at: finishedAt.toISOString() };
+  /// 和成品库的卡片同一个名字：存好的商品用商品名，没存过才用描述
+  const product = await savedProductNameForPhoto(userId, brief.storyboardRun?.inputAssetIds?.[0]).catch(() => null);
+  return { id: order.id, title: product ?? order.title, at: finishedAt.toISOString() };
 }
 
 /**

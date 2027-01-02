@@ -93,7 +93,8 @@ export function undrawableText(text: string): string[] {
     if (isDrawable(character) || standIn(character)) runs.push("");
     else runs[runs.length - 1] += character;
   }
-  return [...new Set(runs.filter((run) => Array.from(run).some((character) => !INVISIBLE.test(character))))];
+  /// 只有空白和控制符的一段（表格里贴来的制表符）本来就看不见，不当成「会去掉的字」摆出来
+  return [...new Set(runs.filter((run) => Array.from(run).some((character) => !INVISIBLE.test(character) && !/[\s\p{Cc}]/u.test(character))))];
 }
 
 // ---------------------------------------------------------------------------

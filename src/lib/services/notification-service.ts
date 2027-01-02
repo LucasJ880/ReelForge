@@ -4,10 +4,12 @@ import type { Locale } from "@/i18n/config";
 import { fillGrowth, getGrowthCopy, labelFor } from "@/i18n/growth-copy";
 import { getInquiryEmailCopy } from "@/i18n/inquiry-email-copy";
 import { getPasswordResetCopy } from "@/i18n/password-reset-copy";
-import { contactEmail, founderNotifyEmail } from "@/lib/config/contact";
+import { contactAffiliateNote, contactEmail, founderNotifyEmail } from "@/lib/config/contact";
 import { accountLocale } from "@/lib/services/account-locale-service";
-import { emailHtml } from "@/lib/services/email-template";
+import { EMAIL_SENDER_LINE, emailHtml } from "@/lib/services/email-template";
 import { markCapability } from "@/lib/services/capability-status-service";
+import { leadFollowUp } from "@/lib/services/lead-service";
+import { RateLimitExceededError, bumpRateLimit, hourlyWindowKey } from "@/lib/services/rate-limit-service";
 
 /**
  * 新询盘 / 试点申请 / 密码重置的邮件（计划 D8；密码重置为 1025 整合轮），以及全站共用的发信函数 sendEmail。
@@ -27,7 +29,7 @@ const SEND_TIMEOUT_MS = 8_000;
 
 export type NotifyOutcome =
   | { sent: true }
-  | { sent: false; reason: "not_configured" | "already_notified" | "not_found" | "send_failed" };
+  | { sent: false; reason: "not_configured" | "already_notified" | "not_found" | "send_failed" | "nothing_new" | "too_soon" | "owner_disabled" };
 
 type EmailConfig = { apiKey: string; from: string };
 
@@ -136,7 +138,19 @@ type NotifyDeps = { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; now?: Dat
  * 不抄送给任何别的人（2026-12-31 起取消给创始人的密送）。
  * owner 账号被停用时不发给他，改给创始人一条不带任何个人信息的提醒：某个工作区有询盘等人处理。
  */
-export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Promise<NotifyOutcome> {
+export function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Promise<NotifyOutcome> {
+  return notifyLead(leadId, "new", deps);
+}
+
+/**
+ * 同一位客人 7 天内又填了一次表、说的和上次不一样（改了预约、多问一句）→ 再给商家发一封，正文是这一次说的。
+ * 一条询盘一小时最多一封：表单是公开的，知道电话的任何人都能再填一次，不能拿它往商家邮箱里灌信。
+ */
+export function notifyLeadWroteAgain(leadId: string, deps: NotifyDeps = {}): Promise<NotifyOutcome> {
+  return notifyLead(leadId, "again", deps);
+}
+
+async function notifyLead(leadId: string, kind: "new" | "again", deps: NotifyDeps): Promise<NotifyOutcome> {
   const env = deps.env ?? process.env;
   try {
     const config = emailConfig(env);
@@ -148,6 +162,7 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
       where: { id: leadId },
       select: {
         id: true,
+        meta: true,
         name: true,
         phone: true,
         email: true,
@@ -162,9 +177,24 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
       },
     });
     if (!lead) return { sent: false, reason: "not_found" };
-    if (lead.notifiedAt) return { sent: false, reason: "already_notified" };
-
-    if (lead.workspace.owner.disabledAt) return await noticeInquiryWaiting(lead, config, env, deps);
+    const again = kind === "again" ? leadFollowUp(lead) : null;
+    if (kind === "again") {
+      if (!again) return { sent: false, reason: "nothing_new" };
+      if (lead.workspace.owner.disabledAt) return { sent: false, reason: "owner_disabled" };
+      const claimed = await bumpRateLimit(`lead-wrote-again:${lead.id}`, hourlyWindowKey(deps.now ?? new Date()), 1).then(
+        () => true,
+        (error: unknown) => {
+          if (error instanceof RateLimitExceededError) return false;
+          throw error;
+        },
+      );
+      if (!claimed) return { sent: false, reason: "too_soon" };
+    } else {
+      if (lead.notifiedAt) return { sent: false, reason: "already_notified" };
+      if (lead.workspace.owner.disabledAt) return await noticeInquiryWaiting(lead, config, env, deps);
+    }
+    /// 又来留言的那一封：要什么、什么时候、留言都是这一次说的
+    const request = again ?? lead;
 
     const locale = await accountLocale(lead.workspace.owner.id);
     const copy = getInquiryEmailCopy(locale);
@@ -175,19 +205,21 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
           .join(" · ")
       : labelFor(words.sources, lead.source);
     const base = appBaseUrl(env);
-    const heading = fillGrowth(copy.heading, { business: lead.workspace.name });
+    const heading = again
+      ? fillGrowth(copy.againHeading, { name: lead.name, business: lead.workspace.name })
+      : fillGrowth(copy.heading, { business: lead.workspace.name });
     const rows = filled([
       [copy.name, lead.name],
       [copy.phone, lead.phone],
       [copy.email, lead.email],
-      [copy.request, lead.serviceInterest],
-      [copy.preferredTime, labelFor(words.preferredTimes, lead.preferredTime)],
+      [copy.request, request.serviceInterest],
+      [copy.preferredTime, labelFor(words.preferredTimes, request.preferredTime)],
       [copy.heardFrom, labelFor(words.selfReported, lead.selfReportedSource)],
       [copy.source, source],
-      [copy.message, lead.message],
+      [copy.message, request.message],
     ]);
     const reply = lead.email ? fillGrowth(copy.replyReaches, { email: lead.email }) : copy.replyReachesNobody;
-    const text = [heading, "", lines(rows, copy.line), "", reply, ...(base ? ["", copy.open, `${base}/app/leads`] : [])].join("\n");
+    const text = [heading, "", lines(rows, copy.line), "", reply, ...(base ? ["", copy.open, `${base}/app/leads`] : []), "", EMAIL_SENDER_LINE[locale]].join("\n");
     const html = emailHtml({
       locale,
       heading,
@@ -195,13 +227,13 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
       rows,
       action: base ? { label: copy.button, url: `${base}/app/leads` } : undefined,
       after: [reply],
-      footer: [copy.footer],
+      footer: [copy.footer, EMAIL_SENDER_LINE[locale]],
     });
 
     const ok = await sendEmail(
       {
         to: [lead.workspace.owner.email],
-        subject: [fillGrowth(copy.subject, { name: lead.name }), lead.serviceInterest].filter(Boolean).join(" · "),
+        subject: [fillGrowth(again ? copy.againSubject : copy.subject, { name: lead.name }), request.serviceInterest].filter(Boolean).join(" · "),
         text,
         html,
         /// 不拿我们自己的邮箱兜底：回信里带着客人的姓名、电话和留言，不该到我们这里
@@ -211,10 +243,10 @@ export async function notifyNewLead(leadId: string, deps: NotifyDeps = {}): Prom
       deps.fetchImpl,
     );
     if (!ok) return { sent: false, reason: "send_failed" };
-    await db.lead.updateMany({ where: { id: lead.id, notifiedAt: null }, data: { notifiedAt: deps.now ?? new Date() } });
+    if (!again) await db.lead.updateMany({ where: { id: lead.id, notifiedAt: null }, data: { notifiedAt: deps.now ?? new Date() } });
     return { sent: true };
   } catch (error) {
-    console.warn("[notify] new lead email failed", {
+    console.warn(`[notify] ${kind === "again" ? "wrote-again" : "new lead"} email failed`, {
       leadId,
       error: error instanceof Error ? error.message : String(error),
     });
@@ -338,17 +370,19 @@ export function passwordResetEmailMessage(input: {
 }): { subject: string; text: string; html: string } {
   const copy = getPasswordResetCopy(input.locale).email;
   const action = copy.action.replace("{minutes}", String(input.expiresInMinutes));
-  const help = copy.help.replace("{contact}", input.contact);
+  /// 联系邮箱还挂在关联公司域名上时，跟一句说明这是谁的邮箱；最后一行说这是谁写来的
+  const help = [copy.help.replace("{contact}", input.contact), contactAffiliateNote(input.contact, input.locale)].filter(Boolean).join(" ");
+  const footer = [help, EMAIL_SENDER_LINE[input.locale]];
   return {
     subject: copy.subject,
-    text: [copy.intro, "", action, input.link, "", copy.ignore, help].join("\n"),
+    text: [copy.intro, "", action, input.link, "", copy.ignore, ...footer].join("\n"),
     html: emailHtml({
       locale: input.locale,
       heading: copy.subject,
       paragraphs: [copy.intro, action],
       action: { label: copy.button, url: input.link },
       after: [copy.ignore],
-      footer: [help],
+      footer,
     }),
   };
 }

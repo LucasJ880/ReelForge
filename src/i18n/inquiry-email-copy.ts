@@ -7,6 +7,9 @@ import type { Locale } from "./config";
 interface InquiryEmailCopy {
   subject: string;
   heading: string;
+  /** 同一位客人几天内又填了一次表：那封信的标题和第一行 */
+  againSubject: string;
+  againHeading: string;
   /** 一行一项。冒号前后怎么空，三种语言不一样 */
   line: string;
   name: string;
@@ -32,6 +35,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
   "en-US": {
     subject: "New inquiry: {name}",
     heading: "New inquiry for {business}",
+    againSubject: "Wrote again: {name}",
+    againHeading: "{name} wrote to {business} again",
     line: "{label}: {value}",
     name: "Name",
     phone: "Phone",
@@ -50,6 +55,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
   "fr-CA": {
     subject: "Nouvelle demande\u00a0: {name}",
     heading: "Nouvelle demande pour {business}",
+    againSubject: "A réécrit\u00a0: {name}",
+    againHeading: "{name} a réécrit à {business}",
     line: "{label}\u00a0: {value}",
     name: "Nom",
     phone: "Téléphone",
@@ -68,6 +75,8 @@ const COPY: Record<Locale, InquiryEmailCopy> = {
   "zh-CN": {
     subject: "新询盘：{name}",
     heading: "{business} 收到一条新询盘",
+    againSubject: "又来留言：{name}",
+    againHeading: "{name} 又给 {business} 留言了",
     line: "{label}：{value}",
     name: "称呼",
     phone: "电话",

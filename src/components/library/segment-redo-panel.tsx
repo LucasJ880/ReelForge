@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NoteField, overLimit } from "@/components/library/note-field";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
+import { QuotaNextSteps } from "@/components/quota/quota-next-steps";
 import { filmContactHref, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { useTranslation } from "@/i18n/useTranslation";
 import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
@@ -25,6 +26,7 @@ export function SegmentRedoPanel({
   segments,
   redoInFlight,
   left,
+  exhausted,
   noteMax,
   contactEmail,
   copy,
@@ -35,6 +37,8 @@ export function SegmentRedoPanel({
   redoInFlight: boolean;
   /** 这个月还能做几条那句话；还宽裕就是 null */
   left: string | null;
+  /** 一条都做不了了：不摆「重拍」的按钮，只留那句话和怎么才能再多做 */
+  exhausted: boolean;
   noteMax: number;
   contactEmail: string;
   copy: {
@@ -123,6 +127,7 @@ export function SegmentRedoPanel({
         <p className="text-pretty text-body text-muted-foreground">{copy.hint}</p>
         {left ? <p className="text-pretty text-body text-foreground" data-testid="redo-left">{left}</p> : null}
         {redoInFlight ? <p className="text-pretty text-body text-muted-foreground">{copy.inFlightHint}</p> : null}
+        {exhausted ? <QuotaNextSteps locale={locale} contactEmail={contactEmail} /> : null}
       </div>
 
       <ul className="flex flex-col gap-2">
@@ -142,7 +147,7 @@ export function SegmentRedoPanel({
                   <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
                   {segment.redo === "running" ? copy.running : copy.adopting}
                 </span>
-              ) : segment.canRedo && selected !== segment.segmentIndex ? (
+              ) : segment.canRedo && !exhausted && selected !== segment.segmentIndex ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -163,7 +168,7 @@ export function SegmentRedoPanel({
                 {segment.redoCause ? <p className="text-pretty text-meta text-danger">{happened[segment.redoCause]}</p> : null}
                 <p className="text-pretty text-meta text-muted-foreground">{copy.failed}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  {segment.redoJobId && !redoInFlight ? (
+                  {segment.redoJobId && !redoInFlight && !exhausted ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -211,7 +216,8 @@ export function SegmentRedoPanel({
         ))}
       </ul>
 
-      {feedback ? (
+      {/* 「已经开始」只在重拍真在做的时候说：没做成之后它还留着，就和上面那句「没做成」对不上了 */}
+      {feedback && (feedback.tone === "fault" || redoInFlight || disabled) ? (
         <p
           ref={result}
           tabIndex={-1}

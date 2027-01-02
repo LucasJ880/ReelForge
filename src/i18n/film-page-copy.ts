@@ -170,7 +170,7 @@ const COPY: Record<Locale, FilmPageCopy> = {
       creditOnItsWay: "Within a few minutes, it will stop counting toward your videos this month.",
       creditLate: "It's still counted in your videos this month, and it shouldn't be. Contact us and we'll fix it.",
       retry: "Try again with the same script",
-      retryCost: "This counts toward your videos this month only if it works.",
+      retryCost: "Trying again counts toward your videos this month only if it works.",
       change: "Change the photos or description",
       changePhotos: "Change the photos and start over",
       contact: "Contact us",

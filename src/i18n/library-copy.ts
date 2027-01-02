@@ -33,6 +33,7 @@ export interface LibraryCopy {
     keptDays: PluralForms;
     keptToday: string;
     continue: string;
+    remove: { action: string; title: string; body: string; confirm: string; keep: string; failed: string };
   };
   finished: {
     title: string;
@@ -50,6 +51,9 @@ export interface LibraryCopy {
   };
   failed: {
     title: string;
+    /// 只有自己取消的、没有没做成的时候，这一栏叫什么
+    titleCancelled: string;
+    cancelled: string;
     notice: PluralForms;
     noneCounted: string;
     see: string;
@@ -127,6 +131,7 @@ const COPY: Record<Locale, LibraryCopy> = {
       keptDays: { one: "Kept {n} more day", other: "Kept {n} more days" },
       keptToday: "Kept for less than a day",
       continue: "Continue",
+      remove: { action: "Remove", title: "Remove this script?", body: "Your photos are kept, and nothing was used up.", confirm: "Remove the script", keep: "Keep it", failed: "That didn't work. Try again." },
     },
     finished: {
       title: "Finished",
@@ -144,8 +149,10 @@ const COPY: Record<Locale, LibraryCopy> = {
     },
     failed: {
       title: "Didn't work",
+      titleCancelled: "Cancelled",
+      cancelled: "Cancelled",
       notice: { one: "{n} video didn't work.", other: "{n} videos didn't work." },
-      noneCounted: "These don't count toward your videos this month.",
+      noneCounted: "None of these counted toward your videos this month.",
       see: "See what happened",
       markSeen: "Mark as seen",
       markAll: "Mark all as seen",
@@ -222,6 +229,7 @@ const COPY: Record<Locale, LibraryCopy> = {
       keptDays: { one: "Conservé encore {n}\u00a0jour", other: "Conservé encore {n}\u00a0jours" },
       keptToday: "Conservé moins d'un jour encore",
       continue: "Continuer",
+      remove: { action: "Retirer", title: "Retirer ce scénario?", body: "Vos photos sont conservées, et rien n'a été compté.", confirm: "Retirer le scénario", keep: "Le garder", failed: "Ça n'a pas fonctionné. Réessayez." },
     },
     finished: {
       title: "Terminées",
@@ -239,6 +247,8 @@ const COPY: Record<Locale, LibraryCopy> = {
     },
     failed: {
       title: "N'ont pas fonctionné",
+      titleCancelled: "Annulées",
+      cancelled: "Annulée",
       notice: { one: "{n}\u00a0vidéo n'a pas fonctionné.", other: "{n}\u00a0vidéos n'ont pas fonctionné." },
       noneCounted: "Ça ne compte pas dans vos vidéos du mois.",
       see: "Voir ce qui s'est passé",
@@ -317,6 +327,7 @@ const COPY: Record<Locale, LibraryCopy> = {
       keptDays: { other: "还留 {n} 天" },
       keptToday: "留不到一天了",
       continue: "接着做",
+      remove: { action: "移除", title: "不要这份脚本了？", body: "照片都还在，也没有用掉条数。", confirm: "移除脚本", keep: "留着", failed: "没移除成，再试一次。" },
     },
     finished: {
       title: "做好了",
@@ -334,6 +345,8 @@ const COPY: Record<Locale, LibraryCopy> = {
     },
     failed: {
       title: "没做成",
+      titleCancelled: "取消了的",
+      cancelled: "已取消",
       notice: { other: "有 {n} 条没做成。" },
       noneCounted: "没做成的都不算条数。",
       see: "看看怎么回事",

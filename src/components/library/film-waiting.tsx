@@ -6,10 +6,11 @@ import { Progress } from "@/components/ui/progress";
 import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { getFilmPageCopy } from "@/i18n/film-page-copy";
-import { formatNumber } from "@/i18n/format";
+import { formatNumber, sentenceGap } from "@/i18n/format";
 import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import type { FilmFollowState } from "@/lib/video-generation/film-follow-state";
+import { splitSentences } from "@/lib/library/display-title";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["script", "filming", "finishing"] as const;
@@ -31,7 +32,8 @@ export function FilmWaiting({
   emailed,
   lines,
   linesLanguage,
-  actions,
+  cancel,
+  check,
   locale,
 }: {
   stage: "planning" | "generating" | "assembling";
@@ -52,8 +54,9 @@ export function FilmWaiting({
   /** 片里会说的每一句 */
   lines: readonly string[];
   linesLanguage: string;
-  /** 取消、问一次进度：由页面给（它们要账号和这条片的编号） */
-  actions: React.ReactNode;
+  /** 取消这一条、现在问一次进度：由页面给（它们要账号和这条片的编号）；没有就是 null */
+  cancel: React.ReactNode;
+  check: React.ReactNode;
   locale: Locale;
 }) {
   const copy = getPlatformCopy(locale).library;
@@ -62,6 +65,9 @@ export function FilmWaiting({
   const queued = stage === "planning";
   const currentStep = stage === "assembling" ? 2 : 1;
   const longWait = waitingMinutes !== null;
+  const long = copy.waitingLong.replace("{n}", String(waitingMinutes));
+  const longFirst = splitSentences(long)[0] ?? long;
+  const longRest = long.slice(longFirst.length).trim();
   return (
     <div className={cn("grid min-w-0 gap-6 beside:gap-10", frameUrl && "beside:grid-cols-[auto_minmax(0,1fr)]")} data-testid="library-waiting">
       {frameUrl ? (
@@ -71,8 +77,8 @@ export function FilmWaiting({
             aspectRatio === "16:9"
               ? "aspect-video w-full max-w-[28rem] beside:w-[min(28rem,46vw)]"
               : aspectRatio === "1:1"
-                ? "aspect-square h-[34svh] beside:h-[clamp(16rem,calc(100svh-13rem),24rem)]"
-                : "aspect-[9/16] h-[34svh] beside:h-[clamp(16rem,calc(100svh-13rem),40rem)]",
+                ? "aspect-square h-[34svh] beside:h-[clamp(16rem,calc(100svh-15rem),24rem)]"
+                : "aspect-[9/16] h-[34svh] beside:h-[clamp(16rem,calc(100svh-15rem),40rem)]",
             !queued && "x-beam",
           )}
           data-testid="waiting-frame"
@@ -87,7 +93,14 @@ export function FilmWaiting({
           {followState ? (
             <p className="text-pretty text-body text-muted-foreground" data-testid="library-waiting-follow">{text.follow[followState]}</p>
           ) : longWait ? (
-            <p className="text-pretty text-body text-gold" data-testid="library-waiting-long">{copy.waitingLong.replace("{n}", String(waitingMinutes))}</p>
+            /* 第一句是事实（比平时久），用提醒的颜色；后面是可以怎么办，照常写。取消就接在这段话下面 */
+            <>
+              <p className="text-pretty text-body text-muted-foreground" data-testid="library-waiting-long">
+                <span className="font-medium text-gold">{longFirst}</span>
+                {longRest ? <>{sentenceGap(locale)}{longRest}</> : null}
+              </p>
+              {cancel}
+            </>
           ) : (
             <p className="text-pretty text-body text-muted-foreground">
               {queued ? copy.waitingQueued : stage === "assembling" ? copy.waitingAssembling : copy.waitingGenerating}
@@ -101,7 +114,10 @@ export function FilmWaiting({
               <div className="min-w-0 flex-1">
                 <Progress value={progress} locale={locale} aria-label={copy.progress.replace("{title}", title)} />
               </div>
-              <span className="w-11 shrink-0 text-right text-meta tabular-nums text-accent">{formatNumber(locale, progress / 100, { style: "percent" })}</span>
+              {/* 等久了就不写百分之几：那只是估的，和「比平时久」那句话对不上；进度条留着 */}
+              {longWait ? null : (
+                <span className="w-11 shrink-0 text-right text-meta tabular-nums text-accent">{formatNumber(locale, progress / 100, { style: "percent" })}</span>
+              )}
             </div>
             {elapsedMinutes !== null && !longWait ? (
               <p data-testid="library-waiting-elapsed" className="text-meta tabular-nums text-tertiary">
@@ -136,7 +152,7 @@ export function FilmWaiting({
         </ol>
 
         {concurrent !== null ? (
-          <p data-testid="library-waiting-concurrent" className="text-pretty text-meta text-muted-foreground">{copy.waitingConcurrent.replace("{n}", String(concurrent))}</p>
+          <p data-testid="library-waiting-concurrent" className="max-w-[64ch] text-pretty text-meta text-muted-foreground">{copy.waitingConcurrent.replace("{n}", String(concurrent))}</p>
         ) : null}
 
         {lines.length > 0 ? (
@@ -148,8 +164,11 @@ export function FilmWaiting({
         ) : null}
 
         <div className="flex flex-col items-start gap-1">
-          <Button render={<Link href="/app/create" />} variant="outline">{more.meanwhile}</Button>
-          {actions}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Button render={<Link href="/app/create" prefetch={false} />} variant="outline">{more.meanwhile}</Button>
+            {check}
+          </div>
+          {longWait ? null : cancel}
         </div>
       </div>
     </div>

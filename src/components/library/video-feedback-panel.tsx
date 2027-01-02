@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowRight, Check, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NoteField, overLimit } from "@/components/library/note-field";
 import { getLibraryCopy } from "@/i18n/library-copy";
@@ -135,31 +135,29 @@ export function VideoFeedbackPanel({
         <Button
           type="button"
           size="sm"
-          variant={choice === "up" ? "secondary" : "outline"}
+          variant="outline"
           aria-pressed={choice === "up"}
           busy={busy}
           onClick={() => {
             setChoice("up");
             if (saved?.rating !== "up") void save("up");
           }}
-          className={cn(choice === "up" && "border-success text-success")}
         >
-          {busy && choice === "up" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <ThumbsUp aria-hidden />}
+          {busy && choice === "up" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <ThumbsUp fill={choice === "up" ? "currentColor" : "none"} aria-hidden />}
           {copy.up}
         </Button>
         <Button
           type="button"
           size="sm"
-          variant={choice === "down" ? "secondary" : "outline"}
+          variant="outline"
           aria-pressed={choice === "down"}
           busy={busy}
           onClick={() => {
             setChoice("down");
             setMessage(null);
           }}
-          className={cn(choice === "down" && "border-danger text-danger")}
         >
-          <ThumbsDown aria-hidden />
+          <ThumbsDown fill={choice === "down" ? "currentColor" : "none"} aria-hidden />
           {copy.down}
         </Button>
       </div>
@@ -176,12 +174,12 @@ export function VideoFeedbackPanel({
                     key={reason}
                     type="button"
                     size="sm"
-                    variant={selected ? "secondary" : "outline"}
+                    variant="outline"
                     aria-pressed={selected}
                     busy={busy}
                     onClick={() => toggleReason(reason)}
-                    className={cn(selected && "border-border-bright")}
                   >
+                    {selected ? <Check aria-hidden /> : null}
                     {copy.reasons[reason]}
                   </Button>
                 );

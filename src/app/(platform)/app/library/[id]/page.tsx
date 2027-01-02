@@ -13,6 +13,7 @@ import { finishingSummary, type FinishingBrand } from "@/components/finishing/fi
 import { BackToLibrary } from "@/components/library/back-to-library";
 import { CancelVideoButton } from "@/components/library/cancel-video-button";
 import { ChangeForm } from "@/components/library/change-form";
+import { DatedSubtitleDownload, DatedVideoDownload } from "@/components/library/dated-downloads";
 import { FilmFold } from "@/components/library/film-fold";
 import { FilmPlayer } from "@/components/library/film-player";
 import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
@@ -25,15 +26,13 @@ import { AiLabelNote, PostVideoPanel } from "@/components/library/post-video-pan
 import { ReportContentButton } from "@/components/library/report-content-button";
 import { SegmentRedoPanel } from "@/components/library/segment-redo-panel";
 import { ShareVideoButton } from "@/components/library/share-video-button";
-import { SubtitleDownloadLink } from "@/components/library/subtitle-download-link";
 import { CheckProgressButton, RetryVideoButton } from "@/components/library/video-actions";
-import { VideoDownloadLink } from "@/components/library/video-download-link";
 import { VideoFeedbackPanel } from "@/components/library/video-feedback-panel";
 import { Button } from "@/components/ui/button";
 import { DOUYIN_KIT_COPY } from "@/i18n/douyin-kit-copy";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import { filmCreditText, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
-import { plural, sentences } from "@/i18n/format";
+import { plural, sentenceGap, sentences } from "@/i18n/format";
 import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { getServerLocale } from "@/i18n/server";
@@ -42,9 +41,9 @@ import { concurrentWaitCount } from "@/lib/library/concurrent-wait";
 import { firstSentence } from "@/lib/library/display-title";
 import { libraryGroupName } from "@/lib/library/group-rows";
 import { buildFilmPost } from "@/lib/library/post-text";
-import { loadProductionCounts } from "@/lib/services/exchange-readings";
+import { loadProductionCounts, loadTightFilmingAllowance } from "@/lib/services/exchange-readings";
 import { isQuotaExemptSession } from "@/lib/services/quota-service";
-import { getUnifiedLibraryItem, loadFilmingLeft, loadShopName } from "@/lib/services/unified-library-service";
+import { getUnifiedLibraryItem, loadShopName } from "@/lib/services/unified-library-service";
 import { getVideoFeedback } from "@/lib/services/video-feedback-service";
 import { filmEmailsEnabledFor } from "@/lib/services/video-notification-service";
 import { listShopBrands } from "@/lib/services/workspace-brand-package-service";
@@ -70,16 +69,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 /// 手机上竖片占屏高的一半多一点：标题折到三行，下载、分享也还在第一屏里。横着拿的手机屏很矮：片子占满屏高，字在右边。
 const FILM_SHAPE: Record<string, { size: string; ratio: string }> = {
   "16:9": {
-    size: "[--film-hand:100%] [--film-desk:min(44rem,calc((100svh-13rem)*16/9))] squat:[--film-desk:min(50vw,calc((100svh-2rem)*16/9))]",
+    size: "[--film-hand:100%] [--film-desk:min(44rem,calc((100svh-15rem)*16/9))] squat:[--film-desk:min(50vw,calc((100svh-2rem)*16/9))]",
     ratio: "aspect-video",
   },
   "1:1": {
-    size: "[--film-hand:min(100%,54svh)] [--film-desk:clamp(14rem,calc(100svh-13rem),36rem)] squat:[--film-desk:calc(100svh-2rem)]",
+    size: "[--film-hand:min(100%,54svh)] [--film-desk:clamp(14rem,calc(100svh-15rem),36rem)] squat:[--film-desk:calc(100svh-2rem)]",
     ratio: "aspect-square",
   },
 };
 const FILM_VERTICAL = {
-  size: "[--film-hand:min(100%,calc(54svh*9/16))] [--film-desk:clamp(12rem,calc((100svh-13rem)*9/16),29rem)] squat:[--film-desk:calc((100svh-2rem)*9/16)]",
+  size: "[--film-hand:min(100%,calc(54svh*9/16))] [--film-desk:clamp(12rem,calc((100svh-15rem)*9/16),29rem)] squat:[--film-desk:calc((100svh-2rem)*9/16)]",
   ratio: "aspect-[9/16]",
 };
 
@@ -135,14 +134,17 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
   const showsRedo = Boolean(canAct && item.briefId && item.segments.some((segment) => segment.canRedo || segment.redo !== "none"));
   const redoFailed = item.segments.find((segment) => segment.redo === "failed") ?? null;
   const wholeFilm = item.segments.length === 1;
+  /// 在这一栏里订的改动（换字幕、落款）正在合成。重拍出来的新画面最后也要合成一遍：那是另一栏的事，不算在这里
+  const changing = item.restitchInFlight && !item.redoInFlight;
 
   const [generating, emailed, filmingLeft, feedback, brands, shopName] = await Promise.all([
     /// 只在这条正在生成时才查「同时在生成几条」（与壳层同一个读数）
     item.status === "generating" && !item.isShowcase ? loadProductionCounts(userId).then((counts) => counts.generating) : null,
     /// 「做好了会发邮件」只对真收得到的账号说
     making !== null && filmEmailsEnabledFor({ id: userId, email: session.user.email ?? null }),
-    /// 重拍和新片用的是同一份总量：按下去之前说还能做几条。内部账号不限量；查不到就不说，不挡这一页
-    showsRedo && !isQuotaExemptSession(session) ? loadFilmingLeft(userId).catch(() => null) : null,
+    /// 重拍和新片用的是同一份总量：它比这个月还能做的新片更紧的时候，按下去之前先说还剩几次（宽裕时不说：
+    /// 旁边的侧栏写着「还剩 3 条」，这里再写一个更大的数只会叫人糊涂）。内部账号不限量；查不到就不说，不挡这一页
+    showsRedo && !isQuotaExemptSession(session) ? loadTightFilmingAllowance(userId).catch(() => null) : null,
     /// 评价读不到（表还没建、库抖动）不挡这一页
     canRate && item.briefId ? getVideoFeedback(item.briefId).catch(() => null) : null,
     /// 落款、发布文案里的店名只用商家自己存的品牌；读不到就不预填
@@ -160,7 +162,8 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
     name: brand.name,
     brandName: brand.brandName,
     cta: brand.closingLine ?? "",
-    logoUrl: brand.logo?.url ?? "",
+    logoUrl: brand.logo?.url ?? null,
+    logoAssetId: brand.logo?.assetId ?? null,
     isDefault: brand.isDefault,
   }));
 
@@ -181,10 +184,14 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
     : null;
   const postText = post ? [post.caption, post.hashtags.join(" ")].filter(Boolean).join("\n\n") : "";
   const lines = item.speech.language === "fr-CA" ? item.speech.lines.map(frenchSpacing) : item.speech.lines;
-  /// 存进手机、转给别人时靠名字认是哪一条：商品、语言、片长、哪天做的
-  const filename = item.durationSec
-    ? filmFileName({ title: name, brandName: item.signoff?.brandName, durationSec: item.durationSec, language: item.speech.language, madeAt: item.madeAt })
-    : `aivora-video-${item.id}`;
+  /// 存进手机、转给别人时靠名字认是哪一条：商品、语言、片长；哪天做的由浏览器按商家的时区接在后面（useFileName）。
+  /// 和成品库那一格下载下来的是同一个名字
+  const file = {
+    fileStem: item.durationSec
+      ? filmFileName({ title: name, brandName: item.signoff?.brandName, durationSec: item.durationSec, language: item.speech.language })
+      : `aivora-video-${item.id}`,
+    madeAt: item.madeAt.toISOString(),
+  };
   const filmShape = FILM_SHAPE[item.aspectRatio ?? ""] ?? FILM_VERTICAL;
   const vertical = filmShape === FILM_VERTICAL;
   const hasFullBrief = !item.isShowcase && item.description.replace(/\s+/gu, " ").trim() !== name;
@@ -195,11 +202,11 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
     ? { cause: item.failureCause, retryBlocked: item.retryBlocked, creditReturned: item.creditReturned, at: item.endedAt }
     : null;
   const say = waiting
-    ? making === "assembling" ? `${film.waiting.finishing} ${copy.waitingAssembling}` : film.waiting.making
+    ? making === "assembling" ? sentences(locale, film.waiting.finishing, copy.waitingAssembling) : film.waiting.making
     : item.status === "ready"
       ? text.became.ready
       : failure
-        ? [text.became.failed, filmProblemText(locale, failure).happened, filmCreditText(locale, failure)].filter(Boolean).join(" ")
+        ? sentences(locale, text.became.failed, filmProblemText(locale, failure).happened, filmCreditText(locale, failure))
         : item.status === "cancelled"
           ? text.became.cancelled
           : "";
@@ -208,6 +215,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
     <FilmProblem videoId={item.id} briefId={canAct ? item.briefId : null} {...failure} contactEmail={supportEmail} locale={locale} />
   ) : null;
 
+  const gap = sentenceGap(locale);
   /// 标题下面那一处：这条片身上正在发生、或者刚发生的事（新的一版在做、上次改动没成、重拍没成）
   const notice = item.videoUrl && item.restitchInFlight ? (
     <p role="status" className="flex items-start gap-2 text-pretty text-body text-accent" data-testid="reassembling-notice">
@@ -221,13 +229,12 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
     </p>
   ) : item.changeFailed ? (
     <p role="status" className="text-pretty text-body text-danger" data-testid="change-failed-notice">
-      {copy.changeFailed}{" "}
+      {copy.changeFailed}{gap}
       <a href="#change" className="text-accent underline underline-offset-4">{copy.restitchTitle}</a>
     </p>
   ) : redoFailed && canRedo ? (
     <p role="status" className="text-pretty text-body text-danger" data-testid="redo-failed-notice">
-      {redoFailed.redoCause ? `${film.problem.happened[redoFailed.redoCause]} ` : null}
-      {copy.redoFailed}{" "}
+      {sentences(locale, redoFailed.redoCause && film.problem.happened[redoFailed.redoCause], copy.redoFailed)}{gap}
       <a href="#again" className="text-accent underline underline-offset-4">{copy.redoRetry}</a>
     </p>
   ) : null;
@@ -239,7 +246,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
       <header className="flex min-w-0 flex-col gap-2">
         {/* 手机上底部的「成品库」就是回去的路，不再占一行把片子往下推 */}
         <div className="max-md:hidden squat:hidden"><BackToLibrary label={copy.back} /></div>
-        <h1 id={FILM_TITLE_ID} tabIndex={-1} className="x-display max-w-[36rem] text-balance outline-none max-md:text-title squat:line-clamp-1 squat:max-w-none squat:text-title">{heading}</h1>
+        <h1 id={FILM_TITLE_ID} tabIndex={-1} className="line-clamp-2 max-w-[44rem] text-balance text-title font-semibold outline-none squat:line-clamp-1 squat:max-w-none" title={heading}>{heading}</h1>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta tabular-nums text-muted-foreground" data-testid="library-detail-meta">
           <StatusTick entity="item" state={libraryRowState(item.status)} locale={locale} />
           {item.isShowcase ? <Tag title={copy.showcaseHint}>{copy.showcaseBadge}</Tag> : null}
@@ -281,17 +288,17 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
           <div className="flex min-w-0 flex-col gap-6" data-testid="film-use">
             <div className="flex flex-col gap-3">
               {canAct ? (
-                <p className="order-last text-pretty text-body text-muted-foreground beside:order-none" data-testid="film-check">
+                <p className="order-last max-w-[64ch] text-pretty text-body text-muted-foreground beside:order-none" data-testid="film-check">
                   {sentences(locale, text.check, canRedo && wholeFilm && text.checkRemake)}
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2" data-testid="film-delivery">
                 <ShareVideoButton
                   videoUrl={item.videoUrl}
-                  filename={`${filename}.mp4`}
+                  {...file}
                   copy={film.share}
-                  download={<VideoDownloadLink videoUrl={item.videoUrl} filename={`${filename}.mp4`} label={copy.download} variant="outline" />}
-                  downloadInstead={<VideoDownloadLink videoUrl={item.videoUrl} filename={`${filename}.mp4`} label={copy.download} />}
+                  download={<DatedVideoDownload videoUrl={item.videoUrl} {...file} label={copy.download} variant="outline" />}
+                  downloadInstead={<DatedVideoDownload videoUrl={item.videoUrl} {...file} label={copy.download} />}
                 />
               </div>
             </div>
@@ -301,7 +308,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             {canPost && !madeForDouyin ? (
               <div className="flex flex-col gap-1">
                 <AiLabelNote copy={film.post} how={text.labelHow} />
-                {item.aiLabelInFile ? <p className="text-pretty text-meta text-muted-foreground" data-testid="ai-label-in-file">{text.labelInFile}</p> : null}
+                {item.aiLabelInFile ? <p className="max-w-[64ch] text-pretty text-meta text-muted-foreground" data-testid="ai-label-in-file">{text.labelInFile}</p> : null}
               </div>
             ) : null}
             {/* 抖音发布包：带「AI生成」角标的成片 + 封面 + 标题正文话题 + 发布登记 */}
@@ -317,7 +324,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             ) : null}
             {/* 授权配乐（CC BY）的署名跟着交付走，发布时照抄即可 */}
             {item.bgmAttribution ? (
-              <p className="flex items-start gap-2 text-meta text-muted-foreground" data-testid="bgm-attribution">
+              <p className="flex max-w-[64ch] items-start gap-2 text-meta text-muted-foreground" data-testid="bgm-attribution">
                 <Music className="mt-0.5 size-3.5 shrink-0 text-tertiary" aria-hidden />
                 <span className="min-w-0">
                   <span className="mr-2 font-medium">{copy.musicCredit}</span>
@@ -346,13 +353,9 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
           lines={lines}
           linesLanguage={item.speech.language}
           locale={locale}
-          actions={
-            <>
-              {/* 「问一下进度」问的是出片那一步，等得比平时久了才摆 */}
-              {canAct && item.briefId && item.waitingMinutes !== null ? <CheckProgressButton briefId={item.briefId} /> : null}
-              {cancel}
-            </>
-          }
+          cancel={cancel}
+          /// 「问一下进度」问的是出片那一步，等得比平时久了才摆
+          check={canAct && item.briefId && item.waitingMinutes !== null ? <CheckProgressButton briefId={item.briefId} /> : null}
         />
       ) : problem ? (
         problem
@@ -364,7 +367,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
 
       <div className="border-t border-border empty:hidden">
           {canChange && item.briefId && item.videoUrl && item.restitchDefaults ? (
-            <FilmFold id="change" title={copy.restitchTitle} note={text.ways.changeCost} open={item.restitchInFlight}>
+            <FilmFold id="change" title={copy.restitchTitle} note={text.ways.changeCost} open={changing}>
               <div className="flex flex-col gap-4">
                 <p className="max-w-2xl text-pretty text-body text-muted-foreground">
                   {sentences(locale, copy.restitchHint, item.brandedVideoUrl && copy.restitchRepackageHint)}
@@ -381,7 +384,8 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                   aspectRatio={item.aspectRatio === "16:9" || item.aspectRatio === "1:1" ? item.aspectRatio : "9:16"}
                   firstLine={item.speech.lines[0] ?? null}
                   videoUrl={item.videoUrl}
-                  updating={item.restitchInFlight}
+                  updating={changing}
+                  remakingNote={item.redoInFlight ? copy.redoInFlightHint : null}
                   changeFailed={item.changeFailed}
                   copy={{
                     submit: copy.restitchSubmit,
@@ -406,6 +410,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
                 segments={item.segments}
                 redoInFlight={item.redoInFlight}
                 left={redoLeft}
+                exhausted={filmingLeft === 0}
                 noteMax={SEGMENT_REDO_NOTE_MAX}
                 contactEmail={supportEmail}
                 copy={{
@@ -502,7 +507,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
             </dl>
             {item.subtitleFileUrl || (canAct && item.briefId && item.videoUrl) ? (
               <div className="-ml-3 mt-4 flex flex-wrap gap-2" data-testid="library-report">
-                {item.subtitleFileUrl ? <SubtitleDownloadLink subtitleFileUrl={item.subtitleFileUrl} filename={`${filename}.srt`} label={copy.downloadSubtitles} /> : null}
+                {item.subtitleFileUrl ? <DatedSubtitleDownload subtitleFileUrl={item.subtitleFileUrl} {...file} label={copy.downloadSubtitles} /> : null}
                 {/* 举报是合规入口，不是做片流程里的一步；没有片子就没有可举报的 */}
                 {canAct && item.briefId && item.videoUrl ? <ReportContentButton briefId={item.briefId} /> : null}
               </div>

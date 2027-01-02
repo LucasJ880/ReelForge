@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { StoredPicture } from "@/components/ui/stored-picture";
 import { LOCALE_TAG, type Locale } from "@/i18n/config";
 import type { LibraryCopy } from "@/i18n/library-copy";
-import { groupByMonth } from "@/lib/library/library-view";
+import { dayStamp, groupByMonth } from "@/lib/library/library-view";
 import { cn } from "@/lib/utils";
 
 /** 墙上的一格。日期是 ISO 串：哪个月、哪一天，到了浏览器里按看的人的时区算。 */
@@ -20,6 +20,8 @@ export interface WallTile {
   /// 以前的批量成片和图文帖没有自己的页面：点开就是文件，开新标签页
   opensFile: boolean;
   name: string;
+  /// 片里开头那句话（已经加好页面语言的引号）和它自己的语言；同一件商品的几条片靠它分开。没有口播就是 null
+  line: { text: string; language: string | null } | null;
   madeAt: string;
   aspectRatio: string | null;
   videoUrl: string | null;
@@ -30,9 +32,11 @@ export interface WallTile {
   liked: boolean;
   sample: boolean;
   changing: boolean;
-  download: { href: string; filename: string } | null;
+  /// 下载下来叫什么（不带哪一天：那要按商家所在的时区算，在浏览器里接上）
+  fileStem: string;
+  download: string | null;
   /// 以前封装过品牌尾卡的那一版（封装入口已经下线，文件照旧能下）
-  branded: { href: string; filename: string } | null;
+  branded: string | null;
   postText: string | null;
 }
 
@@ -103,6 +107,7 @@ function Tile({
   onCopy: (text: string) => void;
 }) {
   const hasMenu = tile.download !== null || tile.branded !== null || tile.postText !== null;
+  const fileName = `${tile.fileStem}-${dayStamp(tile.madeAt, zone)}`;
   const cover = tile.pictureUrl ? (
     <StoredPicture src={tile.pictureUrl} alt="" fill sizes={TILE_SIZES} loading={first ? "eager" : "lazy"} className="object-cover" />
   ) : null;
@@ -129,7 +134,14 @@ function Tile({
       </Link>
       <div className="mt-2 flex min-w-0 items-start gap-1">
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 min-h-[2lh] text-pretty text-body font-medium" title={tile.name}>{tile.name}</p>
+          {tile.line ? (
+            <>
+              <p className="truncate text-body font-medium" title={tile.name}>{tile.name}</p>
+              <p lang={tile.line.language ?? undefined} className="truncate text-body text-muted-foreground" title={tile.line.text}>{tile.line.text}</p>
+            </>
+          ) : (
+            <p className="line-clamp-2 min-h-[2lh] text-pretty text-body font-medium" title={tile.name}>{tile.name}</p>
+          )}
           <p className="flex min-w-0 items-center gap-x-1.5 text-meta tabular-nums text-muted-foreground">
             <span className="truncate">
               <time dateTime={tile.madeAt}>{dayName(tile.madeAt, locale, zone)}</time>
@@ -143,19 +155,19 @@ function Tile({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`${copy.menu} · ${tile.name}`}
-              className="-mr-2 -mt-1.5 flex size-11 shrink-0 items-center justify-center rounded-(--radius-pill) text-muted-foreground transition-colors duration-fast hover:bg-raised hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-ring aria-expanded:bg-raised motion-reduce:transition-none"
+              className="-mr-2 -mt-1.5 flex size-11 shrink-0 items-center justify-center rounded-(--radius-pill) text-muted-foreground transition-colors hover:bg-raised hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-ring aria-expanded:bg-raised"
             >
               <MoreHorizontal className="size-5" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-52">
               {tile.download ? (
-                <DropdownMenuItem render={<a href={tile.download.href} download={tile.download.filename} />} aria-label={`${copy.download} · ${tile.name}`}>
+                <DropdownMenuItem render={<a href={tile.download} download={`${fileName}.mp4`} />} aria-label={`${copy.download} · ${tile.name}`}>
                   <Download aria-hidden />
                   {copy.download}
                 </DropdownMenuItem>
               ) : null}
               {tile.branded ? (
-                <DropdownMenuItem render={<a href={tile.branded.href} download={tile.branded.filename} />} aria-label={`${copy.downloadBranded} · ${tile.name}`}>
+                <DropdownMenuItem render={<a href={tile.branded} download={`${fileName}-brand.mp4`} />} aria-label={`${copy.downloadBranded} · ${tile.name}`}>
                   <Download aria-hidden />
                   {copy.downloadBranded}
                 </DropdownMenuItem>

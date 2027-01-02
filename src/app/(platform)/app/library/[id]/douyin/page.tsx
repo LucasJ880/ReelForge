@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
@@ -26,6 +27,8 @@ import {
 } from "@/lib/services/publish-service";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: `${copy.title} · Aivora` };
 
 /**
  * 抖音发布包（成品库 → 成片 → 抖音发布包）：一条已成片的单条视频发抖音要用的全部东西。

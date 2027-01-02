@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FilmPageCopy } from "@/i18n/film-page-copy";
+import { sentenceGap } from "@/i18n/format";
+import { useTranslation } from "@/i18n/useTranslation";
 
 /**
  * 成片页 · 发布文案：现成的文案和话题（片子的语言），一个按钮整段复制。
@@ -37,20 +39,21 @@ export function PostVideoPanel({ text, language, title, copy }: { text: string; 
 
 /** 发的时候打开平台自己的 AI 标签：一行提醒，各平台怎么开折在里面。 */
 export function AiLabelNote({ copy, how }: { copy: FilmPageCopy["post"]; how: string }) {
+  const gap = sentenceGap(useTranslation().locale);
   return (
     <details className="group/label min-w-0 text-body" data-testid="ai-label-note">
       <summary className="flex min-h-(--control-height) cursor-pointer list-none flex-wrap items-center gap-x-2 rounded-(--radius-sm) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span>{copy.labelTitle}</span>
         <span className="text-accent underline underline-offset-4">{how}</span>
       </summary>
-      <div className="flex flex-col gap-2.5 pb-2 text-meta text-muted-foreground">
+      <div className="flex max-w-[64ch] flex-col gap-2.5 pb-2 text-meta text-muted-foreground">
         <p className="text-pretty">{copy.labelHint}</p>
         <ul className="flex flex-col gap-2.5">
           {copy.labels.map((label) => (
             <li key={label.platform} className="text-pretty">
               <span className="font-medium text-foreground">{label.platform}</span>
               {" · "}
-              {label.how}{" "}
+              {label.how}{gap}
               <a
                 href={label.source}
                 target="_blank"

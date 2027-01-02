@@ -27,6 +27,8 @@ export function BackToLibrary({ label }: { label: string }) {
       render={
         <Link
           href="/app/library"
+          /// 等片的时候这一页每 15 秒重读一次，预取会跟着每次再来一遍
+          prefetch={false}
           onClick={(event) => {
             let from: string | null = null;
             try {

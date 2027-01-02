@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
+import { RemoveScriptButton } from "@/components/library/remove-script-button";
 import { Progress } from "@/components/ui/progress";
 import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
@@ -10,18 +11,8 @@ import { cn } from "@/lib/utils";
 
 const DAY_MS = 24 * 60 * 60_000;
 
-const LIST = "grid min-w-0 gap-3 beside:grid-cols-2 2xl:grid-cols-3";
 const CARD =
-  "x-panel flex min-w-0 items-stretch gap-4 p-3 transition-colors duration-fast hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none";
-
-/** 开场画面（或者商品照片）当这条片的样子：竖着的一小张，和做好之后的那一格同一个比例。 */
-function Picture({ url }: { url: string | null }) {
-  return (
-    <span className="relative block aspect-[9/16] w-[4.5rem] shrink-0 overflow-hidden rounded-(--radius-md) bg-raised">
-      {url ? <StoredPicture src={url} alt="" fill sizes="72px" loading="eager" className="object-cover" /> : null}
-    </span>
-  );
-}
+  "x-panel flex min-w-0 items-center gap-3 p-3 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export interface MakingItem {
   id: string;
@@ -33,12 +24,25 @@ export interface MakingItem {
   elapsedMinutes: number | null;
 }
 
-/** 正在做的：开场画面、现在到哪一步、做了多久、一般多久。整张点进去看进度或取消。排着队的不挂光、不写进度。 */
-export function MakingList({ items, locale, highlight = null }: { items: readonly MakingItem[]; locale: Locale; highlight?: string | null }) {
+/**
+ * 正在做的：开场画面、现在到哪一步、做了多久、一般多久。整张点进去看进度或取消。排着队的不挂光、不写进度。
+ * 卡片矮（约 120px）：做好的那面墙要早点露出来。`stacked` = 旁边还摆着「没开拍的脚本」，这几张竖着排成一列。
+ */
+export function MakingList({
+  items,
+  locale,
+  highlight = null,
+  stacked = false,
+}: {
+  items: readonly MakingItem[];
+  locale: Locale;
+  highlight?: string | null;
+  stacked?: boolean;
+}) {
   const copy = getLibraryCopy(locale).making;
   const elapsed = getPlatformCopy(locale).library.waitingElapsed;
   return (
-    <ul className={LIST}>
+    <ul className={cn("grid min-w-0 gap-3", stacked ? null : "beside:grid-cols-2 2xl:grid-cols-3")}>
       {items.map((item) => {
         const quick = item.state === "finishing" || item.state === "changing";
         const moving = item.state !== "queued";
@@ -51,18 +55,20 @@ export function MakingList({ items, locale, highlight = null }: { items: readonl
               className={cn(CARD, moving && "x-beam")}
               aria-label={`${copy.open} · ${item.name}`}
             >
-              <Picture url={item.pictureUrl} />
-              <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-                <span className="truncate text-subhead font-semibold">{item.name}</span>
-                <span className="text-pretty text-body text-foreground">{copy[item.state]}</span>
+              <span className="relative block h-24 w-[3.375rem] shrink-0 overflow-hidden rounded-(--radius-md) bg-raised">
+                {item.pictureUrl ? <StoredPicture src={item.pictureUrl} alt="" fill sizes="54px" loading="eager" className="object-cover" /> : null}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-body font-semibold">{item.name}</span>
+                <span className="truncate text-body text-foreground">{copy[item.state]}</span>
                 {moving ? (
-                  <span className="text-meta tabular-nums text-muted-foreground">
+                  <span className="truncate text-meta tabular-nums text-muted-foreground">
                     {item.elapsedMinutes ? `${elapsed.replace("{n}", String(item.elapsedMinutes))} · ` : null}
                     {quick ? copy.usualFinishing : copy.usual}
                   </span>
                 ) : null}
                 {item.state === "filming" || item.state === "finishing" ? (
-                  <Progress value={item.progress} locale={locale} aria-label={item.name} className="mt-2" />
+                  <Progress value={item.progress} locale={locale} aria-label={item.name} className="mt-1.5" />
                 ) : null}
               </span>
             </Link>
@@ -84,54 +90,67 @@ export interface ScriptItem {
   keptUntil: Date;
 }
 
-/// 摆出来几份，更早的收起来：没拍的脚本留两周，攒多了不能把成片挤到好几屏以下
+/// 摆出来几份，更早的收起来：没拍的脚本留两周，攒多了不能把成片挤到好几屏以下。
+/// 只多出一份就不折：为一行另开一个折叠，比直接摆出来还占地方
 const SCRIPTS_SHOWN = 3;
 
-/** 写好了还没拍的脚本：离开创作页之后，这里是回去的路。留到哪天写在每一张上。 */
+/**
+ * 写好了还没拍的脚本：离开创作页之后，这里是回去的路。一张纸，一份一行：小图、名字、现在什么情况和还留几天、「接着做」，
+ * 旁边一颗小的 × 是不要这一份了。
+ */
 export function ScriptList({ items, locale, now }: { items: readonly ScriptItem[]; locale: Locale; now: Date }) {
   const more = getPlatformCopy(locale).library.pendingStoryboard.more;
-  const older = items.slice(SCRIPTS_SHOWN);
+  const shown = items.length > SCRIPTS_SHOWN + 1 ? items.slice(0, SCRIPTS_SHOWN) : items;
+  const older = items.slice(shown.length);
   return (
-    <>
-      <ScriptCards items={items.slice(0, SCRIPTS_SHOWN)} locale={locale} now={now} />
+    <div className="x-panel min-w-0 overflow-hidden" data-testid="script-rows">
+      <ScriptRows items={shown} locale={locale} now={now} />
       {older.length > 0 ? (
-        <details className="group/scripts">
-          <summary className="flex min-h-(--control-height) w-fit cursor-pointer list-none items-center gap-2 rounded-(--radius-sm) text-body text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-            <ChevronDown className="size-4 shrink-0 text-tertiary transition-transform group-open/scripts:rotate-180 motion-reduce:transition-none" aria-hidden />
+        <details className="group/scripts border-t border-border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-body text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            <ChevronDown className="size-4 shrink-0 text-tertiary transition-transform duration-base group-open/scripts:rotate-180 motion-reduce:transition-none" aria-hidden />
             {plural(locale, older.length, more)}
           </summary>
-          <div className="pt-2">
-            <ScriptCards items={older} locale={locale} now={now} />
+          <div className="border-t border-border">
+            <ScriptRows items={older} locale={locale} now={now} />
           </div>
         </details>
       ) : null}
-    </>
+    </div>
   );
 }
 
-function ScriptCards({ items, locale, now }: { items: readonly ScriptItem[]; locale: Locale; now: Date }) {
+function ScriptRows({ items, locale, now }: { items: readonly ScriptItem[]; locale: Locale; now: Date }) {
   const copy = getLibraryCopy(locale).scripts;
   const states = getPlatformCopy(locale).library.pendingStoryboard;
   return (
-    <ul className={LIST}>
+    <ul className="divide-y divide-border">
       {items.map((item) => {
         const days = Math.floor((item.keptUntil.getTime() - now.getTime()) / DAY_MS);
+        const kept = days > 0 ? plural(locale, days, copy.keptDays) : copy.keptToday;
+        const state = states[item.status].replace("{ready}", String(item.readyFrames)).replace("{total}", String(item.totalFrames));
         return (
-          <li key={item.id} className="min-w-0">
-            <Link href={`/app/create?resume=${encodeURIComponent(item.id)}`} className={CARD} aria-label={`${copy.continue} · ${item.name}`}>
-              <Picture url={item.pictureUrl} />
-              <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-                <span className="truncate text-subhead font-semibold">{item.name}</span>
-                <span className="text-pretty text-body text-foreground">
-                  {states[item.status].replace("{ready}", String(item.readyFrames)).replace("{total}", String(item.totalFrames))}
-                </span>
-                <span className="text-meta tabular-nums text-muted-foreground">{days > 0 ? plural(locale, days, copy.keptDays) : copy.keptToday}</span>
-                <span className="mt-1 inline-flex items-center gap-1 text-body font-medium text-accent">
-                  {copy.continue}
-                  <ArrowRight className="size-4" aria-hidden />
+          <li key={item.id} className="flex min-w-0 flex-wrap items-center pr-1">
+            <Link
+              href={`/app/create?resume=${encodeURIComponent(item.id)}`}
+              aria-label={`${copy.continue} · ${item.name}`}
+              className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pl-3 pr-2 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="relative block size-10 shrink-0 overflow-hidden rounded-(--radius-sm) bg-raised">
+                {item.pictureUrl ? <StoredPicture src={item.pictureUrl} alt="" fill sizes="40px" loading="eager" className="object-cover" /> : null}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-medium">{item.name}</span>
+                <span className="block truncate text-meta text-muted-foreground" title={`${state} · ${kept}`}>
+                  {state} · {kept}
                 </span>
               </span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-body font-medium text-accent">
+                {copy.continue}
+                <ArrowRight className="size-4" aria-hidden />
+              </span>
             </Link>
+            <RemoveScriptButton id={item.id} name={item.name} copy={copy.remove} />
           </li>
         );
       })}

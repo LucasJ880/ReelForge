@@ -3,6 +3,7 @@
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Loader2, Share2 } from "lucide-react";
 import { toast } from "sonner";
+import { useFileName } from "@/components/library/use-file-name";
 import { Button } from "@/components/ui/button";
 import type { FilmPageCopy } from "@/i18n/film-page-copy";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -23,7 +24,9 @@ const noChanges = () => () => {};
 
 interface ShareVideoButtonProps {
   videoUrl: string;
-  filename: string;
+  /** 文件名里服务端定的那一截，和这条片是哪一刻做的（见 useFileName） */
+  fileStem: string;
+  madeAt: string;
   copy: FilmPageCopy["share"];
   /** 能分享时旁边的次要下载按钮 */
   download: ReactNode;
@@ -40,7 +43,8 @@ export function ShareVideoButton(props: ShareVideoButtonProps) {
   return <ShareButton key={props.videoUrl} {...props} />;
 }
 
-function ShareButton({ videoUrl, filename, copy, download, downloadInstead }: ShareVideoButtonProps) {
+function ShareButton({ videoUrl, fileStem, madeAt, copy, download, downloadInstead }: ShareVideoButtonProps) {
+  const filename = `${useFileName(fileStem, madeAt)}.mp4`;
   const supported = useSyncExternalStore(noChanges, canShareVideo, () => false);
   const { locale } = useTranslation();
   const file = useRef<File | null>(null);

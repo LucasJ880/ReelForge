@@ -111,6 +111,13 @@ export function monthKey(iso: string, zone: "local" | "utc"): string {
   return `${year}-${String(month + 1).padStart(2, "0")}`;
 }
 
+/** 哪一天做的（2026-12-30），写进下载的文件名：按看的人所在的时区，晚上做的片不会记成第二天。 */
+export function dayStamp(iso: string, zone: "local" | "utc"): string {
+  const at = new Date(iso);
+  const [year, month, day] = zone === "utc" ? [at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()] : [at.getFullYear(), at.getMonth(), at.getDate()];
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 /** 按月归在一起，顺序不动（进来时已经是新的在前）。 */
 export function groupByMonth<Item extends { madeAt: string }>(items: readonly Item[], zone: "local" | "utc"): Array<{ month: string; items: Item[] }> {
   const groups: Array<{ month: string; items: Item[] }> = [];
@@ -143,7 +150,7 @@ export interface PlacedRow {
  * 一行落在哪几栏。正在重拍、正在换字幕的成片两栏都在：旧的那一版照样能用，新的那一版正在做。
  * 没做成但留着能放的片算成片，商家不丢东西。
  */
-export function wallPlaces(row: PlacedRow): { making: boolean; finished: boolean; failed: boolean } {
+export function wallPlaces(row: PlacedRow): { making: boolean; finished: boolean; failed: boolean; cancelled: boolean } {
   const playable = Boolean(row.videoUrl);
   const changing = row.redoInFlight || row.restitchInFlight;
   const finished = row.source === "post" ? row.status === "ready" : playable && (row.status === "ready" || row.status === "failed" || changing);
@@ -152,5 +159,7 @@ export function wallPlaces(row: PlacedRow): { making: boolean; finished: boolean
     making: waiting || (finished && changing),
     finished,
     failed: row.source !== "post" && row.status === "failed" && !playable,
+    /// 自己取消的：不是没做成，不算进「有几条没做成」，但留在最后一栏里，重新开始的路才不丢
+    cancelled: row.source === "order" && row.status === "cancelled" && !playable,
   };
 }

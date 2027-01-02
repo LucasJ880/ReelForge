@@ -4,13 +4,13 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { Finishing, FINISHING_BESIDE_PICTURE, FINISHING_BRAND_NAME_ID, FINISHING_CTA_ID, PICTURE_BESIDE_FINISHING } from "@/components/finishing/finishing";
-import { finishingProblem, type FinishingBrand, type FinishingValue } from "@/components/finishing/finishing-value";
+import { chosenLogo, finishingProblem, type FinishingBrand, type FinishingValue } from "@/components/finishing/finishing-value";
 import { PicturePreview } from "@/components/finishing/picture-preview";
 import { Button } from "@/components/ui/button";
 import { reveal } from "@/components/ui/reveal";
 import { BgmPicker } from "@/components/video-generation/bgm-picker";
 import type { Locale } from "@/i18n/config";
-import { formatNumber } from "@/i18n/format";
+import { formatNumber, sentenceGap } from "@/i18n/format";
 import { customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
@@ -24,6 +24,8 @@ export interface ChangeDefaults {
   /** 这条成片现在的片尾落款；没设过 = null */
   signoff?: { enabled: boolean; brandName: string; cta?: string | null; logo?: boolean } | null;
   cornerLogo?: boolean;
+  /** 这条片点名用的那张 Logo；旧片没有，用的是默认品牌的 */
+  logoAssetId?: string | null;
 }
 
 const DEFAULT_BGM_VOLUME = 0.2;
@@ -34,15 +36,18 @@ const MUSIC: Record<Locale, { music: string; volume: string }> = {
   "zh-CN": { music: "背景音乐", volume: "音乐音量" },
 };
 
-function startingValue(defaults: ChangeDefaults, hasLogo: boolean, aiLabelInFile: boolean): FinishingValue {
+function startingValue(defaults: ChangeDefaults, brands: readonly FinishingBrand[], aiLabelInFile: boolean): FinishingValue {
   const signoff = defaults.signoff ?? null;
+  /// 这条片当初选的品牌：按快照里那张 Logo、再按落款的名字认
+  const choice = { ...(defaults.logoAssetId ? { logoAssetId: defaults.logoAssetId } : {}), signoffBrand: signoff?.brandName ?? "" };
+  const hasLogo = chosenLogo(brands, choice) !== null;
   return {
+    ...choice,
     captionsEnabled: defaults.captions.enabled,
     captionStyle: defaults.captions.style,
     captionPosition: defaults.captions.position,
     cornerLogo: Boolean(defaults.cornerLogo) && hasLogo,
     signoffEnabled: Boolean(signoff?.enabled),
-    signoffBrand: signoff?.brandName ?? "",
     signoffCta: signoff?.cta ?? "",
     signoffLogo: Boolean(signoff?.logo) && hasLogo,
     /// 做好之后这两样改不了，表单不问；带着「AI 生成」小字的片，预览里照样画出来
@@ -54,6 +59,12 @@ function startingValue(defaults: ChangeDefaults, hasLogo: boolean, aiLabelInFile
 /** 落款实际会变成什么样：关着的、名字空着的都算「没有」，免得没动过的老片平白多交一项。 */
 function signoffEffect(value: Pick<FinishingValue, "signoffEnabled" | "signoffBrand" | "signoffCta" | "signoffLogo">): string {
   return value.signoffEnabled && value.signoffBrand.trim() ? `${value.signoffBrand.trim()}\n${value.signoffCta.trim()}\n${value.signoffLogo ? "logo" : ""}` : "off";
+}
+
+/** 这条片实际带着哪张 Logo（角上或片尾至少开着一处）；都没开、或者选定的品牌没有 Logo → null。换一个品牌算一处改动。 */
+function carriedLogo(brands: readonly FinishingBrand[], value: FinishingValue): string | null {
+  const carries = value.cornerLogo || (value.signoffEnabled && value.signoffLogo);
+  return carries ? (chosenLogo(brands, value)?.assetId ?? null) : null;
 }
 
 /**
@@ -74,6 +85,7 @@ export function ChangeForm({
   firstLine,
   videoUrl,
   updating,
+  remakingNote = null,
   changeFailed,
   copy,
 }: {
@@ -93,6 +105,8 @@ export function ChangeForm({
   videoUrl: string;
   /** 新的一版正在做 */
   updating: boolean;
+  /** 另一栏里订的重拍正在做：这里的开关先锁住，说一句为什么；那不是这一栏订的改动，不说「已开始」 */
+  remakingNote?: string | null;
   /** 刚才那次没做成，已经退回原来的一版 */
   changeFailed: boolean;
   copy: {
@@ -108,9 +122,10 @@ export function ChangeForm({
   };
 }) {
   const { refreshPage, refreshing } = usePageRefresh();
-  const hasLogo = Boolean(brands[0]?.logoUrl);
-  const initial = startingValue(defaults, hasLogo, aiLabelInFile);
+  const initial = startingValue(defaults, brands, aiLabelInFile);
   const [value, setValue] = useState(initial);
+  const logo = chosenLogo(brands, value);
+  const carried = carriedLogo(brands, value);
   const [bgmTrackId, setBgmTrackId] = useState<BgmTrackId>(defaults.bgm.trackId);
   const [bgmVolume, setBgmVolume] = useState(defaults.bgm.volume);
   const [submitting, setSubmitting] = useState(false);
@@ -127,13 +142,14 @@ export function ChangeForm({
   const waiting = update !== null && !submitting && !replaced && (updating || !update.seen);
   /// 做过、没换上、也没说没成 = 自己取消的：不用再说一遍
   const undone = update !== null && !submitting && !replaced && !waiting && changeFailed;
-  const locked = submitting || updating;
+  const locked = submitting || updating || remakingNote !== null;
   const signoffChanged = signoffEffect(value) !== signoffEffect(initial);
   const unchanged =
     value.captionsEnabled === initial.captionsEnabled &&
     value.captionStyle === initial.captionStyle &&
     value.captionPosition === initial.captionPosition &&
     value.cornerLogo === initial.cornerLogo &&
+    carried === carriedLogo(brands, initial) &&
     bgmTrackId === defaults.bgm.trackId &&
     bgmVolume === defaults.bgm.volume &&
     !signoffChanged;
@@ -161,14 +177,15 @@ export function ChangeForm({
           restitch: {
             captions: { ...defaults.captions, enabled: value.captionsEnabled, style: value.captionStyle, position: value.captionPosition },
             bgm: { trackId: bgmTrackId, volume: bgmTrackId === "none" ? 0 : bgmVolume },
-            cornerLogo: value.cornerLogo,
+            cornerLogo: value.cornerLogo && logo !== null,
+            ...(carried ? { logoAssetId: carried } : {}),
             ...(signoffChanged
               ? {
                   signoff: {
                     enabled: value.signoffEnabled,
                     brandName: value.signoffBrand.trim(),
                     cta: value.signoffCta.trim() || null,
-                    ...(value.signoffLogo && hasLogo ? { logo: true } : {}),
+                    ...(value.signoffLogo && logo ? { logo: true } : {}),
                   },
                 }
               : {}),
@@ -177,6 +194,8 @@ export function ChangeForm({
       });
       if (!response.ok) {
         setFault(customerErrorText(await response.json().catch(() => null), locale, copy.failed));
+        /// 这条片的状态和页面上看到的不一样了（别处已经换过、或者正在做）：替她把最新的拉回来，不叫她自己刷新
+        if (response.status === 409) refreshPage();
         return;
       }
       setUpdate({ from: videoUrl, seen: false });
@@ -199,7 +218,7 @@ export function ChangeForm({
           line={firstLine}
           spokenLanguage={spokenLanguage}
           value={value}
-          logoUrl={brands[0]?.logoUrl || null}
+          logoUrl={logo?.url ?? null}
           locale={locale}
           className={PICTURE_BESIDE_FINISHING}
         />
@@ -263,10 +282,10 @@ export function ChangeForm({
           {submitting ? copy.submitting : updating ? copy.updating : copy.submit}
         </Button>
         <span role="status" className="text-pretty text-meta text-muted-foreground">
-          {waiting ? copy.started : null}
+          {waiting ? copy.started : remakingNote}
           {replaced ? (
             <>
-              {copy.done}{" "}
+              {copy.done}{sentenceGap(locale)}
               <a href="#film" className="rounded-(--radius-sm) text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 {copy.watch}
               </a>

@@ -61,7 +61,7 @@ export function FilmProblem({
   const retry = canRetry ? (
     <div className="flex flex-col items-start gap-1.5">
       <RetryVideoButton briefId={briefId} contactEmail={contactEmail} variant={retryFirst ? "default" : "outline"} />
-      <p className="text-pretty text-meta text-muted-foreground">{copy.retryCost}</p>
+      <p className="max-w-[64ch] text-pretty text-meta text-muted-foreground">{copy.retryCost}</p>
     </div>
   ) : null;
   return (

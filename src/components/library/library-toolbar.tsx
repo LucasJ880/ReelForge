@@ -3,23 +3,19 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, ThumbsUp } from "lucide-react";
+import { Check, Search, ThumbsUp } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectPill } from "@/components/ui/select-pill";
 import type { LibraryCopy } from "@/i18n/library-copy";
 import { libraryHref, type LibraryFilters } from "@/lib/library/library-view";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
-import { cn } from "@/lib/utils";
 
 /// 别的页面按「/」是到这里来：带着这个锚点打开，光标就落在搜索框里
 export const LIBRARY_SEARCH_ID = "library-search";
 
-const PILL =
-  "inline-flex h-(--control-height) shrink-0 items-center gap-1.5 rounded-(--radius-pill) border px-3.5 text-body transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none";
-
-function pill(active: boolean) {
-  return cn(PILL, active ? "border-foreground bg-foreground text-background" : "border-border-strong bg-surface text-foreground hover:bg-raised");
-}
+/// 选中的那一颗：描边按钮自己照 aria-pressed 换成「选中」的样子，前面加一个勾
+const PILL = buttonVariants({ variant: "outline" });
 
 function typingSomewhere(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -114,7 +110,8 @@ export function LibraryToolbar({
             {languages.map((language) => {
               const active = filters.language === language;
               return (
-                <Link key={language} href={libraryHref(filters, { language: active ? null : language })} scroll={false} aria-pressed={active} role="button" className={pill(active)}>
+                <Link key={language} href={libraryHref(filters, { language: active ? null : language })} scroll={false} aria-pressed={active} role="button" className={PILL}>
+                  {active ? <Check aria-hidden /> : null}
                   {copy.languages[language].name}
                 </Link>
               );
@@ -123,8 +120,8 @@ export function LibraryToolbar({
         </>
       ) : null}
       {hasLiked || filters.liked ? (
-        <Link href={libraryHref(filters, { liked: !filters.liked })} scroll={false} role="button" aria-pressed={filters.liked} className={pill(filters.liked)}>
-          <ThumbsUp className="size-4" aria-hidden />
+        <Link href={libraryHref(filters, { liked: !filters.liked })} scroll={false} role="button" aria-pressed={filters.liked} className={PILL}>
+          <ThumbsUp fill={filters.liked ? "currentColor" : "none"} aria-hidden />
           {copy.liked}
         </Link>
       ) : null}

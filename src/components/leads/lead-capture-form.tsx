@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { reveal } from "@/components/ui/reveal";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusTick } from "@/components/exchange/status-tick";
 import type { Locale } from "@/i18n/config";
@@ -22,12 +23,24 @@ import { compact, sendJson } from "./leads-api";
 
 const OTHER_SERVICE = "__other__";
 
-/// 记下是哪一种错，不记文字：访客这时换语言，提示也跟着换
-type Problem = {
-  key: "nameRequired" | "phoneInvalid" | "emailInvalid" | "consentRequired" | "rateLimited" | "genericError";
-  /** 被限流或出故障时，把商家电话作为另一条路给出来 */
-  callInstead?: string | null;
-};
+/// 哪一格不对 → 那一格下面写哪一句。记格子不记文字：访客这时换语言，提示也跟着换
+const FIELD_PROBLEM = { name: "nameRequired", phone: "phoneInvalid", email: "emailInvalid", consent: "consentRequired" } as const;
+type WrongField = keyof typeof FIELD_PROBLEM;
+
+/// 服务端说的原因 → 表单里的哪一格
+const FIELD_OF: Record<string, WrongField | undefined> = { phone_invalid: "phone", email_invalid: "email", consent_required: "consent" };
+
+/** 提交之前在浏览器里就看得出不对的几格，照表单从上到下的顺序：一次全标出来，不是改一格再冒出下一格。 */
+export function missingLeadFields(input: { name: string; phone: string; consent: boolean }): WrongField[] {
+  const missing: WrongField[] = [];
+  if (!input.name.trim()) missing.push("name");
+  if (!isPlausiblePhone(input.phone)) missing.push("phone");
+  if (!input.consent) missing.push("consent");
+  return missing;
+}
+
+/** 没发出去，又不是哪一格的错：被限流或出故障。有商家电话就作为另一条路给出来 */
+type Failure = { key: "rateLimited" | "genericError"; callInstead: string | null };
 
 /**
  * 商家询盘页的预约表单。归因（?t= 追踪码、utm_*）由页面从地址栏带进来，随表单提交；
@@ -63,14 +76,29 @@ export function LeadCaptureForm({
   const [consent, setConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [state, setState] = useState<"idle" | "submitting" | "done">("idle");
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [wrong, setWrong] = useState<readonly WrongField[]>([]);
+  const [failure, setFailure] = useState<Failure | null>(null);
+
+  /** 不对的几格一起标出来，光标送到第一格。 */
+  function mark(fields: WrongField[]) {
+    setWrong(fields);
+    if (fields[0]) reveal(`lead-${fields[0]}`, { focus: true, block: "center" });
+  }
+
+  const problemOf = (field: WrongField) => (wrong.includes(field) ? copy[FIELD_PROBLEM[field]] : null);
+  const marked = (field: WrongField) => ({
+    id: `lead-${field}`,
+    "aria-invalid": wrong.includes(field),
+    "aria-describedby": wrong.includes(field) ? `lead-${field}-problem` : undefined,
+  });
+  const fixed = (field: WrongField) => setWrong((current) => current.filter((item) => item !== field));
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setProblem(null);
-    if (!name.trim()) return setProblem({ key: "nameRequired" });
-    if (!isPlausiblePhone(phoneValue)) return setProblem({ key: "phoneInvalid" });
-    if (!consent) return setProblem({ key: "consentRequired" });
+    setFailure(null);
+    const missing = missingLeadFields({ name, phone: phoneValue, consent });
+    mark(missing);
+    if (missing.length) return;
     setState("submitting");
     const serviceInterest = service === OTHER_SERVICE ? serviceText : service;
     const result = await sendJson("/api/public/leads", "POST", {
@@ -98,16 +126,15 @@ export function LeadCaptureForm({
       return;
     }
     setState("idle");
-    if (result.reason === "phone_invalid") return setProblem({ key: "phoneInvalid" });
-    if (result.reason === "consent_required") return setProblem({ key: "consentRequired" });
-    if (result.reason === "email_invalid") return setProblem({ key: "emailInvalid" });
-    if (result.reason === "rate_limited") return setProblem({ key: "rateLimited", callInstead: result.fallbackPhone ?? phone });
-    setProblem({ key: "genericError", callInstead: phone });
+    const field = FIELD_OF[result.reason];
+    if (field) return mark([field]);
+    if (result.reason === "rate_limited") return setFailure({ key: "rateLimited", callInstead: result.fallbackPhone ?? phone });
+    setFailure({ key: "genericError", callInstead: phone });
   }
 
   if (state === "done") {
     return (
-      <div role="status" className="space-y-3 px-6 py-10" data-lead-form="submitted">
+      <div role="status" className="space-y-3" data-lead-form="submitted">
         <StatusTick entity="submission" state="received" locale={locale} />
         <p className="text-body text-muted-foreground">{fillGrowth(copy.successBody, { business })}</p>
         {phone ? <CallButton phone={phone} /> : null}
@@ -116,34 +143,48 @@ export function LeadCaptureForm({
   }
 
   return (
-    <form onSubmit={submit} aria-label={copy.label} className="relative min-w-0 space-y-4 p-5 sm:p-6" noValidate>
+    <form onSubmit={submit} aria-label={copy.label} className="relative min-w-0 space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="lead-name" label={copy.name}>
-          <Input id="lead-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" required maxLength={80} />
-        </Field>
-        <Field id="lead-phone" label={copy.phone}>
+        <Field id="lead-name" label={copy.name} problem={problemOf("name")}>
           <Input
-            id="lead-phone"
+            {...marked("name")}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              fixed("name");
+            }}
+            autoComplete="name"
+            required
+            maxLength={80}
+          />
+        </Field>
+        <Field id="lead-phone" label={copy.phone} problem={problemOf("phone")}>
+          <Input
+            {...marked("phone")}
             type="tel"
             inputMode="tel"
             value={phoneValue}
-            onChange={(event) => setPhoneValue(event.target.value)}
+            onChange={(event) => {
+              setPhoneValue(event.target.value);
+              fixed("phone");
+            }}
             autoComplete="tel"
             required
             maxLength={PHONE_MAX_LENGTH}
-            aria-invalid={problem?.key === "phoneInvalid"}
           />
         </Field>
       </div>
-      <Field id="lead-email" label={copy.email}>
+      <Field id="lead-email" label={copy.email} problem={problemOf("email")}>
         <Input
-          id="lead-email"
+          {...marked("email")}
           type="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            fixed("email");
+          }}
           autoComplete="email"
           maxLength={254}
-          aria-invalid={problem?.key === "emailInvalid"}
         />
       </Field>
       {services.length ? (
@@ -198,14 +239,22 @@ export function LeadCaptureForm({
 
       <HoneypotField name="faxNumber" label={copy.honeypot} value={honeypot} onChange={setHoneypot} />
 
-      <ConsentCheckbox id="lead-consent" checked={consent} onChange={setConsent}>
+      <ConsentCheckbox
+        id="lead-consent"
+        checked={consent}
+        onChange={(checked) => {
+          setConsent(checked);
+          fixed("consent");
+        }}
+        problem={problemOf("consent")}
+      >
         {fillGrowth(copy.consent, { business })}
       </ConsentCheckbox>
 
-      {problem ? (
+      {failure ? (
         <FormAlert tone="error">
-          {copy[problem.key]}
-          {problem.callInstead ? ` ${fillGrowth(copy.callFallback, { phone: problem.callInstead })}` : null}
+          {copy[failure.key]}
+          {failure.callInstead ? ` ${fillGrowth(copy.callFallback, { phone: failure.callInstead })}` : null}
         </FormAlert>
       ) : null}
 

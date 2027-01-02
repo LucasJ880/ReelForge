@@ -62,7 +62,7 @@ export default async function FilmEmailsPage({ searchParams }: PageProps) {
     return (
       <>
         {before}
-        <a className="text-accent underline" href={`mailto:${contact}`}>
+        <a className="text-accent underline underline-offset-4" href={`mailto:${contact}`}>
           {contact}
         </a>
         {after}
@@ -71,11 +71,13 @@ export default async function FilmEmailsPage({ searchParams }: PageProps) {
   };
 
   return (
-    <div lang={locale} className="mx-auto max-w-3xl space-y-6 px-5 py-12 text-body sm:py-16">
+    <div lang={locale} className="mx-auto max-w-[44rem] space-y-6 px-5 pt-6 pb-20 text-body leading-relaxed sm:pt-12">
       <h1 className="x-display">{copy.title}</h1>
       {userId ? (
         <>
-          <p role="status">{off ? copy.stopped : copy.receiving}</p>
+          <p role="status" className="max-w-[58ch] text-pretty">
+            {off ? copy.stopped : copy.receiving}
+          </p>
           {notSaved ? (
             <p role="alert" className="text-danger">
               {withContact(copy.notSaved)}
@@ -89,7 +91,7 @@ export default async function FilmEmailsPage({ searchParams }: PageProps) {
           </form>
         </>
       ) : (
-        <p>{withContact(copy.invalid)}</p>
+        <p className="max-w-[58ch] text-pretty">{withContact(copy.invalid)}</p>
       )}
     </div>
   );

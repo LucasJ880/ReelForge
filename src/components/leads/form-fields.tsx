@@ -66,17 +66,29 @@ export function ConsentCheckbox({
   id,
   checked,
   onChange,
+  problem,
   children,
 }: {
   id: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  /** 没勾就提交时写在这一格下面的话 */
+  problem?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <label htmlFor={id} className="flex items-start gap-3 text-meta leading-relaxed text-muted-foreground">
-      <Checkbox id={id} checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      <span>{children}</span>
-    </label>
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="flex items-start gap-3 text-meta leading-relaxed text-muted-foreground">
+        <Checkbox
+          id={id}
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          aria-invalid={Boolean(problem)}
+          aria-describedby={problem ? `${id}-problem` : undefined}
+        />
+        <span>{children}</span>
+      </label>
+      {problem ? <p id={`${id}-problem`} role="alert" className="text-pretty text-meta text-danger">{problem}</p> : null}
+    </div>
   );
 }

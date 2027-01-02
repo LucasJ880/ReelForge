@@ -4,7 +4,7 @@ import { LOCALE_TAG, type Locale } from "./config";
  * 隐私政策与服务条款。只写代码里真的在发生、创始人确认过的事：换了供应商、多收了一样信息、改了保存方式，
  * 三种语言一起改，同时改下面的生效日期和 onboarding-copy 的 TERMS_VERSION（测试核对两边是同一天）。
  */
-export const LEGAL_EFFECTIVE_DATE = "2027-01-01";
+export const LEGAL_EFFECTIVE_DATE = "2027-01-02";
 
 export interface LegalSectionCopy {
   title: string;
@@ -12,11 +12,14 @@ export interface LegalSectionCopy {
   body: string;
 }
 
-interface LegalPageCopy {
+export interface LegalPageCopy {
   metadata: { title: string; description: string };
   title: string;
   versionLabel: string;
   intro: string;
+  /** 页首的几句话摘要：每一句在正文里都找得到，不多说一件事 */
+  summaryTitle: string;
+  summary: string[];
   contact: LegalSectionCopy;
   signInLink: string;
 }
@@ -75,14 +78,22 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       versionLabel: `Effective ${legalDate("en-US")}`,
       intro:
         "This policy applies to Aivora, operated from Ontario, Canada. The date above changes whenever this text does.",
+      summaryTitle: "In short",
+      summary: [
+        "We collect what you give us to make your videos: your account details, your photos and descriptions, and the videos themselves.",
+        "Other companies process your photos and descriptions for us, in the United States and possibly elsewhere outside Canada.",
+        "We do not sell this information, and we do not use it for advertising.",
+        "Nothing is deleted automatically. It is kept until you ask us to delete it.",
+        "To see, correct or delete what we hold about you, write to {contact}. We answer within 30 days.",
+      ],
       information: {
         title: "What we collect",
         body: paragraphs(
           "- Your account: your email, your name if you give it, your password in a scrambled form nobody can read, your language, your email choices, and the date you accepted the terms.",
           "- Your business: shop name, industry, city, website, logo, products and the text of your inquiry page.",
-          "- What you upload and make: photos, video and audio files, descriptions, scripts, opening frames, finished videos, and your ratings and comments. Photos and videos can show people. We remove location data from photos when you upload them; videos can still contain it.",
+          "- What you upload and make: photos, video and audio files, descriptions, scripts, opening frames, finished videos, and your ratings and comments. Photos and videos can show people. We remove the location from photos as you upload them. Photos uploaded before January 2027, photos we can't clean, and videos can still contain it.",
           "- How you use the service: the videos you made, how many you made each month, and technical logs that can include your IP address.",
-          "- Inquiries and applications: the name, phone number, email, message and other answers left on a business's inquiry page or our pilot application form. On an inquiry page, the business is the one collecting them; we store them and pass them on to that business, which may keep its own copy. They are kept until you ask us to delete them.",
+          "- Inquiries, applications and requests: the name, phone number, email, message and other answers left on a business's inquiry page or our pilot application form, and what you write when you send us a request or report a video. On an inquiry page, the business is the one collecting them; we store them and pass them on to that business, which may keep its own copy. They are kept until you ask us to delete them.",
           "- Visits to a business's tracked link: the date and time, the site you came from, your type of browser and whether the visit looked automated. We do not keep your IP address; we turn it into a one-way code so that the same visit is not counted twice.",
         ),
       },
@@ -90,6 +101,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "Why we use it",
         body: paragraphs(
           "We use this information to sign you in, make and deliver your videos, pass inquiries on to the business, email you about your account and your videos, count what you have used, prevent abuse, fix problems and answer your questions. You can turn off the emails about your videos.",
+          "We use your ratings and comments on a video to make better videos.",
           "Details left on an inquiry page or an application form are used only to handle that inquiry or application.",
           "We do not sell this information, and we do not use it for advertising.",
         ),
@@ -158,6 +170,14 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       title: "Terms of Service",
       versionLabel: `Effective ${legalDate("en-US")}`,
       intro: "These terms apply to Aivora, operated from Ontario, Canada. You accept them when you create an account.",
+      summaryTitle: "In short",
+      summary: [
+        "Upload only photos and files you have the right to use.",
+        "Videos are made by AI and can be wrong. Check each one before you post it: you are responsible for what you publish.",
+        "A video that fails, or that you cancel, does not count. There is no online payment today.",
+        "The service is provided as is, and our liability is limited.",
+        "You or we may close the account at any time.",
+      ],
       account: {
         title: "Your account",
         body: "Give accurate information when you sign up, keep your password to yourself, and use Aivora only for lawful business purposes.",
@@ -191,7 +211,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "Warranty and liability",
         body: paragraphs(
           "The service is provided as is. We work to keep it running and to make results match your description, but we do not promise that it will be free of interruptions or errors, or that a result will suit a particular purpose.",
-          "To the extent the law allows, Aivora is not liable for indirect losses or lost profits arising from the use of the service, and our total liability is limited to the fees you actually paid for the service in the three months before the claim, or CAD 100 if you paid nothing. You are responsible for what you upload and publish, and for claims by others that arise from it.",
+          "To the extent the law allows, Aivora is not liable for indirect losses or lost profits arising from the use of the service, and our total liability is limited to the fees you actually paid for the service in the three months before the claim, or $100\u00a0CAD if you paid nothing. You are responsible for what you upload and publish, and for claims by others that arise from it.",
         ),
       },
       ending: {
@@ -227,14 +247,22 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       versionLabel: `En vigueur le ${legalDate("fr-CA")}`,
       intro:
         "Cette politique s'applique à Aivora, un service exploité depuis l'Ontario, au Canada. La date affichée en haut change chaque fois que ce texte est modifié.",
+      summaryTitle: "En bref",
+      summary: [
+        "Nous recueillons ce que vous nous confiez pour créer vos vidéos\u00a0: les renseignements de votre compte, vos photos, vos descriptions et les vidéos elles-mêmes.",
+        "D'autres entreprises traitent vos photos et vos descriptions pour nous, aux États-Unis et peut-être ailleurs à l'extérieur du Canada.",
+        "Nous ne vendons pas ces renseignements et nous ne les utilisons pas à des fins publicitaires.",
+        "Rien n'est supprimé automatiquement. Tout est conservé jusqu'à ce que vous demandiez sa suppression.",
+        "Pour consulter, corriger ou faire supprimer ce que nous détenons à votre sujet, écrivez à {contact}. Nous répondons dans un délai de 30\u00a0jours.",
+      ],
       information: {
         title: "Ce que nous recueillons",
         body: paragraphs(
           "- Votre compte\u00a0: votre adresse courriel, votre nom si vous le donnez, votre mot de passe sous une forme brouillée que personne ne peut lire, votre langue, vos préférences pour les courriels et la date à laquelle vous avez accepté les conditions.",
           "- Votre commerce\u00a0: nom, secteur, ville, site Web, logo, produits et texte de votre page de demandes.",
-          "- Ce que vous téléversez et créez\u00a0: photos, fichiers vidéo et audio, descriptions, scénarios, images d'ouverture, vidéos terminées, évaluations et commentaires. Des personnes peuvent apparaître sur ces photos et dans ces vidéos. Nous retirons les données de localisation des photos au moment du téléversement; les vidéos peuvent encore en contenir.",
+          "- Ce que vous téléversez et créez\u00a0: photos, fichiers vidéo et audio, descriptions, scénarios, images d'ouverture, vidéos terminées, évaluations et commentaires. Des personnes peuvent apparaître sur ces photos et dans ces vidéos. Nous retirons les données de localisation des photos au moment du téléversement. Les photos téléversées avant janvier\u00a02027, celles que nous n'arrivons pas à nettoyer et les vidéos peuvent encore en contenir.",
           "- Votre utilisation du service\u00a0: les vidéos créées, leur nombre par mois et des journaux techniques, qui peuvent contenir votre adresse IP.",
-          "- Les demandes et les candidatures\u00a0: le nom, le téléphone, le courriel, le message et les autres réponses laissés sur la page de demandes d'un commerce ou dans notre formulaire de projet pilote. Sur la page d'un commerce, c'est ce commerce qui recueille ces renseignements; nous les conservons et les lui transmettons, et il peut en garder une copie. Ils sont gardés jusqu'à ce que vous demandiez leur suppression.",
+          "- Les demandes et les candidatures\u00a0: le nom, le téléphone, le courriel, le message et les autres réponses laissés sur la page de demandes d'un commerce ou dans notre formulaire de projet pilote, ainsi que ce que vous nous écrivez quand vous nous envoyez une demande ou signalez une vidéo. Sur la page d'un commerce, c'est ce commerce qui recueille ces renseignements; nous les conservons et les lui transmettons, et il peut en garder une copie. Ils sont gardés jusqu'à ce que vous demandiez leur suppression.",
           "- Les visites sur le lien de suivi d'un commerce\u00a0: la date et l'heure, le site d'où vous venez, le type de navigateur et si la visite semble automatisée. Nous ne gardons pas votre adresse IP\u00a0: nous la transformons en un code à sens unique pour ne pas compter deux fois la même visite.",
         ),
       },
@@ -242,6 +270,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         title: "Pourquoi nous les utilisons",
         body: paragraphs(
           "Ces renseignements servent à vous connecter, à créer et à livrer vos vidéos, à transmettre les demandes au commerce concerné, à vous écrire au sujet de votre compte et de vos vidéos, à compter ce que vous avez utilisé, à prévenir les abus, à régler les problèmes et à répondre à vos questions. Vous pouvez cesser de recevoir les courriels au sujet de vos vidéos.",
+          "Vos évaluations et vos commentaires sur une vidéo servent à améliorer les vidéos.",
           "Les renseignements laissés sur une page de demandes ou dans un formulaire de projet pilote servent uniquement à traiter cette demande ou cette candidature.",
           "Nous ne vendons pas ces renseignements et nous ne les utilisons pas à des fins publicitaires.",
         ),
@@ -311,6 +340,14 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       versionLabel: `En vigueur le ${legalDate("fr-CA")}`,
       intro:
         "Ces conditions s'appliquent à Aivora, un service exploité depuis l'Ontario, au Canada. Vous les acceptez en créant un compte.",
+      summaryTitle: "En bref",
+      summary: [
+        "Téléversez seulement des photos et des fichiers que vous avez le droit d'utiliser.",
+        "Les vidéos sont générées par IA et peuvent contenir des erreurs. Vérifiez chacune avant de la publier\u00a0: vous êtes responsable de ce que vous publiez.",
+        "Une vidéo qui échoue ou que vous annulez ne compte pas. Il n'y a pas de paiement en ligne pour le moment.",
+        "Le service est fourni tel quel, et notre responsabilité est limitée.",
+        "Vous pouvez fermer votre compte en tout temps, et nous pouvons aussi mettre fin au service.",
+      ],
       account: {
         title: "Votre compte",
         body: "Donnez des renseignements exacts à l'inscription, gardez votre mot de passe pour vous et utilisez Aivora seulement à des fins commerciales légales.",
@@ -377,21 +414,29 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       title: "隐私政策",
       versionLabel: `${legalDate("zh-CN")}起生效`,
       intro: "适用于 Aivora，由加拿大安大略省的团队运营。这份文字每次改动，上面的日期都会跟着改。",
+      summaryTitle: "先看这几条",
+      summary: [
+        "我们收集的是你为了做视频交给我们的东西：账号信息、照片、描述，还有做出来的视频。",
+        "照片和描述会交给别的公司替我们处理，在美国，也可能在加拿大以外的其他地方。",
+        "我们不出售这些信息，也不拿去打广告。",
+        "没有什么会自动删除，都保存到你要求删除为止。",
+        "想查看、更正或删除我们手里关于你的信息，写信到 {contact}，我们 30 天内答复。",
+      ],
       information: {
         title: "我们收集什么",
         body: paragraphs(
           "- 你的账号：邮箱、你填的称呼、打乱后谁也看不懂的密码、你选的语言、要不要收邮件，以及你同意条款的日期。",
           "- 你的生意：店名、行业、城市、网站、Logo、商品，以及询盘页上写的内容。",
-          "- 你上传和做出来的东西：照片、视频和音频文件、描述、脚本、开场画面、成片，以及你给成片的评价和留言。照片和视频里可能有人。照片上传时，我们会去掉里面的位置信息；视频里的没有去掉。",
+          "- 你上传和做出来的东西：照片、视频和音频文件、描述、脚本、开场画面、成片，以及你给成片的评价和留言。照片和视频里可能有人。照片上传时，我们会去掉里面的位置信息。2027 年 1 月以前传的照片、个别处理不了的照片，还有视频里，可能还有。",
           "- 使用情况：做了哪些视频、用了多少额度，以及技术日志，里面可能有你的 IP 地址。",
-          "- 询盘和申请：在商家询盘页或试点申请表里留下的称呼、电话、邮箱、留言和其他回答。询盘页上的信息由那家商家收集，我们代为保存并转给商家，商家自己也可能留一份。这些信息会一直保存到你申请删除为止。",
+          "- 询盘、申请和请求：在商家询盘页或试点申请表里留下的称呼、电话、邮箱、留言和其他回答，以及你向我们提出请求、举报视频时写的内容。询盘页上的信息由那家商家收集，我们代为保存并转给商家，商家自己也可能留一份。这些信息会一直保存到你申请删除为止。",
           "- 打开商家的追踪链接：打开的时间、从哪个网站过来、浏览器类型、是不是机器访问。我们不保存你的 IP 地址，只把它变成一个还原不了的代码，免得同一次访问算两遍。",
         ),
       },
       purpose: {
         title: "为什么要用这些信息",
         body: paragraphs(
-          "用来让你登录、制作和交付视频、把询盘转给对应的商家、就你的账号和视频给你发邮件、统计用量、防止滥用、排查问题、回答你的问题。关于视频的邮件可以关掉。",
+          "这些信息用来：让你登录；做视频、交给你；把询盘转给对应的商家；给你发账号和视频方面的邮件；统计用量；防止滥用；排查问题；回答你的提问。视频方面的邮件可以关掉。你给成片的评价和留言，我们用来改进出片质量。",
           "在询盘页或申请表里留下的信息，只用来处理那一次询盘或申请。",
           "我们不出售这些信息，也不拿它们做广告投放。",
         ),
@@ -459,6 +504,14 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       title: "服务条款",
       versionLabel: `${legalDate("zh-CN")}起生效`,
       intro: "适用于 Aivora，由加拿大安大略省的团队运营。注册账号，就表示你接受这些条款。",
+      summaryTitle: "先看这几条",
+      summary: [
+        "只上传你有权使用的照片和文件。",
+        "视频是 AI 做的，会出错。发布前每条都要看一遍，发出去的内容由你负责。",
+        "没做成的、你取消的视频不算数。目前没有在线支付。",
+        "服务按现状提供，我们的赔偿责任有上限。",
+        "你和我们都可以随时关闭账号。",
+      ],
       account: {
         title: "你的账号",
         body: "注册时请填写真实的信息，自己保管好密码，只把 Aivora 用在合法的生意上。",

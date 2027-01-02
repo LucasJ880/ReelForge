@@ -1,66 +1,69 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Play } from "lucide-react";
 import type { LandingFilm } from "@/lib/config/landing-media";
 
-/// 露出四成才算「在看」：手机横滑时只放正中那条
-const IN_VIEW = 0.4;
+/// 同一时刻只放一条：点了下一条，上一条停
+let playing: HTMLVideoElement | null = null;
 
 /**
- * 样片：滚进屏幕自己放（静音、循环），滚出去就停；没进屏幕之前只下载封面，不下载片子。
- * 播放条用浏览器自带的，能停、能拖、能全屏。访客按了停就不再替他放；系统要求减少动态时等他自己点。
+ * 样片：一张封面加一颗播放按钮，访客点了才下载、才放（循环，没有声音：这几份都是去掉声音的版本）。
+ * 开始之后换成浏览器自带的播放条，能停、能拖、能全屏；滚出屏幕就停。
  */
-export function ShowFilm({ film, label }: { film: LandingFilm; label: string }) {
+export function ShowFilm({ film, label, play }: { film: LandingFilm; label: string; play: string }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
 
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
-    let stopped = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let scrolledAway = false;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.intersectionRatio >= IN_VIEW) {
-          if (!stopped) void video.play().catch(() => undefined);
-        } else if (!video.paused) {
-          scrolledAway = true;
-          video.pause();
-        }
-      },
-      { threshold: IN_VIEW },
-    );
-    const onPause = () => {
-      stopped = !scrolledAway;
-      scrolledAway = false;
-    };
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) video.pause();
+    });
     const onPlay = () => {
-      stopped = false;
+      if (playing !== video) playing?.pause();
+      playing = video;
     };
     observer.observe(video);
-    video.addEventListener("pause", onPause);
     video.addEventListener("play", onPlay);
     return () => {
       observer.disconnect();
-      video.removeEventListener("pause", onPause);
       video.removeEventListener("play", onPlay);
+      if (playing === video) playing = null;
     };
   }, []);
 
+  function start() {
+    setStarted(true);
+    /// 按钮马上就没了：焦点交给片子，键盘接着能用播放条
+    ref.current?.focus({ preventScroll: true });
+    void ref.current?.play().catch(() => undefined);
+  }
+
   return (
-    <video
-      ref={ref}
-      className="show-film"
-      src={film.video}
-      poster={film.poster}
-      width={film.width}
-      height={film.height}
-      controls
-      muted
-      loop
-      playsInline
-      preload="none"
-      aria-label={label}
-    />
+    <div className="show-film" style={{ aspectRatio: `${film.width} / ${film.height}` }}>
+      <video
+        ref={ref}
+        src={film.video}
+        poster={film.poster}
+        width={film.width}
+        height={film.height}
+        controls={started}
+        tabIndex={started ? 0 : -1}
+        muted
+        loop
+        playsInline
+        preload="none"
+        aria-label={label}
+      />
+      {started ? null : (
+        <button type="button" aria-label={`${play} · ${label}`} onClick={start}>
+          <span aria-hidden>
+            <Play className="size-5" fill="currentColor" />
+          </span>
+        </button>
+      )}
+    </div>
   );
 }

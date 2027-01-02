@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
+import { useContactEmail } from "@/components/providers/contact-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { StatusTick } from "@/components/exchange/status-tick";
 import { LOCALE_LABELS, PUBLISHED_LOCALES, type Locale } from "@/i18n/config";
-import { getGrowthCopy } from "@/i18n/growth-copy";
+import { fillGrowth, getGrowthCopy } from "@/i18n/growth-copy";
 import { PHONE_MAX_LENGTH } from "@/lib/leads/phone";
 import { Field, FormAlert } from "./form-fields";
-import { NativeSelect } from "@/components/ui/native-select";
 import { sendJson } from "./leads-api";
 
 export type LeadPageDisplay = {
@@ -25,33 +25,50 @@ export type LeadPageDisplay = {
 };
 
 /**
- * 询盘页设置：地址与开通状态只读（超管才能改，见管理员面板）；
- * 展示内容（店名、标题、介绍、服务项、电话、地区、默认语言）商家自己改。
- * 没开通时给「申请开通」（C1：之前只写「联系对接人」，自助注册的商家没有对接人）——只记时间、提醒创始人。
+ * 还没开通时的那一颗「申请开通」：只记时间、提醒我们这边的人；开通和地址由我们给。
+ * 申请过了就写已申请，不让再点。没发出去的话说清楚，并写上能直接写信的地址。
  */
-export function LeadPageSettings({
-  locale,
-  baseUrl,
-  slug,
-  enabled,
-  requestedAt,
-  display,
-}: {
-  locale: Locale;
-  baseUrl: string;
-  slug: string | null;
-  enabled: boolean;
-  requestedAt: string | null;
-  display: LeadPageDisplay;
-}) {
+export function LeadPageRequest({ locale, requestedAt }: { locale: Locale; requestedAt: string | null }) {
+  const copy = getGrowthCopy(locale).leads;
+  const contact = useContactEmail();
+  const { refreshPage } = usePageRefresh();
+  const [requesting, setRequesting] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function requestActivation() {
+    setFailed(false);
+    setRequesting(true);
+    const result = await sendJson("/api/leads/page/activation-request", "POST", {});
+    setRequesting(false);
+    if (result.ok) refreshPage();
+    else setFailed(true);
+  }
+
+  if (requestedAt) return <p role="status">{copy.pageRequested}</p>;
+  return (
+    <div className="space-y-3">
+      <Button type="button" busy={requesting} onClick={() => void requestActivation()}>
+        {requesting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+        {requesting ? copy.pageRequesting : copy.pageRequest}
+      </Button>
+      {failed ? (
+        <p role="alert" className="text-pretty text-meta text-danger">
+          {copy.pageRequestFailed} <a href={`mailto:${contact}`} className="underline underline-offset-4">{contact}</a>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** 询盘页上写什么：店名、标题、介绍、服务项、电话、地区、默认语言。商家自己改；地址和开通不在这里。 */
+export function LeadPageForm({ locale, display, live }: { locale: Locale; display: LeadPageDisplay; live: boolean }) {
   const growth = getGrowthCopy(locale);
   const copy = growth.leads;
+  const contact = useContactEmail();
   const { refreshPage } = usePageRefresh();
   const [form, setForm] = useState({ ...display, services: display.services.join("\n") });
   const [busy, setBusy] = useState(false);
-  const [requesting, setRequesting] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "info"; text: string } | null>(null);
-  const pageUrl = slug ? `${baseUrl}/l/${slug}` : null;
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -81,57 +98,9 @@ export function LeadPageSettings({
     refreshPage();
   }
 
-  async function requestActivation() {
-    setNotice(null);
-    setRequesting(true);
-    const result = await sendJson("/api/leads/page/activation-request", "POST", {});
-    setRequesting(false);
-    if (!result.ok) return setNotice({ tone: "error", text: copy.actionFailed });
-    refreshPage();
-  }
-
   return (
-    <div className="x-panel min-w-0 space-y-5 p-5">
-      <dl className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-        <dt className="x-label">{copy.pageTitle}</dt>
-        <dd>
-          <StatusTick entity="leadPage" state={enabled ? "on" : "off"} locale={locale} />
-        </dd>
-        <dt className="x-label">{copy.pageAddress}</dt>
-        <dd className="flex min-w-0 flex-wrap items-center gap-3">
-          {pageUrl ? (
-            <>
-              <span className="min-w-0 break-all text-meta text-foreground">{pageUrl}</span>
-              {enabled ? (
-                <a
-                  href={pageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-meta text-muted-foreground hover:text-accent"
-                >
-                  <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden />
-                  {copy.openPage}
-                </a>
-              ) : null}
-            </>
-          ) : (
-            <span className="text-meta text-muted-foreground">{copy.pageNoAddress}</span>
-          )}
-        </dd>
-      </dl>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-[62ch] text-meta text-muted-foreground">{enabled ? copy.pageAdminOnly : copy.pageNotEnabledHint}</p>
-        {enabled ? null : requestedAt ? (
-          <span className="text-meta text-foreground">{copy.pageRequested}</span>
-        ) : (
-          <Button type="button" variant="outline" busy={requesting} onClick={() => void requestActivation()}>
-            {requesting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-            {requesting ? copy.pageRequesting : copy.pageRequest}
-          </Button>
-        )}
-      </div>
-
-      <form onSubmit={save} aria-label={copy.pageTitle} className="space-y-4 border-t border-border pt-5" noValidate>
+    <>
+      <form onSubmit={save} aria-label={copy.pageTitle} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="page-business" label={copy.pageBusinessName}>
             <Input id="page-business" value={form.businessName} onChange={set("businessName")} maxLength={80} />
@@ -170,6 +139,7 @@ export function LeadPageSettings({
           {busy ? copy.saving : copy.pageSave}
         </Button>
       </form>
-    </div>
+      {live ? <p className="text-pretty text-meta text-muted-foreground">{fillGrowth(copy.pageAdminOnly, { contact })}</p> : null}
+    </>
   );
 }

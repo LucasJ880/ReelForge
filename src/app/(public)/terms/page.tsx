@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Tag } from "@/components/exchange/tag";
-import { publicHref } from "@/i18n/public-address";
 import { getPublicPageCopy } from "@/i18n/public-copy";
 import { getPublicAddress, getServerLocale } from "@/i18n/server";
-import { contactEmail } from "@/lib/config/contact";
-import { LEGAL_LINK, LegalSections } from "../legal-sections";
+import { contactAffiliateNote, contactEmail } from "@/lib/config/contact";
+import { LegalPage } from "../legal-sections";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
@@ -15,38 +12,27 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TermsPage() {
   const [locale, address] = await Promise.all([getServerLocale(), getPublicAddress()]);
   const copy = getPublicPageCopy(locale).terms;
+  const contact = contactEmail();
 
   return (
-    <article className="mx-auto max-w-3xl space-y-8 px-5 py-12 text-body sm:py-16">
-      <header className="space-y-3 border-b border-border pb-7">
-        <h1 className="x-display">{copy.title}</h1>
-        <Tag className="px-2 text-meta normal-case">{copy.versionLabel}</Tag>
-        <p className="text-muted-foreground">{copy.intro}</p>
-      </header>
-
-      <LegalSections
-        contact={contactEmail()}
-        sections={[
-          copy.account,
-          copy.inputs,
-          copy.output,
-          copy.prohibited,
-          copy.plans,
-          copy.liability,
-          copy.ending,
-          copy.language,
-          copy.contact,
-        ]}
-      />
-
-      <nav className="flex flex-wrap gap-x-6 border-t border-border pt-4">
-        <Link href={publicHref(address, "/privacy")} className={`flex min-h-11 items-center ${LEGAL_LINK}`}>
-          {copy.privacyLink}
-        </Link>
-        <Link href="/login" className={`flex min-h-11 items-center ${LEGAL_LINK}`}>
-          {copy.signInLink}
-        </Link>
-      </nav>
-    </article>
+    <LegalPage
+      locale={locale}
+      address={address}
+      copy={copy}
+      contact={contact}
+      contactNote={contactAffiliateNote(contact, locale)}
+      other={{ page: "/privacy", label: copy.privacyLink }}
+      sections={[
+        copy.account,
+        copy.inputs,
+        copy.output,
+        copy.prohibited,
+        copy.plans,
+        copy.liability,
+        copy.ending,
+        copy.language,
+        copy.contact,
+      ]}
+    />
   );
 }

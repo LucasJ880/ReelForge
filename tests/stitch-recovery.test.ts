@@ -474,7 +474,8 @@ test("integration：取原片断一次，真合成出来；文件名认得出是
   assert.equal(film().status, "READY");
 
   const keys = uploads.map((upload) => upload.key.replace(/\/\d{13}\//, "/<time>/"));
-  assert.ok(keys.includes("final-videos/final-1/<time>/kates-maple-candles-poured-by-hand-2s.mp4"), keys.join("\n"));
+  /// 名字后面带着哪天做的（商家那边的日子）：隔天重做的不重名
+  assert.ok(keys.some((key) => /^final-videos\/final-1\/<time>\/kates-maple-candles-poured-by-hand-2s-\d{4}-\d{2}-\d{2}\.mp4$/.test(key)), keys.join("\n"));
   const copy = store.videoJob[0].outputVideoUrl;
   assert.match(copy, /^file:/, "这一段从此用自己那一份");
   assert.ok(uploads.some((upload) => upload.key.startsWith("source-clips/final-1/") && copy.endsWith(path.basename(upload.file))));

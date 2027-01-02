@@ -27,7 +27,7 @@ const pulse = (over: Partial<ExchangePulse> = {}): ExchangePulse => ({
   queued: 0,
   needsAttention: 0,
   newLeads: 0,
-  quota: { used: 1, limit: 3, plan: "trial" },
+  quota: { used: 1, limit: 3, plan: "trial", canMake: 2 },
   latestReady: null,
   latestFailed: null,
   at: "2027-01-02T10:00:00.000Z",
@@ -60,12 +60,12 @@ test("别的标签页开拍了、做好了：脉搏一变就发 aivora:pulse-cha
   assert.match(read("src/components/exchange/use-pulse.ts"), /setPulse\(next\);[\s\S]{0,120}if \(moved\) window\.dispatchEvent\(new Event\(PULSE_CHANGED_EVENT\)\);/, "在 setPulse 外面发：更新函数在渲染时跑，那里发事件会在别的组件渲染到一半时改它的状态");
 });
 
-test("电脑上没有顶栏：侧栏整屏高、自己能滚；窗口又宽又高才摆它（横放的手机、放大到 400% 用手机那一套）", () => {
+test("电脑上没有顶栏：侧栏整屏高、自己能滚；窗口宽 1024 起、也够高才摆它（竖着的平板、横放的手机、放大到 400% 用手机那一套）", () => {
   assert.match(shell, /<aside className="sticky top-0 [^"]*hidden h-dvh w-60 [^"]*overflow-y-auto overscroll-contain[^"]*desk:flex"/);
   assert.match(shell, /<header className="[^"]*desk:hidden"/);
   assert.doesNotMatch(shell, /<header className="sticky|type="search"|CircleHelp|LanguageSwitcher/, "顶上不再有搜索、问号和语言按钮");
-  assert.match(css, /@custom-variant desk \(@media \(min-width: 768px\) and \(min-height: 500px\)\);/);
-  assert.match(css, /@custom-variant hand \{\s*@media \(max-width: 767\.98px\), \(max-height: 499\.98px\) \{\s*@slot;/, "逗号分开的两个条件要写成块：写成一行 Tailwind 会丢掉后一个，整份样式表解析不了");
+  assert.match(css, /@custom-variant desk \(@media \(min-width: 64rem\) and \(min-height: 31\.25rem\)\);/);
+  assert.match(css, /@custom-variant hand \{\s*@media \(max-width: 63\.999rem\), \(max-height: 31\.249rem\) \{\s*@slot;/, "逗号分开的两个条件要写成块：写成一行 Tailwind 会丢掉后一个，整份样式表解析不了");
 });
 
 test("侧栏：标识、新建视频、成品库、商品、品牌、使用指南，不分组；底下是剩几条（去账号页）和写着店名的账号那一行", () => {
@@ -74,7 +74,7 @@ test("侧栏：标识、新建视频、成品库、商品、品牌、使用指�
   assert.match(shell, /data-testid="sidebar-new-video"\s*aria-current=\{activePath\(pathname, "\/app\/create"\) \? "page" : undefined\}/);
   assert.doesNotMatch(shell, /navGroups|marketIdle|planName|workspace-chip|market-status/);
   assert.match(shell, /<Link\s+href=\{ACCOUNT_HREF\}[\s\S]{0,320}\{videosLeft\}/);
-  assert.match(shell, /const left = Math\.max\(0, limit - used\);/, "写还剩几条，不写用了几条");
+  assert.match(shell, /const \{ canMake: left, limit \} = pulse\.quota;/, "写真的还能做几条，不写用了几条");
   assert.equal(ACCOUNT_HREF, "/app/account");
   for (const locale of LOCALES) {
     const copy = getPlatformCopy(locale).shell;
@@ -95,31 +95,52 @@ test("手机：底部四格（使用指南在账号菜单里），名字就是�
 
 test("固定的条不盖住焦点：正文的下留白和滚动留白都跟着 --shell-tabs；矮窗口里什么都不固定", () => {
   assert.match(css, /:root:has\(\.workspace\) \{[^}]*--shell-tabs: 0px;[^}]*scroll-padding-block: 12px calc\(var\(--shell-tabs\) \+ 12px\);/);
-  assert.match(css, /@media \(max-width: 767\.98px\) and \(min-height: 500px\) \{\s*:root:has\(\.workspace\) \{\s*--shell-tabs: calc\(4rem \+ env\(safe-area-inset-bottom\)\);/);
+  assert.match(css, /@media \(max-width: 63\.999rem\) and \(min-height: 31\.25rem\) \{\s*:root:has\(\.workspace\) \{\s*--shell-tabs: calc\(4rem \+ env\(safe-area-inset-bottom\)\);/);
   assert.match(shell, /<main id="main-content" tabIndex=\{-1\} className="[^"]*pb-\(--shell-tabs\)/);
   /// 四格按字的长短分宽窄：平分的话，360 宽的手机上「Nouvelle vidéo」要折成两行
-  assert.match(shell, /"flex h-16 min-w-0 flex-auto flex-col/, "底部一格 4rem 高，和 --shell-tabs 是同一个数");
-  assert.match(css, /@custom-variant squat \(@media \(max-height: 499\.98px\)\);/);
+  assert.match(shell, /"relative flex h-16 min-w-0 flex-auto flex-col/, "底部一格 4rem 高，和 --shell-tabs 是同一个数");
+  assert.match(css, /@custom-variant squat \(@media \(max-height: 31\.249rem\)\);/);
 });
 
 test("页面自己有贴底的条（data-page-bar）：底部那一排让位，滚动留白换成那一条的高度；窗口太矮时条在正文里，不固定", () => {
   for (const file of ["make-bar", "step-form"]) {
     const bar = read(`src/components/video-generation/${file}.tsx`);
-    const pinned = bar.match(/className="(?:fixed|sticky) [^"]*"/u)?.[0] ?? "";
+    const pinned = bar.match(/"(?:fixed |sticky |bottom-\(--shell-tabs\) )[^"]*"/u)?.[0] ?? "";
     assert.match(pinned, /squat:static/u, `${file}：横着拿的手机、放大到 400% 时，固定的条会把正文挡掉一大半`);
   }
   assert.match(css, /\.workspace:has\(\[data-page-bar\]\) \[data-shell-tabs\] \{\s*display: none;/);
-  assert.match(css, /@media \(min-height: 500px\) \{\s*:root:has\(\.workspace \[data-page-bar\]\) \{\s*--shell-tabs: 0px;\s*scroll-padding-bottom: calc\(var\(--page-bar, 5rem\) \+ env\(safe-area-inset-bottom\) \+ 12px\);/);
+  assert.match(css, /@media \(min-height: 31\.25rem\) \{\s*:root:has\(\.workspace \[data-page-bar\]\) \{\s*--shell-tabs: 0px;\s*scroll-padding-bottom: calc\(var\(--page-bar, 5rem\) \+ env\(safe-area-inset-bottom\) \+ 12px\);/);
 });
 
-test("换页从页头看起：等数据的那一块只占半屏，登录后的每一页都用它（骨架只比窗口高一点时，手机上点开一条会停在页尾）", () => {
+test("换页从页头看起：等数据的那一块只占半屏（骨架只比窗口高一点时，手机上点开一条会停在页尾）", () => {
   const loading = read("src/components/layout/route-loading.tsx");
-  assert.match(loading, /className="x-late flex min-h-\[50vh\] /);
-  const pages = readdirSync("src/app/(platform)", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith("loading.tsx"));
-  assert.ok(pages.length >= 2);
-  for (const file of pages) {
-    assert.equal(read(`src/app/(platform)/${file}`).trim(), 'export { RouteLoading as default } from "@/components/layout/route-loading";', file);
+  assert.match(loading, /<Opening height="min-h-\[50vh\]"/);
+  assert.match(loading, /<Opening height="min-h-\[36vh\]"/, "带标题的那一份更矮：标题加这一块合起来还是半屏上下");
+  assert.doesNotMatch(loading, /min-h-\[(?:[6-9]\d|100)vh\]|min-h-screen|min-h-dvh/);
+});
+
+test("换页不经过一张空白页：菜单上每一页的 loading 马上把标题放在它最后的位置，来源和页面是同一个；一条视频那页先给回成品库的路", () => {
+  const expected: Record<string, string> = {
+    "app/loading.tsx": "RouteLoading",
+    "app/create/loading.tsx": "CreateLoading",
+    "app/library/loading.tsx": "LibraryLoading",
+    "app/library/[id]/loading.tsx": "VideoLoading",
+    "app/products/loading.tsx": "ProductsLoading",
+    "app/brands/loading.tsx": "BrandsLoading",
+    "app/guide/loading.tsx": "GuideLoading",
+    "app/guide/[slug]/loading.tsx": "RouteLoading",
+    "app/account/loading.tsx": "AccountLoading",
+  };
+  const found = readdirSync("src/app/(platform)", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith("loading.tsx")).sort();
+  assert.deepEqual(found, Object.keys(expected).sort());
+  for (const [file, name] of Object.entries(expected)) {
+    assert.equal(read(`src/app/(platform)/${file}`).trim(), `export { ${name} as default } from "@/components/layout/route-loading";`, file);
   }
+  const loading = read("src/components/layout/route-loading.tsx");
+  assert.match(loading, /<h1 className="x-display">\{title\(locale\)\}<\/h1>\s*<Opening /, "标题不等那三分之一秒");
+  assert.match(loading, /title=\{\(locale\) => workspaceNavTitle\(nav, locale\)\}/);
+  assert.match(loading, /<BackToLibrary label=\{copy\.library\.back\} \/>/);
+  assert.doesNotMatch(shell, /x-enter/, "壳层那一层只在第一次打开时画一次，入场动画没人看得到");
 });
 
 test("「/」去成品库的搜索框：打字时、按着修饰键、开着弹窗时不抢；成品库那一页自己接", () => {
@@ -175,6 +196,21 @@ test("下拉只有一种箭头：NativeSelect 和 SelectPill 都是原生 <selec
   assert.match(native, /<ChevronDown className="pointer-events-none absolute [^"]*right-3 size-4[^"]*forced-colors:text-\[CanvasText\]"/, "高对比度下箭头跟着系统的字色，看得出点得开");
   const pill = read("src/components/ui/select-pill.tsx");
   assert.match(pill, /<ChevronDown className="pointer-events-none absolute right-3 size-4 /);
+  /// 字号写在 <select> 自己身上：手机上「输入框 16px」那条规矩只管写了字号的元素，小于 16px 时 iPhone 一点就把整页放大
+  assert.match(pill, /<select\s+className=\{cn\([\s\S]*?"[^"]*\btext-body\b[^"]*",/);
+});
+
+/// 2027-01-02：浏览器里把字调大的人，长按钮（« Changer les sous-titres… »）比手机还宽，整页能左右晃；电脑上两栏挤得一行只剩三个词
+test("字调大以后：看窗口宽窄的规矩都按 rem 算，最窄的一档按钮上的字折行，别处仍是一行", () => {
+  const css = read("src/app/globals.css");
+  for (const rule of css.match(/@custom-variant \w+ (?:\(@media[^;]*;|\{[\s\S]*?\n\})/g) ?? []) {
+    if (/min-width|max-width|min-height|max-height/.test(rule)) assert.doesNotMatch(rule, /\dpx/, rule);
+  }
+  assert.match(css, /@custom-variant cramped \(@media \(max-width: 20rem\)\);/);
+  const button = read("src/components/ui/button.tsx");
+  assert.match(button, / h-\(--control-height\) shrink-0 [^"]*whitespace-nowrap cramped:h-auto cramped:min-h-\(--control-height\) cramped:max-w-full cramped:py-2 cramped:whitespace-normal /);
+  /// 贴底的条跟页面两边的留白对齐：留白是 px，条也用 px，不然字一调大条就比页面宽
+  assert.match(read("src/components/video-generation/step-form.tsx"), /-mx-\(--space-4\) [^"]*px-\(--space-4\)/);
 });
 
 test("换语言的按钮全站一个样子：登录、注册、404、条款和账号页都是那颗药丸，调用处不再各写各的宽度和圆角", () => {
@@ -188,6 +224,42 @@ test("换语言的按钮全站一个样子：登录、注册、404、条款和�
 test("忘记密码：申请太频繁被挡住时，和「现在发不了邮件」一样给出联系邮箱，三种语言都有", () => {
   const form = read("src/components/auth/forgot-password-form.tsx");
   assert.match(form, /setLimited\(code === "RATE_LIMITED"\);/);
-  assert.match(form, /\{limited \? <AuthNotice>\{helpBefore\}\{mailTo\}\{helpAfter\}<\/AuthNotice> : null\}/);
+  assert.match(form, /\{limited \? \(\s*<AuthNotice>\s*\{helpBefore\}\{mailTo\}\{helpAfter\}/);
   for (const locale of LOCALES) assert.match(getPasswordResetCopy(locale).forgot.limitHelp, /\{contact\}/, locale);
+});
+
+test("手机底部当前那一格：字加重、顶沿一道墨线，条的高度不变；高对比度下当前项（底部和侧栏）画一圈边", () => {
+  const tab = shell.slice(shell.indexOf('"relative flex h-16 min-w-0'), shell.indexOf("squat:after:hidden"));
+  assert.match(tab, /aria-\[current=page\]:font-semibold/);
+  assert.match(tab, /aria-\[current=page\]:after:absolute aria-\[current=page\]:after:inset-x-5 aria-\[current=page\]:after:top-0 aria-\[current=page\]:after:h-0\.5 [^"]*aria-\[current=page\]:after:bg-foreground/);
+  assert.equal((shell.match(/forced-colors:aria-\[current=page\]:outline-2/g) ?? []).length, 3, "底部一格、侧栏一项、新建视频");
+});
+
+test("断网的时候不重读页面：没人按的那几次重读先问服务器在不在，不在就等网络回来或者下一拍", () => {
+  const follower = read("src/components/library/page-follower.tsx");
+  assert.match(follower, /async function serverAnswers\(\): Promise<boolean> \{\s*try \{\s*return \(await fetch\(PULSE_ENDPOINT, \{ cache: "no-store" \}\)\)\.ok;\s*\} catch \{\s*return false;/);
+  assert.match(follower, /const answered = await serverAnswers\(\);[\s\S]{0,120}missed = !answered;\s*if \(!answered\) return;\s*readAt\.current = Date\.now\(\);\s*refreshPage\(\);/);
+  assert.equal((follower.match(/refreshPage\(\)/g) ?? []).length, 1, "只有问过之后的那一处重读");
+  assert.match(follower, /window\.addEventListener\("online", onOnline\);/);
+  assert.doesNotMatch(follower, /navigator\.onLine/, "Wi-Fi 还在连的时候它就说在线了");
+  /// 人按了按钮之后的那一次重读不用问：它紧跟在服务器的答复后面
+  assert.doesNotMatch(read("src/components/exchange/use-page-refresh.ts"), /fetch\(/);
+});
+
+test("出错页和 404 同一条顶栏；联系邮箱还挂在关联公司域名上时，出错页、找回密码、成片邮件的开关页都跟一句说明", () => {
+  assert.match(read("src/app/error.tsx"), /<BrandBar locale=\{locale\} href="\/" \/>/);
+  assert.doesNotMatch(read("src/components/layout/brand-bar.tsx"), /public-copy|server/, "出错页在浏览器里画：顶栏不能带进服务端的东西和整份法务文案");
+  for (const file of ["src/components/layout/error-notice.tsx", "src/app/(auth)/forgot-password/page.tsx", "src/app/(public)/privacy/film-emails/page.tsx"]) {
+    assert.match(read(file), /contactAffiliateNote\(/, file);
+  }
+  const account = read("src/app/(platform)/app/account/page.tsx");
+  assert.doesNotMatch(account, /` \$\{affiliate\}`/, "两句各占一行：拼在一起中文中间会多半个空格");
+  assert.match(account, /href=\{PILOT_APPLY_HREF\}/, "「约个电话」要到得了申请表：登录着的人点 /#pilot-apply 会被送回创作页");
+  for (const locale of LOCALES) assert.equal(getPlatformCopy(locale).notFound.create, getDictionary(locale).shell.platformNav.create, `${locale}：404 上的按钮叫菜单上那个名字`);
+});
+
+test("底部那一排让位的规则写在层外面：它自己带着 flex 这个工具类，写在 components 层里压不过，条只是盖在上面", () => {
+  const layer = css.slice(css.indexOf("@layer components"), css.indexOf("\n}\n", css.indexOf("@layer components")));
+  assert.doesNotMatch(layer, /\[data-shell-tabs\] \{\s*display: none;/);
+  assert.match(css, /\n@media \(min-height: 31\.25rem\) \{\n  \.workspace:has\(\[data-page-bar\]\) \[data-shell-tabs\] \{\n    display: none;/);
 });

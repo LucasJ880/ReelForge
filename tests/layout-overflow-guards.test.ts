@@ -14,7 +14,7 @@ test("auth gate: picture only when the window is wide and tall, form column boun
   assert.match(source, /<div className="show-gate sticky top-0 hidden self-start gate:block">\s*<section className="show-hero"/);
   assert.match(source, /<div className="x-sheet w-full max-w-md space-y-6">/);
   const globals = await readFile(path.join(ROOT, "src/app/globals.css"), "utf8");
-  assert.match(globals, /@custom-variant gate \(@media \(min-width: 1024px\) and \(min-height: 560px\)\);/);
+  assert.match(globals, /@custom-variant gate \(@media \(min-width: 64rem\) and \(min-height: 35rem\)\);/);
   assert.doesNotMatch(source, /x-wall|listActiveStyleTemplates/);
 });
 

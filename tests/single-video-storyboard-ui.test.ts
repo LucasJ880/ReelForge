@@ -23,7 +23,15 @@ test("single video creation exposes the three steps and the approval gate before
   assert.match(studio, /<StepsLine current=\{run === null \? 1 : /);
   assert.match(requests, /const STORYBOARDS_URL = "\/api\/video-generation\/storyboards";/);
   /// 先把没存的台词存上，再确认（已经确认过的不重复），确认成了才提交，提交带的就是这一份脚本的编号
-  assert.match(studio, /let current = await round\.settleLines\(\);\s+if \(current\) \{\s+if \(current\.status !== "APPROVED"\) \{\s+current = await approveRound<StoryboardRunView>\(current\.id, frameId\);/);
+  assert.match(studio, /let current = await round\.settleLines\(\);\s+if \(current\) \{[\s\S]{0,200}?if \(current\.status !== "APPROVED"\) current = await approveRound<StoryboardRunView>\(current\.id, frameId, undefined, order\.onConnection\);/);
+  /// 确认之后页面先不换样子（另一张画面不消失、选中的那张不变大）：片子没交成才换上确认过的那一份
+  const make = studio.slice(studio.indexOf("async function makeFilm("), studio.indexOf("async function discardRound()"));
+  assert.ok(make.indexOf("router.push(") < make.indexOf("if (current !== shown) round.take(current);"), "交成了就直接去成片页，中间不重排");
+  assert.equal(make.split("round.take(").length - 1, 1);
+  /// 台词那几格在提交途中还是格子（只读）：换成一段段字的话，整张脚本矮一截，下面的都跟着往上跳（真浏览器里量到 95px）
+  const locked = renderScriptStep({}, { locked: true });
+  assert.equal(count(locked, 'data-testid="script-line"'), count(renderScriptStep({}), 'data-testid="script-line"'));
+  assert.match(locked.match(/<textarea[^>]*data-testid="script-line"[^>]*>/u)?.[0] ?? "", /readonly=""/i);
   assert.match(studio, /await order\.submit\(current\.id, filmRequest\(content, /);
   assert.match(order, /JSON\.stringify\(\{ request, storyboardRunId: runId \}\)/);
   assert.match(requests, /`\$\{roundUrl\(runId\)\}\/approve`/);
@@ -52,7 +60,7 @@ test("the studio survives refresh: the open script stays in the address and idem
   assert.doesNotMatch(opening, /requestFilm|requestRound|order\.submit|makeFilm/, "打开页面只看，不替商家提交");
   // 脚本一写好，地址里就带着它：刷新回来的还是这一份；没点名的不接，商家填的东西不会被旧的一份盖掉
   assert.match(studio, /round\.take\(written\);\s+showInAddress\(written\.id\);/);
-  assert.match(studio, /case "round":[\s\S]*?if \(!resumeRunId \|\| run !== null\) return;/);
+  assert.match(studio, /case "round":[\s\S]*?if \(wanted && run === null\) \{/);
   // Refresh + resubmit must replay the same idempotency key, never double-bill.
   assert.match(writing, /attemptFor\(loadStoredAttempt\(deviceStorage\(\), storageKey\), body\)/);
   assert.match(order, /attemptFor\(loadStoredAttempt\(deviceStorage\(\), key\), body\)/);

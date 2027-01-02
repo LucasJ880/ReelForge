@@ -114,7 +114,8 @@ const FRENCH_RULES: readonly (readonly [string, RegExp])[] = [
   ["数字和后面的词之间是不换行空格 \\u00a0", new RegExp(String.raw`[\d}] ${UNIT}(?!\p{L})|\bh \d|\d \d{3}(?![\d-])`, "u")],
   ["引号用 « »，撇号用直的 '", /["“”‘’]/u],
   ["省略号用 …，词之间一个空格", /\.{3}| {2}/u],
-  ["句首的 À 带重音", /(?:^|[.!?…] )A (?!entendu)/u],
+  /// 「A entendu…」「A réécrit」是动词 avoir（省了主语的「Il a…」），不是介词 À
+  ["句首的 À 带重音", /(?:^|[.!?…] )A (?!entendu|réécrit)/u],
   ["对用户用 vous", word("tu|toi|tes")],
   ["courriel", word("e-?mails?|mails?")],
   ["scénario、image d'ouverture", word("scripts?|storyboards?|sc[ée]narimages?")],

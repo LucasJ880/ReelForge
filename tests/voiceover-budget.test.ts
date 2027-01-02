@@ -31,6 +31,7 @@ function lengthHint(script: string, spokenLanguage: SpokenLanguage, durationSec:
       onChange: () => undefined,
       onChoose: () => undefined,
       onDraft: () => undefined,
+      onSubmit: () => undefined,
       onPutBack: () => undefined,
     }),
   );
@@ -89,10 +90,29 @@ test("口播稿写得比接口收得下的还长：一个字不截，说多了�
       onChange: () => undefined,
       onChoose: () => undefined,
       onDraft: () => undefined,
+      onSubmit: () => undefined,
       onPutBack: () => undefined,
     }),
   );
   assert.equal(html.split("字".repeat(2010)).length - 1, 1, "打的字都还在框里");
   assert.doesNotMatch(html, /maxlength="2000"/i);
   assert.match(html, /role="alert"[^>]*>多了 10 个字：最多 2,000 个字。一个字都没删。/);
+});
+
+/// 2027-01-02：口播稿比片长说得完的多，只是提醒（AI 导演会缩短，写好之后每句都能改），照样交得出去；真不收的只有超过字符上限
+test("口播稿太长是提醒不是报错：提醒色、不标成填错，写明会被缩短；超过字符上限才是错", () => {
+  const field = (script: string) => renderToStaticMarkup(
+    React.createElement(DescriptionField, {
+      value: "软软的盖毯，一条 199 元。", options: { ...DEFAULT_CREATE_OPTIONS, voiceoverScript: script }, spokenLanguage: "en-CA", locale: "en-US",
+      locked: false, drafting: false, rewritten: false, missing: false,
+      onChange: () => undefined, onChoose: () => undefined, onDraft: () => undefined, onSubmit: () => undefined, onPutBack: () => undefined,
+    }),
+  );
+  const long = field("word ".repeat(80));
+  const hint = long.match(/<p[^>]*data-testid="own-lines-fit"[^>]*>[^<]*/u)?.[0] ?? "";
+  assert.match(hint, /text-gold/);
+  assert.doesNotMatch(hint, /text-danger/);
+  assert.match(hint, /the AI director will shorten it to about \d+ words\. You can change every line afterwards\./);
+  assert.match(long.match(/<textarea[^>]*id="create-own-lines"[^>]*>/u)?.[0] ?? "", /aria-invalid="false"/);
+  assert.match(field("x".repeat(2010)).match(/<textarea[^>]*id="create-own-lines"[^>]*>/u)?.[0] ?? "", /aria-invalid="true"/);
 });

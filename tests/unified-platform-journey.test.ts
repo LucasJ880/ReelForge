@@ -43,7 +43,7 @@ test("Phase1 unified journey：创作使用 account-neutral platform 请求并�
   assert.match(page, /<CreateStudio/);
   const film = filmRequest(
     { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" },
-    { hasLogo: false, endCardPackage: null },
+    { logoAssetId: null, endCardPackage: null },
   );
   assert.equal(film.userType, "platform");
   assert.match(studio, /router\.push\(payload\.nextUrl \?\? "\/app\/library"\)/);

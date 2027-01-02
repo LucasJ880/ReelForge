@@ -21,6 +21,28 @@ test("重音、大小写不算数；œ、æ 按两个字母打也找得到，反
   }
 });
 
+test("标点不当真：撇号只认一种，引号、连字符、句号当空格", () => {
+  /// 改之前：iPhone 打出来的「’」和描述里的「'」对不上，「kids’ pyjamas」和每一句带撇号的法语都一条找不到
+  for (const [query, text] of [
+    ["kids’ pyjamas", "Kids' pyjamas with maple leaves"],
+    ["kids' pyjamas", "Kids’ pyjamas with maple leaves"],
+    ["kids pyjamas", "Kids’ pyjamas with maple leaves"],
+    ["l’érable", "Sirop de l'érable"],
+    ["d'erable", "Sirop d’érable, 250 ml"],
+    ["“nordic”", "The Nordic mug"],
+    ["soy-candle", "Our handmade soy candle"],
+    ["soy candle", "Soy-candle gift box"],
+    ["mug.", "Stoneware mug"],
+    ["50%", "Now 50% off"],
+    ["$20", "Only $20 this week"],
+    ["口水巾，三条", "婴儿纱布口水巾 三条一包"],
+  ] as const) {
+    assert.ok(matchesSearch(query, [text]), `${query} → ${text}`);
+  }
+  assert.ok(!matchesSearch("kids’ pyjamas", ["Kids' apron"]));
+  assert.ok(!matchesSearch("$30", ["Only $20 this week"]));
+});
+
 test("几个词都在就算找到，不用挨着，也可以分在标题和商品名里；差一个词就不算", () => {
   const card = ["三支装丝绒唇釉，哑光不拔干", "Velvet lip tint", null, "Three colours, one tube."];
   assert.ok(matchesSearch("唇釉 哑光", card));

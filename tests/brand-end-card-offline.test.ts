@@ -21,7 +21,7 @@ test("尾卡入口关着：创作页默认干净视频，那一步与摘要行�
   const studio = await readFile("src/components/video-generation/create-studio.tsx", "utf8");
   /// 2027-01-02：重做的创作页没有把那一步接回来（brand-end-card-field.tsx 还留着，等单独的删除 PR）；提交时一律不带品牌包
   assert.doesNotMatch(studio, /BrandEndCardField|endCardPackageId/);
-  assert.match(studio, /filmRequest\(content, \{ hasLogo, endCardPackage: null \}\)/);
+  assert.match(studio, /filmRequest\(content, \{ logoAssetId: logo\?\.assetId \?\? null, endCardPackage: null \}\)/);
   for (const locale of LOCALES) {
     const html = renderCreatePage(locale);
     assert.ok(html.includes('data-testid="create-form"'), "表单渲染出来了");
@@ -31,7 +31,7 @@ test("尾卡入口关着：创作页默认干净视频，那一步与摘要行�
   /// 没选品牌包 = 干净视频
   const clean = filmRequest(
     { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" },
-    { hasLogo: true, endCardPackage: null },
+    { logoAssetId: "logo-1", endCardPackage: null },
   );
   assert.equal(clean.selectedBrandEndingMode, "none");
 });
@@ -40,9 +40,9 @@ test("成品库：不再给封装入口，以前封装过的成片照旧能下�
   const library = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
   /// 2027-01-02：封装按钮连同入口一起拿掉；封装过的那一版在那一格的菜单里照旧能下
   assert.doesNotMatch(library, /BrandPackageButton|brandPackageId/);
-  assert.match(library, /branded: row\.brandedVideoUrl && !row\.isShowcase \? \{ href: getCustomerDownloadUrl\(row\.brandedVideoUrl\)/);
+  assert.match(library, /branded: row\.brandedVideoUrl && !row\.isShowcase \? getCustomerDownloadUrl\(row\.brandedVideoUrl\) : null,/);
   const wall = await readFile("src/components/library/finished-wall.tsx", "utf8");
-  assert.match(wall, /\{tile\.branded \? \(\s*<DropdownMenuItem render=\{<a href=\{tile\.branded\.href\} download=\{tile\.branded\.filename\} \/>\}/);
+  assert.match(wall, /\{tile\.branded \? \(\s*<DropdownMenuItem render=\{<a href=\{tile\.branded\} download=\{`\$\{fileName\}-brand\.mp4`\} \/>\}/);
 });
 
 test("对外文案不再承诺品牌尾卡：首页、登录页、使用指南的上手篇", async () => {

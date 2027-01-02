@@ -6,9 +6,12 @@ import { Prisma } from "@prisma/client";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { db } from "../src/lib/db";
 import { DEFAULT_CONTACT_EMAIL } from "../src/lib/config/contact";
+import { EMAIL_SENDER_LINE } from "../src/lib/services/email-template";
 import {
+  notifyLeadWroteAgain,
   notifyNewLead,
   notifyPilotApplication,
+  passwordResetEmailMessage,
   runAfterResponse,
   safeSubject,
   sendEmail,
@@ -166,7 +169,8 @@ test("🔴 新询盘用商家账号的语言写：主题、标签、来源都是
     assert.equal(subject, expected[locale].subject);
     for (const line of expected[locale].lines) assert.ok(text.split("\n").includes(line), `${locale}: ${line}\n${text}`);
     if (locale !== "zh-CN") assert.doesNotMatch(`${subject}${text}`, /[㐀-鿿！-｠]/, `${locale} email has no Chinese`);
-    assert.ok(text.endsWith("https://aivora.test/app/leads"), "the last line is the page to open");
+    /// 最后两行：去哪一页看，和这封信是谁写来的（2027-01-02 起每封写给商家的信都以这一句收尾）
+    assert.deepEqual(text.split("\n").slice(-3), ["https://aivora.test/app/leads", "", EMAIL_SENDER_LINE[locale]]);
     assert.doesNotMatch(text, /[{}]|undefined|null/);
   }
 
@@ -344,4 +348,129 @@ test("runAfterResponse：不在请求作用域（脚本 / 测试）时直接异�
   });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(ran, true);
+});
+
+/// 2027-01-02：同一位客人 7 天内又填了一次表（改预约、多问一句），页面对他说「收到了」，商家却什么也没收到
+const FOLLOW_UP = { at: "2026-10-26T15:00:00.000Z", name: "X", phone: "+1 416 555 0100", email: null, serviceInterest: "Toile solaire", preferredTime: "weekend", selfReportedSource: null, message: "Finalement samedi, 4 fenêtres" };
+
+function hourlySlots(t: TestContext) {
+  const counts = new Map<string, number>();
+  patch(t, db.rateLimitBucket, {
+    upsert: async (args: { where: { bucketKey_windowKey: { bucketKey: string; windowKey: string } } }) => {
+      const key = `${args.where.bucketKey_windowKey.bucketKey}|${args.where.bucketKey_windowKey.windowKey}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return { count: counts.get(key) };
+    },
+  });
+  return counts;
+}
+
+test("🔴 又来留言：商家再收到一封，写的是这一次说的；主题「又来留言」，三种语言；不改 notifiedAt", async (t) => {
+  const row = leadRow({ name: "Jeanne Roy", notifiedAt: new Date("2026-10-24T00:00:00Z"), meta: { submissions: 2, lastSubmission: FOLLOW_UP } });
+  patch(t, db.lead, {
+    findUnique: async () => row,
+    updateMany: async () => {
+      throw new Error("the first mail's stamp stays as it is");
+    },
+  });
+  const subjects: Record<Locale, string> = {
+    "en-US": "Wrote again: Jeanne Roy · Toile solaire",
+    "fr-CA": "A réécrit\u00a0: Jeanne Roy · Toile solaire",
+    "zh-CN": "又来留言：Jeanne Roy · Toile solaire",
+  };
+  const headings: Record<Locale, string> = {
+    "en-US": "Jeanne Roy wrote to Sunny Shutter again",
+    "fr-CA": "Jeanne Roy a réécrit à Sunny Shutter",
+    "zh-CN": "Jeanne Roy 又给 Sunny Shutter 留言了",
+  };
+  for (const [index, locale] of LOCALES.entries()) {
+    hourlySlots(t);
+    ownerLocale(t, locale);
+    const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
+    const now = new Date(NOW.getTime() + index * 3_600_000);
+    assert.deepEqual(await notifyLeadWroteAgain("lead-1", { env: CONFIGURED, fetchImpl, now }), { sent: true });
+    const body = JSON.parse(String(calls[0].init.body)) as { to: string[]; subject: string; text: string; html: string };
+    assert.deepEqual(body.to, ["owner@sunnyshutter.test"]);
+    assert.equal(body.subject, subjects[locale]);
+    assert.equal(body.text.split("\n")[0], headings[locale]);
+    for (const part of ["Finalement samedi, 4 fenêtres", "Toile solaire", "+1 416 555 0100"]) {
+      assert.ok(body.text.includes(part) && body.html.includes(part), `${locale}: ${part}`);
+    }
+    assert.doesNotMatch(body.text, /3 扇窗|电动卷帘/, "第一次说的商家已经收到过，这一封只写这一次的");
+    assert.doesNotMatch(body.text, /[{}]|undefined|null/);
+  }
+});
+
+test("🔴 又来留言：一条询盘一小时最多一封——知道电话的人反复填表，灌不满商家的邮箱", async (t) => {
+  const row = leadRow({ notifiedAt: new Date("2026-10-24T00:00:00Z"), meta: { lastSubmission: FOLLOW_UP } });
+  patch(t, db.lead, { findUnique: async () => row });
+  ownerLocale(t, "en-US");
+  const slots = hourlySlots(t);
+  const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
+  assert.deepEqual(await notifyLeadWroteAgain("lead-1", { env: CONFIGURED, fetchImpl, now: NOW }), { sent: true });
+  for (let again = 0; again < 5; again += 1) {
+    assert.deepEqual(await notifyLeadWroteAgain("lead-1", { env: CONFIGURED, fetchImpl, now: new Date(NOW.getTime() + again * 60_000) }), { sent: false, reason: "too_soon" });
+  }
+  assert.equal(calls.length, 1);
+  assert.deepEqual([...slots.keys()].map((key) => key.split("|")[0]), ["lead-wrote-again:lead-1"], "按询盘记，不按访客记：换个网络也绕不过去");
+  /// 过了这一个小时，真有新内容还会再发
+  assert.deepEqual(await notifyLeadWroteAgain("lead-1", { env: CONFIGURED, fetchImpl, now: new Date(NOW.getTime() + 3_600_000) }), { sent: true });
+});
+
+test("又来留言：没有新内容（连点两下、只是重填了一遍）不发；账号停用的不发，也不去打扰创始人第二次", async (t) => {
+  ownerLocale(t, "en-US");
+  hourlySlots(t);
+  const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
+  const send = () => notifyLeadWroteAgain("lead-1", { env: CONFIGURED, fetchImpl, now: NOW });
+  let row = leadRow({ meta: { submissions: 2 } });
+  patch(t, db.lead, { findUnique: async () => row });
+  assert.deepEqual(await send(), { sent: false, reason: "nothing_new" });
+  row = leadRow({ meta: { lastSubmission: { ...FOLLOW_UP, serviceInterest: "电动卷帘", preferredTime: "weekday_evening", message: " 3 扇窗 " } } });
+  assert.deepEqual(await send(), { sent: false, reason: "nothing_new" }, "和登记的那条一字不差");
+  row = leadRow({ meta: { lastSubmission: FOLLOW_UP }, workspace: { name: "Sunny Shutter", owner: { id: "owner-1", email: "owner@sunnyshutter.test", disabledAt: new Date() } } });
+  assert.deepEqual(await send(), { sent: false, reason: "owner_disabled" });
+  assert.equal(calls.length, 0);
+});
+
+/// 2027-01-02：写给商家的信都以同一句话收尾，说清这是谁写来的；发给我们自己团队的提醒不带
+test("写给商家的信最后一行是 Aivora 的那一句，HTML 和纯文本都有；发给团队的不带", async (t) => {
+  for (const locale of LOCALES) {
+    const reset = passwordResetEmailMessage({ link: "https://aivora.test/reset/x", locale, expiresInMinutes: 30, contact: "hello@aivora.ca" });
+    assert.equal(reset.text.split("\n").at(-1), EMAIL_SENDER_LINE[locale]);
+    assert.ok(reset.html.includes(EMAIL_SENDER_LINE[locale]), locale);
+  }
+  assert.equal(EMAIL_SENDER_LINE["en-US"], "Aivora makes video ads from product photos. Designed and developed in Canada.");
+  assert.equal(EMAIL_SENDER_LINE["fr-CA"], "Aivora transforme des photos de produits en publicités vidéo. Conçu et développé au Canada.");
+  assert.equal(EMAIL_SENDER_LINE["zh-CN"], "Aivora 用商品照片做视频广告，在加拿大设计开发。");
+
+  ownerLocale(t, "fr-CA");
+  patch(t, db.lead, { findUnique: async () => leadRow(), updateMany: async () => ({ count: 1 }) });
+  const { calls, fetchImpl } = recordingFetch({ ok: true, status: 200 });
+  await notifyNewLead("lead-1", { env: CONFIGURED, fetchImpl, now: NOW });
+  const inquiry = JSON.parse(String(calls[0].init.body)) as { text: string; html: string };
+  assert.equal(inquiry.text.split("\n").at(-1), EMAIL_SENDER_LINE["fr-CA"]);
+  assert.ok(inquiry.html.includes(EMAIL_SENDER_LINE["fr-CA"]));
+
+  /// 商家账号停用时改发给创始人的那一条，是团队内部的提醒
+  patch(t, db.lead, {
+    findUnique: async () => leadRow({ workspace: { name: "Sunny Shutter", owner: { id: "owner-1", email: "o@x.test", disabledAt: new Date() } } }),
+    updateMany: async () => ({ count: 1 }),
+  });
+  await notifyNewLead("lead-1", { env: CONFIGURED, fetchImpl, now: NOW });
+  assert.doesNotMatch(String(calls[1].init.body), /Designed and developed in Canada|Conçu et développé/);
+});
+
+test("联系邮箱还挂在关联公司域名上：找回密码的信里跟一句说明；换成自己的域名就没有这一句", () => {
+  const mail = (contact: string, locale: Locale) => passwordResetEmailMessage({ link: "https://aivora.test/reset/x", locale, expiresInMinutes: 30, contact });
+  const notes: Record<Locale, string> = {
+    "en-US": "SunnyShutter is our affiliate; your message reaches the Aivora team.",
+    "fr-CA": "SunnyShutter est une entreprise affiliée à Aivora; votre message parvient à notre équipe.",
+    "zh-CN": "SunnyShutter 是我们的关联公司，现在先用它的邮箱收信。",
+  };
+  for (const locale of LOCALES) {
+    const { text, html } = mail(DEFAULT_CONTACT_EMAIL, locale);
+    assert.ok(text.includes(`${DEFAULT_CONTACT_EMAIL}. ${notes[locale]}`) || text.includes(`${DEFAULT_CONTACT_EMAIL}。 ${notes[locale]}`), `${locale}\n${text}`);
+    assert.ok(html.includes(notes[locale].replace("'", "&#39;")) || html.includes(notes[locale]), locale);
+    assert.doesNotMatch(mail("hello@aivora.ca", locale).text, /SunnyShutter/);
+  }
 });

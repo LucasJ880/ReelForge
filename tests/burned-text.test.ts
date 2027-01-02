@@ -162,6 +162,9 @@ test("字体里没有的表情、韩文、印地文、阿拉伯文不烧成方�
   /// 表单里先说出来会去掉哪些：能顶替的、不占地方的不算
   assert.deepEqual(undrawableText("서울마트 Seoul Mart 🎁 ❤️ ✅ L’été"), ["서울마트", "🎁"]);
   assert.deepEqual(undrawableText("حلال Halal حلال"), ["حلال"]);
+  /// 表格里贴来的制表符、换行本来就看不见：不摆出「会去掉：」后面什么都没有的一行；夹着看得见的字时照旧点名
+  for (const text of ["Maple\tClay", "Maple \t\n Clay", "\u0007Maple"]) assert.deepEqual(undrawableText(text), [], JSON.stringify(text));
+  assert.deepEqual(undrawableText("Maple\t🎁"), ["\t🎁"]);
   for (const text of ["", "Maple & Clay™", "Phở Đặc Biệt", "枫叶小铺 · 抹茶ラーメン", "𝓜𝓪𝓹𝓵𝓮"]) assert.deepEqual(undrawableText(text), [], text);
 });
 

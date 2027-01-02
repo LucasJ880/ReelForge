@@ -100,3 +100,10 @@ test("贴进来的太长：不截，也不交出去，先指到那一格", () =>
   assert.deepEqual(nextCreateStep({ ...filled, ownLines: "字".repeat(2001) }), { kind: "missing", item: "own_lines_long" });
   assert.deepEqual(nextCreateStep({ ...filled, description: "字".repeat(4000), ownLines: "字".repeat(2000) }), { kind: "write" });
 });
+
+test("两张都没画成、其中一张不能再重画：按钮去重画还能重画的那一张，不卡在不能重画的那张上", () => {
+  const failed = (id: string, canRegenerate: boolean) => ({ id, status: "FAILED", canRegenerate });
+  const round = { status: "FAILED", canApprove: false, choosing: true, pickedFrameId: null };
+  assert.deepEqual(nextCreateStep({ ...FORM, round: { ...round, frames: [failed("f0", false), failed("f1", true)] } }), { kind: "redraw", frameId: "f1" });
+  assert.deepEqual(nextCreateStep({ ...FORM, round: { ...round, frames: [failed("f0", false), failed("f1", false)] } }), { kind: "restart" });
+});

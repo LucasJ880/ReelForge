@@ -107,7 +107,7 @@ test("等待页与列表：合成阶段也自动刷新，列表有在途条目�
 test("壳层：脉搏带回最近做好的成片，有视频在途时标签页在后台也继续读", async () => {
   const readings = await readFile("src/lib/services/exchange-readings.ts", "utf8");
   assert.match(readings, /loadLatestReady\(userId, now\)/);
-  assert.match(readings, /finalVideo: \{ status: "READY", finishedAt: \{ gte:/);
+  assert.match(readings, /finalVideo: \{ status: "READY", ffmpegError: null, finishedAt: \{ gte:/);
   const hook = await readFile("src/components/exchange/use-pulse.ts", "utf8");
   assert.match(hook, /document\.visibilityState !== "visible" && now > watchUntil\.current\) return;/);
   assert.match(hook, /if \(next\.generating > 0 \|\| next\.queued > 0\) watchUntil\.current = Date\.now\(\) \+ BACKGROUND_WATCH_GRACE_MS;/);
@@ -118,7 +118,8 @@ test("壳层：脉搏带回最近做好的成片，有视频在途时标签页�
 /// 2027-01-01：写脚本那一到三分钟里点「取消」，表单当场放开（原来要等提交返回才放开）；它后来写出来了，照样去服务端停掉
 test("提交故事板那一分钟也能取消：表单当场放开，提交一返回就让服务端真取消", async () => {
   const bar = await readFile("src/components/video-generation/write-bar.tsx", "utf8");
-  assert.match(bar, /if \(state\.kind === "writing"\) \{[\s\S]*?data-testid="cancel-writing"/);
+  assert.match(bar, /if \(state\.kind === "writing"\) return <WritingRow state=\{state\} locale=\{locale\} onCancel=\{onCancel\} \/>;/);
+  assert.match(bar.slice(bar.indexOf("function WritingRow(")), /data-testid="cancel-writing"/);
   const writing = await readFile("src/components/video-generation/use-script-writing.ts", "utf8");
   const cancel = writing.slice(writing.indexOf("    cancel() {"));
   assert.match(cancel, /if \(wait\.current\) wait\.current\.cancelled = true;/);

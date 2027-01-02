@@ -149,6 +149,28 @@ test("试点申请表：填到一半换语言，打过的字还在；别的键�
   }
 });
 
+/// 2027-01-02：浏览器禁了网站数据（或 App 里自带的浏览器给的存储是 null），首页画到这颗按钮就抛错，整页变成「出错了」
+test("浏览器禁了网站数据：申请表当作没有草稿，首页照常画", () => {
+  const browser = globalThis as { window?: unknown };
+  const refused = { get sessionStorage(): never { throw new DOMException("The operation is insecure.", "SecurityError"); } };
+  try {
+    for (const window of [refused, { sessionStorage: null }]) {
+      browser.window = window;
+      assert.equal(pilotDraftExists(), false);
+      assert.match(
+        render("en-US", createElement(PilotApplicationForm, { locale: "en-US", fallbackEmail: null, privacyHref: "/en/privacy" })),
+        /id="pilot-company"[^>]*value=""/,
+      );
+    }
+  } finally {
+    delete browser.window;
+  }
+  /// 打字时往里存的那一步也要接住：存满了、不让存，都只是不记
+  const form = readFileSync("src/components/leads/pilot-application-form.tsx", "utf8");
+  const save = form.slice(form.indexOf("const untouched"), form.indexOf("}, [form, state, accountEmail]);"));
+  assert.match(save, /try \{[\s\S]*removeItem[\s\S]*setItem[\s\S]*\} catch/);
+});
+
 test("首页第一屏以下：看片 → 一个例子 → 多少钱 → 该知道的事 → 联系；每月免费几条从额度表里取，不写死在句子里", () => {
   const landing = readFileSync("src/components/landing/showroom-landing.tsx", "utf8");
   const order = ['id="samples"', 'id="how"', 'id="cost-title"', 'id="trust-title"', 'id="pilot-apply"', '<footer className="show-foot">'].map((mark) => landing.indexOf(mark));

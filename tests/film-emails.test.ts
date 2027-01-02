@@ -498,6 +498,36 @@ test("正文：纯文本和 HTML 说的是同一件事；片名里的尖括号�
   }
 });
 
+/// 2027-01-02：信里写的联系邮箱还挂在另一家公司的域名上，商家会以为自己的来信交给了卖窗帘的；每封信也没说是谁写来的
+test("成片邮件的页脚：联系邮箱是关联公司的就跟一句说明；最后一行说这是谁写来的——纯文本和 HTML 都有", () => {
+  const notes = {
+    "en-CA": "SunnyShutter is our affiliate; your message reaches the Aivora team.",
+    "fr-CA": "SunnyShutter est une entreprise affiliée à Aivora; votre message parvient à notre équipe.",
+    "zh-CN": "SunnyShutter 是我们的关联公司，现在先用它的邮箱收信。",
+  } as const;
+  const closing = {
+    "en-CA": "Aivora makes video ads from product photos. Designed and developed in Canada.",
+    "fr-CA": "Aivora transforme des photos de produits en publicités vidéo. Conçu et développé au Canada.",
+    "zh-CN": "Aivora 用商品照片做视频广告，在加拿大设计开发。",
+  } as const;
+  for (const locale of EMAIL_LOCALES) {
+    for (const kind of ["READY", "FAILED"] as const) {
+      const mail = (contact: string) =>
+        filmEmailMessage({ to: "owner@shop.ca", kind, locale, title: "Clay mug", filmUrl: "https://aivora.test/app/library/o", settingsUrl: "https://aivora.test/privacy/film-emails?t=a", contact });
+      const affiliated = mail("lucas@sunnyshutter.ca");
+      const html = (affiliated.html ?? "").replace(/&#39;/g, "'");
+      assert.ok(affiliated.text.includes(notes[locale]), `${locale} ${kind} text`);
+      assert.ok(html.includes(notes[locale]), `${locale} ${kind} html`);
+      assert.equal(affiliated.text.split("\n").at(-1), closing[locale]);
+      assert.ok(html.includes(closing[locale]));
+      assert.ok(html.indexOf(closing[locale]) > html.indexOf("privacy/film-emails"), "收尾那一句在退订链接后面，是最后一行");
+      const own = mail("hello@aivora.ca");
+      assert.doesNotMatch(`${own.text}${own.html}`, /SunnyShutter/);
+      assert.equal(own.text.split("\n").at(-1), closing[locale]);
+    }
+  }
+});
+
 test("片名里的网址不进邮件：拿别人的邮箱注册，也没法让我们替他寄链接；普通的字照写", () => {
   const mail = (title: string) =>
     filmEmailMessage({

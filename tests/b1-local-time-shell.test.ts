@@ -39,7 +39,10 @@ test("date：今天写「今天」，非今天写月日；relative：刚刚 / N 
   assert.equal(formatLocalTime(new Date(2026, 9, 24, 1, 0).toISOString(), "en-US", "date", NOW), "Today");
   assert.equal(formatLocalTime(new Date(2026, 9, 20, 1, 0).toISOString(), "zh-CN", "date", NOW), "10月20日");
   assert.equal(formatLocalTime(new Date(2026, 9, 24, 15, 29, 40).toISOString(), "zh-CN", "relative", NOW), "刚刚");
-  assert.equal(formatLocalTime(new Date(2026, 9, 24, 15, 25).toISOString(), "zh-CN", "relative", NOW), "5分钟前");
+  assert.equal(formatLocalTime(new Date(2026, 9, 24, 15, 25).toISOString(), "zh-CN", "relative", NOW), "5\u00a0分钟前");
+  /// 数字和汉字之间空一格；没有数字的「昨天」不动
+  assert.equal(formatLocalTime(new Date(2026, 9, 24, 12, 30).toISOString(), "zh-CN", "relative", NOW), "3\u00a0小时前");
+  assert.equal(formatLocalTime(new Date(2026, 9, 23, 12, 30).toISOString(), "zh-CN", "relative", NOW), "昨天");
   assert.equal(formatLocalTime(new Date(2026, 9, 24, 12, 30).toISOString(), "en-US", "relative", NOW), "3 hours ago");
   assert.equal(formatLocalTime(new Date(2026, 9, 1, 12, 30).toISOString(), "zh-CN", "relative", NOW), "10月1日");
   assert.equal(formatLocalTime("garbage", "zh-CN", "date", NOW), "--");

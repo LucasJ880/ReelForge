@@ -13,7 +13,8 @@ test("成品库：全部没开拍的脚本都摆出来（搜索时一样能搜�
   const page = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
   assert.match(page, /loadWaitingScripts\(userId\),/);
   assert.match(page, /scripts\.filter\(\(script\) => matchesSearch\(filters\.q, \[script\.prompt, script\.id\]\)/);
-  assert.match(page, /const nothing = making\.length \+ finished\.length \+ failed\.length \+ waiting\.length === 0;/);
+  assert.match(page, /const found = making\.length \+ finished\.length \+ failed\.length \+ cancelledRows\.length \+ waiting\.length;/);
+  assert.match(page, /\{found === 0 && !filtered \? \(/);
   assert.doesNotMatch(page, /resume=1/);
   /// 开场画面画好了就用它，没有就是商品照片
   assert.match(page, /pictureUrl: script\.frameUrl \?\? script\.photoUrl,/);

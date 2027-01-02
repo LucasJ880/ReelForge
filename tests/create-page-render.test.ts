@@ -158,7 +158,7 @@ test("读屏和键盘：每个控件都有名字，标签和说明都指得到�
       脚本: renderScriptStep({}, { locale, children: null, round: { lines: { drafts: { "1-0": "" }, notes: { "1-0": { error: "没存上" } }, type: () => undefined, commit: async () => true, revert: () => undefined } } })
         + renderMakeBar({ locale }),
       写脚本: renderWriteBar({ locale, state: { kind: "writing", progress: "writing", since: 0, auto: false } }),
-      等照片: renderWriteBar({ locale, state: { kind: "photos", done: 1, total: 2 } }),
+      等照片: renderWriteBar({ locale, state: { kind: "photos", done: 1, total: 2, since: 0 } }),
     };
     for (const [name, html] of Object.entries(pages)) assert.deepEqual(accessibilityFaults(html), [], `${locale} ${name}`);
   }
@@ -259,7 +259,7 @@ test("台词就是输入框：每一句一直能改，先写明放得下多少�
 test("按钮和它旁边那句话：每一步写的都是按下去真会发生的事，最后那颗在哪条路上都叫同一个名字", () => {
   assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn't use up a video\. It takes one to three minutes\.$/);
   /// 照片还在传时按了：记着，传完自己开始；旁边有「取消」
-  const waiting = renderWriteBar({ locale: "en-US", state: { kind: "photos", done: 1, total: 2 } });
+  const waiting = renderWriteBar({ locale: "en-US", state: { kind: "photos", done: 1, total: 2, since: 0 } });
   assert.match(textOf(waiting), /Starts when your photos are in \(1 of 2\) Cancel/);
   /// 写脚本时：一行进度、走着的钟、可以离开、取消。不再说「请别关这一页」
   for (const locale of LOCALES) {
@@ -267,7 +267,7 @@ test("按钮和它旁边那句话：每一步写的都是按下去真会发生�
     assert.match(writing, /data-testid="cancel-writing"/);
     assert.match(writing, /\d+:\d\d/);
   }
-  assert.match(textOf(renderWriteBar({ locale: "en-US", state: { kind: "writing", progress: "writing", since: 0, auto: false } })), /You can leave\. The script will be here and in your library\./);
+  assert.match(textOf(renderWriteBar({ locale: "en-US", state: { kind: "writing", progress: "writing", since: 0, auto: false } })), /You can leave\. Once it is written, the script will be here and in your library\./);
   assert.doesNotMatch(createPageSource(), /keep this page open|Gardez cette page ouverte|别关这一页/i);
 
   const make: Record<Locale, string> = { "en-US": "Make the video", "fr-CA": "Créer la vidéo", "zh-CN": "用这一张，生成视频" };
@@ -304,9 +304,19 @@ test("这个月的条数用完了：一进来就在最上面说哪天有新的�
 });
 
 test("空白页上提一句有几份脚本在等，叫得出名字，点了接着做；带着照片进来的说一声带来了什么", () => {
+  /// 一份：叫出名字，点了接着做。不止一份：一条带数目的链接去成品库，不摆一排小链接
+  const one = renderCreatePage("en-US", { waitingScripts: [{ id: "run-9", title: "Alder shelf" }] });
+  assert.match(textOf(one), /A script is waiting: Alder shelf/);
+  assert.match(one, /href="\/app\/create\?resume=run-9"[^>]*aria-label="Continue · Alder shelf"|aria-label="Continue · Alder shelf"[^>]*href="\/app\/create\?resume=run-9"/);
   const page = renderCreatePage("en-US", { waitingScripts: [{ id: "run-9", title: "Alder shelf" }, { id: "run-8", title: "Zinnia planter" }] });
-  assert.match(textOf(page), /2 scripts are waiting: Alder shelf · Zinnia planter/);
-  assert.match(page, /href="\/app\/create\?resume=run-9"[^>]*aria-label="Continue · Alder shelf"|aria-label="Continue · Alder shelf"[^>]*href="\/app\/create\?resume=run-9"/);
+  /// 页面只带来一份的名字，数目是另外数的：等着 7 份就说 7 份
+  assert.match(renderCreatePage("en-US", { waitingScripts: [{ id: "run-9", title: "Alder shelf" }], waitingCount: 7 }), />7 scripts are waiting<\/a>/);
+  const many = page.slice(page.indexOf('data-testid="waiting-scripts"'), page.indexOf("</p>", page.indexOf('data-testid="waiting-scripts"')));
+  assert.equal(count(many, "<a "), 1);
+  assert.match(many, /<a [^>]*href="\/app\/library#library-scripts"[^>]*>2 scripts are waiting<\/a>/);
+  assert.match(many, /min-h-11/, "手机上够得着");
+  /// 中文的冒号后面不带半个空格
+  assert.match(renderCreatePage("zh-CN", { waitingScripts: [{ id: "run-9", title: "陶杯" }] }), /有一份脚本在等你：<a /);
   const loaded = renderCreatePage("en-US", { ...filled(), loadedFrom: { kind: "film", newLanguage: true }, initial: { prompt: DESCRIPTION, photos: [PHOTO], options: { ...DEFAULT_CREATE_OPTIONS, spokenLanguage: "fr-CA" } } });
   assert.match(textOf(loaded), /1 photo, the description and the settings of that video are here\. Change what you like\. The new video will be spoken in French\./);
   /// 点名接着做一份脚本：先说正在打开，不闪一下空表单
@@ -336,4 +346,99 @@ test("没有单键快捷键：壳层和创作页都不监听整页的按键", ()
   const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
   assert.doesNotMatch(shell, /onKeyDown|keydown|keyup|keypress|accessKey/i);
   assert.doesNotMatch(createPageSource(), /addEventListener\("key|accessKey/i);
+});
+
+test("第二批的小处：用完时按钮旁边只说按钮做什么；那句话是正文大小；Ctrl/⌘+回车等于按「写脚本」；同一页换参数的链接不预取", () => {
+  const usedUp = textOf(renderWriteBar({ locale: "en-US", usedUp: true }));
+  assert.match(usedUp, /^Write the script This step doesn't use up a video\.$/);
+  assert.match(tagOf(renderWriteBar(), 'data-testid="cost-line"'), /text-body/);
+  assert.match(tagOf(renderWriteBar(), 'id="create-write-script"'), /aria-keyshortcuts="Control\+Enter Meta\+Enter"/);
+  const field = readFileSync("src/components/video-generation/description-field.tsx", "utf8");
+  assert.match(field, /event\.key === "Enter" && \(event\.ctrlKey \|\| event\.metaKey\) && !event\.nativeEvent\.isComposing\) \{\s+event\.preventDefault\(\);\s+onSubmit\(\);/);
+  assert.match(readFileSync("src/components/video-generation/step-form.tsx", "utf8"), /onSubmit=\{bar\.onWrite\}/);
+  /// ?resume=、?product= 是同一页：一次访问不为它们在后台各取一遍
+  for (const file of ["create-studio", "product-row"]) {
+    const source = readFileSync(`src/components/video-generation/${file}.tsx`, "utf8");
+    for (const [link] of source.matchAll(/<Link\b[^>]*>/gu)) {
+      if (!link.includes("/app/library")) assert.match(link, /prefetch=\{false\}/, link.slice(0, 80));
+    }
+  }
+  /// 读屏念步骤时，中文的括号前不带空格
+  assert.match(renderScriptStep() && renderCreatePage("zh-CN"), /照片和描述/);
+  assert.match(readFileSync("src/components/video-generation/steps-line.tsx", "utf8"), /done: "（已完成）"/);
+});
+
+test("粘贴和拖放：剪贴板上有图、没有字才当照片收（从 Word 复制的照常当字贴），只在第一步；拖着文件时放照片的地方亮起来", () => {
+  const studio = readFileSync("src/components/video-generation/create-studio.tsx", "utf8");
+  assert.match(studio, /const canTakePhotos = run === null && !locked && !opening;/);
+  assert.match(studio, /if \(!canTakePhotos \|\| images\.length === 0 \|\| event\.clipboardData\?\.getData\("text\/plain"\)\) return;\s+event\.preventDefault\(\);\s+form\.photos\.add\(images\);/);
+  const idle = tagOf(renderCreatePage("en-US"), 'id="create-add-photos"');
+  assert.doesNotMatch(idle, /border-accent/);
+  const field = readFileSync("src/components/video-generation/product-photo-field.tsx", "utf8");
+  assert.equal(field.split('dragOver ? "border-accent bg-accent-soft"').length - 1, 2, "空着的那一整块和「再加几张」都亮");
+  assert.match(textOf(renderCreatePage("en-US")), /One product per video\. Drop them anywhere on this page, or paste\./);
+  assert.match(textOf(renderCreatePage("zh-CN")), /只放一款商品。 ?拖到这一页的任何地方，或者直接粘贴。/);
+});
+
+test("第一步贴底的那一条：手机上放了照片才贴底，哪个宽度贴着都有顶上那条线；按钮旁边那句话在手机上不跟着贴", () => {
+  const bar = (html: string) => tagOf(html, "bottom-(--shell-tabs)");
+  const empty = bar(renderCreatePage("en-US"));
+  assert.match(empty, /desk:sticky/);
+  assert.doesNotMatch(empty, /(?:^|[" ])sticky[" ]/);
+  const withPhoto = bar(renderCreatePage("en-US", filled()));
+  assert.match(withPhoto, /(?:^|[" ])sticky[" ]/);
+  assert.match(withPhoto, /border-t border-border/);
+  assert.doesNotMatch(withPhoto, /border-t-0/);
+  const page = renderCreatePage("en-US", filled());
+  assert.equal(count(page, 'data-testid="cost-line"'), 2, "贴底的那一份只给电脑，手机上另有一份在它下面");
+  assert.match(page, /<span id="create-write-cost" class="contents hand:hidden">/);
+});
+
+test("这个月的脚本：快用完了在按钮下面说一声；用完了在最上面说、按钮的位置上是那句话，不让人白填表；还够、不限量时什么都不说", () => {
+  assert.doesNotMatch(renderWriteBar({ locale: "en-US" }), /scripts-left/);
+  assert.match(textOf(renderWriteBar({ locale: "en-US", scripts: { left: 2, limit: 10 } })), /Scripts have their own limit: 10 a month\. You have 2 left\./);
+  assert.match(textOf(renderWriteBar({ locale: "zh-CN", scripts: { left: 1, limit: 10 } })), /脚本另有上限：每月 10 份，还剩 1 份。/);
+  const studio = readFileSync("src/components/video-generation/create-studio.tsx", "utf8");
+  assert.match(studio, /scripts && scripts\.left <= FEW_SCRIPTS_LEFT \? scripts : null/);
+  const none = { kind: "scripts", limit: 10, newOn: "2027-02-01T00:00:00.000Z" } as const;
+  for (const locale of LOCALES) {
+    const sentence = textOf(usedUpText(none, locale));
+    const page = renderCreatePage(locale, { ...filled(), usedUp: none });
+    assert.match(page, /data-testid="used-up-notice"/);
+    assert.equal(count(textOf(page), sentence), 2, `${locale}：最上面一次，按钮的位置上一次`);
+    assert.doesNotMatch(page, /id="create-write-script"/, locale);
+    /// 脚本写不了，不碍着已经写好的那一份开拍
+    assert.match(renderMakeBar({ locale }), /id="create-make-video"/);
+  }
+  assert.match(usedUpText(none, "en-US"), /You've used your 10 scripts for this month\. On February 1 you get 10 more\./);
+  assert.match(studio, /usedUp && usedUp\.kind !== "scripts" \? usedUpText\(usedUp, locale\) : null/);
+  /// 内部账号不限量：页面根本不去数
+  assert.match(readFileSync("src/app/(platform)/app/create/page.tsx", "utf8"), /const scripts = isQuotaExemptSession\(session\) \? null : await readStoryboardRoundsLeft\(userId\);/);
+});
+
+test("连着润色两次，「换回我写的」拿回来的还是商家自己最早写的那段", () => {
+  const form = readFileSync("src/components/video-generation/use-create-form.ts", "utf8");
+  assert.match(form, /setOwnWords\(\(kept\) => kept \?\? \(before\.trim\(\) \? before : null\)\);/);
+  assert.match(form, /function write\(next: string\) \{\s+setPrompt\(next\);\s+setOwnWords\(null\);/, "自己再动一个字就不留了");
+});
+
+test("台词里打的表情符号当场拿掉（交给出片模型会被「念」出来，字幕也画不出）；没写成脚本之后焦点不掉回页面最上面", () => {
+  assert.equal(typedSpokenLine("Warm hands ☕️, slow mornings 🇨🇦👍🏽"), "Warm hands , slow mornings ");
+  assert.equal(typedSpokenLine("手工皂 ✨ 9 元"), "手工皂  9 元");
+  assert.equal(typedSpokenLine("$9 — 50% off, n°1!"), "$9 — 50% off, n°1!", "标点、货币、数字都不动");
+  const studio = readFileSync("src/components/video-generation/create-studio.tsx", "utf8");
+  assert.equal(studio.split("keepFocus(WRITE_BUTTON_ID);").length - 1, 2, "没找到、没写成两种都接住");
+  assert.match(studio, /if \(document\.activeElement === document\.body\) document\.getElementById\(id\)\?\.focus\(\{ preventScroll: true \}\);/);
+  /// 同一份脚本开在两个标签页：回到这一页时先看一眼最新的
+  assert.match(readFileSync("src/components/video-generation/use-storyboard-round.ts", "utf8"), /if \(document\.visibilityState === "visible"\) void readRound<StoryboardRunView>\(lookAgainId\)\.then\(onPolled/);
+});
+
+/// 电脑上按钮一按，换上来的那一行把「取消」放在鼠标停着的地方：连点两下 = 开始、又取消，白用掉这个月的一份脚本
+test("连点两下「写脚本」不会把刚开始的那一份取消掉：开始后 0.6 秒以内的「取消」不算数，两处「取消」都一样", () => {
+  const bar = readFileSync("src/components/video-generation/write-bar.tsx", "utf8");
+  assert.match(bar, /const CANCEL_ARMS_AFTER_MS = 600;/);
+  assert.match(bar, /const sureToCancel = \(since: number\) => Date\.now\(\) - since >= CANCEL_ARMS_AFTER_MS;/);
+  assert.equal(bar.split("onClick={() => sureToCancel(state.since) && onCancel()}").length - 1, 2);
+  assert.equal(bar.split("onClick={onCancel}").length - 1, 0, "没有不带这道闸的「取消」");
+  assert.match(readFileSync("src/components/video-generation/create-studio.tsx", "utf8"), /setStartWhenIn\(\{ failed: failedPhotos, since: Date\.now\(\) \}\);/);
 });

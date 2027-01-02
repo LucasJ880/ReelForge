@@ -39,7 +39,7 @@ test("帮我写：只送素材 id 与商家已写的字；写好才替换描述�
   assert.match(draft, /if \(payload\?\.description\) form\.rewrite\(payload\.description, before\);\s+else setFlash\(copy\.draftFailed\);/);
   /// 反悔留到商家再动一个字为止：不再是一条 20 秒就没、键盘走不到的提示
   const form = await readFile("src/components/video-generation/use-create-form.ts", "utf8");
-  assert.match(form, /rewrite\(next: string, before: string\) \{\s+setPrompt\(next\);\s+setOwnWords\(before\.trim\(\) \? before : null\);/);
+  assert.match(form, /rewrite\(next: string, before: string\) \{\s+setPrompt\(next\);[\s\S]{0,80}?setOwnWords\(\(kept\) => kept \?\? \(before\.trim\(\) \? before : null\)\);/);
   assert.match(form, /function write\(next: string\) \{\s+setPrompt\(next\);\s+setOwnWords\(null\);/);
   assert.doesNotMatch(studio + form, /from "sonner"/);
   /// 写的过程中输入框锁住，「帮我写」留着焦点、再点没反应

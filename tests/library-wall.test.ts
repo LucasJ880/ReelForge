@@ -19,6 +19,7 @@ import { getLibraryCopy } from "../src/i18n/library-copy";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 import {
   WALL_PAGE,
+  dayStamp,
   groupByMonth,
   isFiltered,
   libraryHref,
@@ -128,9 +129,27 @@ test("一行落在哪一栏：在做的不算成片；正在换字幕、重拍�
   /// 没做成但留着能放的片：商家不丢东西
   assert.equal(place({ status: "failed" }), "finished -");
   assert.equal(place({ status: "failed", videoUrl: null }), "failed -");
-  assert.equal(place({ status: "cancelled", videoUrl: null }), "-");
+  /// 自己取消的：单独一类，不算没做成
+  assert.equal(place({ status: "cancelled", videoUrl: null }), "cancelled -");
+  assert.equal(place({ status: "cancelled", videoUrl: null, source: "batch" }), "-");
   assert.equal(place({ source: "post", status: "ready", videoUrl: null }), "finished -");
   assert.equal(place({ source: "post", status: "planning", videoUrl: null }), "-");
+});
+
+test("下载的文件名里是商家自己那边的日期，不是服务端的（UTC）", () => {
+  /// 多伦多晚上九点做的片：UTC 已经是第二天
+  const evening = "2027-01-02T02:05:00Z";
+  assert.equal(dayStamp(evening, "utc"), "2027-01-02");
+  const local = new Date(evening);
+  assert.equal(dayStamp(evening, "local"), `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`);
+  /// 成品库那一格和那条片自己的页面：同一个名字（libraryGroupName）、同一种接法
+  const wall = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
+  const film = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  assert.match(wall, /filmFileName\(\{ title: libraryGroupName\(row\), brandName: row\.signoff\?\.brandName, durationSec: row\.durationSec \?\? 0, language: row\.language \}\)/);
+  assert.match(film, /const name = libraryGroupName\(item\);/);
+  assert.match(film, /filmFileName\(\{ title: name, brandName: item\.signoff\?\.brandName, durationSec: item\.durationSec, language: item\.speech\.language \}\)/);
+  assert.match(readFileSync("src/components/library/finished-wall.tsx", "utf8"), /const fileName = `\$\{tile\.fileStem\}-\$\{dayStamp\(tile\.madeAt, zone\)\}`;/);
+  assert.match(readFileSync("src/components/library/use-file-name.ts", "utf8"), /return `\$\{stem\}-\$\{dayStamp\(madeAt, zone\)\}`;/);
 });
 
 test("「看过了」记在这台设备上、按账号分开；存不上就当没看过，不丢东西", () => {
@@ -176,7 +195,7 @@ test("正在做：开场画面、到哪一步、做了多久；排着队的不�
   }
 });
 
-test("没开拍的脚本：点哪一份回哪一份，写着还留几天；多于三份的收起来", () => {
+test("没开拍的脚本：一张纸上一份一行，点哪一份回哪一份，写着还留几天，旁边能移除；多出两份以上才收起来", () => {
   const now = new Date("2027-01-02T12:00:00Z");
   const script = (id: string, days: number, status: "GENERATING" | "AWAITING_APPROVAL" | "APPROVED" | "FAILED" = "AWAITING_APPROVAL") => ({
     id,
@@ -187,24 +206,30 @@ test("没开拍的脚本：点哪一份回哪一份，写着还留几天；多�
     totalFrames: 2,
     keptUntil: new Date(now.getTime() + days * 86_400_000 + 3_600_000),
   });
-  const items = [script("run-pick", 13), script("run-draw", 1, "GENERATING"), script("run/odd id", 0, "APPROVED"), script("run-fail", 5, "FAILED")];
+  const items = [script("run-pick", 13), script("run-draw", 1, "GENERATING"), script("run/odd id", 0, "APPROVED"), script("run-fail", 5, "FAILED"), script("run-old", 2)];
   for (const locale of LOCALES) {
     const copy = getLibraryCopy(locale).scripts;
     const states = getPlatformCopy(locale).library.pendingStoryboard;
     const html = render(locale, createElement(ScriptList, { items, locale, now }));
     assert.deepEqual(
       [...html.matchAll(/href="(\/app\/create[^"]+)"/g)].map((match) => match[1]),
-      ["run-pick", "run-draw", "run%2Fodd%20id", "run-fail"].map((id) => `/app/create?resume=${id}`),
+      ["run-pick", "run-draw", "run%2Fodd%20id", "run-fail", "run-old"].map((id) => `/app/create?resume=${id}`),
     );
-    assert.equal(html.match(/<img /g)?.length, 3, "没有画面的那一份留一块底，不报错");
+    assert.equal(html.match(/<img /g)?.length, 4, "没有画面的那一份留一块底，不报错");
+    assert.equal(html.match(/x-panel/g)?.length, 1, "一张纸，不是一份一张卡片");
+    /// 不要这一份了：每一行一颗带着名字的小按钮，在链接外面（链接里套按钮读屏和键盘都会乱）
+    assert.equal(html.match(new RegExp(`<button[^>]*aria-label="${copy.remove.action} · Candle `, "g"))?.length, 5);
+    assert.doesNotMatch(html, /<a [^>]*>(?:(?!<\/a>)[\s\S])*<button/);
     for (const text of [states.AWAITING_APPROVAL, states.APPROVED, states.FAILED, states.GENERATING.replace("{ready}", "1").replace("{total}", "2")]) assert.ok(html.includes(text), text);
     for (const text of [plural(locale, 13, copy.keptDays), plural(locale, 1, copy.keptDays), copy.keptToday]) assert.ok(html.includes(text), text);
     assert.doesNotMatch(html, /\{ready\}|\{total\}|\{n\}/);
     const [shown, folded] = html.split("<details");
     assert.equal(shown.match(/\/app\/create\?resume=/g)?.length, 3);
-    assert.equal(folded?.match(/\/app\/create\?resume=/g)?.length, 1);
-    assert.ok(folded.includes(plural(locale, 1, states.more)));
-    assert.doesNotMatch(render(locale, createElement(ScriptList, { items: items.slice(0, 3), locale, now })), /<details/);
+    assert.equal(folded?.match(/\/app\/create\?resume=/g)?.length, 2);
+    assert.ok(folded.includes(plural(locale, 2, states.more)));
+    /// 只多出一份就不折：为一行另开一个折叠，比直接摆出来还占地方
+    const four = render(locale, createElement(ScriptList, { items: items.slice(0, 4), locale, now }));
+    assert.ok(!four.includes("<details") && four.match(/\/app\/create\?resume=/g)?.length === 4);
   }
 });
 
@@ -213,6 +238,7 @@ const tile = (over: Partial<WallTile> = {}): WallTile => ({
   href: "/app/library/order-1",
   opensFile: false,
   name: "Stoneware mug",
+  line: null,
   madeAt: "2027-01-01T15:00:00Z",
   aspectRatio: "9:16",
   videoUrl: "https://blob.example/a.mp4",
@@ -222,7 +248,8 @@ const tile = (over: Partial<WallTile> = {}): WallTile => ({
   liked: false,
   sample: false,
   changing: false,
-  download: { href: "https://blob.example/a.mp4?download=1", filename: "stoneware-mug-fr-15s-2027-01-01.mp4" },
+  fileStem: "stoneware-mug-fr-15s",
+  download: "https://blob.example/a.mp4?download=1",
   branded: null,
   postText: "Long day?",
   ...over,
@@ -238,7 +265,7 @@ test("做好了：一张网格按月分；每一格是片子、名字、哪天 �
         copy,
         tiles: [
           tile({ liked: true }),
-          tile({ id: "order-2", href: "/app/library/order-2", name: "Soy candle", madeAt: "2026-12-30T15:00:00Z", changing: true }),
+          tile({ id: "order-2", href: "/app/library/order-2", name: "Soy candle", line: { text: "«\u00a0Longue journée?\u00a0»", language: "fr-CA" }, madeAt: "2026-12-30T15:00:00Z", changing: true }),
           tile({ id: "batch-job-7", href: "https://blob.example/old.mp4", opensFile: true, name: "Blinds", madeAt: "2026-12-02T15:00:00Z", language: null, download: null, postText: null }),
         ],
       }),
@@ -252,6 +279,9 @@ test("做好了：一张网格按月分；每一格是片子、名字、哪天 �
     assert.match(first, /<img alt=""[^>]* src="[^"]+"/, "平时是一张封面");
     assert.doesNotMatch(html, /<video/, "片子等鼠标移上来才去取：打开成品库不下载任何一条");
     assert.ok(second.includes(copy.newVersion) && !second.includes(`aria-label="${copy.likedMark}"`));
+    /// 同一件商品的几条片靠开头那句话分开：名字一行，那句话一行（标着它自己的语言）；没有口播的，名字占两行
+    assert.match(second, /<p class="truncate text-body font-medium"[^>]*>Soy candle<\/p><p lang="fr-CA" class="truncate[^"]*"[^>]*>«\u00a0Longue journée\?\u00a0»<\/p>/);
+    assert.match(first, /<p class="line-clamp-2 [^"]*"[^>]*>Stoneware mug<\/p>/);
     /// 以前的批量成片没有自己的页面：点开就是文件，开新标签页；没有可下载、可复制的就不摆菜单
     assert.match(third, /<a target="_blank"[^>]*href="https:\/\/blob\.example\/old\.mp4"/);
     assert.ok(!third.includes(`${copy.menu} · Blinds`));
@@ -281,12 +311,18 @@ test("没做成：最后一栏、合着；一条一行、一颗带着名字的�
   ];
   for (const locale of LOCALES) {
     const copy = getLibraryCopy(locale).failed;
-    const props = { rows, account: "user-a", contactEmail: "help@example.com", retryCost: "RETRY COUNTS IF IT WORKS", contactLabel: "CONTACT", locale, copy };
+    const props = { rows, cancelled: [], account: "user-a", contactEmail: "help@example.com", retryCost: "RETRY COUNTS IF IT WORKS", contactLabel: "CONTACT", restartLabel: "START AGAIN", locale, copy };
     const html = render(locale, createElement(FailedList, { ...props, canMarkAll: true }));
     assert.match(html, /^<details id="didnt-work"(?![^>]* open)/, "合着");
     assert.match(html, new RegExp(`<summary[^>]*><h2[^>]*>${copy.title}</h2><span[^>]*>3</span>`));
     assert.equal(html.split(copy.noneCounted).length - 1, 1, "不算条数只说一次");
-    assert.equal(html.split("RETRY COUNTS IF IT WORKS").length - 1, 1, "再试一次算不算条数也只说一次，不在每一行底下重复");
+    /// 再试一次算不算条数：写在它说的那颗按钮底下，栏头只留「都不算条数」那一句
+    assert.equal(html.split("RETRY COUNTS IF IT WORKS").length - 1, 2);
+    assert.match(html, /data-testid="film-retry"[\s\S]{0,1500}?<p class="[^"]*text-meta[^"]*">RETRY COUNTS IF IT WORKS<\/p>/);
+    assert.ok(html.indexOf(copy.noneCounted) < html.indexOf("RETRY COUNTS IF IT WORKS"));
+    /// 平板上字那一栏不能被按钮挤没：字至少 20rem，按钮放不下就折到下一行（改之前 640–1024px 一个词一行）
+    assert.equal(html.match(/<li [^>]*class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4"><div class="min-w-\[min\(100%,20rem\)\] flex-1">/g)?.length, 3);
+    assert.doesNotMatch(html, /<div class="flex[^"]*shrink-0[^"]*flex-wrap items-start gap-2">/, "按钮那一组不写 shrink-0：手机上要能折行");
     assert.ok(!html.includes("CONTACT"), "不用找我们的那几条不摆联系入口");
     assert.ok(html.includes(`· Stoneware mug"`) && html.includes(`aria-label="${copy.change} · Kids' pyjamas"`), "每颗按钮的名字带着是哪一条");
     assert.equal(html.match(/data-testid="film-retry"/g)?.length, 2, "能照原脚本再试的给再试");
@@ -305,6 +341,19 @@ test("没做成：最后一栏、合着；一条一行、一颗带着名字的�
     );
     assert.ok(pending.includes("Still counted. Contact us.") && !pending.includes(copy.noneCounted) && !pending.includes("RETRY COUNTS"));
     assert.match(pending, /<a href="mailto:help@example\.com"[^>]*>CONTACT<\/a>/);
+
+    /// 自己取消的：排在这一栏最后的普通几行（名字、哪天、「已取消」、重新开始），不算进「有几条没做成」
+    const cancelled = [{ id: "c1", name: "Linen apron", href: "/app/library/c1", at: "2027-01-01T09:00:00Z", restartHref: "/app/create?retry=c1" }];
+    const both = render(locale, createElement(FailedList, { ...props, canMarkAll: true, cancelled }));
+    assert.match(both, new RegExp(`<summary[^>]*><h2[^>]*>${copy.title}</h2><span[^>]*>3</span>`), "数的还是没做成的那三条");
+    const last = both.slice(both.indexOf('data-testid="library-cancelled-rows"'));
+    assert.ok(last.includes("Linen apron") && last.includes(copy.cancelled) && last.includes('href="/app/create?retry=c1"') && last.includes('aria-label="START AGAIN · Linen apron"'));
+    assert.ok(both.indexOf("library-cancelled-rows") > both.indexOf("group/seen"), "在最后");
+    assert.doesNotMatch(last, /<details/, "不另开一个折叠");
+    /// 只有取消的、没有没做成的：这一栏照样在，名字换成合适的
+    const only = render(locale, createElement(FailedList, { ...props, rows: [], canMarkAll: true, cancelled }));
+    assert.match(only, new RegExp(`<summary[^>]*><h2[^>]*>${copy.titleCancelled}</h2><span[^>]*>1</span>`));
+    assert.ok(!only.includes(copy.noneCounted) && !only.includes('data-testid="failures-ack"'));
 
     const notice = render(locale, createElement(FailedNotice, { rows, account: "user-a", locale, copy }));
     assert.ok(notice.includes(plural(locale, 2, copy.notice)) && notice.includes('href="#didnt-work"'), "只数新的");
@@ -329,13 +378,30 @@ test("接线：「全部看过了」先问一句、记在账号上；单条的�
   const service = readFileSync("src/lib/services/unified-library-service.ts", "utf8");
   assert.match(service, /failuresSince: needsAttentionSince\(new Date\(\), workspace\?\.failuresAckedAt\)/, "和壳层的提醒同一个起点");
 
-  const follower = readFileSync("src/components/library/page-follower.tsx", "utf8");
-  assert.match(follower, /window\.addEventListener\(PULSE_CHANGED_EVENT, read\)/);
-  assert.match(follower, /document\.visibilityState === "visible" && \(watching \|\| Date\.now\(\) - readAt\.current > STALE_MS\)/);
-  assert.match(follower, /refreshPage\(\)/);
-  assert.doesNotMatch(follower, /router\.refresh\(\)|scrollTo|location\.reload/);
+  /// 怎么跟上别处的变化在 page-follower.tsx（断网那部分归壳层，它自己的测试守着）
+
+  /// 「再看几条」按完就没了：焦点放到新露出来的第一条上
+  assert.match(list, /if \(all\) list\.current\?\.querySelector<HTMLElement>\(`li:nth-child\(\$\{SHOWN \+ 1\}\) a`\)\?\.focus\(\);/);
+  /// 取消了的也在墙的数据里（以前根本不读出来，离开那一页就再也找不到「用同样的照片重新开始」）
+  assert.match(service, /rows: \[\.\.\.own\.rows, \.\.\.samples\]\.map\(/);
+  assert.match(page, /\.filter\(\(row\) => wallPlaces\(row\)\.cancelled\)/);
+  /// 移除一份脚本：先问，再用创作页同一个取消，然后重读这一页；没成就在那一行说
+  const remove = readFileSync("src/components/library/remove-script-button.tsx", "utf8");
+  assert.match(remove, /await cancelRound\(id\);\s*refreshPage\(\);/);
+  assert.match(remove, /<ConfirmDialog[\s\S]*?title=\{copy\.title\}[\s\S]*?confirmLabel=\{copy\.confirm\}/);
+  assert.match(remove, /\{problem \? <p role="alert"/);
+  /// 空的成品库：墙上一句话和一颗主按钮，不垫一张空纸
+  const empty = /data-route-state="empty">[\s\S]*?<\/div>/.exec(page)?.[0] ?? "";
+  assert.ok(empty.includes("platform.empty") && /<Button render=\{<Link href="\/app\/create" \/>\}>/.test(empty) && !empty.includes("x-panel") && !page.includes("<EmptyState"));
+  /// 两栏并排：两栏都有、正在做的不超过两条
+  assert.match(page, /const sideBySide = making\.length > 0 && making\.length <= 2 && waiting\.length > 0;/);
+  assert.match(page, /sideBySide && "pair:grid-cols-2"/);
 
   const toolbar = readFileSync("src/components/library/library-toolbar.tsx", "utf8");
+  /// 选中的筛选：全站同一个样子（描边按钮 + aria-pressed + 勾），不自己配颜色
+  assert.match(toolbar, /const PILL = buttonVariants\(\{ variant: "outline" \}\);/);
+  assert.match(toolbar, /aria-pressed=\{active\} role="button" className=\{PILL\}>\s*\{active \? <Check aria-hidden \/> : null\}/);
+  assert.doesNotMatch(toolbar, /bg-foreground|text-background/);
   assert.match(toolbar, /event\.key !== "\/" \|\| [^;]*typingSomewhere\(event\.target\)/, "「/」到搜索框，正在打字时不抢");
   assert.match(toolbar, /defaultValue=\{filters\.q\}/, "搜索框里写着正在搜的词");
 });

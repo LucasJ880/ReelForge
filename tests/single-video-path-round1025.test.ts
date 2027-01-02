@@ -267,11 +267,10 @@ test("/app/create 读 ?retry= 并按属主预填；有预填时不做故事板�
   assert.match(page, /spokenLanguage: newLanguage \?\? retryPrefill\?\.spokenLanguage \?\? machinePrefill\?\.spokenLanguage \?\? null,/);
   /// 从哪个入口来的写进 origin（草稿按它分开放）。没点名的旧脚本一概不带回来，带着素材进来的更不会被它盖掉
   assert.match(page, /: retryPrefill\s+\? `retry:\$\{retryPrefill\.orderId\}/);
-  assert.match(studio, /if \(!resumeRunId \|\| run !== null\) return;/);
+  assert.match(studio, /if \(wanted && run === null\) \{/);
   /// 2027-01-02：那条片的风格和画面上加的那几样也带来（以前换成法语再做一条，风格回到自动、Logo 和落款都没了）
   assert.match(page, /styleTemplateId: directorStyle\(styleTemplate\)\?\.id \?\? retryPrefill\?\.styleTemplateId \?\? null,/);
   assert.match(page, /\.\.\.retryPrefill\?\.finishing,\s+\};/);
   /// 带着 go=1 过来（成片页「换一种语言 / 换个开头」）：到了自己开始写，只一次，开始时把它从地址里拿掉
-  assert.match(page, /autoStart=\{retryPrefill !== null && go === "1"\}/);
-  assert.match(studio, /if \(autoStart && !autoStarted\.current && step\.kind === "write"\) \{\s+autoStarted\.current = true;\s+showInAddress\(null\);\s+void writeScript\(true\);/);
+  assert.match(studio, /startsByItself\(\{ addressSaysGo, started: autoStarted\.current, last: last\.kind, wanted, canWrite: step\.kind === "write" \}\)/);
 });

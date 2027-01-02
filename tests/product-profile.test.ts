@@ -20,6 +20,7 @@ import { productErrorText, productFormProblems } from "../src/components/product
 import { ProductShelf } from "../src/components/products/product-shelf";
 import { PRODUCT_ERROR_CODES, PRODUCTS_COPY } from "../src/components/products/products-copy";
 import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
+import { matchesSearch } from "../src/lib/library/search";
 import { renderPage } from "./helpers/render-page";
 import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
 
@@ -211,22 +212,26 @@ const shelfProduct = (extra: Partial<ShelfProduct> = {}): ShelfProduct => ({
   ...extra,
 });
 
-test("货架：最后用过的在前；一条视频算在「照片里有它第一张图」的那件商品上", () => {
+test("货架：最后用过的在前；拍过几条数的是成品库里算在它名下的那几行，点过去看到的就是这个数", () => {
   const products = [
     shelfProduct({ id: "old", updatedAt: "2026-12-01T00:00:00.000Z" }),
     shelfProduct({ id: "edited", updatedAt: "2026-12-20T00:00:00.000Z", images: [{ assetId: "b1", url: "u", mimeType: "image/png", width: null, height: null }] }),
     shelfProduct({ id: "never", updatedAt: "2026-11-01T00:00:00.000Z", images: [] }),
   ];
   const shelved = shelveProducts(products, [
-    { firstAssetId: "a1", at: new Date("2026-12-24T00:00:00.000Z") },
-    { firstAssetId: "a1", at: new Date("2026-12-30T00:00:00.000Z") },
-    { firstAssetId: "someone-elses", at: new Date("2027-01-01T00:00:00.000Z") },
+    { productId: "old", at: new Date("2026-12-24T00:00:00.000Z") },
+    { productId: "old", at: new Date("2026-12-30T00:00:00.000Z") },
+    { productId: "archived-long-ago", at: new Date("2027-01-01T00:00:00.000Z") },
   ]);
   assert.deepEqual(shelved.map((product) => [product.id, product.videoCount, product.lastUsedAt.slice(0, 10)]), [
     ["old", 2, "2026-12-30"],
     ["edited", 0, "2026-12-20"],
     ["never", 0, "2026-11-01"],
   ]);
+  const service = readFileSync("src/lib/services/product-profile-service.ts", "utf8");
+  assert.match(service, /const \{ rows \} = await loadLibraryWall\(userId, \{ locale \}\);\s+return rows\.flatMap\(\(row\) => \(row\.product && !row\.isShowcase \? \[\{ productId: row\.product\.id, at: row\.madeAt \}\]/);
+  /// 成品库按商品筛，认的也是这个 id
+  assert.match(readFileSync("src/lib/library/library-view.ts", "utf8"), /return row\.product\?\.id \?\? libraryCardName\(row\);/);
 });
 
 test("货架：每件一张图、名字、拍过几条（去成品库里它的那几条）、一点就开拍；拍过没存的在同一排；归档的能放回来", () => {
@@ -252,8 +257,14 @@ test("货架：每件一张图、名字、拍过几条（去成品库里它的�
     shelf: { products: Array.from({ length: 13 }, (_, index) => shelfProduct({ id: `p${index}` })), unsaved: [], archived: [] },
   }));
   assert.match(many, /<input[^>]*type="search"[^>]*aria-label="Find a product"/u);
+  const shelf = readFileSync("src/components/products/product-shelf.tsx", "utf8");
+  assert.match(shelf, /matchesSearch\(wanted, \[product\.name, product\.sellingPoints\]\)/, "打 merinos 找得到 mérinos：和成品库同一个搜法");
+  assert.ok(matchesSearch("merinos laine", ["Couverture en laine mérinos"]));
+  assert.match(shelf, /if \(products\.length >= PRODUCT_PROFILES_MAX\) setNotice\(\{ failed: true, text: copy\.errors\.LIMIT_REACHED \}\);\s+else setForm/, "存满了直说，不打开一张存不了的表单");
   const empty = renderPage("fr-CA", React.createElement(ProductShelf, { locale: "fr-CA", shelf: { products: [], unsaved: [], archived: [] } }));
-  assert.match(empty, /data-testid="product-empty"/u);
+  /// 什么都没有：整页一句话、一颗按钮，不再另摆一段说同一件事的话
+  assert.match(empty, /<p[^>]*>Rien d'enregistré pour l'instant\.[^<]*<\/p>/u);
+  assert.doesNotMatch(empty, /Vos produits, enregistrés avec leurs photos/u);
   assert.equal(empty.match(/Nouveau produit/gu)?.length, 1);
 });
 

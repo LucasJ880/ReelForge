@@ -127,6 +127,8 @@ test("落点：坐在底部字幕的位置上，整块在安全区里；太长�
   /// 和底部字幕同一条底线（字幕的下边距 687）；左右居中
   const text = signoffGeometry({ ...PORTRAIT, brandName: "NORDA", cta: null });
   assert.equal(text.y + text.padding, 1920 - 687);
+  /// 字的四周留短边的 2.4%（原来 1.7%，字贴着底板的边）
+  assert.equal(text.padding, 26);
   assert.equal(text.x, 540);
   const douyin = signoffGeometry({ ...PORTRAIT, platform: "douyin", brandName: "NORDA", cta: null });
   assert.equal(douyin.y + douyin.padding, 1920 - 399, "抖音用抖音自己的安全区");
@@ -148,7 +150,7 @@ test("渲染：一整块底板；商家写的花括号、反斜杠、换行不�
   const ass = render("NORDA{\\fs200}\n户外", "主页\\N看更多");
   const event = ass.split("\n").find((line) => line.startsWith("Dialogue:"))!;
   assert.match(event, /^Dialogue: 8,0:00:12\.80,0:00:16\.00,Signoff,/);
-  assert.match(event, /\{\\an2\\pos\(540,1215\)\\fad\(250,0\)\}\{\\b1\}NORDAfs200户外\{\\b0\}\\N\{\\fs\d+\}主页N看更多$/);
+  assert.match(event, /\{\\an2\\pos\(540,1207\)\\fad\(250,0\)\}\{\\b1\}NORDAfs200户外\{\\b0\}\\N\{\\fs\d+\}主页N看更多$/);
   assert.ok(render("NORDA", null).split("\n").find((line) => line.startsWith("Dialogue:"))!.endsWith("{\\b1}NORDA{\\b0}"));
   assert.equal(SIGNOFF_FONT_FAMILY, CJK_FONT_FAMILY);
   /// BorderStyle 4 = 整段文字一块底板；3 是每行一块，两行叠着的地方会多一条深色
@@ -257,9 +259,9 @@ test("界面：默认不带；落款有变化才提交；预填只取商家自�
   const form = await readFile("src/components/library/change-form.tsx", "utf8");
   assert.match(form, /signoffEnabled: Boolean\(signoff\?\.enabled\),/);
   assert.match(form, /\.\.\.\(signoffChanged\s*\? \{\s*signoff: \{\s*enabled: value\.signoffEnabled,\s*brandName: value\.signoffBrand\.trim\(\),\s*cta: value\.signoffCta\.trim\(\) \|\| null,/);
-  assert.match(form, /\.\.\.\(value\.signoffLogo && hasLogo \? \{ logo: true \} : \{\}\)/);
+  assert.match(form, /\.\.\.\(value\.signoffLogo && logo \? \{ logo: true \} : \{\}\)/);
   /// 按钮不发灰：没改动、落款还差字，按下去说差什么、把焦点带过去；正在提交、正在更新时用 busy 等着（焦点不丢）
-  assert.match(form, /const locked = submitting \|\| updating;/);
+  assert.match(form, /const locked = submitting \|\| updating \|\| remakingNote !== null;/);
   assert.match(form, /<Button type="submit" busy=\{locked \|\| refreshing\}>/);
   assert.match(form, /reveal\(problem === "signoff_cta" \? FINISHING_CTA_ID : FINISHING_BRAND_NAME_ID, \{ focus: true \}\);/);
   assert.match(form, /if \(unchanged\) \{\s*setFault\(copy\.nothingChanged\);/);
@@ -316,7 +318,7 @@ test("创作页：没存过品牌的店落款默认不带，存过的默认带�
   const request = (options: Partial<CreateOptions>, hasLogo = false) =>
     filmRequest(
       { prompt: "婴儿纱布口水巾，三条一包。", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, ...options }, spokenLanguage: "zh-CN" },
-      { hasLogo, endCardPackage: null },
+      { logoAssetId: hasLogo ? "logo-1" : null, endCardPackage: null },
     );
   assert.equal("signoff" in request({ ...signoff, signoffEnabled: false }), false);
   assert.deepEqual(request(signoff).signoff, { enabled: true, brandName: "梦馨家纺", cta: "源头工厂直供" });

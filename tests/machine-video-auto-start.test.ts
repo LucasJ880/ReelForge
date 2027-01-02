@@ -378,7 +378,7 @@ test("派发请求体：和创作台缺省设置同一个形状，稳定、能�
       options: { ...DEFAULT_CREATE_OPTIONS, durationSec: 30, styleTemplateId: task.styleTemplateId, voiceoverScript: task.voiceoverScript },
       spokenLanguage: "zh-CN",
     },
-    { hasLogo: false, endCardPackage: null },
+    { logoAssetId: null, endCardPackage: null },
   );
   assert.deepEqual({ ...request, attachments: [] }, fromCreatePage);
 });

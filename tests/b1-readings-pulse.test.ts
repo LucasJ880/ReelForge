@@ -8,6 +8,10 @@ import {
   loadVideoQuota,
   needsAttentionSince,
   NEEDS_ATTENTION_WINDOW_DAYS,
+  orderChangingWhere,
+  orderGeneratingWhere,
+  orderQueuedWhere,
+  ownedBriefWhere,
 } from "../src/lib/services/exchange-readings";
 import {
   READINGS,
@@ -41,7 +45,10 @@ function stub(t: TestContext, calls: Calls, model: string, method: string, impl:
 const NOW = new Date("2026-10-25T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
-function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; trial?: boolean; used?: number; filmed?: number } = {}) {
+function installPulseStubs(
+  t: TestContext,
+  options: { ackedAt?: Date | null; trial?: boolean; used?: number; filmed?: number; changing?: number; savedProduct?: string } = {},
+) {
   const calls: Calls = {};
   stub(t, calls, "workspace", "findUnique", (args) => {
     const select = (args as { select?: Record<string, unknown> }).select ?? {};
@@ -53,13 +60,16 @@ function installPulseStubs(t: TestContext, options: { ackedAt?: Date | null; tri
   stub(t, calls, "videoJob", "groupBy", () => []);
   stub(t, calls, "videoBrief", "count", (args) => {
     const where = JSON.stringify((args as { where: unknown }).where);
+    if (where.includes('"previousStitchedVideoUrl":{"not":null}')) return options.changing ?? 0; // 做好的片正在重做 / 换设置
     if (where.includes('"RUNNING","batchJobId":null')) return 1; // 单条生成中
     if (where.includes('"QUEUED","batchJobId":null')) return 2; // 单条排队
     return 5; // 单条失败（需要处理）
   });
   stub(t, calls, "videoJob", "count", () => 7); // 批量失败（需要处理）
+  stub(t, calls, "productProfile", "findFirst", () => (options.savedProduct ? { name: options.savedProduct } : null));
   stub(t, calls, "videoBrief", "findFirst", () => ({
     finalVideo: { finishedAt: new Date("2026-10-24T08:30:00.000Z") },
+    storyboardRun: { inputAssetIds: ["photo-1", "photo-2"] },
     contentAngle: { round: { deliveryOrder: { id: "order-ready-1", title: "保温杯通勤广告" } } },
   }));
   stub(t, calls, "lead", "count", () => 6);
@@ -101,6 +111,49 @@ test("脉搏：生成中只数供应商侧在跑的视频；排队单列；不�
   assert.deepEqual((calls["lead.count"]![0] as { where: unknown }).where, { workspaceId: "ws-1", archivedAt: null, status: "NEW" });
 });
 
+test("侧栏的「正在做」：做好的片正在重做一段、正在换字幕，成品库列在「正在做」里，这里也算上，而且不数两遍", async (t) => {
+  const calls = installPulseStubs(t, { changing: 3 });
+  const pulse = await loadPulse("user-1", { now: NOW });
+  assert.equal(pulse.generating, 1 + 3, "在跑的 1 条 + 正在改的 3 条");
+  assert.equal(pulse.queued, 2);
+
+  const where = orderChangingWhere("user-1");
+  assert.deepEqual(where.contentAngle, ownedBriefWhere("user-1").contentAngle, "只数自己的");
+  assert.equal(where.takedownAt, null, "下架的不数");
+  const [redo, restitch] = where.OR as Array<Record<string, { some?: Record<string, unknown>; is?: Record<string, unknown> }>>;
+  /// 和成品库的 redoInFlight / restitchInFlight 同一套认法
+  assert.deepEqual(redo.videoJobs.some, {
+    replacesJobId: { not: null },
+    finalVideoId: null,
+    supersededAt: null,
+    status: { in: ["QUEUED", "PAUSED", "RUNNING", "SUCCEEDED"] },
+  });
+  assert.deepEqual(restitch.finalVideo.is, { previousStitchedVideoUrl: { not: null }, status: { in: ["PENDING", "STITCHING"] } });
+  /// 已经算进「生成中」「排队中」的那些不再数一遍
+  const rule = ({ NOT, OR, videoJobs }: ReturnType<typeof orderGeneratingWhere>) => JSON.parse(JSON.stringify({ NOT, OR, videoJobs }));
+  assert.deepEqual(JSON.parse(JSON.stringify(where.NOT)), [rule(orderGeneratingWhere("user-1")), rule(orderQueuedWhere("user-1"))]);
+  assert.equal(calls["videoJob.findMany"], undefined, "还是只数数，不扫成品库");
+});
+
+test("「做好了」的提示：改字幕 / 重做没成、退回旧版的片不算刚做好；名字和成品库卡片一样先用存好的商品名", async (t) => {
+  const calls = installPulseStubs(t, { savedProduct: "Maple mug" });
+  const pulse = await loadPulse("user-1", { now: NOW });
+  const asked = (calls["videoBrief.findFirst"]![0] as { where: { finalVideo: Record<string, unknown> } }).where.finalVideo;
+  assert.equal(asked.status, "READY");
+  assert.equal(asked.ffmpegError, null, "READY 却带着报错 = rollbackRestitch 退回的旧版，它的 finishedAt 是退回那一刻");
+  assert.deepEqual(pulse.latestReady, { id: "order-ready-1", title: "Maple mug", at: "2026-10-24T08:30:00.000Z" });
+  assert.deepEqual((calls["productProfile.findFirst"]![0] as { where: unknown }).where, { userId: "user-1", imageAssetIds: { has: "photo-1" } });
+});
+
+test("「做好了」的提示：没存过商品用描述；商品表读不到也照样提示", async (t) => {
+  const calls = installPulseStubs(t);
+  assert.equal((await loadPulse("user-1", { now: NOW })).latestReady?.title, "保温杯通勤广告");
+  stub(t, calls, "productProfile", "findFirst", () => {
+    throw new Error("db down");
+  });
+  assert.equal((await loadPulse("user-1", { now: NOW })).latestReady?.title, "保温杯通勤广告");
+});
+
 test("需要处理：近 7 天、在「看过了」之后——徽标从 ack 那一刻重新起算", async (t) => {
   const ackedAt = new Date(NOW.getTime() - 2 * DAY);
   const calls = installPulseStubs(t, { ackedAt });
@@ -117,12 +170,20 @@ test("需要处理：近 7 天、在「看过了」之后——徽标从 ack 那
 
 test("额度格读真实用量，试用账号的上限是 3 条（不是 PlanEntitlement 的 30）", async (t) => {
   installPulseStubs(t, { trial: true, used: 2 });
-  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", filmingUsedUp: false });
+  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", canMake: 1, filmingUsedUp: false });
 });
 
-test("试用两条片重拍了四次：条数还剩一条，能拍的总量先用完了", async (t) => {
+test("试用两条片重拍了四次：条数还剩一条，能拍的总量先用完了——给人看的「还剩几条」是 0，不是 1", async (t) => {
   installPulseStubs(t, { trial: true, used: 2, filmed: 6 });
-  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", filmingUsedUp: true });
+  assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", canMake: 0, filmingUsedUp: true });
+  /// 侧栏和账号页写的就是这个数（以前写 limit - used，明明开不了拍还说「还剩 1 条」）
+  assert.match(readFileSync("src/components/platform/platform-shell.tsx", "utf8"), /const \{ canMake: left, limit \} = pulse\.quota;/);
+  assert.match(readFileSync("src/app/(platform)/app/account/page.tsx", "utf8"), /replace\("\{left\}", String\(canMake\)\)/);
+});
+
+test("一条片重拍了三次：条数还剩 2 条，总量只够再拍 1 次，就写还剩 1 条", async (t) => {
+  installPulseStubs(t, { trial: true, used: 1, filmed: 5 });
+  assert.equal((await loadVideoQuota("user-1")).canMake, 1);
 });
 
 test("重拍之前说还能做几条：只在剩下的不比没用的条数多时才说；还宽裕就不说", async (t) => {
@@ -146,7 +207,7 @@ test("重拍之前说还能做几条：只在剩下的不比没用的条数多�
 test("额度格：入门版按 quota-tiers 的 30 条；用满时上金色", async (t) => {
   installPulseStubs(t, { trial: false, used: 30 });
   const quota = await loadVideoQuota("user-1");
-  assert.deepEqual(quota, { used: 30, limit: 30, plan: "starter", filmingUsedUp: false });
+  assert.deepEqual(quota, { used: 30, limit: 30, plan: "starter", canMake: 0, filmingUsedUp: false });
   assert.equal(quotaStat(quota.used, quota.limit, "zh-CN").tone, "winner");
   assert.equal(quotaStat(1, 30, "zh-CN").value, "1 / 30");
   assert.equal(quotaStat(1, 30, "zh-CN").tone, "neutral");
@@ -183,7 +244,7 @@ test("各页读数都从注册表与 exchange-readings 取，不再各算各的"
 
   /// 侧栏那一句「这个月还剩几条」也只看脉搏里的用量和上限（tests/shell-frame.test.ts 守它的写法）
   const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
-  assert.match(shell, /const \{ used, limit \} = pulse\.quota;/);
+  assert.match(shell, /const \{ canMake: left, limit \} = pulse\.quota;/);
 });
 
 test("读数不扫成品库：exchange-readings 不引成品库那面墙的读法", () => {

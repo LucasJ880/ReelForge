@@ -61,7 +61,7 @@ test("🔴 列表页：post 行不链视频详情（那里必 404），也不链
   assert.match(source, /href: row\.source === "order" \? `\/app\/library\/\$\{row\.id\}` : fileUrl \?\? row\.imageUrls\[0\] \?\? "\/app\/library",/);
   assert.match(source, /opensFile: row\.source !== "order",/);
   /// 没出完图的帖子不再列出来：能让它往下走的那一页没了，摆着只是一行点不动的字
-  assert.deepEqual(wallPlaces({ source: "post", status: "planning", videoUrl: null, redoInFlight: false, restitchInFlight: false }), { making: false, finished: false, failed: false });
+  assert.deepEqual(wallPlaces({ source: "post", status: "planning", videoUrl: null, redoInFlight: false, restitchInFlight: false }), { making: false, finished: false, failed: false, cancelled: false });
   assert.equal(wallPlaces({ source: "post", status: "ready", videoUrl: null, redoInFlight: false, restitchInFlight: false }).finished, true);
   /// 以前做的批量成片没有详情页了（批量生产 2026-11-17 下线）：卡片直接打开成片文件，不再链已删的批次页
   assert.doesNotMatch(source, /\/app\/batches/);

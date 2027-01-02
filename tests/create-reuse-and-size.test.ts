@@ -179,7 +179,7 @@ test("创作页接线：空白页才摆「从一件商品开始」，排在照�
   assert.match(createPage, /shortcuts\.findIndex\(\(other\) => other\.thumbnailUrl === shortcut\.thumbnailUrl\) === index/);
   /// 写脚本的那一两分钟：一行进度、走着的钟、取消；不再分两段列出来
   const writing = renderWriteBar({ state: { kind: "writing", progress: "writing", since: 0, auto: false } });
-  assert.match(textOf(writing), /AI 导演正在写脚本 · \d+:\d\d 可以先离开。脚本写好会在这里，也在成品库里。 取消/);
+  assert.match(textOf(writing), /AI 导演正在写脚本 · \d+:\d\d 可以先离开。脚本写好之后会在这里，也在成品库里。 取消/);
   const components = readdirSync("src/components/video-generation").map((name) => readFileSync(`src/components/video-generation/${name}`, "utf8"));
   assert.doesNotMatch(components.join("\n"), /排镜头（约 40–60 秒）|写口播稿/);
   /// 尺寸写成描述最后一行，用台词的语言写（脚本照着它写），不跟界面语言走

@@ -70,6 +70,9 @@ test("存品牌包之前就能问：坏的、会动的图当不了 Logo，和合
   const moving = await sharp(frames, { raw: { width: 40, height: 80, channels: 4, pageHeight: 40 } }).webp({ loop: 0, delay: [200, 200] }).toBuffer();
   assert.equal((await sharp(moving, { pages: -1 }).metadata()).pages, 2);
   assert.equal(await brandLogoProblem(moving), "animated");
+  /// 像素太多的图是好图：说「太大」，不说「坏了」。只读文件头，不解像素
+  const huge = await sharp({ create: { width: 10_000, height: 9_000, channels: 3, background: "#ffffff" }, limitInputPixels: false }).png({ compressionLevel: 9 }).toBuffer();
+  assert.equal(await brandLogoProblem(huge), "too_large");
 });
 
 test("读不了的 Logo：不带它，不抛错；日志里说清是哪一条片", async (t) => {

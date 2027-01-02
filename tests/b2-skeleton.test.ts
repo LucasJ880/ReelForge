@@ -109,13 +109,11 @@ test("B2.2 统一 EmptyState：按钮描边、无角标、无虚线；批量 / �
   const empty = stripComments(read("src/components/exchange/empty-state.tsx"));
   assert.match(empty, /variant="outline"/);
   assert.doesNotMatch(empty, /x-frame|border-dashed|variant="default"/);
-  for (const file of [
-    "src/app/(platform)/app/library/page.tsx",
-  ]) {
-    const source = read(file);
-    assert.match(source, /<EmptyState\s+data-route-state="empty"/, file);
-    assert.doesNotMatch(source, /x-panel x-frame px-6 py-12/, file);
-  }
+  /// 2027-01-02（第二轮评审）：成品库空着的时候不垫那张纸了，墙上一句话、一颗主按钮（这一页空着时没有别的主行动）
+  const library = read("src/app/(platform)/app/library/page.tsx");
+  const state = /data-route-state="empty">[\s\S]*?<\/div>/.exec(library)?.[0] ?? "";
+  assert.ok(state.includes("platform.empty") && state.includes('<Button render={<Link href="/app/create" />}>'));
+  assert.doesNotMatch(state, /x-panel|x-frame|border-dashed/);
 });
 
 /* ── B2.4 品牌 ─────────────────────────────────────────────────────── */
@@ -136,13 +134,14 @@ test("B2.4 品牌页：这一页就是表单，一枚实心主钮是「保存」
 test("B2.1 成片详情：行情头 + 状态记号，成片在制作过程之前，配乐署名紧挨下载按钮", () => {
   const page = read("src/app/(platform)/app/library/[id]/page.tsx");
   /// 2027-01-02：这一页自己写页头（标题要能接住焦点、写完整的第一句不截），样子还是同一种 x-display
-  assert.match(page, /<h1 id=\{FILM_TITLE_ID\} tabIndex=\{-1\} className="x-display /);
+  /// 第二轮评审：标题小一号、最多两行，片子才整个在第一屏里
+  assert.match(page, /<h1 id=\{FILM_TITLE_ID\} tabIndex=\{-1\} className="line-clamp-2 max-w-\[44rem\] text-balance text-title font-semibold /);
   assert.match(page, /<StatusTick entity="item" state=\{libraryRowState\(item\.status\)\}/);
   assert.doesNotMatch(page, /<Badge\b/);
   const video = page.indexOf("<FilmPlayer");
   const timeline = page.indexOf("<MakingProcessTimeline");
   assert.ok(video > 0 && timeline > video, "成片在上，制作过程在下");
-  const download = page.indexOf("<VideoDownloadLink");
+  const download = page.indexOf("<DatedVideoDownload");
   const credit = page.indexOf('data-testid="bgm-attribution"');
   assert.ok(download > 0 && credit > download, "署名在下载按钮下方");
   assert.match(page, /data-testid="bgm-attribution"/);
@@ -163,7 +162,7 @@ test("B2.6 登录门：墙上那一句就是首页的标题（不另写一句口
   }
   /// 登录、注册这几页只有一件事：不再摆「申请试点」（首页和账号页有）
   assert.doesNotMatch(layout, /PilotCta|pilot-apply/);
-  assert.match(read("src/app/(platform)/app/account/page.tsx"), /href="\/#pilot-apply"/);
+  assert.match(read("src/app/(platform)/app/account/page.tsx"), /href=\{PILOT_APPLY_HREF\}/);
   assert.ok(read("src/components/landing/showroom-landing.tsx").includes('id="pilot-apply"'), "首页确有试点申请锚点");
   const login = read("src/app/(auth)/login/page.tsx");
   assert.match(login, /<Button type="submit" busy=\{busy\} className="w-full">/);

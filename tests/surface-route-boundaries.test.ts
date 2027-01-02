@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { ERROR_PAGE_COPY } from "../src/i18n/error-page-copy";
 import { LOCALES } from "../src/i18n/config";
@@ -11,9 +11,9 @@ const read = (path: string) => readFileSync(path, "utf8");
  * Next 只在「这一层的子页面换了」时才画 loading：工作区那一份管得到页面之间的切换，
  * 管不到从成品库点进一条片子、从指南点进一篇，所以那两个目录各有一份。
  */
-test("换页时有回音：公开页、登录页、工作区、成片详情、指南正文都有加载提示，用的是同一个", () => {
-  for (const folder of ["(public)", "(auth)", "(platform)/app", "(platform)/app/library", "(platform)/app/guide"]) {
-    assert.match(read(`src/app/${folder}/loading.tsx`), /^export \{ RouteLoading as default \} from "@\/components\/layout\/route-loading";$/m, folder);
+test("换页时有回音：登录页、工作区、成片详情、指南正文都有加载提示，用的是同一个", () => {
+  for (const folder of ["(auth)", "(platform)/app", "(platform)/app/library", "(platform)/app/library/[id]", "(platform)/app/guide", "(platform)/app/guide/[slug]"]) {
+    assert.match(read(`src/app/${folder}/loading.tsx`), /^export \{ \w+Loading as default \} from "@\/components\/layout\/route-loading";$/m, folder);
   }
   const loading = read("src/components/layout/route-loading.tsx");
   assert.match(loading, /role="status"/);
@@ -22,6 +22,12 @@ test("换页时有回音：公开页、登录页、工作区、成片详情、�
   assert.match(loading, /x-late/, "快的时候不闪");
   const words = LOCALES.map((locale) => getPlatformCopy(locale).loading);
   assert.equal(new Set(words).size, LOCALES.length);
+});
+
+/// 2027-01-02：有了 loading，长一点的正文会先藏在一段隐藏的标记里，等脚本来揭开；脚本被拦的人打开隐私政策是一张白纸
+test("隐私政策和条款不带 loading：正文就在第一份网页里", () => {
+  assert.equal(existsSync("src/app/(public)/loading.tsx"), false);
+  assert.equal(existsSync("src/app/loading.tsx"), false);
 });
 
 /**

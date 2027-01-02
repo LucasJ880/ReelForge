@@ -61,9 +61,9 @@ test("LENS-2 代码里真在调的外部供应商，每种语言的处理方名�
 test("LENS-2 询盘与试点申请的联系方式：写清用途与保存多久；法务草案状态行保留", () => {
   const zh = getPublicPageCopy("zh-CN").privacy;
   const en = getPublicPageCopy("en-US").privacy;
-  assert.match(zh.information.body, /询盘页或试点申请表/);
+  assert.match(zh.information.body, /询盘页或「一起试 30 天」的申请表/);
   assert.match(zh.information.body, /保存到你申请删除为止/);
-  assert.match(en.information.body, /inquiry page or our pilot application form/);
+  assert.match(en.information.body, /inquiry page or the form for working with our team/);
   assert.match(en.information.body, /kept until you ask us to delete them/);
   /// 2026-11-17 转正式版（CEO 定）：不再标「草案」，标签改成生效日期；保存期限、责任限制、管辖法律写明。
   /// 2027-01-01 两份文字按实际情况重写、加上法文；01-02 改成短句、开头加「简单说」，生效日期跟着改（日期的写法见 public-pages-i18n）
@@ -176,7 +176,9 @@ test("LENS-10 首页：实心主行动只有一种，「免费试做」墨色胶
   /// 2027-01-02：同一颗按钮在首屏、样片后面、例子后面和滚动时的顶条里各出现一次（七屏长的页面中间要有路），写法只有一处
   const primaries = [...landing.matchAll(/<(?:Link|a)\b[^>]*data-primary="true"[^>]*>/g)].map((match) => match[0]);
   assert.equal(primaries.length, 1, `实心主行动：${primaries.join(" | ")}`);
-  assert.match(primaries[0]!, /href="\/register"/);
+  /// 登录着来看申请表的人（地址带 pilot）：同一颗按钮带他回创作页，不再叫他注册
+  assert.match(primaries[0]!, /href=\{accountEmail \? "\/app\/create" : "\/register"\}/);
+  assert.match(landing, /\{accountEmail \? copy\.backToVideos : copy\.trial\}/);
   assert.equal((landing.match(/\{trial\}/g) ?? []).length, 3, "首屏、顶条、再次出现的那一处");
   assert.equal((landing.match(/\{trialAgain\}/g) ?? []).length, 2, "样片后面、例子后面");
   assert.doesNotMatch(read("src/components/landing/pilot-invite.tsx"), /data-primary/, "约电话不是第二颗实心钮");

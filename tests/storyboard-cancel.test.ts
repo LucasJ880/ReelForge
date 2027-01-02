@@ -403,7 +403,12 @@ test("单帧最多重做 3 次，第 4 次给人话", async (t) => {
   const h = regenerateHarness(t, {
     ...frame({ id: "f0", attempt: 4, status: "SUCCEEDED", submissionState: "ACCEPTED" }),
     storyboardRunId: "run-1",
-    storyboardRun: { id: "run-1", status: "AWAITING_APPROVAL" },
+    /// 次数按这个位置画过的每一次数（2027-01-02 起），不再只看当前这张的编号
+    storyboardRun: {
+      id: "run-1",
+      status: "AWAITING_APPROVAL",
+      frames: [1, 2, 3].map((attempt) => ({ ...frame({ id: `f0-${attempt}`, attempt, status: "SUCCEEDED", submissionState: "ACCEPTED" }), isCurrent: false })),
+    },
   });
   await assert.rejects(
     regenerateStoryboardFrame({ userId: "owner-1", runId: "run-1", frameId: "f0" }),
@@ -423,7 +428,7 @@ test("重做把 run 拉回 GENERATING 用显式源状态 CAS；落空（并发�
     {
       ...frame({ id: "f0", attempt: 2, status: "SUCCEEDED", submissionState: "ACCEPTED" }),
       storyboardRunId: "run-1",
-      storyboardRun: { id: "run-1", status: "AWAITING_APPROVAL" },
+      storyboardRun: { id: "run-1", status: "AWAITING_APPROVAL", frames: [] },
     },
     { runCas: 0 },
   );

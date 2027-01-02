@@ -104,7 +104,7 @@ test("创作页：写作暂停时写明现在写不了脚本；正常时不摆�
   const notice = /data-testid="create-capability-notice">([^<]+)</;
   const paused = view([{ key: "text", status: "unavailable", reason: "quota", checkedAt: NOW.toISOString() }]);
   assert.match(renderCreatePage("zh-CN", { capabilities: paused }).match(notice)![1]!, /现在写不了脚本.*恢复后就能用/);
-  assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /scripts can't be written right now/);
+  assert.match(renderCreatePage("en-US", { capabilities: paused }).match(notice)![1]!, /Script writing is paused right now\./);
   for (const locale of LOCALES) {
     assert.doesNotMatch(renderCreatePage(locale, { capabilities: view([]) }), notice, locale);
   }

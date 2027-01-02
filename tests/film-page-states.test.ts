@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { LOCALES, type Locale } from "@/i18n/config";
-import { plural } from "@/i18n/format";
+import { plural, sentenceGap } from "@/i18n/format";
 import { filmContactHref, filmCreditText, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
@@ -69,7 +69,8 @@ const waiting = (locale: Locale, over: Partial<React.ComponentProps<typeof FilmW
       aspectRatio: "9:16",
       lines: ["Long day?", "Light this."],
       linesLanguage: "en-CA",
-      actions: React.createElement("button", { "data-testid": "cancel-slot" }, "cancel"),
+      cancel: React.createElement("button", { "data-testid": "cancel-slot" }, "cancel"),
+      check: null,
       progress: 42,
       elapsedMinutes: 6,
       waitingMinutes: null,
@@ -99,6 +100,16 @@ test("没做成：一句发生了什么、额度退回、主按钮是照原脚�
     assert.ok(mail.startsWith(`mailto:${EMAIL}?subject=`));
     assert.equal(mail.split(ID).length - 1, 2, "标题和正文里都有编号");
     assert.equal(mail, filmContactHref(locale, EMAIL, ID));
+  }
+});
+
+/// 2027-01-02：这一页每 15 秒重读一次，页面上带预取的链接跟着每次再取一遍那个页面；等一条片十五分钟就是六十遍
+test("等片的那一页：「先去做别的」和「返回成品库」不预取，页面自己重读时不连带着反复取", () => {
+  for (const file of ["film-waiting.tsx", "back-to-library.tsx"]) {
+    const source = readFileSync(`src/components/library/${file}`, "utf8");
+    const links = source.match(/<Link\b[^>]*?(?:prefetch=\{false\}|\/>|>)/gu) ?? [];
+    assert.ok(links.length > 0, file);
+    for (const link of links) assert.match(link, /prefetch=\{false\}/u, `${file}: ${link}`);
   }
 });
 
@@ -240,7 +251,7 @@ test("在做但有事：查不到进度、在确认、自动重来过，都照�
       assert.doesNotMatch(html, /data-testid="library-waiting-long"/u, "一次只说一件事");
     }
     const long = waiting(locale, { waitingMinutes: 70, elapsedMinutes: 70 });
-    assert.match(long, /data-testid="library-waiting-long"[^>]*>[^<]*70/u);
+    assert.match(long, /data-testid="library-waiting-long"[^>]*><span[^>]*>[^<]*70/u);
     assert.doesNotMatch(long, /data-testid="library-waiting-elapsed"/u, "已等多久不说两遍");
   }
 });
@@ -398,7 +409,7 @@ test("接线：成片页按状态分块、动作按 retryBlocked / 语言来；�
 
 test("换了一条成片，分享按钮手里的旧文件就作废（手机上先取文件、第二下才分享）", () => {
   const button = (videoUrl: string) =>
-    ShareVideoButton({ videoUrl, filename: "Clay mug.mp4", copy: {} as never, download: null, downloadInstead: null });
+    ShareVideoButton({ videoUrl, fileStem: "clay-mug-en-15s", madeAt: "2027-01-01T15:00:00Z", copy: {} as never, download: null, downloadInstead: null });
   assert.notEqual(button("https://blob.example/old.mp4").key, button("https://blob.example/new.mp4").key);
 });
 
@@ -418,7 +429,7 @@ test("换字幕、Logo、落款的表单：和创作页同一套开关；有 Log
           cornerLogo: over.cornerLogo,
         },
         spokenLanguage: "en-CA",
-        brands: [{ id: "b1", name: "Maple & Clay", brandName: "Maple & Clay", cta: "", logoUrl: over.logoUrl ?? "https://blob.example/logo.png", isDefault: true }],
+        brands: [{ id: "b1", name: "Maple & Clay", brandName: "Maple & Clay", cta: "", logoUrl: over.logoUrl ?? "https://blob.example/logo.png", logoAssetId: "logo-1", isDefault: true }],
         shopName: "Maple & Clay Studio",
         aiLabelInFile: over.aiLabelInFile ?? false,
         picture: "https://blob.example/opening.jpg",
@@ -478,8 +489,8 @@ test("换字幕、Logo、落款的表单：和创作页同一套开关；有 Log
   }
 });
 
-test("重拍之前说清还能做几条：写在说明下面；内部账号不说", () => {
-  const panel = (locale: Locale, left: string | null) =>
+test("重拍之前：只有这份上限比这个月还能做的新片更紧时才说还剩几次；一次都没有了就不摆按钮；内部账号不说", () => {
+  const panel = (locale: Locale, over: Partial<React.ComponentProps<typeof SegmentRedoPanel>> = {}) =>
     render(
       locale,
       React.createElement(SegmentRedoPanel, {
@@ -487,29 +498,61 @@ test("重拍之前说清还能做几条：写在说明下面；内部账号不�
         briefId: "brief-1",
         segments: [{ segmentIndex: 0, durationSec: 30, redo: "none", redoJobId: null, redoCause: null, canRedo: true }],
         redoInFlight: false,
-        left,
+        left: null,
+        exhausted: false,
         noteMax: 200,
         contactEmail: EMAIL,
-        /// 这里只看那一句，别的文案都当空的
-        copy: new Proxy({} as React.ComponentProps<typeof SegmentRedoPanel>["copy"], { get: () => "" }),
+        /// 这里只看那几句，别的文案都当空的
+        copy: new Proxy({} as React.ComponentProps<typeof SegmentRedoPanel>["copy"], { get: (_, key) => (key === "pick" ? "PICK" : "") }),
+        ...over,
       }),
     );
-  const said: Record<Locale, readonly [string, string]> = {
-    "zh-CN": ["这个月还能拍 1 条，新拍和重拍都算。", "这个月还能拍 2 条，新拍和重拍都算。"],
-    "en-US": ["You can make 1 more video this month, new ones and remakes together.", "You can make 2 more videos this month, new ones and remakes together."],
-    "fr-CA": ["Vous pouvez encore créer 1\u00a0vidéo ce mois-ci, nouvelles et refaites confondues.", "Vous pouvez encore créer 2\u00a0vidéos ce mois-ci, nouvelles et refaites confondues."],
+  /// 改之前写的是「这个月还能做 6 条」，旁边的侧栏写着「还剩 3 条」：她永远做不了 6 条
+  const said: Record<Locale, string> = {
+    "zh-CN": "新做和重做共用一个上限，这个月还能做 2 次。",
+    "en-US": "New videos and remakes share one limit: 2 more this month.",
+    "fr-CA": "Les nouvelles vidéos et les vidéos refaites partagent la même limite\u00a0: encore 2 ce mois-ci.",
   };
   for (const locale of LOCALES) {
     const { redoLeft } = getPlatformCopy(locale).library;
-    assert.deepEqual([1, 2].map((count) => plural(locale, count, redoLeft)), said[locale]);
-    assert.ok(panel(locale, said[locale][1]).includes(`data-testid="redo-left">${said[locale][1]}</p>`), locale);
-    assert.ok(!panel(locale, null).includes("redo-left"), locale);
+    assert.equal(plural(locale, 2, redoLeft), said[locale]);
+    assert.doesNotMatch(plural(locale, 1, redoLeft), /\{n\}/u);
+    assert.ok(panel(locale, { left: said[locale] }).includes(`data-testid="redo-left">${said[locale]}</p>`), locale);
+    const roomy = panel(locale);
+    assert.ok(!roomy.includes("redo-left") && roomy.includes(">PICK</button>"), locale);
+    /// 一次都没有了：只剩那句话和怎么才能再多做，不摆一颗按下去必定被拒的按钮
+    const none = panel(locale, { left: "NONE LEFT", exhausted: true });
+    assert.ok(none.includes("NONE LEFT") && !none.includes("PICK") && none.includes(`mailto:${EMAIL}`), locale);
   }
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  /// 2027-01-02：数字一直写（以前只在剩得不多时写）：按下去之前就知道还能做几条
-  assert.match(page, /showsRedo && !isQuotaExemptSession\(session\) \? loadFilmingLeft\(userId\)\.catch\(\(\) => null\) : null,/u);
+  assert.match(page, /showsRedo && !isQuotaExemptSession\(session\) \? loadTightFilmingAllowance\(userId\)\.catch\(\(\) => null\) : null,/u);
   assert.match(page, /CUSTOMER_ERROR_COPY\[locale\]\.FILMING_LIMIT_REACHED/u, "一条都做不了时说用完了，不说「还能做 0 条」");
-  assert.match(page, /left=\{redoLeft\}/u);
+  assert.match(page, /left=\{redoLeft\}\s*exhausted=\{filmingLeft === 0\}/u);
+});
+
+test("重拍没做成之后，不再留着「已经开始」那句话", () => {
+  const panel = readFileSync("src/components/library/segment-redo-panel.tsx", "utf8");
+  /// 改之前：没做成的说明底下还写着「已经开始，做好后这里会自动换成新的」
+  assert.match(panel, /\{feedback && \(feedback\.tone === "fault" \|\| redoInFlight \|\| disabled\) \? \(/u);
+});
+
+test("等久了：第一句用提醒的颜色、后面照常写；取消紧跟在这段话下面；不写百分之几，进度条留着", () => {
+  for (const locale of LOCALES) {
+    const long = waiting(locale, { waitingMinutes: 77, elapsedMinutes: 77, progress: 77, check: React.createElement("button", { "data-testid": "check-slot" }, "check") });
+    const paragraph = /<p[^>]*data-testid="library-waiting-long"[^>]*>([\s\S]*?)<\/p>/u.exec(long)?.[1] ?? "";
+    const [, first = "", rest = ""] = /^<span class="font-medium text-gold">([^<]*)<\/span>([\s\S]*)$/u.exec(paragraph) ?? [];
+    assert.ok(first.includes("77") && rest.trim().length > 20, `${locale}：${paragraph}`);
+    assert.equal(/^\s/u.test(rest.replace(/^<!-- -->/u, "")), locale !== "zh-CN", `${locale}：中文的句号后面不再空一格`);
+    assert.ok(long.indexOf("</p>", long.indexOf("library-waiting-long")) < long.indexOf('data-testid="cancel-slot"'));
+    assert.ok(long.indexOf('data-testid="cancel-slot"') < long.indexOf('role="progressbar"'), "取消就在那段话下面，不在最底下");
+    assert.equal(long.split('data-testid="cancel-slot"').length, 2);
+    assert.ok(long.includes('role="progressbar"') && !/>77\s?%</u.test(long), "进度条留着，数字不写");
+    /// 「趁这会儿再做一条」和「现在查一次进度」在同一行里
+    assert.match(long, /<div class="flex flex-wrap items-center gap-x-2 gap-y-1"><a [^>]*href="\/app\/create"[\s\S]*?<\/a><button data-testid="check-slot"/u);
+    /// 平常的等待：取消在最下面，百分之几照写
+    const usual = waiting(locale);
+    assert.ok(usual.indexOf('data-testid="cancel-slot"') > usual.indexOf("/app/create") && />42\s?%</u.test(usual.replaceAll("\u00a0", " ")));
+  }
 });
 
 test("取消、重拍、更新、重试之后页面一定跟上：都走同一份重读；React 漏掉的那一次重画由根布局里的小组件补上", () => {
@@ -538,4 +581,56 @@ test("成品库的组件不把接口原文直接显示出来：那是中文的�
       file,
     );
   }
+});
+
+test("折着的一栏只会自己打开，不会自己合上；只跟着在它里面订的事走", () => {
+  /// 改之前：`open` 直接交给 <details>，免费的改动一做完它变回 false，商家正看着的那一栏合上，页面跳了六百像素
+  const fold = readFileSync("src/components/library/film-fold.tsx", "utf8");
+  assert.match(fold, /useEffect\(\(\) => \{\s*if \(open && fold\.current\) fold\.current\.open = true;\s*\}, \[open\]\);/u);
+  assert.doesNotMatch(fold, /<details[^>]*\sopen=/u);
+  const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  /// 重拍出来的新画面最后也要合成一遍：那是另一栏订的，「换字幕」那一栏不跟着打开，也不说「已开始」
+  assert.match(page, /const changing = item\.restitchInFlight && !item\.redoInFlight;/u);
+  assert.match(page, /<FilmFold id="change"[^>]*open=\{changing\}>/u);
+  assert.match(page, /updating=\{changing\}\s*remakingNote=\{item\.redoInFlight \? copy\.redoInFlightHint : null\}/u);
+  assert.match(page, /<FilmFold id="again"[^>]*open=\{item\.redoInFlight \|\| redoFailed !== null\}>/u);
+  /// 做完了，按钮旁边一句看得见的话和回到片子的链接；三种语言都有
+  const form = readFileSync("src/components/library/change-form.tsx", "utf8");
+  assert.match(form, /\{replaced \? \(\s*<>\s*\{copy\.done\}\{sentenceGap\(locale\)\}\s*<a href="#film"/u);
+  const ready = { "en-US": "The new version is ready.", "fr-CA": "La nouvelle version est prête.", "zh-CN": "新的一版做好了。" };
+  for (const locale of LOCALES) assert.equal(getPlatformCopy(locale).library.restitchDone, ready[locale]);
+  /// 服务端说这条片和页面上看到的不一样了（409）：替她重读，不叫她自己刷新
+  assert.match(form, /if \(response\.status === 409\) refreshPage\(\);/u);
+});
+
+test("片子做好的那一下：播放器淡进来、播放钮最后到；平常打开页面不这样；开着「减少动态」只把片子滚到眼前", () => {
+  const status = readFileSync("src/components/library/film-status.tsx", "utf8");
+  assert.match(status, /if \(previous\.current\.startsWith\("making:"\) && state\.startsWith\("video:"\)\) arrive\(\);/u);
+  const arrive = status.slice(status.indexOf("function arrive()"), status.indexOf("/**", status.indexOf("function arrive()")));
+  assert.ok(arrive.indexOf("scrollIntoView") < arrive.indexOf("prefers-reduced-motion") && arrive.indexOf("prefers-reduced-motion") < arrive.indexOf(".animate("));
+  assert.match(arrive, /\[\{ opacity: 0 \}, \{ opacity: 1 \}\], \{ duration: 300, easing \}/u);
+  assert.match(arrive, /transform: "scale\(\.92\)"[\s\S]*?\{ duration: 200, delay: 200, easing, fill: "backwards" \}/u);
+  assert.doesNotMatch(status, /\.play\(\)|autoplay/iu, "不自己开始放");
+});
+
+test("标题两行以内，片子和播放钮整个在第一屏里；13px 的说明不拉得太宽；中文的两句话之间不多一个空格", () => {
+  const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
+  assert.match(page, /<h1 id=\{FILM_TITLE_ID\} tabIndex=\{-1\} className="line-clamp-2 max-w-\[44rem\] text-balance text-title font-semibold[^"]*" title=\{heading\}>/u);
+  assert.doesNotMatch(page, /100svh-13rem/u);
+  assert.equal(page.match(/\(100svh-15rem\)/gu)?.length, 3);
+  for (const id of ["ai-label-in-file", "bgm-attribution"]) assert.match(page, new RegExp(`max-w-\\[64ch\\][^"]*" data-testid="${id}"`, "u"));
+  assert.doesNotMatch(page, /\{" "\}|\.join\(" "\)(?!\]\.filter)/u, "句子和句子、句子和链接之间照语言接（sentences / sentenceGap）");
+  assert.equal(sentenceGap("zh-CN"), "");
+  assert.equal(sentenceGap("en-US"), " ");
+  assert.equal(sentenceGap("fr-CA"), " ");
+  /// 「再试一次」算不算条数：那句话自己说清主语
+  assert.equal(getFilmPageCopy("en-US").problem.retryCost, "Trying again counts toward your videos this month only if it works.");
+});
+
+test("评价：满意 / 不满意和几个原因用全站同一个「选中」的样子，不自己配颜色", () => {
+  const panel = readFileSync("src/components/library/video-feedback-panel.tsx", "utf8");
+  assert.equal(panel.match(/variant="outline"\s*aria-pressed=/gu)?.length, 3);
+  assert.doesNotMatch(panel, /border-success|border-danger|variant=\{[^}]*"secondary"/u);
+  assert.match(panel, /\{selected \? <Check aria-hidden \/> : null\}/u);
+  assert.match(panel, /<ThumbsUp fill=\{choice === "up" \? "currentColor" : "none"\}/u);
 });

@@ -17,13 +17,13 @@ import { renderApp, renderCreatePage, textOf } from "./helpers/create-page";
 test("没走完的脚本不会自己跑回表单：只接地址里点名的那一份；没点名时回头看到的那一轮一概不动表单", () => {
   const studio = readFileSync("src/components/video-generation/create-studio.tsx", "utf8");
   const looked = studio.slice(studio.indexOf("const onLookedBack = useEffectEvent("), studio.indexOf("const onFormOpened = useEffectEvent("));
-  assert.match(looked, /case "round":\s+\/\/\/[^\n]*\n\s+if \(!resumeRunId \|\| run !== null\) return;\s+if \(last\.round\.run\.director\) return openRound\(last\.round\);/);
+  assert.match(looked, /case "round":\s+\/\/\/[^\n]*\n\s+if \(wanted && run === null\) \{\s+if \(last\.round\.run\.director\) return openRound\(last\.round\);/);
   assert.equal(looked.split("openRound(").length - 1, 1, "打开一份脚本只有这一个口子");
-  assert.match(studio, /wantedRunId: resumeRunId,/);
+  assert.match(studio, /wantedRunId: wanted,/);
   /// 点名的那一份已经不在了：说一声，地址回到空白页
   assert.match(looked, /case "closed":\s+showInAddress\(null\);\s+return setAside\("closed"\);/);
   /// 等着的脚本在空白页上提一句，点了才去
-  assert.match(textOf(renderCreatePage("zh-CN", { waitingScripts: [{ id: "run-1", title: "手工陶瓷马克杯" }] })), /有 1 份脚本在等你： 手工陶瓷马克杯/);
+  assert.match(textOf(renderCreatePage("zh-CN", { waitingScripts: [{ id: "run-1", title: "手工陶瓷马克杯" }] })), /有一份脚本在等你： ?手工陶瓷马克杯/);
   const page = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   assert.match(page, /resumeRunId=\{machinePrefill\?\.storyboardRunId \?\? resume \?\? null\}/);
   /// 成品库「接着做」带 1 过来 = 最近的那一份：服务端换成它的编号，地址里从此是它

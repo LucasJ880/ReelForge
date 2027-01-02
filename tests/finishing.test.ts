@@ -22,7 +22,7 @@ import { SIGNOFF_BRAND_MAX, SIGNOFF_CTA_MAX } from "../src/lib/video-generation/
 import { renderApp, renderScriptStep, tagOf, textOf } from "./helpers/create-page";
 
 const VALUE: FinishingValue = finishingOf(DEFAULT_CREATE_OPTIONS);
-const BRAND: FinishingBrand = { id: "b1", name: "Kiln & Clay", brandName: "Kiln & Clay", cta: "See more on our profile", logoUrl: "https://blob.example/logo.png", isDefault: true };
+const BRAND: FinishingBrand = { id: "b1", name: "Kiln & Clay", brandName: "Kiln & Clay", cta: "See more on our profile", logoUrl: "https://blob.example/logo.png", logoAssetId: "logo-1", isDefault: true };
 
 type Props = React.ComponentProps<typeof Finishing>;
 function render(over: Partial<Props> = {}) {
@@ -73,7 +73,8 @@ test("打开落款时名字还空着：先填存好的品牌，没有就填店�
   const source = readFileSync("src/components/finishing/finishing.tsx", "utf8");
   assert.match(
     source,
-    /signoffEnabled && !value\.signoffBrand\.trim\(\)\s+\? \{ signoffBrand: brands\[0\]\?\.brandName \?\? shopName, signoffCta: value\.signoffCta \|\| \(brands\[0\]\?\.cta \?\? ""\) \}/,
+    /// 2027-01-02：填的是选定的那个品牌（chosenBrand），不再一律是排第一的
+    /signoffEnabled && !value\.signoffBrand\.trim\(\)\s+\? \{ signoffBrand: brand\?\.brandName \?\? shopName, signoffCta: value\.signoffCta \|\| \(brand\?\.cta \?\? ""\) \}/,
   );
   /// 存了不止一个品牌才摆「品牌」那一格；落款的名字和哪个品牌一样，它就停在哪个上
   const second = { ...BRAND, id: "b2", name: "Second shop", brandName: "Second", isDefault: false };

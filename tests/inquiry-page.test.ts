@@ -104,6 +104,8 @@ test("填错的几格一起标出来，照表单的顺序；每一格有自己�
   const form = readFileSync("src/components/leads/lead-capture-form.tsx", "utf8");
   assert.match(form, /mark\(missing\);\s+if \(missing\.length\) return;/);
   assert.match(form, /if \(fields\[0\]\) reveal\(`lead-\$\{fields\[0\]\}`, \{ focus: true/);
+  /// 2027-01-02：网慢的手机上脚本还没到就按「发送」，浏览器自己提交表单、整页重来，写的字全没了。method="dialog" 在窗口外面什么也不做
+  assert.match(html, /<form [^>]*method="dialog"/);
 });
 
 test("打不开的询盘页：对商家的客人说话，三种语言；不摆 Aivora 的标识，不叫人去做视频", async () => {

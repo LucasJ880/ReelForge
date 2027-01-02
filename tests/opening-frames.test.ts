@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { openingFramesAnnouncement } from "../src/components/video-generation/opening-frames";
 import { redrawsLeft, type StoryboardFrameView, type StoryboardRunView } from "../src/components/video-generation/round-view";
@@ -125,4 +126,46 @@ test("重画：每张另有三次，用掉几次就少几次；画好的那张�
   const busy = render({}, { busyFrameId: "f1", pickedOrdinal: 1 });
   assert.equal(count(busy, 'data-testid="opening-candidate-pick"'), 1);
   assert.equal(count(busy, 'data-chosen="true"'), 0);
+});
+
+test("键盘走到一张画面上看得见：圈画在外框上，离选中的那一圈更远；放大看的那颗有自己的圈", () => {
+  const html = render({}, { pickedOrdinal: 0 });
+  const wrapper = html.match(/<div[^>]*has-\[\[data-pick\]:focus-visible\]:outline-2[^>]*>/u)?.[0] ?? "";
+  assert.match(wrapper, /has-\[\[data-pick\]:focus-visible\]:outline-offset-\[6px\]/);
+  assert.match(wrapper, /ring-3 ring-accent ring-offset-2/, "选中的是另一圈，两样分得清");
+  assert.match(tagOf(html, 'data-testid="opening-candidate-pick"'), /data-pick="true"/);
+  assert.match(tagOf(html, 'data-testid="opening-candidate-look"'), /focus-visible:outline-2/);
+  /// 「用这一张」和「重画」在每张下面排一行（法语放不下就折行）；选中的样子是全站那一种
+  assert.match(html, /aria-pressed="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?已选这一张</);
+  assert.doesNotMatch(readFileSync("src/components/video-generation/opening-frames.tsx", "utf8"), /pressed (?:\?|&&) "[^"]*(?:text-accent|border-accent)/, "不另写一套「选中」的颜色");
+});
+
+test("放大看：打开的是她点的那一张，每张上面写着第几张，手机上旁边那张露个边", () => {
+  const source = readFileSync("src/components/video-generation/opening-frames.tsx", "utf8");
+  assert.match(source, /onClick=\{\(\) => setComparing\(ordinal\)\}/);
+  assert.match(source, /if \(ordinal === comparing\) node\?\.scrollIntoView\(\{ inline: "center", block: "nearest" \}\);/);
+  assert.match(source, /total > 1 \? "basis-\[88%\]" : "basis-full"/);
+  assert.match(source, /interpolate\(copy\.optionOf, \{ n: ordinal \+ 1, total \}\)/);
+  assert.match(source, /optionOf: "Opening frame \{n\} of \{total\}"/);
+});
+
+test("画面的大小跟着窗口：宽屏上两张连同按钮都在最底下那一条上面；横的一张在上一张在下；图到了才淡进来", () => {
+  const step = readFileSync("src/components/video-generation/step-script.tsx", "utf8");
+  assert.match(step, /"9:16": "xl:grid-cols-\[minmax\(0,1fr\)_minmax\(24rem,min\(34rem,calc\(\(100svh-27rem\)\*9\/8_\+_0\.75rem\)\)\)\]"/);
+  assert.match(step, /"1:1": "xl:grid-cols-\[minmax\(0,1fr\)_minmax\(24rem,min\(34rem,calc\(\(100svh-27rem\)\*2_\+_0\.75rem\)\)\)\]"/);
+  assert.match(step, /lg:grid-cols-\[minmax\(0,1fr\)_21rem\]/);
+  assert.match(tagOf(render({ aspectRatio: "16:9" }), 'data-testid="frame-grid"'), /grid-cols-1/);
+  assert.match(tagOf(render({}), 'data-testid="frame-grid"'), /grid-cols-2/);
+  const source = readFileSync("src/components/video-generation/opening-frames.tsx", "utf8");
+  assert.match(source, /onLoad=\{\(\) => setArrived\(true\)\}/);
+  assert.match(source, /transition-opacity duration-base[^"]*", arrived \? "opacity-100" : "opacity-0"/);
+});
+
+test("重画没画成：之前那张回来了，下面说一句；还能重画几次听服务端的", () => {
+  assert.equal(redrawsLeft({ attempt: 1, redrawsLeft: 0 }), 0);
+  assert.equal(redrawsLeft({ attempt: 3, redrawsLeft: 2 }), 2, "没画成的那一次不算，服务端数的才对");
+  const html = render({ frames: [frame({ redrawFailed: true }), frame({ id: "f1", ordinal: 1 })] });
+  assert.equal(count(html, 'data-testid="redraw-failed"'), 1);
+  assert.match(textOf(html), /新的一张没画成，这是之前那一张。这次重画不算次数。/);
+  assert.match(textOf(render({ frames: [frame({ redrawFailed: true })], openingCandidates: 1 }, { locale: "en-US" })), /The new picture didn't come out, so this is the earlier one\. That redraw doesn't count\./);
 });

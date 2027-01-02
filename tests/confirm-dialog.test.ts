@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { Dialog } from "../src/components/ui/dialog";
 import { LOCALES } from "../src/i18n/config";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 
@@ -34,6 +35,21 @@ test("ConfirmDialog：确认与取消的字由调用方给，取消只是关掉�
   assert.match(dialog, /onOpenChange=\{\(next\) => \(busy \? undefined : onOpenChange\(next\)\)\}/);
   /// 组件自己不带任何「确定」「OK」这类默认字
   assert.doesNotMatch(dialog.replace(/\/\*\*[\s\S]*?\*\//u, ""), /确定|>OK<|Confirm</u);
+});
+
+/// 2027-01-02：双击「取消这条视频」，第二下落在刚铺开的遮罩上，确认框一闪就没了，像是没反应
+test("双击打开的窗口不会被第二下关掉；单独点一下旁边照常关", () => {
+  const asked: boolean[] = [];
+  const press = (detail: number) => {
+    let cancelled = false;
+    const dialog = Dialog({ open: true, onOpenChange: (open) => void asked.push(open) });
+    dialog.props.onOpenChange(false, { reason: "outside-press", event: { detail }, cancel: () => void (cancelled = true) });
+    return cancelled;
+  };
+  assert.equal(press(2), true);
+  assert.deepEqual(asked, []);
+  assert.equal(press(1), false);
+  assert.deepEqual(asked, [false]);
 });
 
 test("询盘归档 / 追踪链接停用：标题带上是哪一条，正文说后果，按钮写动作", () => {

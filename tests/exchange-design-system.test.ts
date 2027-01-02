@@ -65,7 +65,7 @@ test("工作区壳层：240px 侧栏，没有顶栏；没有行情条、时钟�
   assert.match(shell, /<aside className="sticky top-0 z-20 hidden h-dvh w-60 [^"]*overflow-y-auto/);
   assert.doesNotMatch(shell, /<header className="sticky/);
   assert.match(shell, /data-testid="sidebar-new-video"/);
-  assert.match(shell, /className="x-page x-enter"/);
+  assert.match(shell, /className="x-page"/);
   // 实时点只给「正在发生」：成品库旁边有片子在做时才亮
   assert.match(shell, /\{making \? <span className="x-live" aria-hidden \/> :/);
   assert.doesNotMatch(shell, /<Tape |ExchangeTape|function Clock|<kbd/);

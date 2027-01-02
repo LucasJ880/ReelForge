@@ -76,7 +76,8 @@ test("Logo 用不了，话说在 Logo 这一格里，用说 Logo 的话；说完
   const pick = source.slice(source.indexOf("async function pickLogo"), source.indexOf("async function send"));
   assert.match(pick, /finally \{[\s\S]*reveal\(LOGO_BUTTON_ID, \{ focus: true/u);
   assert.match(source, /<p id="brand-logo-problem" role="alert"/u);
-  assert.match(source, /reason === "LOGO_UNREADABLE" \? "unreadable" : payload\?\.reason === "LOGO_ANIMATED" \? "animated"/u, "存的时候才查出来的毛病也说在这一格");
+  assert.match(source, /LOGO_UNREADABLE: "unreadable", LOGO_ANIMATED: "animated", LOGO_TOO_MANY_PIXELS: "tooManyPixels"/u, "存的时候才查出来的毛病也说在这一格");
+  assert.equal(BRAND_COPY["en-US"].logoProblems.tooManyPixels, "This picture is too large. Export it at 4000 px or smaller.");
 });
 
 test("存好了说清它管什么、给一颗「新建视频」；有没存的改动，换品牌、撤回之前先问；移除先问", () => {

@@ -150,6 +150,10 @@ test("预取不吞真人点击：同一 IP + UA 先 HEAD 再 GET，GET 照样计
 });
 
 type LinkFixture = {
+  /** 库里存的码；访客敲的和它只差大小写时，精确查不到、不分大小写才查得到 */
+  code?: string;
+  /** 库里还有几条只差大小写的码（缺省没有） */
+  lookalikes?: number;
   archivedAt?: Date | null;
   destinationUrl?: string | null;
   leadPageEnabled?: boolean;
@@ -169,21 +173,27 @@ function patchVisit(
   const slots = new Set<string>();
   /// 小时计数桶（网段记点击闸）：按 bucketKey|windowKey 在内存里累加
   const counters = new Map<string, number>();
+  const stored = fixture?.code ?? "Ab3dEf7h";
+  const row = fixture && {
+    id: "link-1",
+    code: stored,
+    archivedAt: fixture.archivedAt ?? null,
+    destinationUrl: fixture.destinationUrl ?? null,
+    workspace: {
+      publicSlug: fixture.publicSlug === undefined ? "sunny-shutter" : fixture.publicSlug,
+      leadPageEnabled: fixture.leadPageEnabled ?? true,
+      leadPageConfig: { allowedHosts: fixture.allowedHosts ?? [] },
+      owner: { disabledAt: fixture.ownerDisabledAt ?? null },
+    },
+  };
   patch(t, db.trackedLink, {
-    findUnique: async () =>
-      fixture
-        ? {
-            id: "link-1",
-            archivedAt: fixture.archivedAt ?? null,
-            destinationUrl: fixture.destinationUrl ?? null,
-            workspace: {
-              publicSlug: fixture.publicSlug === undefined ? "sunny-shutter" : fixture.publicSlug,
-              leadPageEnabled: fixture.leadPageEnabled ?? true,
-              leadPageConfig: { allowedHosts: fixture.allowedHosts ?? [] },
-              owner: { disabledAt: fixture.ownerDisabledAt ?? null },
-            },
-          }
-        : null,
+    findUnique: async (args: { where: { code: string } }) => (row && args.where.code === stored ? row : null),
+    findMany: async (args: { where: { code: { equals: string; mode: string } }; take: number }) => {
+      assert.equal(args.where.code.mode, "insensitive");
+      /// 真的数据库用 ILIKE 比：码里的下划线能当任意一个字（2027-01-02 在本机 Postgres 上试过）
+      const same = row && new RegExp(`^${args.where.code.equals.replaceAll("_", ".")}$`, "iu").test(stored);
+      return same ? [row, ...Array.from({ length: fixture?.lookalikes ?? 0 }, () => ({ ...row, id: "other" }))].slice(0, args.take) : [];
+    },
     update: async (args: { where: { id: string } }) => {
       increments.push(args.where.id);
       return {};
@@ -275,6 +285,32 @@ test("停用的链接、未开通询盘页的工作区、不合规的码：一�
   const { clicks } = patchVisit(t, { archivedAt: new Date() });
   assert.deepEqual(await visit(), { status: "not_found" });
   assert.deepEqual(clicks, []);
+});
+
+/// 2027-01-02：印在传单上的链接被人全敲成大写（/t/AB3DEF7H）：404，这个客人就丢了
+test("码被敲成全大写、全小写：库里恰好只有一条只差大小写的，照样跳转，归因带的是存着的那个码", async (t) => {
+  const { clicks } = patchVisit(t, {});
+  for (const typed of ["AB3DEF7H", "ab3def7h"]) {
+    assert.deepEqual(await visit({ code: typed, ip: typed === "AB3DEF7H" ? "203.0.113.9" : "198.51.100.7" }), {
+      status: "redirect",
+      location: "/l/sunny-shutter?t=Ab3dEf7h",
+      counted: true,
+      isBot: false,
+    });
+  }
+  assert.equal(clicks.length, 2);
+});
+
+test("只差大小写的码有两条：不猜是哪一条，当作没有", async (t) => {
+  patchVisit(t, { lookalikes: 1 });
+  assert.deepEqual(await visit({ code: "AB3DEF7H" }), { status: "not_found" });
+  /// 敲对了的照常
+  assert.equal((await visit()).status, "redirect");
+});
+
+test("码里的下划线在数据库里能当任意一个字：对不上的不当成同一个码，不把客人送到别家去", async (t) => {
+  patchVisit(t, {});
+  assert.deepEqual(await visit({ code: "Ab3d_f7h" }), { status: "not_found" });
 });
 
 test("工作区询盘页被关闭后，它的追踪链接同样 404", async (t) => {

@@ -1,9 +1,9 @@
 /**
- * Dev mode preflight —— 在跑 dev / staging 前打印当前 4 个 provider 的真实/mock 状态。
+ * Dev mode preflight —— 在跑 dev / staging 前打印每个 provider 是真的还是 mock。
  *
  * 设计目的：
  *   - 防止「以为是 mock，实际在烧真钱」的静默扣费场景
- *   - 一行命令就能看到全景：LLM / 当前视频供应商 / OpenAI Image / 拼接 runtime
+ *   - 一行命令就能看到全景：LLM / 当前视频供应商 / 开场画面 / 拼接 runtime / 存储
  *   - 在 predev / GitHub Action / 手动跑前真测时统一入口
  *
  * 用法：
@@ -156,34 +156,26 @@ function checkVideoProvider(): ProviderState {
   };
 }
 
-function checkOpenAIImage(): ProviderState {
-  const mock = parseBool(process.env.IMAGE_ENGINE_MOCK);
-  const apiKey = !!process.env.OPENAI_API_KEY;
-  if (mock) {
+/** 开场画面：IMAGE_ENGINE_MOCK 没开就是真的，和 src/lib/providers/shuyu-image-provider.ts 的判断一致。 */
+function checkOpeningFrames(): ProviderState {
+  const name = "Opening frames (Shuyu · GPT Image 2)";
+  const dryRun = parseBool(process.env.AIVORA_DRY_RUN);
+  if (dryRun || parseBool(process.env.IMAGE_ENGINE_MOCK)) {
     return {
-      name: "OpenAI Image (Logo / End card)",
+      name,
       mode: "MOCK",
-      reason: "IMAGE_ENGINE_MOCK=true",
-      detail: apiKey ? "API key set but mock forced" : "no API key",
-      estimatedCostNote: "$0 / image",
+      reason: dryRun ? "AIVORA_DRY_RUN=true" : "IMAGE_ENGINE_MOCK=true",
+      detail: "placeholder picture, no supplier call; blocked in production",
+      estimatedCostNote: "$0 / picture",
     };
   }
-  if (!apiKey) {
-    return {
-      name: "OpenAI Image (Logo / End card)",
-      mode: "MOCK",
-      reason: "no OPENAI_API_KEY (auto mock)",
-      detail: "set OPENAI_API_KEY + unset IMAGE_ENGINE_MOCK to go real",
-      estimatedCostNote: "$0 / image",
-    };
-  }
-  const model = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1";
+  const apiKey = !!(process.env.SHUYU_API_KEY || process.env.shuyu_api_key);
   return {
-    name: "OpenAI Image (Logo / End card)",
+    name,
     mode: "REAL",
-    reason: "OPENAI_API_KEY set + IMAGE_ENGINE_MOCK!=true",
-    detail: `model=${model}`,
-    estimatedCostNote: "~$0.04–0.08 / image",
+    reason: "IMAGE_ENGINE_MOCK is not on",
+    detail: apiKey ? "API key configured" : "❌ no SHUYU_API_KEY/shuyu_api_key — every picture fails",
+    estimatedCostNote: "about 48 Shuyu points / picture",
   };
 }
 
@@ -234,8 +226,7 @@ function checkStitchRuntime(): ProviderState {
 
 function parseBool(v: string | undefined): boolean {
   if (!v) return false;
-  const s = v.toLowerCase();
-  return s === "1" || s === "true" || s === "yes";
+  return /^(1|true|yes|on)$/i.test(v.trim());
 }
 
 function header(s: string) {
@@ -259,7 +250,7 @@ function checkBlob(): ProviderState {
     mode: token ? "REAL" : "MOCK",
     reason: token
       ? "BLOB_READ_WRITE_TOKEN set"
-      : "BLOB_READ_WRITE_TOKEN MISSING — stitch-service / openai-image will throw",
+      : "BLOB_READ_WRITE_TOKEN MISSING — stitch-service will throw",
     detail: token
       ? "uploads will publish to public.blob.vercel-storage.com"
       : "any upload attempt fails fast (no silent file:// fallback)",
@@ -278,7 +269,7 @@ function main() {
   const states = [
     checkLLM(),
     checkVideoProvider(),
-    checkOpenAIImage(),
+    checkOpeningFrames(),
     checkStitchRuntime(),
     checkBlob(),
   ];

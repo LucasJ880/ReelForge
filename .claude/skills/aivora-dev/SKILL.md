@@ -77,7 +77,7 @@ npm run db:migrate:deploy   # 迁移唯一正路：owner 角色直连生产库�
 | 端到端 | 发布后冒烟 `e2e/prod-smoke`（每次生产部署自动跑）；一键验收脚本 `acceptance:mock` 在 2026-11-16 瘦身时删了 |
 | 视觉 | preview 里截图自查（旧的视觉基线测试 2026-11-17 瘦身时删了） |
 
-`npm test` = `node --import tsx --test tests/*.test.ts`，约 330 个测试文件、一两分钟跑完，跑单个用
+`npm test` = `node --import tsx --test tests/*.test.ts`，约 340 个测试文件、一两分钟跑完，跑单个用
 `node --import tsx --test tests/<file>.test.ts`。**要 Node 22+**（`pretest` 会核对）：Node 20 下有 5 条假失败，
 本机默认是 20 时用 `PATH=/opt/homebrew/bin:$PATH npm test`。加 `--test-reporter=tap` 便于 grep `^not ok`。
 

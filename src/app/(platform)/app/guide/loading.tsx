@@ -1,1 +1,1 @@
-export { RouteLoading as default } from "@/components/layout/route-loading";
+export { GuideLoading as default } from "@/components/layout/route-loading";

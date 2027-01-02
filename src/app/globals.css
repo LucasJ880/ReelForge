@@ -2,22 +2,26 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../styles/tokens.css";
-
-/* 窗口够宽也够高才摆侧栏（desk）；窄的、横放的手机和放大到 400% 的窗口用手机那一套（hand） */
-@custom-variant desk (@media (min-width: 768px) and (min-height: 500px));
+/*
+ * 看窗口大小的这几条都用 rem：浏览器里把字调大的人，放得下的东西更少，该早一点换成窄的那一套（1rem 平时是 16px）。
+ */
+/* 窗口够宽（64rem = 1024px）也够高才摆侧栏（desk）；竖着的平板、手机、横放的手机和放大到 400% 的窗口用手机那一套（hand） */
+@custom-variant desk (@media (min-width: 64rem) and (min-height: 31.25rem));
 @custom-variant hand {
-  @media (max-width: 767.98px), (max-height: 499.98px) {
+  @media (max-width: 63.999rem), (max-height: 31.249rem) {
     @slot;
   }
 }
 /* 登录、注册那几页：够宽也够高才在左边摆首页那张木桌 */
-@custom-variant gate (@media (min-width: 1024px) and (min-height: 560px));
+@custom-variant gate (@media (min-width: 64rem) and (min-height: 35rem));
 /* 矮到放不下固定的条：条跟着页面一起滚 */
-@custom-variant squat (@media (max-height: 499.98px));
+@custom-variant squat (@media (max-height: 31.249rem));
 /* 片子在左、说明在右放得下：够宽的电脑，或者横放的手机。竖着的平板去掉侧栏只剩四百多像素，和手机一样一列 */
-@custom-variant beside (@media (min-width: 1024px) or ((min-width: 640px) and (max-height: 499.98px)));
+@custom-variant beside (@media (min-width: 64rem) or ((min-width: 40rem) and (max-height: 31.249rem)));
 /* 内容区放得下左右两栏：创作第一步的照片和描述，成品库的「正在做」和「还没开拍」 */
-@custom-variant pair (@media (min-width: 1180px));
+@custom-variant pair (@media (min-width: 73.75rem));
+/* 一行放不下几个字：最窄的手机，或者字调得很大的手机。按钮上的字这时可以折行 */
+@custom-variant cramped (@media (max-width: 20rem));
 
 /* 生成光束沿边转动的角度：注册成可插值的属性，conic 才能平滑转 */
 @property --beam-angle {
@@ -142,10 +146,6 @@
     gap: var(--space-10);
   }
 
-  .x-enter {
-    animation: x-enter var(--motion-slow) var(--ease-out);
-  }
-
   .x-late {
     animation: x-fade var(--motion-base) var(--ease-out) 320ms both;
   }
@@ -162,21 +162,17 @@
     scroll-padding-block: 12px calc(var(--shell-tabs) + 12px);
   }
 
-  @media (max-width: 767.98px) and (min-height: 500px) {
+  @media (max-width: 63.999rem) and (min-height: 31.25rem) {
     :root:has(.workspace) {
       --shell-tabs: calc(4rem + env(safe-area-inset-bottom));
     }
   }
 
   /* 矮到条不固定的窗口（squat）里没有这回事：条在正文里，导航在顶上 */
-  @media (min-height: 500px) {
+  @media (min-height: 31.25rem) {
     :root:has(.workspace [data-page-bar]) {
       --shell-tabs: 0px;
       scroll-padding-bottom: calc(var(--page-bar, 5rem) + env(safe-area-inset-bottom) + 12px);
-    }
-
-    .workspace:has([data-page-bar]) [data-shell-tabs] {
-      display: none;
     }
   }
 
@@ -289,13 +285,16 @@
   }
 }
 
-/* 入场：整页一次，从 4px 下方升起，不逐节重复 */
-@keyframes x-enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+/*
+ * 页面自己有贴底的条（data-page-bar）时，手机底部那一排让位。写在层外面：那一排自己带着排版的工具类（flex），
+ * 层里的规则压不过它，条只是盖在上面，键盘还走得进去。矮窗口里条不固定，那一排在顶上，不用让。
+ */
+@media (min-height: 31.25rem) {
+  .workspace:has([data-page-bar]) [data-shell-tabs] {
+    display: none;
   }
 }
+
 
 @keyframes x-fade {
   from {
@@ -763,6 +762,11 @@
   margin-right: auto;
 }
 
+/* 字放得很大时按钮比窗口宽：在这一条里截住，不把整页撑宽 */
+.show-reach {
+  overflow: clip;
+}
+
 .show-reach .show-button {
   min-height: 40px;
   margin-left: 8px;
@@ -784,6 +788,13 @@
 
 .show-section {
   padding: clamp(72px, 9vw, 128px) var(--show-edge) 0;
+}
+
+/* 第一屏以下的按钮，字放大到一行放不下就折行，不把页面撑宽 */
+.show-section .show-button {
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
 }
 
 .show-section p {
@@ -890,13 +901,8 @@
   font-weight: 600;
 }
 
-/* AI 标注跟标题排在同一行里，标题长了从它后面接着折 */
-.show-caption > span {
-  margin-right: 8px;
-}
-
-/* 再次出现的主按钮，旁边一句话 */
-.show-again {
+/* 再次出现的主按钮，旁边一句话（选择器带上 .show-section：要盖过那一节给段落定的最宽 60 个字符） */
+.show-section .show-again {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -918,41 +924,70 @@
   margin-top: 32px;
 }
 
+/* 片子上面没有别的东西，不用留那一段 */
+.show-films .show-frame {
+  margin-top: 0;
+}
+
 .show-films p {
   margin-top: 4px;
   font-size: var(--show-text-ui);
 }
 
+/* 手机以上：主按钮跟在那段话下面，片子排在它后面（手机上照文档顺序，按钮在片子后面：第一屏的按钮刚过去） */
+@media (min-width: 641px) {
+  .show-samples .show-again {
+    margin-top: 24px;
+  }
+
+  .show-samples .show-films {
+    order: 1;
+  }
+}
+
 /*
- * 够宽时：第一条挂得大，另外两条小一号靠在它右下，字写在它们上面那块墙上，主按钮在最右下角。
- * 三条片子的底边对齐，所以片子、标题、说明各占一行，大的那条多占上面一行。
+ * 够宽时：第一条挂得大，另外两条小一半靠在它右下；标题、那段话和主按钮写在它们上面那块墙上，和小片子同一条左边线。
+ * 三条片子的底边对齐，所以片子、标题、说明各占一行，大的那条多占上面两行（字一行，按钮一行）。
+ * 大的那条不小于 340px：再小，小片子上面那块墙放不下法文的那段话和按钮。
  */
-@media (min-width: 900px) {
+@media (min-width: 1100px) {
   @supports (grid-template-rows: subgrid) {
     .show-samples {
-      --lead: clamp(240px, min(39svh, 30vw), 400px);
-      grid-template-columns: var(--lead) repeat(2, calc(var(--lead) * 0.6)) minmax(0, 1fr);
-      grid-template-rows: 1fr repeat(3, auto);
+      --lead: clamp(340px, min(42svh, 30vw), 420px);
+      grid-template-columns: var(--lead) repeat(2, calc(var(--lead) * 0.5)) minmax(0, 1fr);
+      grid-template-rows: auto 1fr repeat(3, auto);
       column-gap: 32px;
     }
 
     .show-samples .show-words {
       grid-area: 1 / 2 / 2 / -1;
-      padding: 0 0 40px 24px;
     }
 
-    .show-films {
+    /* 这段话在法文里最长：放宽一点少折一行 */
+    .show-samples .show-words p {
+      max-width: 72ch;
+    }
+
+    .show-samples .show-again {
+      grid-area: 2 / 2 / 3 / -1;
+      align-self: start;
+      margin-bottom: 32px;
+    }
+
+    .show-samples .show-films {
       grid-area: 1 / 1 / -1 / -1;
       grid-template-columns: subgrid;
       grid-template-rows: subgrid;
+      /* 栏距跟外面那一层走：自己另有一个数，小片子就和标题差出几像素 */
+      column-gap: normal;
       margin-top: 0;
-      /* 空着的那块上面压着字：别挡住选字 */
+      /* 空着的那块上面压着字和按钮：别挡住它们 */
       pointer-events: none;
     }
 
     .show-films li {
       display: grid;
-      grid-row: 2 / -1;
+      grid-row: 3 / -1;
       grid-template-rows: subgrid;
       pointer-events: auto;
     }
@@ -961,36 +996,9 @@
       grid-row: 1 / -1;
     }
 
-    .show-films li:first-child .show-film {
-      grid-row: span 2;
+    .show-films li:first-child .show-frame {
+      grid-row: span 3;
       align-self: end;
-    }
-
-    .show-samples .show-again {
-      grid-area: 5 / 1 / auto / -1;
-    }
-  }
-}
-
-/* 右下角还空着一块墙：主按钮放在那里，底边和片子的底边对齐；那句话从片子标题那一行写起，法语要两行，所以占到说明那一行，不把标题撑高 */
-@media (min-width: 1200px) {
-  @supports (grid-template-rows: subgrid) {
-    .show-samples .show-again {
-      display: contents;
-    }
-
-    .show-samples .show-again .show-button {
-      grid-area: 2 / 4;
-      align-self: end;
-      justify-self: start;
-      margin-left: 24px;
-    }
-
-    .show-samples .show-again span {
-      grid-area: 3 / 4 / 5;
-      align-self: start;
-      margin: 14px 0 0 24px;
-      color: var(--text-secondary);
     }
   }
 }
@@ -1013,11 +1021,15 @@
   counter-reset: stage;
 }
 
+/* 细线跟纸一样宽，下面那行小字最宽 72 个字符 */
+.show-example > ol {
+  padding-bottom: clamp(20px, 3.4vw, 40px);
+  border-bottom: 1px solid var(--border);
+}
+
 .show-example > p {
-  max-width: none;
-  margin-top: clamp(20px, 3.4vw, 40px);
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  max-width: 72ch;
+  margin-top: 16px;
 }
 
 .show-example li[data-stage] {
@@ -1416,6 +1428,17 @@ details .show-script {
   }
 }
 
+/* 最窄的手机（320）上法文的「登录」加主按钮排不下：这一条只留主按钮，登录在页面顶上 */
+@media (max-width: 359px) {
+  .show-reach .show-nav-link {
+    display: none;
+  }
+
+  .show-reach .show-button {
+    margin-left: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1426,7 +1449,6 @@ details .show-script {
     transition-duration: 1ms !important;
   }
 
-  .x-enter,
   .x-live,
   .x-beam::before,
   [data-beam="row"]::after {

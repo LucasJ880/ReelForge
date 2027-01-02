@@ -37,12 +37,13 @@ export default async function GuideArticlePage(props: Params) {
           <ArrowLeft className="size-4" aria-hidden />
           {copy.back}
         </Link>
-        <h1 className="x-display">{article.question}</h1>
-        <p className="text-subhead text-pretty" data-testid="guide-answer">{article.answer}</p>
+        {/* 标题不在「faut-il」「qu'est-ce」的连字符后面折行 */}
+        <h1 className="x-display">{article.question.replace(/-(?=\p{L})/gu, "-\u2060")}</h1>
+        <p className="max-w-[62ch] text-subhead text-pretty" data-testid="guide-answer">{article.answer}</p>
       </div>
       <div className="space-y-4">
         {article.more.map((paragraph) => (
-          <p key={paragraph} className="text-pretty text-muted-foreground">{paragraph}</p>
+          <p key={paragraph} className="max-w-[62ch] text-pretty text-muted-foreground">{paragraph}</p>
         ))}
       </div>
       {article.action ? (

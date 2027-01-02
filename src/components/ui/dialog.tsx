@@ -8,8 +8,18 @@ import { Button } from "@/components/ui/button"
 import { useTranslation } from "@/i18n/useTranslation"
 import { XIcon } from "lucide-react"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      {...props}
+      onOpenChange={(open, details) => {
+        /// 双击打开的：第二下落在刚铺开的遮罩上，不当成「点旁边关掉」
+        if (details.reason === "outside-press" && "detail" in details.event && details.event.detail > 1) return details.cancel()
+        onOpenChange?.(open, details)
+      }}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordField } from "@/components/ui/password-field";
 import { reveal } from "@/components/ui/reveal";
 import { SwitchRow } from "@/components/ui/switch-row";
+import { useKeptDraft } from "@/components/ui/use-kept-draft";
 import { getAccountCopy, type AccountErrorCode } from "@/i18n/account-copy";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -46,6 +47,8 @@ export function ShopNameRow({ name, maxLength }: { name: string; maxLength: numb
   const problemText = useProblemText({ INVALID_NAME: copy.invalid.replace("{max}", String(maxLength)) });
   const { refreshPage, refreshing } = usePageRefresh();
   const [draft, setDraft] = useState<string | null>(null);
+  /// 名字改到一半去换语言，页面整个重开：输入框还开着，字还在
+  useKeptDraft("account-shop-name", draft, setDraft);
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);

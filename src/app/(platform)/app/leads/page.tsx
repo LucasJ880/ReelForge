@@ -132,8 +132,8 @@ export default async function LeadsPage() {
       ) : (
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,34rem)_auto] lg:gap-16" data-testid="lead-page-offer">
           <div className="space-y-5">
-            <p className="text-pretty">{copy.pageWhat}</p>
-            <p className="text-pretty text-muted-foreground">{copy.pageNotEnabledHint}</p>
+            <p className="max-w-[64ch] text-pretty">{copy.pageWhat}</p>
+            <p className="max-w-[64ch] text-pretty text-muted-foreground">{copy.pageNotEnabledHint}</p>
             <LeadPageRequest locale={locale} requestedAt={workspace.leadPageRequestedAt?.toISOString() ?? null} />
           </div>
           <figure className="w-full max-w-xs">

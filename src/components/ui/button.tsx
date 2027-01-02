@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex h-(--control-height) shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-(--radius-pill) border text-body font-medium transition-[background-color,border-color,color,transform] duration-fast ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none data-disabled:pointer-events-none data-disabled:not-aria-busy:opacity-60 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]",
+  "inline-flex h-(--control-height) shrink-0 items-center justify-center gap-2 whitespace-nowrap cramped:h-auto cramped:min-h-(--control-height) cramped:max-w-full cramped:py-2 cramped:whitespace-normal rounded-(--radius-pill) border text-body font-medium transition-[background-color,border-color,color,transform] duration-fast ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none data-disabled:pointer-events-none data-disabled:not-aria-busy:opacity-60 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]",
   {
     variants: {
       variant: {

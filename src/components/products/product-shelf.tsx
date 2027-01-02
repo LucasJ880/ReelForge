@@ -14,7 +14,8 @@ import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
-import type { ArchivedProduct, ShelfProduct } from "@/lib/contracts/product-profile";
+import { PRODUCT_PROFILES_MAX, type ArchivedProduct, type ShelfProduct } from "@/lib/contracts/product-profile";
+import { matchesSearch } from "@/lib/library/search";
 import { cn } from "@/lib/utils";
 
 /** 拍过、还没存成商品的一单。 */
@@ -50,10 +51,17 @@ export function ProductShelf({
   const [query, setQuery] = useState("");
 
   const products = shelf?.products ?? [];
-  const wanted = query.trim().toLocaleLowerCase();
-  const matches = (...texts: string[]) => !wanted || texts.some((text) => text.toLocaleLowerCase().includes(wanted));
-  const shownProducts = products.filter((product) => matches(product.name, product.sellingPoints));
-  const shownUnsaved = (shelf?.unsaved ?? []).filter((item) => matches(item.title));
+  const wanted = query.trim();
+  const shownProducts = products.filter((product) => matchesSearch(wanted, [product.name, product.sellingPoints]));
+  const shownUnsaved = (shelf?.unsaved ?? []).filter((item) => matchesSearch(wanted, [item.title]));
+  /// 货架上什么都没有：整页只有一句话和「新建商品」
+  const bare = shelf !== null && products.length + shelf.unsaved.length === 0;
+
+  function newProduct() {
+    /// 存满了就直说，不打开一张存不了的表单
+    if (products.length >= PRODUCT_PROFILES_MAX) setNotice({ failed: true, text: copy.errors.LIMIT_REACHED });
+    else setForm({ product: null });
+  }
 
   /** 一次写：做完把这一页重读一遍，结果说在同一处。 */
   async function act(id: string, done: string, run: () => ReturnType<typeof sendProduct>) {
@@ -70,10 +78,10 @@ export function ProductShelf({
     <WorkspacePage
       nav="products"
       locale={locale}
-      subtitle={copy.subtitle}
+      subtitle={bare ? copy.empty : copy.subtitle}
       primaryAction={
         shelf ? (
-          <Button type="button" onClick={() => setForm({ product: null })} data-testid="product-new">
+          <Button type="button" onClick={newProduct} data-testid="product-new">
             <Plus aria-hidden />
             {copy.newProduct}
           </Button>
@@ -101,14 +109,12 @@ export function ProductShelf({
         ) : shownProducts.length + shownUnsaved.length === 0 ? (
           wanted ? (
             <p className="text-muted-foreground">
-              {interpolate(copy.filterNone, { q: query.trim() })}{" "}
+              {interpolate(copy.filterNone, { q: wanted })}{" "}
               <button type="button" className="rounded-(--radius-sm) text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setQuery("")}>
                 {copy.filterClear}
               </button>
             </p>
-          ) : (
-            <p className="max-w-[56ch] text-pretty text-muted-foreground" data-testid="product-empty">{copy.empty}</p>
-          )
+          ) : null
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {shownProducts.map((product, index) => {

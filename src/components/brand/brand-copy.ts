@@ -1,7 +1,7 @@
 import type { Locale } from "@/i18n/config";
 
 /** Logo 这一格会说的几种毛病：文件本身的（传之前就看得出来）、传不上去的、存的时候查出来的。 */
-export type LogoProblem = "type" | "heic" | "empty" | "tooLarge" | "unreadable" | "animated" | "upload";
+export type LogoProblem = "type" | "heic" | "empty" | "tooLarge" | "tooManyPixels" | "unreadable" | "animated" | "upload";
 
 export interface BrandCopy {
   title: string;
@@ -69,6 +69,7 @@ export const BRAND_COPY: Record<Locale, BrandCopy> = {
       heic: "This is an iPhone HEIC photo, which we can't read. Take a screenshot of it and upload that, or export it as a PNG.",
       empty: "This file is empty. Choose another one.",
       tooLarge: "This file is too big. Try a smaller version.",
+      tooManyPixels: "This picture is too large. Export it at 4000 px or smaller.",
       unreadable: "We can't open this file. It may be damaged. Export your logo again and upload that.",
       animated: "This logo moves. Upload a still version.",
       upload: "Your logo didn't upload. Check your internet and try again.",
@@ -122,6 +123,7 @@ export const BRAND_COPY: Record<Locale, BrandCopy> = {
       heic: "C'est une photo HEIC d'iPhone, que nous ne pouvons pas lire. Faites-en une capture d'écran et téléversez-la, ou exportez-la en PNG.",
       empty: "Ce fichier est vide. Choisissez-en un autre.",
       tooLarge: "Ce fichier est trop volumineux. Essayez une version plus légère.",
+      tooManyPixels: "Cette image est trop grande. Exportez-la à 4000\u00a0px ou moins.",
       unreadable: "Impossible d'ouvrir ce fichier\u00a0: il est peut-être endommagé. Exportez votre logo de nouveau, puis téléversez-le.",
       animated: "Ce logo est animé. Téléversez une version fixe.",
       upload: "Votre logo n'a pas été téléversé. Vérifiez votre accès Internet, puis réessayez.",
@@ -175,6 +177,7 @@ export const BRAND_COPY: Record<Locale, BrandCopy> = {
       heic: "这是 iPhone 的 HEIC 照片，我们读不了。打开它截个图、传截图，或者导出成 PNG。",
       empty: "这个文件是空的，请换一个。",
       tooLarge: "文件太大了，请换小一点的。",
+      tooManyPixels: "这张图太大了，导出成 4000 像素以内的再传。",
       unreadable: "这个文件打不开，可能存坏了。把 Logo 重新导出一次再传。",
       animated: "这张 Logo 会动，请传一张不动的。",
       upload: "Logo 没传上去，检查一下网络再试。",

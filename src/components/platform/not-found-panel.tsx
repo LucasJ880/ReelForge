@@ -31,7 +31,7 @@ export function NotFoundPanel({ locale, workspaceHref = "/app/create" }: { local
           </Button>
           {workspaceHref ? (
             <Button render={<Link href={workspaceHref} />} variant="outline">
-              {copy.workspace}
+              {copy.create}
             </Button>
           ) : null}
         </div>

@@ -13,6 +13,7 @@ import { authOptions } from "@/lib/auth";
 import { contactAffiliateNote, contactEmail } from "@/lib/config/contact";
 import { db } from "@/lib/db";
 import { ACCOUNT_HREF } from "@/lib/platform-routes";
+import { PILOT_APPLY_HREF } from "@/lib/quota-next-steps";
 import { SHOP_NAME_MAX_LENGTH } from "@/lib/services/account-service";
 import { loadPulse } from "@/lib/services/exchange-readings";
 import { areFilmEmailsOff, filmEmailsEnabled } from "@/lib/services/video-notification-service";
@@ -50,7 +51,7 @@ export default async function AccountPage() {
     /// 表还没建、库抖了一下：按「开着」画，拨开关时接口会说真话
     areFilmEmailsOff(userId).catch(() => false),
   ]);
-  const { used, limit, plan } = pulse.quota;
+  const { canMake, limit, plan } = pulse.quota;
   const contact = contactEmail();
   const mailTo = (
     <a href={`mailto:${contact}`} className="break-words text-accent underline underline-offset-4">
@@ -83,14 +84,14 @@ export default async function AccountPage() {
         </Row>
         <Row label={copy.videos.label}>
           <p className="text-pretty">
-            {shell.videosLeft.replace("{left}", String(Math.max(0, limit - used))).replace("{limit}", String(limit))}
+            {shell.videosLeft.replace("{left}", String(canMake)).replace("{limit}", String(limit))}
           </p>
           <p className="mt-1 text-pretty text-meta text-muted-foreground">
             {(plan === "trial" ? copy.videos.free : copy.videos.paid).replace("{limit}", String(limit))}
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="max-w-[46ch] text-pretty text-meta text-muted-foreground">{copy.videos.more}</p>
-            <Link href="/#pilot-apply" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Link href={PILOT_APPLY_HREF} className={buttonVariants({ variant: "outline", size: "sm" })}>
               {copy.videos.call}
             </Link>
           </div>
@@ -103,10 +104,9 @@ export default async function AccountPage() {
         </Row>
         <Row label={copy.data.label}>
           <p className="text-pretty">{withContact(copy.data.body)}</p>
-          <p className="mt-1 text-pretty text-meta text-muted-foreground">
-            {copy.data.keep}
-            {affiliate ? ` ${affiliate}` : null}
-          </p>
+          <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.data.keep}</p>
+          {/* 各占一行：用代码把两句接在一起，中文中间会多出半个空格 */}
+          {affiliate ? <p className="mt-1 text-pretty text-meta text-muted-foreground">{affiliate}</p> : null}
           <Link href={publicHref(null, "/privacy")} className="mt-1 inline-flex min-h-11 items-center text-meta text-muted-foreground underline underline-offset-4 hover:text-foreground">
             {copy.data.privacy}
           </Link>

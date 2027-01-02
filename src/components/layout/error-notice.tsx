@@ -6,6 +6,7 @@ import { useContactEmail } from "@/components/providers/contact-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ERROR_PAGE_COPY } from "@/i18n/error-page-copy";
 import { useTranslation } from "@/i18n/useTranslation";
+import { contactAffiliateNote } from "@/lib/config/contact";
 
 /**
  * 页面出错时的说明，和 404 面板同一个样子。
@@ -14,7 +15,9 @@ import { useTranslation } from "@/i18n/useTranslation";
  */
 export function ErrorNotice({ error, inWorkspace = false }: { error: Error & { digest?: string }; inWorkspace?: boolean }) {
   const contact = useContactEmail();
-  const copy = ERROR_PAGE_COPY[useTranslation().locale];
+  const { locale } = useTranslation();
+  const copy = ERROR_PAGE_COPY[locale];
+  const affiliate = contactAffiliateNote(contact, locale);
   const [before, after] = copy.body.split("{contact}");
 
   useEffect(() => {
@@ -31,6 +34,7 @@ export function ErrorNotice({ error, inWorkspace = false }: { error: Error & { d
         </a>
         {after}
       </p>
+      {affiliate ? <p className="max-w-[46ch] text-pretty text-meta text-muted-foreground">{affiliate}</p> : null}
       {error.digest ? (
         <p className="text-meta tabular-nums text-muted-foreground">{copy.code.replace("{code}", error.digest)}</p>
       ) : null}

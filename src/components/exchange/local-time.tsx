@@ -53,10 +53,11 @@ function sameDay(a: Date, b: Date): boolean {
  * 各按当地习惯写，不统一成 24 小时制：英语「Oct 23, 5:51 a.m.」，
  * 魁北克「23 oct., 5 h 51」（钟点前不补零），中文「10月23日 05:51」。
  */
-const STYLE: Record<Locale, { today: string; justNow: string; hour: "numeric" | "2-digit"; join: string }> = {
-  "en-US": { today: "Today", justNow: "Just now", hour: "numeric", join: ", " },
-  "fr-CA": { today: "Aujourd'hui", justNow: "À l'instant", hour: "numeric", join: ", " },
-  "zh-CN": { today: "今天", justNow: "刚刚", hour: "2-digit", join: " " },
+const STYLE: Record<Locale, { today: string; justNow: string; hour: "numeric" | "2-digit"; join: string; figureGap: string }> = {
+  "en-US": { today: "Today", justNow: "Just now", hour: "numeric", join: ", ", figureGap: "" },
+  "fr-CA": { today: "Aujourd'hui", justNow: "À l'instant", hour: "numeric", join: ", ", figureGap: "" },
+  /// 数字和汉字之间空一格、不在这里换行（「2 小时前」）：浏览器给的是「2小时前」
+  "zh-CN": { today: "今天", justNow: "刚刚", hour: "2-digit", join: " ", figureGap: "\u00a0" },
 };
 
 /** 纯函数：给测试与服务端校验用。now 与 at 都按运行环境的本地时区解读。 */
@@ -80,10 +81,11 @@ export function formatLocalTime(iso: string, locale: Locale, variant: LocalTimeV
   const ago = now.getTime() - at.getTime();
   if (ago < MINUTE && ago > -MINUTE) return style.justNow;
   if (ago < 0 || ago >= 7 * DAY) return isToday ? clock : day;
-  const relative = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
-  if (ago < HOUR) return relative.format(-Math.floor(ago / MINUTE), "minute");
-  if (ago < DAY) return relative.format(-Math.floor(ago / HOUR), "hour");
-  return relative.format(-Math.floor(ago / DAY), "day");
+  const relative = (amount: number, unit: "minute" | "hour" | "day") =>
+    new Intl.RelativeTimeFormat(tag, { numeric: "auto" }).format(-Math.floor(amount), unit).replace(/(\d)(?=\p{Script=Han})/u, `$1${style.figureGap}`);
+  if (ago < HOUR) return relative(ago / MINUTE, "minute");
+  if (ago < DAY) return relative(ago / HOUR, "hour");
+  return relative(ago / DAY, "day");
 }
 
 export function LocalTime({

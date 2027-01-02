@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Loader2, Plus, Upload } from "lucide-react";
+import { Check, Loader2, Plus, Upload } from "lucide-react";
 import { BRAND_COPY, type LogoProblem } from "@/components/brand/brand-copy";
 import { UnshownText } from "@/components/brand/unshown-text";
 import { useLogoTile } from "@/components/brand/use-logo-plate";
@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { reveal } from "@/components/ui/reveal";
 import { useKeptDraft } from "@/components/ui/use-kept-draft";
+import { sentences } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
 import { useTranslation } from "@/i18n/useTranslation";
 import { CustomerFacingError, customerErrorText, customerExceptionText } from "@/lib/api/customer-error-text";
@@ -59,6 +60,9 @@ const FILE_PROBLEMS: Partial<Record<PhotoProblem, LogoProblem>> = {
   FILE_TOO_LARGE: "tooLarge",
   FILE_DAMAGED: "unreadable",
 };
+
+/// 存的时候服务端才查得出来的毛病（要把图解开看）
+const SAVE_LOGO_PROBLEMS: Record<string, LogoProblem | undefined> = { LOGO_UNREADABLE: "unreadable", LOGO_ANIMATED: "animated", LOGO_TOO_MANY_PIXELS: "tooManyPixels" };
 
 /** 这个文件当不了 Logo 的原因，用说 Logo 的话；能传就是 null。和创作页的商品照片是同一道检查。 */
 export async function logoFileProblem(file: File): Promise<LogoProblem | null> {
@@ -163,7 +167,7 @@ export function YourBrand({
       const payload = (await response.json().catch(() => null)) as { brand?: ShopBrand; brands?: ShopBrand[]; reason?: string } | null;
       if (response.ok && payload?.brands) return { brand: payload.brand, brands: payload.brands };
       if (response.status === 401) reportSessionEnded();
-      const logo = payload?.reason === "LOGO_UNREADABLE" ? "unreadable" : payload?.reason === "LOGO_ANIMATED" ? "animated" : null;
+      const logo = SAVE_LOGO_PROBLEMS[payload?.reason ?? ""] ?? null;
       if (logo) {
         setLogoProblem(logo);
         reveal(LOGO_BUTTON_ID, { focus: true, block: "center" });
@@ -266,14 +270,16 @@ export function YourBrand({
               type="button"
               aria-current={brand.id === draft.id ? "true" : undefined}
               onClick={() => (brand.id === draft.id ? undefined : leaveFor(draftOf(brand)))}
-              className={cn(buttonVariants({ variant: "outline" }), "max-w-full aria-[current]:border-foreground aria-[current]:bg-active")}
+              className={cn(buttonVariants({ variant: "outline" }), "max-w-full")}
             >
+              {brand.id === draft.id ? <Check aria-hidden /> : null}
               <span className="truncate">{brand.name}</span>
               {brand.isDefault ? <span className="text-meta font-normal text-muted-foreground">{copy.usedForNewVideos}</span> : null}
             </button>
           ))}
           {draft.id === null ? (
-            <span aria-current="true" className={cn(buttonVariants({ variant: "outline" }), "border-foreground bg-active")}>
+            <span aria-current="true" className={buttonVariants({ variant: "outline" })}>
+              <Check aria-hidden />
               {draft.brandName.trim() || copy.newBrand}
             </span>
           ) : null}
@@ -317,9 +323,6 @@ export function YourBrand({
             {problemNote("cta", draft.closingLine) ?? <p id={`${FIELD_ID.cta}-hint`} className="text-meta text-muted-foreground">{copy.closingLineHint}</p>}
             <UnshownText text={draft.closingLine} locale={locale} />
           </div>
-
-          {/* 手机上预览排在这两格下面：名字和那句话在眼前，边打边看它变；电脑上在表单旁边 */}
-          <div className="lg:hidden">{preview}</div>
 
           <div role="group" aria-labelledby="brand-logo-label" className="space-y-2">
             <p id="brand-logo-label" className="text-meta font-medium">{copy.logo}</p>
@@ -372,9 +375,12 @@ export function YourBrand({
               <p id="brand-logo-problem" role="alert" className="text-pretty text-meta text-danger">{copy.logoProblems[logoProblem]}</p>
             ) : null}
             <p id="brand-logo-hint" className="text-pretty text-meta text-muted-foreground">
-              {draft.logo ? copy.logoFormats : `${copy.logoOptional} ${copy.logoFormats}`}
+              {draft.logo ? copy.logoFormats : sentences(locale, copy.logoOptional, copy.logoFormats)}
             </p>
           </div>
+
+          {/* 手机上：三格填完，紧跟着看成片上的样子，再是保存；电脑上预览在表单旁边 */}
+          <div className="lg:hidden">{preview}</div>
 
           {several ? (
             <label className="flex min-h-11 items-center gap-3 text-body">

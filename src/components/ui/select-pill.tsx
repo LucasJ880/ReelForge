@@ -25,7 +25,8 @@ export function SelectPill({
       {shown ? <span aria-hidden className={cn("min-w-0 truncate pr-9 font-medium", label ? "pl-2" : "pl-4")}>{shown}</span> : null}
       <select
         className={cn(
-          "h-full min-w-0 cursor-pointer appearance-none truncate rounded-(--radius-pill) bg-transparent pr-9 font-medium text-foreground outline-none disabled:cursor-not-allowed",
+          /// 字号写在下拉自己身上：手机上「输入框 16px」那条规矩只认写了字号的元素（globals.css）
+          "h-full min-w-0 cursor-pointer appearance-none truncate rounded-(--radius-pill) bg-transparent pr-9 text-body font-medium text-foreground outline-none disabled:cursor-not-allowed",
           shown && "absolute inset-0 w-full opacity-0",
           label ? "pl-2" : "pl-4",
         )}

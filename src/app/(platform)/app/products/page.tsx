@@ -22,7 +22,8 @@ export async function generateMetadata() {
 export default async function ProductsPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?from=/app/products");
-  const [shelf, locale] = await Promise.all([loadProductShelf(session.user.id), getServerLocale()]);
+  const locale = await getServerLocale();
+  const shelf = await loadProductShelf(session.user.id, locale);
   return (
     <ProductShelf
       locale={locale}

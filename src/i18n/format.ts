@@ -31,7 +31,12 @@ export function listOf(locale: Locale, items: readonly string[]): string {
   return new Intl.ListFormat(LOCALE_TAG[locale].html, { type: "conjunction" }).format(items);
 }
 
-/** 几句话接成一段：英语、法语中间空一格，中文的句号自带空，不再加。没有的那一句（null、空）略过。 */
+/** 一句话后面再接一句话（或者一个链接）时中间放什么：英语、法语空一格，中文的句号自带空，不再加。 */
+export function sentenceGap(locale: Locale): string {
+  return locale === "zh-CN" ? "" : " ";
+}
+
+/** 几句话接成一段。没有的那一句（null、空）略过。 */
 export function sentences(locale: Locale, ...parts: ReadonlyArray<string | null | undefined | false>): string {
-  return parts.filter(Boolean).join(locale === "zh-CN" ? "" : " ");
+  return parts.filter(Boolean).join(sentenceGap(locale));
 }

@@ -82,8 +82,7 @@ export function PlatformShell({
   const mark = useLibraryMark(pulse, activePath(pathname, "/app/library"));
   const capabilities = useCapabilities(initialCapabilities);
 
-  const { used, limit } = pulse.quota;
-  const left = Math.max(0, limit - used);
+  const { canMake: left, limit } = pulse.quota;
   const videosLeft = copy.videosLeft.replace("{left}", String(left)).replace("{limit}", String(limit));
   const account = { email, shopName: workspaceName, videosLeft };
 
@@ -131,7 +130,7 @@ export function PlatformShell({
             prefetch={false}
             data-testid="sidebar-new-video"
             aria-current={activePath(pathname, "/app/create") ? "page" : undefined}
-            className="mb-3 flex h-10 items-center gap-2.5 rounded-(--radius-pill) border border-border bg-surface px-2.5 text-body font-medium text-foreground shadow-(--shadow-card) transition-colors duration-fast hover:border-border-bright motion-reduce:transition-none aria-[current=page]:border-border-bright pointer-coarse:h-11"
+            className="mb-3 flex h-10 items-center gap-2.5 rounded-(--radius-pill) border border-border bg-surface px-2.5 text-body font-medium text-foreground shadow-(--shadow-card) transition-colors duration-fast hover:border-border-bright motion-reduce:transition-none aria-[current=page]:border-border-bright pointer-coarse:h-11 forced-colors:aria-[current=page]:outline-2 forced-colors:aria-[current=page]:-outline-offset-2 forced-colors:aria-[current=page]:outline-[Highlight]"
           >
             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden>
               <Plus className="size-3.5" />
@@ -141,7 +140,7 @@ export function PlatformShell({
           {PLATFORM_PRIMARY_NAV.filter((item) => item.id !== "create").map((item) =>
             link(
               item.id,
-              "flex h-10 items-center gap-3 rounded-(--radius-pill) px-3 text-body font-medium text-muted-foreground transition-colors duration-fast hover:bg-active/50 hover:text-foreground motion-reduce:transition-none aria-[current=page]:bg-active aria-[current=page]:text-foreground pointer-coarse:h-11",
+              "flex h-10 items-center gap-3 rounded-(--radius-pill) px-3 text-body font-medium text-muted-foreground transition-colors duration-fast hover:bg-active/50 hover:text-foreground motion-reduce:transition-none aria-[current=page]:bg-active aria-[current=page]:text-foreground pointer-coarse:h-11 forced-colors:aria-[current=page]:outline-2 forced-colors:aria-[current=page]:-outline-offset-2 forced-colors:aria-[current=page]:outline-[Highlight]",
               false,
             ),
           )}
@@ -163,6 +162,7 @@ export function PlatformShell({
         </div>
       </aside>
 
+      {/* 当前这一格：字加重，顶沿一道 2px 的墨线；高对比度下颜色都被系统换掉，改画一圈边 */}
       {/* 手机：顶上只有标识和账号，跟着页面滚走；导航在底部固定成一排。窗口矮（横放、放大）时那一排回到顶上这一行里，不再固定 */}
       <header className="flex h-14 shrink-0 items-center gap-3 px-4 desk:hidden">
         <Link href="/app/create" prefetch={false} className="flex h-11 shrink-0 items-center" aria-label={copy.home}>
@@ -176,7 +176,7 @@ export function PlatformShell({
           {TAB_IDS.map((id) =>
             link(
               id,
-              "flex h-16 min-w-0 flex-auto flex-col items-center justify-center gap-1 px-1 text-center text-meta font-medium leading-[1.15] text-muted-foreground aria-[current=page]:text-foreground squat:h-11 squat:flex-row squat:gap-2",
+              "relative flex h-16 min-w-0 flex-auto flex-col items-center justify-center gap-1 px-1 text-center text-meta font-medium leading-[1.15] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-5 aria-[current=page]:after:top-0 aria-[current=page]:after:h-0.5 aria-[current=page]:after:rounded-full aria-[current=page]:after:bg-foreground squat:h-11 squat:flex-row squat:gap-2 squat:after:hidden forced-colors:aria-[current=page]:outline-2 forced-colors:aria-[current=page]:-outline-offset-2 forced-colors:aria-[current=page]:outline-[Highlight]",
               true,
             ),
           )}
@@ -188,7 +188,7 @@ export function PlatformShell({
       </header>
 
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 pb-(--shell-tabs) outline-none">
-        <div className="x-page x-enter">{children}</div>
+        <div className="x-page">{children}</div>
       </main>
 
       <SessionEndedDialog email={email} />

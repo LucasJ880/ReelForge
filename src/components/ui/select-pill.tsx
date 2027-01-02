@@ -17,7 +17,7 @@ export function SelectPill({
   return (
     <label
       className={cn(
-        "relative inline-flex h-(--control-height) max-w-full items-center rounded-(--radius-pill) border border-border-strong bg-surface text-body transition-colors duration-fast hover:border-border-bright has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:opacity-60 has-aria-invalid:border-danger motion-reduce:transition-none",
+        "relative inline-flex h-(--control-height) max-w-full items-center rounded-(--radius-pill) border border-input bg-surface text-body transition-colors duration-fast hover:border-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:opacity-60 has-aria-invalid:border-danger motion-reduce:transition-none",
         className,
       )}
     >

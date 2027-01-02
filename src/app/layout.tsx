@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Noto_Sans_SC } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { getServerSession } from "next-auth";
 import { Toaster } from "@/components/ui/sonner";
 import { ContactProvider } from "@/components/providers/contact-provider";
@@ -13,16 +13,8 @@ import { contactEmail } from "@/lib/config/contact";
 import { siteMetadata } from "@/lib/site-metadata";
 import "./globals.css";
 
-// 英文和法文
 const archivo = Archivo({
   variable: "--font-archivo",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-// 中文：next/font 按 unicode-range 分片，用到哪些字下哪些
-const notoSansSC = Noto_Sans_SC({
-  variable: "--font-noto-sans-sc",
   subsets: ["latin"],
   display: "swap",
 });
@@ -48,7 +40,7 @@ export default async function RootLayout({
   return (
     <html
       lang={LOCALE_TAG[locale].html}
-      className={`${archivo.variable} ${notoSansSC.variable} h-full`}
+      className={`${archivo.variable} h-full`}
     >
       <body className="h-full antialiased">
         <AuthProvider session={session}>

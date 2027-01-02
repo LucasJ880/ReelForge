@@ -20,7 +20,7 @@ colors:
   plum: "#6d4a9c"
 typography:
   display:
-    fontFamily: "Archivo, Noto Sans SC, system-ui, sans-serif"
+    fontFamily: "Archivo, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, system-ui, sans-serif"
     fontSize: "30px"
     fontWeight: 600
     lineHeight: 1.2
@@ -100,7 +100,7 @@ components:
 
 ## 字
 
-一套字体：英文和法文 Archivo，中文 Noto Sans SC。数字等宽对齐（`tabular-nums`，全站默认）。不用等宽字体，不把字母全改成大写。
+一套字体：英文和法文 Archivo，中文用设备自带的（苹方、微软雅黑、思源黑体），不下载中文网页字体；只有出片前的字幕预览用 Noto Sans SC，成片里烧的就是它。数字等宽对齐（`tabular-nums`，全站默认）。不用等宽字体，不把字母全改成大写。
 
 五档字号：说明 13、正文 15、小标题 17、区块标题 21、页面标题 30（`.x-display`）。首页大标题另有一组 `--show-text-*`。
 字重两档：正文 400，标题 600；按钮和标签 500。

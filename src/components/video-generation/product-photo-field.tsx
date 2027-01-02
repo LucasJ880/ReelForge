@@ -235,7 +235,7 @@ export function ProductPhotoField({
           aria-describedby={missing ? noteId : undefined}
           onClick={pick}
           className={cn(
-            "flex min-h-44 w-full flex-col min-[1180px]:min-h-80 items-center justify-center gap-2 rounded-(--radius-card) border border-dashed bg-surface px-6 py-8 text-center transition-colors duration-fast ease-out hover:border-border-bright hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
+            "flex min-h-44 w-full flex-col pair:min-h-80 items-center justify-center gap-2 rounded-(--radius-card) border border-dashed bg-surface px-6 py-8 text-center transition-colors duration-fast ease-out hover:border-border-bright hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
             missing ? "border-danger" : "border-border-strong",
           )}
         >
@@ -244,7 +244,7 @@ export function ProductPhotoField({
           <span className="max-w-[44ch] text-pretty text-meta text-muted-foreground">{interpolate(copy.addHint, { max: PRODUCT_IMAGES_USED })}</span>
         </button>
       ) : (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 min-[1180px]:grid-cols-3 min-[1180px]:gap-3">
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 pair:grid-cols-3 pair:gap-3">
           {shown.map((slot, index) => (
             <PhotoTile
               key={slot.key}

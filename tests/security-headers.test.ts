@@ -24,7 +24,6 @@ function policy(dev: boolean): Map<string, string[]> {
 
 test("每个地址都带上这一组响应头", async () => {
   const rules = (await nextConfig.headers?.()) ?? [];
-  assert.equal(rules.length, 1);
   assert.equal(rules[0].source, "/:path*");
   assert.deepEqual(rules[0].headers, securityHeaders(false), "tests do not run in development mode");
   const headers = headerMap(false);
@@ -68,4 +67,12 @@ test("开发模式多放行热更新与本机联调，其余规则不变", () =>
   }
   const missingInDev = [...headerMap(false).keys()].filter((key) => !headerMap(true).has(key));
   assert.deepEqual(missingInDev, ["X-Content-Type-Options"], "the dev server mislabels one of Next's own scripts");
+});
+
+test("首页的照片、短片和曲库让浏览器留一天，别的地址不许跟着缓存", async () => {
+  const cached = ((await nextConfig.headers?.()) ?? []).filter((rule) => rule.headers.some((header) => header.key === "Cache-Control"));
+  assert.deepEqual(cached, ["/landing/:path*", "/audio/bgm/:path*"].map((source) => ({
+    source,
+    headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+  })));
 });

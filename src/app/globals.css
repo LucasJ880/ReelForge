@@ -16,12 +16,19 @@
 @custom-variant squat (@media (max-height: 499.98px));
 /* 片子在左、说明在右放得下：够宽的电脑，或者横放的手机。竖着的平板去掉侧栏只剩四百多像素，和手机一样一列 */
 @custom-variant beside (@media (min-width: 1024px) or ((min-width: 640px) and (max-height: 499.98px)));
+/* 内容区放得下左右两栏：创作第一步的照片和描述，成品库的「正在做」和「还没开拍」 */
+@custom-variant pair (@media (min-width: 1180px));
 
 /* 生成光束沿边转动的角度：注册成可插值的属性，conic 才能平滑转 */
 @property --beam-angle {
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
+}
+
+/* 中文每个字都占满一格，照英文的行距会显得挤 */
+:root:lang(zh) {
+  --leading-body: 1.65;
 }
 
 @layer base {
@@ -32,7 +39,7 @@
   html {
     min-height: 100%;
     background: var(--bg);
-    font-family: var(--font-body-family);
+    font-family: var(--font-family);
     color: var(--text-primary);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -54,6 +61,7 @@
   h3 {
     text-wrap: balance;
   }
+
 
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -107,7 +115,6 @@
 
   /* 页面标题，和首页的大标题同一个写法 */
   .x-display {
-    font-family: var(--font-display-family);
     font-size: var(--font-size-section);
     font-weight: 600;
     line-height: 1.2;
@@ -117,6 +124,10 @@
     /* 中文标题只在标点后面换行，不把「什么」拆成两行；一整行都没有标点的长词照样能断 */
     word-break: keep-all;
     overflow-wrap: anywhere;
+  }
+
+  .x-display:lang(zh) {
+    letter-spacing: 0;
   }
 
   .x-page {
@@ -187,6 +198,14 @@
     background-color: var(--accent);
     box-shadow: 0 0 0 0 var(--accent-line);
     animation: x-live 1.8s ease-out infinite;
+  }
+
+  /* 系统开着高对比度时背景色全被拿掉，这颗点就看不见了 */
+  @media (forced-colors: active) {
+    .x-live {
+      forced-color-adjust: none;
+      background-color: Highlight;
+    }
   }
 
   .x-live[data-tone="idle"] {
@@ -399,7 +418,6 @@
 }
 
 .show-gate-line {
-  font-family: var(--font-display-family);
   font-size: var(--font-size-section);
   font-weight: 600;
   line-height: 1.2;
@@ -582,7 +600,6 @@
 
 .show-title {
   max-width: 20ch;
-  font-family: var(--font-display-family);
   font-size: var(--show-text-title);
   font-weight: 600;
   line-height: 1.04;
@@ -777,7 +794,6 @@
 
 .show-section-title {
   max-width: 18ch;
-  font-family: var(--font-display-family);
   font-size: var(--show-text-section);
   font-weight: 600;
   line-height: 1.2;
@@ -861,9 +877,11 @@
   outline: none;
 }
 
+/* 白底一圈、墨色一圈：底下的画面深也好、浅也好，焦点都看得见 */
 .show-film button:focus-visible span {
   outline: 2px solid var(--text-primary);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--surface);
 }
 
 .show-caption {

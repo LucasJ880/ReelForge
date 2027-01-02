@@ -79,6 +79,7 @@ test("改描述、重写脚本：先问，确认后才丢掉这份脚本；取�
 
 test("字号只有一份五档：说明 13、正文 15、小标题 17、区块标题 21、页面标题 30", () => {
   const tokens = readFileSync("src/styles/tokens.css", "utf8");
-  const sizes = [...tokens.matchAll(/--font-size-([a-z]+): (\d+)px;/gu)].map((match) => [match[1], Number(match[2])]);
+  /// 写成 rem：在浏览器里把字调大的人，字真的会变大
+  const sizes = [...tokens.matchAll(/--font-size-([a-z]+): ([\d.]+)rem;/gu)].map((match) => [match[1], Number(match[2]) * 16]);
   assert.deepEqual(sizes, [["meta", 13], ["body", 15], ["subhead", 17], ["title", 21], ["section", 30]]);
 });

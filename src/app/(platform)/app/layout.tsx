@@ -1,3 +1,4 @@
+import { Noto_Sans_SC } from "next/font/google";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { PlatformShell } from "@/components/platform/platform-shell";
@@ -12,13 +13,16 @@ import { runAfterResponse } from "@/lib/services/notification-service";
 
 export const dynamic = "force-dynamic";
 
+/// 成片里烧的字就是这个字体，只给出片前的预览用；按用到的字一片一片下
+const burnedFont = Noto_Sans_SC({ variable: "--font-burned", preload: false, display: "swap" });
+
 /**
  * 工作区壳层：首屏脉搏在服务端读（loadPulse，与 GET /api/exchange/pulse 同一个函数），
  * 之后由壳层客户端小岛每 30 秒自刷新——layout 在客户端换页时不重渲染，不能只靠这里。
  */
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/login?from=/app");
+  if (!session?.user?.id) redirect("/login?from=/app/create");
   const userId = session.user.id;
   const locale = await getServerLocale();
   /// 以前注册的账号没记过语言：记下他现在看到的这一种，邮件才知道用哪种写；已经有的不动
@@ -42,14 +46,16 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     getCapabilitiesFor(session.user.role),
   ]);
   return (
-    <PlatformShell
-      email={session.user.email ?? ""}
-      workspaceName={workspace.name}
-      initialPulse={pulse}
-      initialCapabilities={capabilities}
-      showOpsCredits={isInternalRole(session.user.role)}
-    >
-      {children}
-    </PlatformShell>
+    <div className={`contents ${burnedFont.variable}`}>
+      <PlatformShell
+        email={session.user.email ?? ""}
+        workspaceName={workspace.name}
+        initialPulse={pulse}
+        initialCapabilities={capabilities}
+        showOpsCredits={isInternalRole(session.user.role)}
+      >
+        {children}
+      </PlatformShell>
+    </div>
   );
 }

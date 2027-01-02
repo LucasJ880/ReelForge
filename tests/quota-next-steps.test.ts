@@ -135,7 +135,7 @@ test("登录着也看得到试点申请表：链接带的参数，首页认得",
     readFile("src/components/landing/showroom-landing.tsx", "utf8"),
   ]);
   assert.deepEqual([...target.searchParams.keys()], ["pilot"]);
-  assert.match(page, /const pilot = \(await searchParams\)\.pilot !== undefined;\s+if \(session && !pilot\) \{/);
+  assert.match(page, /const pilot = \(await searchParams\)\.pilot !== undefined;\s+if \(session && !pilot\) redirect\(/);
   /// 带着参数来的人，申请表直接摊开，不用再点一次
   assert.match(page, /pilotOpen=\{pilot\}/);
   assert.match(landing, /id="pilot-apply"/);

@@ -51,8 +51,9 @@ test("配色：窗边的木桌（2027-01-02 起整站一个基调）。每种字
 
 test("全站一套字体：没有等宽字体、没有全大写、没有拉开的字距；数字在根上就等宽对齐", async () => {
   const [layout, tokens, globals] = await Promise.all([read("src/app/layout.tsx"), read("src/styles/tokens.css"), read("src/app/globals.css")]);
-  assert.deepEqual([...layout.matchAll(/^const \w+ = (\w+)\(\{/gm)].map((match) => match[1]), ["Archivo", "Noto_Sans_SC"]);
-  assert.match(tokens, /--font-display-family: var\(--font-archivo\), var\(--font-noto-sans-sc\)/);
+  /// 中文用设备自带的字体：中文网页字体一页近 1 MB，排在它后面的按钮和图片要晚好几秒
+  assert.deepEqual([...layout.matchAll(/^const \w+ = (\w+)\(\{/gm)].map((match) => match[1]), ["Archivo"]);
+  assert.match(tokens, /--font-family: var\(--font-archivo\), "PingFang SC", "Microsoft YaHei"/);
   assert.match(globals, /html \{[^}]*font-variant-numeric: tabular-nums;/);
   const offenders = (await sources("src")).filter((file) => /(?<![\w-])(?:font-mono|uppercase|tracking-(?!normal)[\w[]|text-(?:micro|data|label))(?![\w-])/.test(stripComments(file.text)));
   assert.deepEqual(offenders.map((file) => file.path), []);

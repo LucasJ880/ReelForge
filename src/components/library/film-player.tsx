@@ -42,7 +42,7 @@ export function FilmPlayer({ src, poster, playLabel, fallback }: { src: string; 
         <button type="button" aria-label={playLabel} onClick={start} className="group/play absolute inset-0 flex cursor-pointer items-end p-4 focus-visible:outline-none" data-testid="film-play">
           <span
             aria-hidden
-            className="grid size-12 place-items-center rounded-(--radius-pill) bg-surface text-foreground shadow-(--shadow-button) transition-transform duration-base ease-out group-hover/play:scale-[1.08] group-focus-visible/play:outline-2 group-focus-visible/play:outline-offset-[3px] group-focus-visible/play:outline-foreground motion-reduce:transition-none"
+            className="grid size-12 place-items-center rounded-(--radius-pill) bg-surface text-foreground shadow-(--shadow-button) transition-transform duration-base ease-out group-hover/play:scale-[1.08] group-focus-visible/play:shadow-[0_0_0_6px_var(--surface)] group-focus-visible/play:outline-2 group-focus-visible/play:outline-offset-2 group-focus-visible/play:outline-foreground motion-reduce:transition-none"
           >
             <Play className="size-5" fill="currentColor" />
           </span>

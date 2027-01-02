@@ -49,16 +49,16 @@ export function StepForm({
 }) {
   const stepBack = cn("transition-opacity duration-base motion-reduce:transition-none", locked && "opacity-60");
   return (
-    <div className="max-w-[44rem] space-y-8 min-[1180px]:max-w-none min-[1180px]:space-y-6" data-testid="create-form">
+    <div className="max-w-[44rem] space-y-8 pair:max-w-none pair:space-y-6" data-testid="create-form">
       <div className="space-y-2 text-pretty text-meta text-muted-foreground empty:hidden">{notes}</div>
       {form.empty && products.length > 0 ? <ProductRow products={products} locale={locale} /> : null}
-      <div aria-busy={locked} className="grid gap-8 min-[1180px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] min-[1180px]:items-start min-[1180px]:gap-14">
+      <div aria-busy={locked} className="grid gap-8 pair:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] pair:items-start pair:gap-14">
         <div className={stepBack}>
           <ProductPhotoField photos={form.photos} locale={locale} disabled={locked} missing={missing === "photos"} lostPhotos={form.lostPhotos} />
         </div>
         {/* 窄屏上这一栏自己不成盒子：贴底的那一条才能跟着整张表单走，不然一打开它就被压在底部导航下面 */}
-        <div className="max-[1179px]:contents min-[1180px]:space-y-6">
-          <div className={cn("space-y-8 min-[1180px]:space-y-6", stepBack)}>
+        <div className="contents pair:block pair:space-y-6">
+          <div className={cn("space-y-8 pair:space-y-6", stepBack)}>
             <DescriptionField
           value={form.prompt}
           options={form.options}

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import nextConfig from "../next.config";
 import { LOCALES } from "../src/i18n/config";
 import { getOnboardingCopy, TERMS_VERSION } from "../src/i18n/onboarding-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
@@ -82,11 +83,10 @@ test("申请开通询盘页：条件更新只记第一次、重复点不重复�
   assert.match(route, /requireAuth\(\)/);
 });
 
-test("上手页撤了：/app 和旧地址 /app/welcome 都直接进新建视频页；它的组件和文案不在了", () => {
-  for (const file of ["src/app/(platform)/app/page.tsx", "src/app/(platform)/app/welcome/page.tsx"]) {
-    const page = read(file);
-    assert.match(page, /redirect\("\/app\/create"\)/, file);
-    assert.doesNotMatch(page, /needsOnboarding|loadOnboardingState|WelcomeSteps/, file);
+test("上手页撤了：/app 和旧地址 /app/welcome 都直接进新建视频页；它的组件和文案不在了", async () => {
+  const redirects = (await nextConfig.redirects?.()) ?? [];
+  for (const source of ["/app", "/app/welcome"]) {
+    assert.equal(redirects.find((entry) => entry.source === source)?.destination, "/app/create", source);
   }
   assert.equal(existsSync("src/components/onboarding"), false);
   for (const locale of LOCALES) assert.equal("welcome" in getOnboardingCopy(locale), false, locale);

@@ -87,7 +87,7 @@ export function LegalPage({
       </header>
 
       <section className="x-panel mt-8 p-5 sm:p-8" aria-labelledby="legal-summary">
-        <h2 id="legal-summary" className="font-heading text-subhead font-semibold">
+        <h2 id="legal-summary" className="text-subhead font-semibold">
           {copy.summaryTitle}
         </h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 marker:text-muted-foreground">
@@ -100,7 +100,7 @@ export function LegalPage({
       <div className="mt-12 max-w-[58ch] space-y-10 text-pretty">
         {sections.map(({ title, body }, position) => (
           <section key={title} className="space-y-3">
-            <h2 className="font-heading text-title leading-snug font-semibold">{title}</h2>
+            <h2 className="text-title font-semibold">{title}</h2>
             {toBlocks(body).map((block, index) =>
               typeof block === "string" ? (
                 <p key={index}>{withLinks(block, contact)}</p>

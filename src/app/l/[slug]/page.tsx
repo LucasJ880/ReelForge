@@ -102,7 +102,7 @@ export default async function LeadPage({ params, searchParams }: PageProps) {
     /// 整页的 html lang 跟着访客的浏览器，这一页的语言由商家定：在这里写明，读屏才不会用英语念法文
     <div lang={LOCALE_TAG[locale].html} className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-3 px-5 sm:px-8">
-        <span className="min-w-0 truncate font-heading text-subhead font-semibold">{page.businessName ?? ""}</span>
+        <span className="min-w-0 truncate text-subhead font-semibold">{page.businessName ?? ""}</span>
         <LanguageLinks slug={page.slug} query={query} current={locale} label={copy.language} />
       </header>
 

@@ -139,8 +139,8 @@ test("登录失效后去登录页：带上原来的页面，并说明是失效�
     sessionExpiredLoginUrl("/app/library/abc", "?highlight=1"),
     "/login?from=%2Fapp%2Flibrary%2Fabc%3Fhighlight%3D1&reason=expired",
   );
-  assert.equal(sessionExpiredLoginUrl("//evil.example.com"), "/login?from=%2Fapp&reason=expired");
-  assert.equal(sessionExpiredLoginUrl("https://evil.example.com"), "/login?from=%2Fapp&reason=expired");
+  assert.equal(sessionExpiredLoginUrl("//evil.example.com"), "/login?from=%2Fapp%2Fcreate&reason=expired");
+  assert.equal(sessionExpiredLoginUrl("https://evil.example.com"), "/login?from=%2Fapp%2Fcreate&reason=expired");
 });
 
 test("壳层：脉搏接口回 401 就在原地请人重新登录；入口层对失效会话的接口请求确实回 401", async () => {

@@ -116,7 +116,8 @@ export function pictureMarks(args: {
 
 type Marks = ReturnType<typeof pictureMarks>;
 
-const BURNED_FONT = 'var(--font-noto-sans-sc), "Noto Sans SC", sans-serif';
+/// 由工作区的 layout 加载
+const BURNED_FONT = "var(--font-burned), sans-serif";
 const black = (opacity: number) => `color-mix(in srgb, black ${Math.round(opacity * 100)}%, transparent)`;
 const APPEAR = "animate-in fade-in-0 duration-200 motion-reduce:animate-none";
 

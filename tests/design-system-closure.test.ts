@@ -72,7 +72,9 @@ test("正在做事的按钮：再点没反应，焦点还在它身上；真按�
   const button = (props: React.ComponentProps<typeof Button>) => renderToStaticMarkup(React.createElement(Button, props, "Save"));
   const busy = button({ busy: true });
   assert.match(busy, /aria-disabled="true"/);
-  assert.match(busy, / data-disabled=""/, "样子跟着变淡");
+  assert.match(busy, / aria-busy="true"/);
+  /// 「正在写脚本…」是按下去之后唯一的回答，不能跟着变淡
+  assert.match(busy, /data-disabled:not-aria-busy:opacity-60/);
   assert.doesNotMatch(busy, / disabled=""/);
   assert.match(button({ disabled: true }), / disabled=""/);
   assert.doesNotMatch(button({ busy: false }), /disabled=""|aria-disabled/);
@@ -98,11 +100,9 @@ test("主按钮的底色不当文字色：链接和当前项是湖蓝 text-accen
 
 test("font and motion roles are tokenized and motion is capped at 300ms", () => {
   const tokens = readFileSync("src/styles/tokens.css", "utf8");
-  const layout = readFileSync("src/app/layout.tsx", "utf8");
-  for (const token of ["--font-body-family", "--font-display-family", "--motion-fast", "--motion-base", "--ease-out"]) {
+  for (const token of ["--font-family", "--motion-fast", "--motion-base", "--ease-out"]) {
     assert.match(tokens, new RegExp(token));
   }
-  for (const font of ["Archivo", "Noto_Sans_SC"]) assert.match(layout, new RegExp(font));
   for (const fallback of ["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"]) {
     assert.match(tokens, new RegExp(fallback));
   }

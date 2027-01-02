@@ -67,7 +67,7 @@ function DropdownMenuItem({
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "relative flex cursor-default items-center gap-2 rounded-(--radius-sm) px-2 py-2 text-body outline-hidden select-none focus:bg-accent-soft focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]",
+        "relative flex cursor-default items-center gap-2 rounded-(--radius-sm) px-2 py-2 text-body select-none focus:bg-active focus-visible:-outline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]",
         className
       )}
       {...props}
@@ -93,7 +93,7 @@ function DropdownMenuRadioItem({
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex cursor-default items-center gap-2 rounded-(--radius-sm) py-2 pr-8 pl-2 text-body outline-hidden select-none focus:bg-accent-soft focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]",
+        "relative flex cursor-default items-center gap-2 rounded-(--radius-sm) py-2 pr-8 pl-2 text-body select-none focus:bg-active focus-visible:-outline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-60 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]",
         className
       )}
       {...props}

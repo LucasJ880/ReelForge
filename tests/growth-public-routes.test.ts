@@ -212,18 +212,14 @@ test("试点申请路由：过了全局繁忙线照收，但不排通知（servi
   }
 });
 
-test("首页：未登录渲染公开首页、已登录仍按身份直达工作台；首屏不放读数", () => {
+test("首页：未登录渲染公开首页，登录着的一步进创作页；首屏不放读数", () => {
   const page = readFileSync("src/app/page.tsx", "utf8");
   /// 2026-10-28 起首屏只有画面、一句标题、一段说明和按钮，
   /// 不再读模板库计数（Taste DNA：The hero speaks once, at the bottom），也就不再查库。
   assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} accountEmail=\{session\?\.user\.email \?\? null\} pilotOpen=\{pilot\} \/>/);
   assert.doesNotMatch(page, /listActiveStyleTemplates|PilotLanding/);
-  for (const target of ['redirect("/business")', 'redirect("/personal")', 'redirect("/app")']) {
-    assert.ok(page.includes(target), target);
-  }
-  /// 运营 / 超管随默认分支进工作台：最后一个内部页（帧质检运维页）2026-11-16 已删
-  assert.doesNotMatch(page, /redirect\("\/internal/);
-  assert.doesNotMatch(page, /redirect\("\/login"\)/, "anonymous visitors get the landing page, not the login gate");
+  /// 中间不再绕别的地址（以前 / → /personal → /app/create，慢网络上多等两趟）；没登录的人留在首页，不去登录页
+  assert.deepEqual([...page.matchAll(/^.*redirect\(.*$/gmu)].map(([line]) => line.trim()), ['if (session && !pilot) redirect("/app/create");']);
 });
 
 /** 公开首页不写价格与效果主张（计划 6.1：数字待拍板，按试点单独约定）。 */

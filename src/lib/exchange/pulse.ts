@@ -44,7 +44,7 @@ export const PULSE_REFRESH_EVENT = "aivora:pulse-refresh";
  * 纯函数（壳层的 usePulse 在脉搏接口回 401 时用它整页跳转）。
  */
 export function sessionExpiredLoginUrl(pathname: string, search = ""): string {
-  const from = pathname.startsWith("/") && !pathname.startsWith("//") ? `${pathname}${search}` : "/app";
+  const from = pathname.startsWith("/") && !pathname.startsWith("//") ? `${pathname}${search}` : "/app/create";
   return `/login?from=${encodeURIComponent(from)}&reason=expired`;
 }
 

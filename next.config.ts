@@ -213,19 +213,29 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { ...imageRuntimeTracingIncludes, ...mediaRuntimeTracingIncludes },
   outputFileTracingExcludes: runtimeTracingExcludes,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
+    return [
+      { source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") },
+      /// 首页的照片、短片和曲库一年换不了几次：浏览器留一天，再来时不用逐个回来问。换了内容就换文件名
+      ...["/landing/:path*", "/audio/bgm/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
+    ];
   },
   async redirects() {
     return [
       ...legacyPlatformRedirects,
       // 旧代运营中台 2026-10-28 删除，最后一页（帧质检运维页）2026-11-16 随成片画面质检一起删：
       // 旧入口与 /internal 下的任何页面一律落到工作台（/api/internal/* 是接口，不在这条规则里）
-      { source: "/internal", destination: "/app", permanent: false },
-      { source: "/internal/:path*", destination: "/app", permanent: false },
+      /// 工作区没有首页，进来就是创作页；上手页撤掉之后，旧邮件里的地址也落到这里
+      { source: "/app", destination: "/app/create", permanent: false },
+      { source: "/app/welcome", destination: "/app/create", permanent: false },
+      { source: "/internal", destination: "/app/create", permanent: false },
+      { source: "/internal/:path*", destination: "/app/create", permanent: false },
       ...["/orders", "/rounds", "/briefs", "/qa", "/publish", "/metrics", "/distillation", "/demo-leads", "/admin", "/settings"].flatMap(
         (path) => [
-          { source: path, destination: "/app", permanent: false },
-          { source: `${path}/:path*`, destination: "/app", permanent: false },
+          { source: path, destination: "/app/create", permanent: false },
+          { source: `${path}/:path*`, destination: "/app/create", permanent: false },
         ],
       ),
       // 2026-11-16 删除的四个早已撤出导航的页面（本周内容、战绩、投放赛马、产品图工作台）：旧书签落到还在的页面
@@ -243,7 +253,7 @@ const nextConfig: NextConfig = {
       { source: "/wizard", destination: "/app/create", permanent: false },
       { source: "/wizard/:path*", destination: "/app/create", permanent: false },
       // 公开旧页 /persona、/showcase 2026-10-28 删除
-      { source: "/persona", destination: "/app", permanent: false },
+      { source: "/persona", destination: "/app/create", permanent: false },
       { source: "/showcase", destination: "/", permanent: false },
 
       // 更早的 /projects、/videos：落到成品库

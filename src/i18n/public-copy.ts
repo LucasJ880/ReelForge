@@ -64,7 +64,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
   "en-US": {
     home: "Aivora home",
     previewAlt:
-      "The opening frame of a video made with Aivora, next to the words: Your product photos, made into a video ad.",
+      "A desk by a window. On the phone plays a video ad for the blanket lying next to it. The words say: Turn product photos into a video ad.",
     privacy: {
       metadata: {
         title: "Privacy Policy · Aivora",
@@ -216,7 +216,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
   "fr-CA": {
     home: "Aivora, accueil",
     previewAlt:
-      "L'image d'ouverture d'une vidéo créée avec Aivora, avec la phrase\u00a0: Vos photos de produit deviennent une publicité vidéo.",
+      "Un bureau près d'une fenêtre. Le téléphone diffuse une publicité vidéo pour la couverture posée à côté. Le texte dit\u00a0: Transformez vos photos de produits en publicité vidéo.",
     privacy: {
       metadata: {
         title: "Politique de confidentialité · Aivora",
@@ -368,7 +368,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
   },
   "zh-CN": {
     home: "Aivora 首页",
-    previewAlt: "用 Aivora 做的一条视频的开场画面，旁边写着：商品照片，做成视频广告。",
+    previewAlt: "窗边的桌上，手机正在放旁边那条毛毯的视频广告。上面写着：把你的商品照片，做成视频广告。",
     privacy: {
       metadata: {
         title: "隐私政策 · Aivora",

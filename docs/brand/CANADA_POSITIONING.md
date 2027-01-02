@@ -13,8 +13,8 @@
 |---|---|---|
 | 英法双语是刚需：魁北克的商业视频要有法语版 | 界面、字幕、口播、片尾都有加拿大法语；做好的片子可以再出一条法语版（或英语版） | 创作页「口播语言」、成片详情 |
 | 发到 Instagram、TikTok、YouTube 不被按钮挡住 | 字幕和片尾落款都避开三家平台的按钮区 | 成片 |
-| 出片前心里有数 | 先给脚本（台词可以改），再给两张开场画面挑，点头之后才花额度 | 创作页 |
-| 失败不该花钱 | 没做成的片不扣额度 | 条款、成品库 |
+| 出片前心里有数 | 先给脚本（台词可以改），再给两张开场画面挑，点头之后才算 1 条 | 新建视频页 |
+| 失败不该花钱 | 没做成的片不算条数 | 条款、成品库 |
 | 知道找谁 | 在加拿大运营，同一个团队开发和答复 | 页脚、联系方式 |
 
 ## 2. 能说的与不能说的
@@ -23,7 +23,7 @@
 |---|---|
 | Designed and developed in Canada / Conçu et développé au Canada / 在加拿大设计开发 | 说的是设计和开发这一步，不说整个产品 |
 | Operated from Ontario, Canada | 条款里就是这么写的，地点变了两处一起改 |
-| Films are made with Seedance 2.5, opening frames with GPT Image 2, scripts by our AI director | 用什么就写什么；换模型时同步改 |
+| Videos are made with Seedance 2.5, opening frames with GPT Image 2, scripts by our AI director | 用什么就写什么；换模型时同步改 |
 
 | 不能说 | 为什么 |
 |---|---|
@@ -54,7 +54,17 @@ AI 标签：加拿大没有一条在施行的法律要求所有 AI 广告都标�
 | video（不说 film） | vidéo | 视频、片子 |
 | finished video | vidéo terminée | 成片 |
 | Library | Bibliothèque | 成品库 |
-| Products / Brand | Produits / Marque | 商品 / 品牌 |
+| Products / Brand（菜单） | Produits / Marque | 商品 / 品牌 |
+| your brand（页面标题和句子里；不说 brand kit、brand package） | votre marque（不说 trousse） | 你的品牌（不说品牌包） |
+| New video | Nouvelle vidéo | 新建视频 |
+| style | style | 风格（不说创意模板） |
+| a video; doesn't use up a video; doesn't count toward your videos this month | une vidéo; ne compte pas dans vos vidéos du mois | 条；不算条数；用掉 1 条；退给你（不说额度、预占、返还、名额） |
+| redraw（开场画面）/ remake（视频） | refaire l'image / refaire la vidéo | 重画 / 重拍 |
+| Work with our team for 30 days | Après l'essai（菜单） | 一起试 30 天 |
+| Service status | État des services | 服务状态 |
+| our affiliate | entreprise affiliée | 关联公司 |
+| AI label（平台自己的开关） | mention IA | AI 标签（画面里的那行叫「AI 生成」小字） |
+| customer | client | 客人 |
 | captions | sous-titres | 字幕 |
 | voice-over, spoken line | narration, réplique | 口播、台词 |
 | end card（不说 sign-off） | carte de fin | 片尾落款 |
@@ -108,7 +118,7 @@ AI 标签：加拿大没有一条在施行的法律要求所有 AI 广告都标�
 | 在 Aivora 自己的域名上开一个客服邮箱，并在 Vercel 设 `AIVORA_CONTACT_EMAIL` | 现在没设时用的是另一家公司的地址 |
 | 请一位魁北克的母语者通读法语 | 我们的法语由 AI 写、AI 校，还没有母语者看过 |
 | 真机各出一条英语、法语的片，听口播 | 法语口播还没有用真实供应商验证过；没验证前，对外不主推「法语口播」 |
-| 换上 3 条英语、1 条法语的样片 | 首页现在的样片来自关联企业 |
+| 换上外面商家自己的样片，至少 1 条法语 | 首页现在的三条样片都是关联企业的商品，口播只有英语 |
 | 确认数据库、存储、邮件服务的所在地，以及出片供应商在哪个国家处理数据 | 隐私政策要写清楚，现在只能写「可能在加拿大和美国以外处理」 |
 | 确认经营主体的法定名称与邮寄地址 | 条款、发票、营销邮件都要用 |
 | 律师过一遍隐私政策与条款 | 面向魁北克的部分尤其要看 |

@@ -5,11 +5,11 @@ import { photoCanRetry, useProductPhotos } from "@/components/video-generation/u
 import type { Locale } from "@/i18n/config";
 import {
   clearCreateDraft,
-  draftBelongsToPage,
+  finishingOf,
   loadCreateDraft,
-  loadSpokenLanguageChoice,
+  loadLastChoices,
   saveCreateDraft,
-  saveSpokenLanguageChoice,
+  saveLastChoices,
   type CreateOptions,
 } from "@/lib/create/create-draft";
 import { deviceStorage } from "@/lib/create/device-storage";
@@ -24,49 +24,54 @@ export interface CreateFormContent {
   options: CreateOptions;
 }
 
-/** 刚打开页面时表单里有什么：这个入口自带的内容，或者接回来的草稿。 */
-export interface OpenedForm extends CreateFormContent {
-  /** 这份内容已经写成的那一轮故事板；还没写过 → null */
-  roundId: string | null;
-}
-
 /**
- * 创作页的表单。商家动过手之后，每改一下就存进这台设备的草稿：刷新、后退、关掉再打开都还在。
+ * 创作页的表单。商家动过手之后，每改一下就存进这台设备上这个入口自己的草稿：刷新、后退、关掉再打开都还在，
+ * 别的标签页里的另一条不受影响。
  */
 export function useCreateForm({
   userId,
-  origin,
+  origin: openedAt,
   initial,
   locale,
-  roundId,
+  keepDraft,
+  startsFromLast,
 }: {
   userId: string;
-  /** 从哪个入口开始的（见 create-draft.ts） */
+  /** 从哪个入口开始的：空白页、某件商品、某条「再做一条」、接着做某份脚本 */
   origin: string;
   /** 这个入口一打开时的样子：空白，或者带着商品图和描述 */
   initial: CreateFormContent;
   locale: Locale;
-  /** 页面上这一轮故事板：表单里的内容就是它当初提交的。跟着草稿存，下次打开才认得回这一轮 */
-  roundId: string | null;
+  /** 表单里的东西还算草稿：脚本写出来之后它跟着脚本走，不再存 */
+  keepDraft: boolean;
+  /** 没有草稿时，从上一条片定下的语言、时长、画幅和画面上加什么开始（照着某条成片再做的不用：那条片的设置已经带来了） */
+  startsFromLast: boolean;
 }) {
+  const [origin, setOrigin] = useState(openedAt);
   const [prompt, setPrompt] = useState(initial.prompt);
   const [options, setOptions] = useState(initial.options);
   const [touched, setTouched] = useState(false);
   const [restored, setRestored] = useState(false);
-  const [opened, setOpened] = useState<OpenedForm | null>(null);
-  /// 上一条片亲手选的台词语言
+  const [opened, setOpened] = useState(false);
+  /// 上一条片用的台词语言
   const [lastLanguage, setLastLanguage] = useState<SpokenLanguage | null>(null);
-  const touch = useCallback(() => setTouched(true), []);
+  /// AI 改写之前商家自己写的那段；再动一个字就不留了
+  const [ownWords, setOwnWords] = useState<string | null>(null);
+  /// 「重新开始」之前的样子；再动一下就不留了
+  const [cleared, setCleared] = useState<CreateFormContent | null>(null);
+  const touch = useCallback(() => {
+    setTouched(true);
+    setCleared(null);
+  }, []);
   const photos = useProductPhotos(initial.photos, touch);
   const unfinishedPhotos = photos.slots.filter((slot) => !slot.asset && (slot.problem === null || photoCanRetry(slot))).length;
   /// 草稿接回来时，有几张照片当时还没传完
   const [lostPhotos, setLostPhotos] = useState(0);
+  const [restoredPhotoCount, setRestoredPhotoCount] = useState(initial.photos.length);
 
   useEffect(() => {
-    if (!touched) return;
-    saveCreateDraft(deviceStorage(), userId, {
-      origin,
-      roundId,
+    if (!touched || !keepDraft) return;
+    saveCreateDraft(deviceStorage(), userId, origin, {
       prompt,
       photos: photos.assets.map(({ id, assetId, url, mimeType, width, height }) => ({
         id: assetId ?? id,
@@ -78,92 +83,132 @@ export function useCreateForm({
       unfinishedPhotos,
       options,
     });
-  }, [options, origin, photos.assets, prompt, roundId, touched, unfinishedPhotos, userId]);
+  }, [keepDraft, options, origin, photos.assets, prompt, touched, unfinishedPhotos, userId]);
 
   /** 整张表单换上这份内容。 */
   function replaceContent(content: CreateFormContent) {
     setPrompt(content.prompt);
     setOptions(content.options);
+    setOwnWords(null);
     photos.replace(content.photos);
   }
 
-  /** 接回上一轮、撤销「重新开始」：换上之后，它就是现在的草稿。 */
-  function fill(content: CreateFormContent) {
-    replaceContent(content);
-    touch();
-  }
-
-  /// 服务端渲染时看不到这台设备上的草稿：打开之后再接回来。不算商家动手
+  /// 服务端渲染时看不到这台设备上存的东西：打开之后再接回来。不算商家动手
   const onOpen = useEffectEvent(() => {
     const storage = deviceStorage();
-    setLastLanguage(loadSpokenLanguageChoice(storage, userId));
-    const draft = loadCreateDraft(storage, userId);
-    if (!draft || !draftBelongsToPage(draft, origin)) {
-      setOpened({ ...initial, roundId: null });
-      return;
+    const last = loadLastChoices(storage, userId);
+    setLastLanguage(last?.spokenLanguage ?? null);
+    const draft = loadCreateDraft(storage, userId, origin);
+    if (draft) {
+      replaceContent({
+        prompt: draft.prompt,
+        photos: draft.photos.map(productPhotoAsset),
+        options: { ...draft.options, signoffBrand: draft.options.signoffBrand || initial.options.signoffBrand },
+      });
+      setRestored(true);
+      setLostPhotos(draft.unfinishedPhotos);
+      setRestoredPhotoCount(draft.photos.length);
+    } else if (last && startsFromLast) {
+      setOptions((current) => ({
+        ...current,
+        durationSec: last.durationSec,
+        aspectRatio: last.aspectRatio,
+        ...last.finishing,
+        /// 落款的字以这家店现在存的品牌为准；上次手写的只在没存品牌时接着用
+        signoffBrand: current.signoffBrand || last.finishing.signoffBrand,
+        signoffCta: current.signoffCta || last.finishing.signoffCta,
+      }));
     }
-    const content = {
-      prompt: draft.prompt,
-      photos: draft.photos.map(productPhotoAsset),
-      options: { ...draft.options, signoffBrand: draft.options.signoffBrand || initial.options.signoffBrand },
-    };
-    replaceContent(content);
-    setRestored(true);
-    setLostPhotos(draft.unfinishedPhotos);
-    setOpened({ ...content, roundId: draft.roundId });
+    setOpened(true);
   });
   useEffect(() => onOpen(), []);
 
-  /** 回到这个入口刚打开时的样子，草稿也去掉。返回原来的内容，好让商家反悔。 */
-  function startOver(): CreateFormContent {
-    const before = { prompt, photos: photos.assets, options };
-    replaceContent(initial);
-    forget();
-    return before;
-  }
-
-  /** 草稿用完了（已经拿去出片）：去掉，也不再存。 */
+  /** 草稿用完了（已经写成脚本、已经拿去出片）：去掉，也不再存。 */
   function forget() {
     setTouched(false);
     setRestored(false);
-    clearCreateDraft(deviceStorage(), userId);
+    clearCreateDraft(deviceStorage(), userId, origin);
   }
 
   function write(next: string) {
     setPrompt(next);
+    setOwnWords(null);
     touch();
   }
 
   function choose(patch: Partial<CreateOptions>) {
-    if (patch.spokenLanguage) {
-      setLastLanguage(patch.spokenLanguage);
-      saveSpokenLanguageChoice(deviceStorage(), userId, patch.spokenLanguage);
-    }
     setOptions((current) => ({ ...current, ...patch }));
     touch();
   }
+
+  const spokenLanguage = options.spokenLanguage ?? lastLanguage ?? guessSpokenLanguage(prompt, locale);
 
   return {
     prompt,
     photos,
     options,
-    /** 现在会用的台词语言：这条选过的 → 上一条选过的 → 按描述猜 */
-    spokenLanguage: options.spokenLanguage ?? lastLanguage ?? guessSpokenLanguage(prompt, locale),
-    /** 草稿已经放回表单里了（没有草稿就是入口自带的内容）；还没轮到看 → null */
+    /** 现在会用的台词语言：这条选过的 → 上一条用的 → 按描述猜 */
+    spokenLanguage,
+    /** 这台设备上存的东西已经放回表单了 */
     opened,
     /** 草稿是刚接回来的 */
     restored,
     /** 当时还没传完、得重新加的照片有几张；商家又加了照片就不再提 */
-    lostPhotos: photos.slots.length > (opened?.photos.length ?? 0) ? 0 : lostPhotos,
-    /** 这次打开页面之后动过手 */
-    touched,
-    touch,
+    lostPhotos: photos.slots.length > restoredPhotoCount ? 0 : lostPhotos,
     /** 一个字没写、一张图没放 */
     empty: prompt.trim() === "" && photos.slots.length === 0,
+    /** AI 改写过、商家还没再动：能把自己原来那段放回去 */
+    rewritten: ownWords !== null,
+    /** 刚点过「重新开始」、还没再动：能反悔 */
+    canUndoStartOver: cleared !== null,
+    touch,
     write,
     choose,
-    fill,
-    startOver,
     forget,
+    /** AI 写好的一段换进来；`before` 有字 = 是照着商家的话改写的，留着好放回去 */
+    rewrite(next: string, before: string) {
+      setPrompt(next);
+      setOwnWords(before.trim() ? before : null);
+      touch();
+    },
+    putOwnWordsBack() {
+      if (ownWords !== null) write(ownWords);
+    },
+    /** 接着做一份脚本：表单换成它当初提交的内容。不是草稿，不往设备上存 */
+    load: replaceContent,
+    /** 换一条做：表单回到空白页的样子（选项留着） */
+    clear() {
+      replaceContent({ prompt: "", photos: [], options });
+      setOrigin("blank");
+      setTouched(false);
+      setRestored(false);
+      setCleared(null);
+    },
+    /** 回到这个入口刚打开时的样子，草稿也去掉。 */
+    startOver() {
+      const before = { prompt, photos: photos.assets, options };
+      replaceContent(initial);
+      forget();
+      setCleared(before);
+    },
+    undoStartOver() {
+      if (!cleared) return;
+      replaceContent(cleared);
+      touch();
+    },
+    /** 这份脚本不要了，回去改描述：表单里的内容从此是空白页的草稿 */
+    continueAsBlank() {
+      setOrigin("blank");
+      touch();
+    },
+    /** 这条片交出去了：它定下的几样，下一条从这里开始 */
+    rememberChoices(language: SpokenLanguage) {
+      saveLastChoices(deviceStorage(), userId, {
+        spokenLanguage: language,
+        durationSec: options.durationSec,
+        aspectRatio: options.aspectRatio,
+        finishing: finishingOf(options),
+      });
+    },
   };
 }

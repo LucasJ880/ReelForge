@@ -66,3 +66,15 @@ export function detectHookAngle(prompt: string): HookAngleId | null {
   }
   return null;
 }
+
+/// 「先看前后对比」在页面上说的话和交给写手的不一样：存着的那句不能动（旧描述靠它认），页面要多说一句不比什么
+const CONTRAST_ON_PAGE: Record<Locale, string> = {
+  "en-US": "The same scene twice: first without your product, then with it. For beauty and health products we never compare a face or body before and after.",
+  "fr-CA": "La même scène deux fois\u00a0: d'abord sans votre produit, puis avec lui. Pour la beauté et la santé, on ne compare jamais un visage ou un corps avant et après.",
+  "zh-CN": "同一个场景拍两次：先是没有它，再是有了它。美妆、健康类商品不拿脸和身体做用前用后的对比。",
+};
+
+/** 创作页上这种开头下面的那句说明。 */
+export function hookAngleOnPage(angle: (typeof HOOK_ANGLES)[number], locale: Locale): string {
+  return angle.id === "contrast" ? CONTRAST_ON_PAGE[locale] : angle[locale].direction;
+}

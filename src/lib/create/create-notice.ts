@@ -24,8 +24,9 @@ const HELP: Readonly<Record<string, CreateNotice["help"]>> = {
   AUTH_REQUIRED: "sign_in",
   QUOTA_EXCEEDED: "plan",
   STORYBOARD_LIMIT_REACHED: "plan",
-  TRIAL_DAILY_LIMIT: "plan",
-  TRIAL_ACCOUNT_DAILY_LIMIT: "plan",
+  /// 试用账号合起来的当日上限：和这家店自己用了多少无关，只给「联系我们」
+  TRIAL_DAILY_LIMIT: "contact",
+  TRIAL_ACCOUNT_DAILY_LIMIT: "contact",
   /// 已经在做了、或者还在核对有没有开始做：别再交一次，去成品库看
   STORYBOARD_IN_DISPATCH: "library",
   STORYBOARD_ALREADY_USED: "library",

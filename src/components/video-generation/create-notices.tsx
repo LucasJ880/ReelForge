@@ -5,25 +5,40 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { QuotaNextSteps } from "@/components/quota/quota-next-steps";
 import type { Locale } from "@/i18n/config";
-import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
+import { interpolate } from "@/i18n/translate";
 import type { CreateNotice } from "@/lib/create/create-notice";
 import { sessionExpiredLoginUrl } from "@/lib/exchange/pulse";
 
-const COPY: Record<Locale, { videosUsedUp: string; signIn: string; library: string; contact: string }> = {
+interface NoticeCopy {
+  usedUp: string;
+  filmingUsedUp: string;
+  prepare: string;
+  signIn: string;
+  library: string;
+  contact: string;
+}
+
+const COPY: Record<Locale, NoticeCopy> = {
   "zh-CN": {
-    videosUsedUp: "这个月的条数用完了，下个月 1 日重新开始算。",
+    usedUp: "这个月的 {limit} 条用完了，{date} 会有新的 {limit} 条。做好的视频都在成品库里。",
+    filmingUsedUp: "这个月能做的次数用完了（重拍也算），{date} 重新开始算。做好的视频都在成品库里。",
+    prepare: "现在可以先把脚本备好，它会留 14 天。",
     signIn: "重新登录",
     library: "去成品库看",
     contact: "写信给我们",
   },
   "en-US": {
-    videosUsedUp: "You've used all your videos for this month. You get new ones on the 1st.",
+    usedUp: "You've used your {limit} videos for this month. On {date} you get {limit} more. Your finished videos stay in your library.",
+    filmingUsedUp: "You've reached this month's limit for new videos and remakes together. It starts over on {date}. Your finished videos stay in your library.",
+    prepare: "You can get a script ready now. It is kept for 14 days.",
     signIn: "Sign in again",
     library: "Open your library",
     contact: "Email us",
   },
   "fr-CA": {
-    videosUsedUp: "Vous avez utilisé toutes vos vidéos du mois. Vous en aurez de nouvelles le 1er\u00a0du mois prochain.",
+    usedUp: "Vous avez utilisé vos {limit}\u00a0vidéos du mois. Le {date}, vous en aurez {limit} de plus. Vos vidéos terminées restent dans votre bibliothèque.",
+    filmingUsedUp: "Vous avez atteint la limite du mois, vidéos refaites comprises. Le compte repart le {date}. Vos vidéos terminées restent dans votre bibliothèque.",
+    prepare: "Vous pouvez préparer un scénario dès maintenant. Il est gardé 14\u00a0jours.",
     signIn: "Se reconnecter",
     library: "Ouvrir votre bibliothèque",
     contact: "Nous écrire",
@@ -38,7 +53,7 @@ export function CreateNotices({ notice, locale, contactEmail }: { notice: Create
   const copy = COPY[locale];
   if (!notice) return null;
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-(--radius-md) border border-danger bg-danger-soft px-3 py-2 text-meta text-danger" data-testid="create-notice">
+    <div role="alert" className="flex items-start gap-2 text-meta text-danger" data-testid="create-notice">
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-pretty">{notice.text}</p>
@@ -51,24 +66,30 @@ export function CreateNotices({ notice, locale, contactEmail }: { notice: Create
   );
 }
 
+/** 这个月一条也开不了拍了。先用完的是视频条数，还是能拍的总量（重拍也算）。 */
+export interface UsedUp {
+  kind: "videos" | "filming";
+  limit: number;
+  /** 新的条数哪天来：下个月 1 日（和计数一样按 UTC 的月份算） */
+  newOn: string;
+}
+
+/** 用完了的那句话：页面最上面说一次，最后那颗按钮的位置上再说一次。 */
+export function usedUpText(usedUp: UsedUp, locale: Locale): string {
+  const copy = COPY[locale];
+  const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(usedUp.newOn));
+  return interpolate(usedUp.kind === "videos" ? copy.usedUp : copy.filmingUsedUp, { limit: usedUp.limit, date });
+}
+
 /**
- * 这个月不能再开拍了：提交前就把真实的下一步摆出来，不让人写完脚本、挑好画面才在提交时撞墙（审计 A7）。
- * 它要占好几行，不放进手机上钉在底部的那一条里：会把开场画面挡住。
+ * 这个月不能再开拍了：一进来就在最上面说清楚，哪天有新的、现在还能做什么。
+ * 不让人写完脚本、挑好画面，才在最后一颗按钮上撞墙。
  */
-export function UsedUpNotice({
-  usedUp,
-  locale,
-  contactEmail,
-}: {
-  /** 先用完的是哪一样：视频条数，还是能拍的总量（重拍也算） */
-  usedUp: "videos" | "filming";
-  locale: Locale;
-  contactEmail: string | null;
-}) {
+export function UsedUpNotice({ usedUp, locale, contactEmail }: { usedUp: UsedUp; locale: Locale; contactEmail: string | null }) {
   return (
-    <div className="space-y-2 rounded-(--radius-md) border border-border bg-gold-soft px-3 py-2" data-testid="quota-exhausted-notice">
-      <p className="text-meta font-medium text-gold">
-        {usedUp === "videos" ? COPY[locale].videosUsedUp : CUSTOMER_ERROR_COPY[locale].FILMING_LIMIT_REACHED}
+    <div className="space-y-2 border-l-2 border-gold pl-4" data-testid="used-up-notice">
+      <p className="max-w-[64ch] text-pretty text-body text-foreground">
+        {usedUpText(usedUp, locale)} {COPY[locale].prepare}
       </p>
       <QuotaNextSteps locale={locale} contactEmail={contactEmail} />
     </div>

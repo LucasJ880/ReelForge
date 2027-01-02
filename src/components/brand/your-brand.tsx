@@ -230,7 +230,7 @@ export function YourBrand({
     ) : null;
   const invalid = (field: "brand" | "cta") =>
     shownProblem && fieldOf(shownProblem) === field ? { "aria-invalid": true, "aria-describedby": `${FIELD_ID[field]}-problem` } : {};
-  /// 成片最后两秒的样子：片尾落款和角上的 Logo（有才画），位置、字号、底色都和合成出来的一样
+  /// 新视频最后两秒的样子：只画片尾落款，位置、字号、底色都和合成出来的一样。右上角 Logo 要在做视频时自己开，这里不画
   const preview = (
     <figure className="mx-auto w-52 lg:mx-0 lg:w-72">
       <PicturePreview
@@ -243,7 +243,7 @@ export function YourBrand({
           captionsEnabled: false,
           captionStyle: "word_by_word",
           captionPosition: "bottom",
-          cornerLogo: draft.logo !== null,
+          cornerLogo: false,
           signoffEnabled: true,
           signoffBrand: draft.brandName,
           signoffCta: draft.closingLine,

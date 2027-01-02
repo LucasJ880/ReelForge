@@ -178,7 +178,7 @@ test("试用两条片重拍了四次：条数还剩一条，能拍的总量先�
   assert.deepEqual(await loadVideoQuota("user-1"), { used: 2, limit: 3, plan: "trial", canMake: 0, filmingUsedUp: true });
   /// 侧栏和账号页写的就是这个数（以前写 limit - used，明明开不了拍还说「还剩 1 条」）
   assert.match(readFileSync("src/components/platform/platform-shell.tsx", "utf8"), /const \{ canMake: left, limit \} = pulse\.quota;/);
-  assert.match(readFileSync("src/app/(platform)/app/account/page.tsx", "utf8"), /replace\("\{left\}", String\(canMake\)\)/);
+  assert.match(readFileSync("src/app/(platform)/app/account/page.tsx", "utf8"), /plural\(locale, canMake, shell\.videosLeft\)/);
 });
 
 test("一条片重拍了三次：条数还剩 2 条，总量只够再拍 1 次，就写还剩 1 条", async (t) => {

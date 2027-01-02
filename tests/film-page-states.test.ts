@@ -208,12 +208,25 @@ test("取消了：额度、照片描述都还在、重新开始的入口；不�
   }
 });
 
+/// 那条做好的视频就在这句话上面放着：说「这条视频没做成」会叫人以为手里这条坏了
+test("重拍没成，说的是新的一版，不说「这条视频」；每一种原因三种语言都有", () => {
+  const thisVideo: Record<Locale, RegExp> = { "en-US": /this video|this one/iu, "fr-CA": /cette vidéo/iu, "zh-CN": /这条/u };
+  for (const locale of LOCALES) {
+    const { remakeHappened } = getFilmPageCopy(locale).problem;
+    assert.deepEqual(Object.keys(remakeHappened).sort(), [...FILM_FAILURE_CAUSES].sort(), locale);
+    for (const [cause, text] of Object.entries(remakeHappened)) assert.doesNotMatch(text, thisVideo[locale], `${locale} ${cause}`);
+  }
+  for (const file of ["src/app/(platform)/app/library/[id]/page.tsx", "src/components/library/segment-redo-panel.tsx"]) {
+    assert.match(readFileSync(file, "utf8"), /problem\.remakeHappened/u, file);
+  }
+});
+
 test("在做：现在哪一步、已等多久和一般多久、能不能离开；邮件真会发才说会发邮件", () => {
   for (const locale of LOCALES) {
     const copy = getFilmPageCopy(locale).waiting;
     const library = getPlatformCopy(locale).library;
     const html = waiting(locale);
-    for (const text of [copy.making, library.waitingGenerating, library.waitingElapsed.replace("{n}", "6"), copy.leave, "42%"]) {
+    for (const text of [copy.making, library.waitingGenerating, plural(locale, 6, library.waitingElapsed), copy.leave, "42%"]) {
       assert.ok(html.includes(text), `${locale} 少了「${text}」`);
     }
     assert.ok(!html.includes(copy.leaveWithEmail));
@@ -509,9 +522,9 @@ test("重拍之前：只有这份上限比这个月还能做的新片更紧时�
     );
   /// 改之前写的是「这个月还能做 6 条」，旁边的侧栏写着「还剩 3 条」：她永远做不了 6 条
   const said: Record<Locale, string> = {
-    "zh-CN": "新做和重做共用一个上限，这个月还能做 2 次。",
-    "en-US": "New videos and remakes share one limit: 2 more this month.",
-    "fr-CA": "Les nouvelles vidéos et les vidéos refaites partagent la même limite\u00a0: encore 2 ce mois-ci.",
+    "zh-CN": "这个月新做和重拍加起来，还能做 2 次。",
+    "en-US": "You can start 2 more new videos or remakes this month.",
+    "fr-CA": "Vous pouvez encore faire 2\u00a0vidéos ce mois-ci, nouvelles ou refaites.",
   };
   for (const locale of LOCALES) {
     const { redoLeft } = getPlatformCopy(locale).library;

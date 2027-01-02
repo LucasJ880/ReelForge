@@ -63,7 +63,7 @@ export function MakingList({
                 <span className="truncate text-body text-foreground">{copy[item.state]}</span>
                 {moving ? (
                   <span className="truncate text-meta tabular-nums text-muted-foreground">
-                    {item.elapsedMinutes ? `${elapsed.replace("{n}", String(item.elapsedMinutes))} · ` : null}
+                    {item.elapsedMinutes ? `${plural(locale, item.elapsedMinutes, elapsed)} · ` : null}
                     {quick ? copy.usualFinishing : copy.usual}
                   </span>
                 ) : null}

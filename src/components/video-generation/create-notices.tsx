@@ -22,7 +22,7 @@ interface NoticeCopy {
 const COPY: Record<Locale, NoticeCopy> = {
   "zh-CN": {
     usedUp: "这个月的 {limit} 条用完了，{date} 会有新的 {limit} 条。做好的视频都在成品库里。",
-    filmingUsedUp: "这个月能做的次数用完了（重拍也算），{date} 重新开始算。做好的视频都在成品库里。",
+    filmingUsedUp: "这个月新做和重拍的次数用完了，{date} 又有新的。做好的视频都在成品库里。",
     scriptsUsedUp: "这个月的 {limit} 份脚本用完了，{date} 会有新的 {limit} 份。做好的视频和写好的脚本都在成品库里。",
     prepare: "现在可以先把脚本备好，它会留 14 天。",
     signIn: "重新登录",

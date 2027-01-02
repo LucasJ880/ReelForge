@@ -37,6 +37,9 @@ export function frenchSpacing(text: string): string {
     .replace(/(?<=\d) (?=\d{3}(?!\d))/gu, "\u00A0");
 }
 
+/** 台词写在页面上和烧在字幕上是同一个样子：法语照上面的规矩放空格，别的语言原样。 */
+export const spokenText = (text: string, language: string | null | undefined): string => (language === "fr-CA" ? frenchSpacing(text) : text);
+
 /** 弯引号、弯撇号、省略号换成直的。 */
 const straightened = (text: string) => text.replace(/[’‘ʼ]/gu, "'").replace(/[“”„]/gu, '"').replace(/…/gu, "...");
 

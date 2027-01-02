@@ -17,6 +17,7 @@ import type { PublicCapabilities } from "@/lib/capabilities/registry";
 import type { ExchangePulse } from "@/lib/exchange/pulse";
 import { ACCOUNT_HREF, PLATFORM_PRIMARY_NAV, type PlatformNavId } from "@/lib/platform-routes";
 import { cn } from "@/lib/utils";
+import { plural } from "@/i18n/format";
 import { useTranslation } from "@/i18n/useTranslation";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 
@@ -83,7 +84,7 @@ export function PlatformShell({
   const capabilities = useCapabilities(initialCapabilities);
 
   const { canMake: left, limit } = pulse.quota;
-  const videosLeft = copy.videosLeft.replace("{left}", String(left)).replace("{limit}", String(limit));
+  const videosLeft = plural(locale, left, copy.videosLeft).replace("{limit}", String(limit));
   const account = { email, shopName: workspaceName, videosLeft };
 
   const link = (id: PlatformNavId, className: string, tab: boolean) => {

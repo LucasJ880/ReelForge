@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/exchange/page-header";
 import { LanguageRow, MailRow, PasswordRow, ShopNameRow } from "@/components/platform/account-rows";
 import { buttonVariants } from "@/components/ui/button";
 import { getAccountCopy } from "@/i18n/account-copy";
+import { plural } from "@/i18n/format";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { publicHref } from "@/i18n/public-address";
 import { getServerLocale } from "@/i18n/server";
@@ -84,7 +85,7 @@ export default async function AccountPage() {
         </Row>
         <Row label={copy.videos.label}>
           <p className="text-pretty">
-            {shell.videosLeft.replace("{left}", String(canMake)).replace("{limit}", String(limit))}
+            {plural(locale, canMake, shell.videosLeft).replace("{limit}", String(limit))}
           </p>
           <p className="mt-1 text-pretty text-meta text-muted-foreground">
             {(plan === "trial" ? copy.videos.free : copy.videos.paid).replace("{limit}", String(limit))}

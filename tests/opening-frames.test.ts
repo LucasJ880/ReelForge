@@ -68,11 +68,11 @@ test("没画成的三种说法：能重画的给重画；在核对的说不用�
     }, { locale: "en-US" });
 
   const again = board("FRAME_FAILED", true);
-  assert.match(again, /redraw one to go on/);
+  assert.match(again, /redraw one to continue/);
   assert.equal(count(again, 'id="create-redraw-'), 2);
 
   const checking = board("FRAME_CHECKING", true);
-  assert.match(checking, /We’re still checking on the frames\. This page follows by itself\./);
+  assert.match(checking, /We’re still checking on the frames\. This page updates by itself\./);
   assert.equal(count(checking, 'id="create-redraw-'), 0, "说了不用管，就不摆重画按钮");
   /// 以前每张下面还挂着「Pending billing check」，手机上截成半截：我们在核对的是画好没有，不是商家的钱
   assert.doesNotMatch(checking, /billing|>Failed</i);
@@ -88,7 +88,7 @@ test("读屏听得到进展：画好一张说一次，都好了说可以挑了�
   const drawing = frame({ id: "f1", ordinal: 1, status: "PROCESSING", imageUrl: null });
   const say = (over: Parameters<typeof storyboardRun>[0]) => openingFramesAnnouncement(storyboardRun(over), "en-US");
   assert.equal(say({ status: "GENERATING", frames: [{ ...done, status: "PROCESSING" }, drawing] }), "");
-  assert.match(say({ status: "FAILED", frames: [{ ...done, status: "FAILED" }, { ...drawing, status: "FAILED" }] }), /redraw one to go on/);
+  assert.match(say({ status: "FAILED", frames: [{ ...done, status: "FAILED" }, { ...drawing, status: "FAILED" }] }), /redraw one to continue/);
   assert.equal(say({ frames: [done, drawing] }), "Opening frame 1 of 2 is ready.");
   assert.equal(say({ frames: [done, { ...drawing, status: "SUCCEEDED" }] }), "Your 2 opening frames are ready. Pick one.");
   assert.equal(say({ openingCandidates: 1, frames: [done] }), "Your opening frame is ready.");

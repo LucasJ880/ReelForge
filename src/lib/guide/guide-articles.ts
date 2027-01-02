@@ -100,7 +100,7 @@ const ARTICLES: readonly Source[] = [
         answer: `打开「新建视频」，放上一款商品的照片，写一两句话介绍它，点「写脚本」。看完脚本，从 ${frames} 张开场画面里挑一张，再点「生成视频」。`,
         more: [
           "写脚本、画开场画面要几分钟，都不算条数。只有「生成视频」才用掉 1 条。",
-          "视频一般 10–15 分钟做好。页面可以关掉，做好了在成品库里。",
+          "视频一般 10 到 15 分钟做好。页面可以关掉，做好了在成品库里。",
           "发之前从头看一遍：AI 会把商品的细节弄错。",
         ],
       }),
@@ -119,7 +119,7 @@ const ARTICLES: readonly Source[] = [
           "JPG, PNG and WebP work. An iPhone HEIC photo doesn’t: take a screenshot of it, or export it as JPG.",
           "One product per video. Photos of two different products get blended into one.",
           "Only use photos you have the right to use, and only show people who have agreed.",
-          "A product you film often can be saved under Products with its photos. The next video with it starts in one tap.",
+          "A product you advertise often can be saved under Products with its photos. The next video with it starts in one tap.",
         ],
       }),
       "fr-CA": ({ photosUsed }) => ({
@@ -130,7 +130,7 @@ const ARTICLES: readonly Source[] = [
           "Les formats JPG, PNG et WebP conviennent. Une photo HEIC d’iPhone ne passe pas\u00a0: faites-en une capture d’écran, ou exportez-la en JPG.",
           "Un seul produit par vidéo. Les photos de deux produits différents se mélangent en un seul.",
           "N’utilisez que des photos que vous avez le droit d’utiliser, et ne montrez que des personnes qui ont donné leur accord.",
-          "Un produit que vous filmez souvent peut être enregistré dans Produits avec ses photos. La prochaine vidéo avec lui démarre en un geste.",
+          "Un produit que vous annoncez souvent peut être enregistré dans Produits avec ses photos\u00a0: la prochaine vidéo partira de là.",
         ],
       }),
       "zh-CN": ({ photosUsed }) => ({
@@ -229,7 +229,7 @@ const ARTICLES: readonly Source[] = [
         answer:
           "The script takes 1 to 3 minutes, the opening frames another minute or two, and the video usually 10 to 15 minutes. You never have to wait on the page.",
         more: [
-          "If you leave while the script is written, it waits for you in your library.",
+          "If you leave while the script is being written, it waits for you in your library.",
           "When the video is ready, or if it didn’t work, we tell you: by email, or the next time you open Aivora.",
           "A few videos take over half an hour. If one takes too long, we stop it, and it doesn’t count toward your videos this month.",
         ],
@@ -246,10 +246,10 @@ const ARTICLES: readonly Source[] = [
       }),
       "zh-CN": () => ({
         question: "要等多久？要一直开着页面吗？",
-        answer: "写脚本 1–3 分钟，开场画面再要一两分钟，视频一般 10–15 分钟。哪一步都不用守着页面。",
+        answer: "写脚本一到三分钟，开场画面再要一两分钟，视频一般 10 到 15 分钟。哪一步都不用守着页面。",
         more: [
           "写脚本的时候离开也行，写好了在成品库里等你。",
-          "视频做好了、或者没做成，都会告诉你：发邮件，或者等你下次打开 Aivora。",
+          "视频做好了或者没做成，都会告诉你：发邮件，或者等你下次打开 Aivora。",
           "少数视频要半小时以上。拖得太久我们会停掉它，不算条数。",
         ],
       }),
@@ -299,30 +299,30 @@ const ARTICLES: readonly Source[] = [
       "en-US": ({ filming }) => ({
         question: "Something in my video looks wrong. What can I do?",
         answer:
-          "Open the video in your library. Captions, logo and end card can be changed there in under a minute, and that doesn’t use up a video. If the picture itself is wrong, remake the video from the same page.",
+          "Open the video in your library. Captions, logo and end card can be changed there in a minute or two, and that doesn’t use up a video. If the picture itself is wrong, remake the video from the same page.",
         more: [
           `A remake doesn’t count as a new video, but new videos and remakes share one total: ${filming} a month.`,
-          "While the new version is made, you keep the old one. If the new one doesn’t work, nothing is lost.",
+          "While the new version is being made, you keep the old one. If the new one doesn’t work, nothing is lost.",
           "For a fresh take, make another video with the same photos: a different opening, or another language. That one counts as a new video.",
-          "A thumbs down with a reason, on the video’s page, tells us what went wrong and points you to the fix that fits.",
+          "Press “Not good” on the video’s page and pick a reason. It tells us what went wrong and points you to the fix that fits.",
         ],
       }),
       "fr-CA": ({ filming }) => ({
         question: "Quelque chose cloche dans ma vidéo. Que faire?",
         answer:
-          "Ouvrez la vidéo dans votre bibliothèque. Les sous-titres, le logo et la carte de fin s’y changent en moins d’une minute, sans compter comme une vidéo. Si c’est l’image elle-même qui cloche, refaites la vidéo à partir de la même page.",
+          "Ouvrez la vidéo dans votre bibliothèque. Les sous-titres, le logo et la carte de fin s’y changent en une minute ou deux, sans compter comme une vidéo. Si c’est l’image elle-même qui cloche, refaites la vidéo à partir de la même page.",
         more: [
           `Une vidéo refaite ne compte pas comme une nouvelle vidéo, mais les nouvelles vidéos et les vidéos refaites partagent un même total\u00a0: ${filming} par mois.`,
           "Pendant que la nouvelle version se prépare, vous gardez la version actuelle. Si la nouvelle échoue, rien n’est perdu.",
           "Pour repartir autrement, créez une autre vidéo avec les mêmes photos\u00a0: un autre début, ou une autre langue. Celle-là compte comme une nouvelle vidéo.",
-          "Un pouce vers le bas avec une raison, dans la page de la vidéo, nous dit ce qui n’a pas fonctionné et vous dirige vers la bonne correction.",
+          "Dans la page de la vidéo, choisissez «\u00a0Je n’aime pas\u00a0» et une raison\u00a0: nous saurons ce qui n’a pas fonctionné, et la page vous proposera la correction qui convient.",
         ],
       }),
       "zh-CN": ({ filming }) => ({
         question: "视频里有地方不对，怎么办？",
-        answer: "在成品库里打开那条视频。字幕、Logo、片尾落款在那里改，不到一分钟，不算条数。画面本身不对，就在同一页重拍。",
+        answer: "在成品库里打开那条视频。字幕、Logo、片尾落款在那里改，一两分钟就好，不算条数。画面本身不对，就在同一页重拍。",
         more: [
-          `重拍不算新的一条，但新做和重拍合用一个总数：每月 ${filming} 次。`,
+          `重拍不算新的一条，但新做和重拍加起来有上限：每月 ${filming} 次。`,
           "新的一版做出来之前，旧的一直在。新的没做成，也不会丢。",
           "想换个拍法，就用同样的照片再做一条：换个开头，或者换一种语言。这算新的一条。",
           "在视频那一页点「不满意」并选原因，我们就知道哪里出了问题，页面也会指给你对应的改法。",
@@ -378,27 +378,27 @@ const ARTICLES: readonly Source[] = [
           `Scripts have their own limit: ${scripts} a month. Each script comes with ${frames} opening frames.`,
           `Each opening frame can be redrawn ${redraws} times.${framesPerDay ? ` With a free account, up to ${framesPerDay} frames are drawn a day.` : ""}`,
           `New videos and remakes together: ${filming} a month.`,
-          "Need more? Write to us. We agree on the work and the price before anything starts.",
+          "If you need more, write to us. We agree on the work and the price before anything starts.",
         ],
       }),
       "fr-CA": ({ videos, scripts, frames, redraws, filming, framesPerDay }) => ({
         question: "Combien de vidéos puis-je créer par mois?",
-        answer: `${videos}\u00a0vidéos par mois avec votre compte. Vous en aurez de nouvelles le 1er du mois.`,
+        answer: `${videos}\u00a0vidéos par mois avec votre compte. Vous en recevez de nouvelles le 1er de chaque mois.`,
         more: [
           `Les scénarios ont leur propre limite\u00a0: ${scripts} par mois. Chaque scénario vient avec ${frames}\u00a0images d’ouverture.`,
-          `Chaque image d’ouverture peut être refaite ${redraws}\u00a0fois.${framesPerDay ? ` Avec un compte gratuit, jusqu’à ${framesPerDay}\u00a0images sont créées par jour.` : ""}`,
+          `Chaque image d’ouverture peut être refaite ${redraws}\u00a0fois.${framesPerDay ? ` Un compte gratuit peut créer jusqu’à ${framesPerDay}\u00a0images d’ouverture par jour.` : ""}`,
           `Nouvelles vidéos et vidéos refaites, ensemble\u00a0: ${filming} par mois.`,
-          "Il vous en faut plus? Écrivez-nous. Nous convenons du travail et du prix avant de commencer quoi que ce soit.",
+          "S’il vous en faut plus, écrivez-nous. Nous convenons du travail et du prix avant de commencer quoi que ce soit.",
         ],
       }),
       "zh-CN": ({ videos, scripts, frames, redraws, filming, framesPerDay }) => ({
         question: "每个月能做几条视频？",
-        answer: `你的账号每月 ${videos} 条。每月 1 号有新的。`,
+        answer: `你的账号每月 ${videos} 条，下个月 1 日又有新的。`,
         more: [
           `脚本另有上限：每月 ${scripts} 份。每份脚本带 ${frames} 张开场画面。`,
           `每张开场画面能重画 ${redraws} 次。${framesPerDay ? `免费账号一天最多画 ${framesPerDay} 张。` : ""}`,
-          `新做和重拍合起来：每月 ${filming} 次。`,
-          "不够用？写信给我们。做什么、多少钱，先谈好再开始。",
+          `新做和重拍加起来：每月 ${filming} 次。`,
+          "想多做几条，就写信给我们。做什么、多少钱，谈好了再开始。",
         ],
       }),
     },
@@ -508,7 +508,7 @@ const ARTICLES: readonly Source[] = [
         more: [
           "照片上传时，拍摄地点和手机写进文件里的其他信息会被去掉。",
           "文件存在很长的随机网址上。拿到确切网址的人就能打开，链接别随便转发。",
-          "文件一直留在你的账号里，直到你让我们删除。要一份自己的数据、或者注销账号，写信给我们。",
+          "文件一直留在你的账号里，直到你让我们删除。要一份自己的数据，或者删除账号，写信给我们。",
           "谁会收到什么，隐私政策里写着，在账号菜单里能打开。",
         ],
       }),

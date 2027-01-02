@@ -40,8 +40,8 @@ const COPY: Record<Locale, {
     },
     details: "说明（选填）",
     submit: "提交举报",
-    submitted: "已经交给我们的团队。事情紧急的话，请直接写信到 {contact}。",
-    failed: "没交上去，请再试一次。",
+    submitted: "已经交给我们的团队。事情紧急，就直接写信到 {contact}。",
+    failed: "没交上去，再试一次。",
   },
   "en-US": {
     open: "Report this video",

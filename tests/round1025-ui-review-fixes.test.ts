@@ -145,7 +145,7 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   const usage = { used: 12, limit: 30 };
   assert.match(textOf(renderWriteBar()), /^写脚本 这一步不算条数，一般一到三分钟。$/);
   assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn’t use up a video\./);
-  assert.match(textOf(renderMakeBar({ usage })), /用掉 1 条，本月共 30 条，之后还剩 17 条。没做成或者你取消了，不算条数。 用这一张，生成视频$/);
+  assert.match(textOf(renderMakeBar({ usage })), /用掉 1 条。做完这一条，这个月还剩 17 条，共 30 条。没做成或者你取消了，不算条数。 用这一张，生成视频$/);
   assert.match(
     textOf(renderMakeBar({ usage, locale: "en-US" })),
     /Uses 1 of your 30 videos this month; 17 left after this\. A failed or cancelled one doesn’t count\. Make the video$/,

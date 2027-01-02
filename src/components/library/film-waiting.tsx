@@ -6,7 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { getFilmPageCopy } from "@/i18n/film-page-copy";
-import { formatNumber, sentenceGap } from "@/i18n/format";
+import { formatNumber, plural, sentenceGap } from "@/i18n/format";
 import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import type { FilmFollowState } from "@/lib/video-generation/film-follow-state";
@@ -121,7 +121,7 @@ export function FilmWaiting({
             </div>
             {elapsedMinutes !== null && !longWait ? (
               <p data-testid="library-waiting-elapsed" className="text-meta tabular-nums text-tertiary">
-                {elapsedMinutes > 0 ? copy.waitingElapsed.replace("{n}", String(elapsedMinutes)) : copy.waitingJustStarted}
+                {elapsedMinutes > 0 ? plural(locale, elapsedMinutes, copy.waitingElapsed) : copy.waitingJustStarted}
               </p>
             ) : null}
           </div>

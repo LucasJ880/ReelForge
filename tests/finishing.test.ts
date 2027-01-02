@@ -104,8 +104,8 @@ test("视频做好之后「AI 生成」小字改不了：不摆开关，只说�
 
 test("那一行话：这条片会带上什么，三种语言；没有 Logo 就不说带 Logo", () => {
   const all = { ...VALUE, cornerLogo: true, signoffEnabled: true, signoffBrand: "Kiln & Clay", aiLabel: true };
-  assert.equal(finishingSummary(all, { hasLogo: true, vertical: true }, "en-US"), "Captions · logo · end card: Kiln & Clay · AI label");
-  assert.equal(finishingSummary(all, { hasLogo: false, vertical: true }, "en-US"), "Captions · end card: Kiln & Clay · AI label");
+  assert.equal(finishingSummary(all, { hasLogo: true, vertical: true }, "en-US"), "Captions · logo · end card: Kiln & Clay · “AI-generated” label");
+  assert.equal(finishingSummary(all, { hasLogo: false, vertical: true }, "en-US"), "Captions · end card: Kiln & Clay · “AI-generated” label");
   assert.equal(finishingSummary(all, { hasLogo: true, vertical: true }, "zh-CN"), "字幕 · Logo · 片尾落款：Kiln & Clay · 「AI 生成」小字");
   assert.equal(finishingSummary({ ...VALUE, signoffEnabled: true }, { hasLogo: false, vertical: true }, "fr-CA"), "Sous-titres · carte de fin");
   for (const locale of LOCALES) {

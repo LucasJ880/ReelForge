@@ -58,10 +58,10 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
     },
     aiLabel: {
       name: "“AI-generated” label in the picture",
-      hint: "Small text in the top-left corner. TikTok, Instagram and YouTube want AI videos labelled; when you post, also turn on the app’s own AI setting. Decide now: it can’t be changed once the video is made.",
+      hint: "Small text in the top-left corner. TikTok, Instagram, Facebook and YouTube ask you to label realistic AI videos; when you post, also turn on the app’s own AI label. Decide now: it can’t be changed once the video is made.",
       douyin: "Douyin requires it, so it is on.",
       carried: "This video carries the “AI-generated” label in the picture. That was set when it was made and can’t be changed.",
-      absent: "This video has no “AI-generated” label in the picture, and one can’t be added now. When you post, turn on the app’s own AI setting.",
+      absent: "This video has no “AI-generated” label in the picture, and one can’t be added now. When you post, turn on the app’s own AI label.",
     },
     target: {
       name: "Where you’ll post it",
@@ -75,7 +75,7 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
       logo: "logo",
       endCard: "end card",
       endCardNamed: "end card: {name}",
-      aiLabel: "AI label",
+      aiLabel: "“AI-generated” label",
       nothing: "Nothing on top of the picture",
     },
     picture: { playing: "While it plays", ending: "The last two seconds" },
@@ -107,7 +107,7 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
     },
     aiLabel: {
       name: "Mention «\u00a0Généré par IA\u00a0» sur l’image",
-      hint: "Un petit texte en haut à gauche. TikTok, Instagram et YouTube demandent d’identifier les vidéos faites avec l’IA; au moment de publier, activez aussi la mention IA de l’application. À décider maintenant\u00a0: elle ne se change plus une fois la vidéo créée.",
+      hint: "Un petit texte en haut à gauche. TikTok, Instagram, Facebook et YouTube demandent d’identifier les vidéos réalistes faites avec l’IA; au moment de publier, activez aussi la mention IA de l’application. À décider maintenant\u00a0: elle ne se change plus une fois la vidéo créée.",
       douyin: "Douyin l’exige\u00a0: elle est activée.",
       carried: "Cette vidéo porte la mention «\u00a0Généré par IA\u00a0» sur l’image. Ce choix s’est fait à la création et ne se change plus.",
       absent: "Cette vidéo n’a pas la mention «\u00a0Généré par IA\u00a0» sur l’image, et on ne peut plus l’ajouter. Au moment de publier, activez la mention IA de l’application.",
@@ -124,7 +124,7 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
       logo: "logo",
       endCard: "carte de fin",
       endCardNamed: "carte de fin\u00a0: {name}",
-      aiLabel: "mention IA",
+      aiLabel: "mention «\u00a0Généré par IA\u00a0»",
       nothing: "Rien par-dessus l’image",
     },
     picture: { playing: "Pendant la vidéo", ending: "Les deux dernières secondes" },
@@ -156,7 +156,7 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
     },
     aiLabel: {
       name: "画面上的「AI 生成」小字",
-      hint: "在左上角，一直挂着。TikTok、Instagram、YouTube 都要求标明 AI 做的视频；发的时候，平台自己的 AI 标签也要打开。现在定：视频做好之后加不上、也去不掉。",
+      hint: "在左上角，一直挂着。TikTok、Instagram、Facebook、YouTube 都要求标明看着像实拍的 AI 视频；发的时候，平台自己的 AI 标签也要打开。现在就定下来：视频做好之后加不上，也去不掉。",
       douyin: "发抖音一定要带，已经打开。",
       carried: "这条视频的画面上带着「AI 生成」小字。这是生成时定的，现在改不了。",
       absent: "这条视频的画面上没有「AI 生成」小字，现在也加不上。发的时候把平台自己的 AI 标签打开。",

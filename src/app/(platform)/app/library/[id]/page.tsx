@@ -47,7 +47,7 @@ import { getUnifiedLibraryItem, loadShopName } from "@/lib/services/unified-libr
 import { getVideoFeedback } from "@/lib/services/video-feedback-service";
 import { filmEmailsEnabledFor } from "@/lib/services/video-notification-service";
 import { listShopBrands } from "@/lib/services/workspace-brand-package-service";
-import { frenchSpacing } from "@/lib/video-generation/burned-text";
+import { spokenText } from "@/lib/video-generation/burned-text";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
 import { SEGMENT_REDO_NOTE_MAX } from "@/lib/video-generation/segment-redo";
 import { cn } from "@/lib/utils";
@@ -183,7 +183,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
       })
     : null;
   const postText = post ? [post.caption, post.hashtags.join(" ")].filter(Boolean).join("\n\n") : "";
-  const lines = item.speech.language === "fr-CA" ? item.speech.lines.map(frenchSpacing) : item.speech.lines;
+  const lines = item.speech.lines.map((line) => spokenText(line, item.speech.language));
   /// 存进手机、转给别人时靠名字认是哪一条：商品、语言、片长；哪天做的由浏览器按商家的时区接在后面（useFileName）。
   /// 和成品库那一格下载下来的是同一个名字
   const file = {
@@ -234,7 +234,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
     </p>
   ) : redoFailed && canRedo ? (
     <p role="status" className="text-pretty text-body text-danger" data-testid="redo-failed-notice">
-      {sentences(locale, redoFailed.redoCause && film.problem.happened[redoFailed.redoCause], copy.redoFailed)}{gap}
+      {sentences(locale, redoFailed.redoCause && film.problem.remakeHappened[redoFailed.redoCause], copy.redoFailed)}{gap}
       <a href="#again" className="text-accent underline underline-offset-4">{copy.redoRetry}</a>
     </p>
   ) : null;

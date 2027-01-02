@@ -23,7 +23,7 @@ function entry(tone: TickTone, zh: string, en: string, fr: string): VocabEntry {
 /** 生产侧共用的词（视频与开场画面同一套）。 */
 const QUEUED = entry("queued", "排队中", "Waiting", "En attente");
 const GENERATING = entry("live", "正在做", "Being made", "En création");
-const FAILED = entry("fault", "没做成", "Failed", "Échec");
+const FAILED = entry("fault", "没做成", "Didn’t work", "Échec");
 
 export const STATE_VOCAB = {
   /** 一条视频：成片页、成品库的一行。 */

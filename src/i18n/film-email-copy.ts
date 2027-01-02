@@ -68,7 +68,7 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     failed: {
       subject: "Nous n’avons pas pu créer votre vidéo\u00a0: {title}",
       heading: "Nous n’avons pas pu créer cette vidéo",
-      body: "La vidéo «\u00a0{title}\u00a0» ne compte pas dans vos vidéos du mois, et vos photos et votre texte sont toujours là. Ouvrez-la pour voir ce qui s’est passé et ce que vous pouvez faire.",
+      body: "La vidéo «\u00a0{title}\u00a0» ne compte pas dans vos vidéos du mois, et vos photos et votre description sont toujours là. Ouvrez-la pour voir ce qui s’est passé et ce que vous pouvez faire.",
       action: "Ouvrir cette vidéo",
     },
     footer: {
@@ -90,7 +90,7 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     ready: {
       subject: "视频做好了：{title}",
       heading: "你的视频做好了",
-      body: "「{title}」可以看、可以下载了。发之前，对着实物看看颜色和细节有没有走样，有价格也核对一下。字幕和片尾还能换，不算条数。",
+      body: "「{title}」可以看、可以下载了。发之前，对着实物看看颜色和细节有没有走样，有价格也核对一下。字幕和片尾落款还能换，不算条数。",
       action: "打开视频",
     },
     failed: {
@@ -106,12 +106,12 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     },
     page: {
       title: "视频邮件",
-      receiving: "视频做好了、或者没做成，我们会发一封邮件告诉你。不想收可以在这里停掉；视频照样都在成品库里。",
+      receiving: "视频做好了或者没做成，我们会发一封邮件告诉你。不想收，在这里停掉；视频照样都在成品库里。",
       turnOff: "不再接收",
       stopped: "已经停掉了。视频照样都在成品库里；你自己要的邮件（比如找回密码）还会收到。",
       turnOn: "重新接收",
-      invalid: "这个链接已经失效。请用收到邮件的那个邮箱写信到 {contact}，我们帮你停掉。",
-      notSaved: "没有保存成功。请过一分钟再试，或写信到 {contact}，我们帮你处理。",
+      invalid: "这个链接已经失效。用收到邮件的那个邮箱写信到 {contact}，我们帮你停掉。",
+      notSaved: "没有保存成功。过一分钟再试，或者写信到 {contact}，我们帮你处理。",
     },
   },
 };

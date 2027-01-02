@@ -26,7 +26,9 @@ test("页面的顺序：标题、那一句话、不正常的几项（各自从�
   const page = readFileSync("src/app/(platform)/app/status/page.tsx", "utf8");
   const order = ['data-testid="status-headline"', 'data-testid="status-trouble"', "words.failingSince", "item.message[locale]", "copy.restWorks", 'id="status-everything"'].map((mark) => page.indexOf(mark));
   assert.ok(order.every((at, index) => at > 0 && (index === 0 || at > order[index - 1]!)), JSON.stringify(order));
-  assert.match(page, /troubled\.length === 0 \? copy\.allGood : plural\(locale, troubled\.length, copy\.trouble\)/);
+  assert.match(page, /troubled\.length === 0 \? good : plural\(locale, troubled\.length, copy\.trouble\)/);
   assert.doesNotMatch(page, /CapabilityBoard|readings/);
   assert.match(page, /item\.reason === "unchecked" \? null : <StatusTick/, "没检查过的不能写「正常」");
+  /// 下面有一项写着「还没检查」，最上面就不能说「一切正常」
+  assert.match(page, /const good = items\.some\(\(item\) => item\.reason === "unchecked"\) \? copy\.checkedGood : copy\.allGood;/);
 });

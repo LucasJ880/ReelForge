@@ -30,7 +30,7 @@ const BUTTONS: ReadonlyArray<{ file: string; name: Record<Locale, string> }> = [
   { file: "src/components/video-generation/make-bar.tsx", name: { "en-US": "Make the video", "fr-CA": "Créer la vidéo", "zh-CN": "生成视频" } },
 ];
 /// 界面上写的出片时间，指南里说的是同一个
-const FILM_WAIT: Record<Locale, string> = { "en-US": "10 to 15 minutes", "fr-CA": "10 à 15\u00a0minutes", "zh-CN": "10–15 分钟" };
+const FILM_WAIT: Record<Locale, string> = { "en-US": "10 to 15 minutes", "fr-CA": "10 à 15\u00a0minutes", "zh-CN": "10 到 15 分钟" };
 
 test("数字不写死在句子里：每月几条、几份脚本、重画几次……都是传进来的；读的人是哪一档就是哪一档的数", async (t) => {
   for (const locale of LOCALES) {

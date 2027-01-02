@@ -249,7 +249,7 @@ test("货架：每件一张图、名字、拍过几条（去成品库里它的�
   assert.match(html, /Linen apron<\/h2><p[^>]*>No videos yet/u);
   assert.match(html, /No photo<\/h2><p[^>]*>Its photos are gone\. Add some to make a video with it\.[\s\S]*?Add photos/u);
   assert.doesNotMatch(html, /href="\/app\/create\?product=p3"/u, "没有图的拍不了");
-  assert.match(html, /data-testid="product-unsaved-card"[\s\S]*Beeswax candle[\s\S]*Filmed, not saved yet[\s\S]*href="\/app\/create\?retry=o1"[\s\S]*aria-label="Save · Beeswax candle"/u);
+  assert.match(html, /data-testid="product-unsaved-card"[\s\S]*Beeswax candle[\s\S]*Used in a video, not saved yet[\s\S]*href="\/app\/create\?retry=o1"[\s\S]*aria-label="Save · Beeswax candle"/u);
   assert.match(html, /<details[^>]*data-testid="product-archived"[\s\S]*Archived[\s\S]*Old teapot[\s\S]*aria-label="Put back · Old teapot"/u);
   assert.doesNotMatch(html, /type="search"/u, "十来件以内不摆「找商品」");
   const many = renderPage("en-US", React.createElement(ProductShelf, {

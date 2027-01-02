@@ -117,8 +117,8 @@ const FRENCH_RULES: readonly (readonly [string, RegExp])[] = [
   ["引号用 « »", /["“”‘]/u],
   ["撇号用弯的 ’", STRAIGHT_APOSTROPHE],
   ["省略号用 …，词之间一个空格", /\.{3}| {2}/u],
-  /// 「A entendu…」「A réécrit」是动词 avoir（省了主语的「Il a…」），不是介词 À
-  ["句首的 À 带重音", /(?:^|[.!?…] )A (?!entendu|réécrit)/u],
+  /// 「A réécrit」是动词 avoir（省了主语的「Il a…」），不是介词 À
+  ["句首的 À 带重音", /(?:^|[.!?…] )A (?!réécrit)/u],
   ["对用户用 vous", word("tu|toi|tes")],
   ["courriel", word("e-?mails?|mails?")],
   ["scénario、image d’ouverture", word("scripts?|storyboards?|sc[ée]narimages?")],
@@ -225,16 +225,15 @@ test("英文、法文里没有中文", () => {
  */
 const KNOWN_SWITCHES: Record<string, readonly [number, string]> = {
   "src/app/(platform)/app/library/[id]/douyin/page.tsx": [1, "抖音发布包只在中文界面有"],
-  "src/app/(platform)/app/library/[id]/page.tsx": [4, "同上：抖音发布包的入口摆不摆；法语台词的标点空格"],
+  "src/app/(platform)/app/library/[id]/page.tsx": [3, "同上：抖音发布包的入口摆不摆"],
   "src/app/(public)/legal-sections.tsx": [1, "指到法文版的那一行，法文页自己不用"],
   "src/components/finishing/finishing.tsx": [2, "「发到哪里」只在中文界面或普通话的片子里问"],
   "src/components/leads/pilot-application-form.tsx": [1, "微信号那一栏只在中文界面有"],
-  "src/components/video-generation/script-sheet.tsx": [1, "法语台词的标点空格，和成片字幕上一样"],
   "src/lib/services/unified-library-service.ts": [1, "旧的批量模板只存了中英两个名字"],
   "src/lib/contracts/product-profile.ts": [1, "尺寸那一行按台词语言写，法语冒号前有空格"],
-  "src/lib/library/post-text.ts": [6, "发布文案按台词语言断句、排标点、拼话题"],
+  "src/lib/library/post-text.ts": [5, "发布文案按台词语言断句、拼话题"],
   "src/lib/providers/openai-transcription.ts": [1, "给语音识别的提示，只有普通话要"],
-  "src/lib/video-generation/audio-post-production.ts": [1, "法语字幕的标点空格"],
+  "src/lib/video-generation/burned-text.ts": [1, "法语台词的标点空格，页面和字幕同一条"],
   "src/lib/video-generation/consistency-bible.ts": [1, "旧方案里品牌段按语言拼"],
   "src/lib/video-generation/director-plan.ts": [1, "普通话的出片提示词锁定不动"],
   "src/lib/video-generation/director-writer-language.ts": [1, "台词语言的检查"],
@@ -271,7 +270,7 @@ test("这些检查自己认得出错的，也不误伤对的", () => {
   const right = [
     "Prêt?", "Un; deux", "Inclus\u00a0: sous-titres", "50\u00a0%", "300\u00a0$", "«\u00a0Créer\u00a0»", "De 10 à 15\u00a0minutes", "{n}\u00a0photos", "14\u00a0h\u00a005",
     "9:16 vertical", "514 555-0199, poste 12", "https://exemple.ca/?a=b", "L’image d’ouverture", "Seedance 2.5 crée les images", "{used} sur {limit}",
-    "Sans carte de crédit", "Crédit musical", "Écrivez-nous à {email}.", "Votre site Web", "Le ton et le style", "Un scénario filmé de près", "A entendu parler de vous par",
+    "Sans carte de crédit", "Crédit musical", "Écrivez-nous à {email}.", "Votre site Web", "Le ton et le style", "Un scénario filmé de près", "A réécrit",
   ];
   assert.deepEqual(right.flatMap((text) => brokenRules(text).map((rule) => `${text} —— ${rule}`)), []);
 

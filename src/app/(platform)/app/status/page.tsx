@@ -13,22 +13,28 @@ import { troubledCapabilities } from "./trouble";
 
 export const dynamic = "force-dynamic";
 
-/** 这一页开头那句话，和下面两段的小标题。别的词（检查于、影响……）沿用 platform-copy 的 status。 */
-const COPY: Record<Locale, { allGood: string; trouble: PluralForms; restWorks: string; everything: string }> = {
+/**
+ * 这一页开头那句话，和下面两段的小标题。别的词（上次检查、影响……）沿用 platform-copy 的 status。
+ * 有一项还没检查过，就不说「一切正常」：下面那一行写着「还没检查」，两句对不上。
+ */
+const COPY: Record<Locale, { allGood: string; checkedGood: string; trouble: PluralForms; restWorks: string; everything: string }> = {
   "en-US": {
     allGood: "Everything is working.",
+    checkedGood: "No problems found in the parts we’ve checked.",
     trouble: { one: "{n} thing isn’t working as it should right now.", other: "{n} things aren’t working as they should right now." },
     restWorks: "Everything else works.",
     everything: "Each part, one by one",
   },
   "fr-CA": {
     allGood: "Tout fonctionne.",
+    checkedGood: "Aucun problème dans les services que nous avons vérifiés.",
     trouble: { one: "{n}\u00a0service ne fonctionne pas comme il faut en ce moment.", other: "{n}\u00a0services ne fonctionnent pas comme il faut en ce moment." },
     restWorks: "Tout le reste fonctionne.",
     everything: "Chaque service, un par un",
   },
   "zh-CN": {
     allGood: "现在一切正常。",
+    checkedGood: "检查过的几项都正常。",
     trouble: { other: "现在有 {n} 项不太正常。" },
     restWorks: "其余的都正常。",
     everything: "逐项看",
@@ -53,13 +59,14 @@ export default async function ServiceStatusPage() {
   /// 没开通的邮件通知不摆给商家看：摆一张「未开通」只会让人以为哪里坏了
   const items = capabilities.items.filter((item) => !(item.key === "email" && item.status === "not_configured"));
   const troubled = troubledCapabilities(items);
+  const good = items.some((item) => item.reason === "unchecked") ? copy.checkedGood : copy.allGood;
 
   return (
     <div className="x-stack min-w-0 max-w-3xl" data-testid="service-status">
       <header className="space-y-3">
         <h1 className="x-display">{words.title}</h1>
         <p className="text-title font-semibold text-pretty" data-testid="status-headline">
-          {troubled.length === 0 ? copy.allGood : plural(locale, troubled.length, copy.trouble)}
+          {troubled.length === 0 ? good : plural(locale, troubled.length, copy.trouble)}
         </p>
         {capabilities.lastCheckedAt ? (
           <p className="text-meta text-muted-foreground">

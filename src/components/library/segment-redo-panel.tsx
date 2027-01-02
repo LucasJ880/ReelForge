@@ -66,7 +66,7 @@ export function SegmentRedoPanel({
 }) {
   const { refreshPage, refreshing } = usePageRefresh();
   const { locale } = useTranslation();
-  const happened = getFilmPageCopy(locale).problem.happened;
+  const happened = getFilmPageCopy(locale).problem.remakeHappened;
   const [selected, setSelected] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"submit" | "retry" | null>(null);

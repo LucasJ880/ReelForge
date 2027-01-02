@@ -35,6 +35,7 @@ import { matchesSearch } from "@/lib/library/search";
 import { loadLibraryWall, loadWaitingScripts } from "@/lib/services/unified-library-service";
 import { cn } from "@/lib/utils";
 import { loadShopBrand } from "@/lib/services/workspace-brand-package-service";
+import { spokenText } from "@/lib/video-generation/burned-text";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
 import { SPOKEN_LANGUAGES } from "@/lib/video-generation/spoken-language";
 import { STORYBOARD_RESUME_WINDOW_MS } from "@/lib/video-generation/storyboard-service";
@@ -119,7 +120,7 @@ export default async function PlatformLibraryPage({
       opensFile: row.source !== "order",
       name,
       /// 同一件商品的几条片靠开头那句话分开
-      line: row.hook ? { text: quoted(locale, row.hook), language: row.language } : null,
+      line: row.hook ? { text: quoted(locale, spokenText(row.hook, row.language)), language: row.language } : null,
       madeAt: row.madeAt.toISOString(),
       aspectRatio: row.source === "post" ? "3:2" : row.aspectRatio,
       videoUrl: row.videoUrl,

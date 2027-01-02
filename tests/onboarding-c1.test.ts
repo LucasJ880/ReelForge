@@ -164,7 +164,7 @@ test("询盘页：没开通时给「申请开通」，申请过显示已申请�
   assert.deepEqual(LOCALES.map((locale) => getGrowthCopy(locale).leads.pageRequestFailed), [
     "Your request didn’t go out. Try again.",
     "Votre demande n’a pas été envoyée. Réessayez.",
-    "申请没发出去，请再试一次。",
+    "申请没发出去，再试一次。",
   ]);
   for (const locale of LOCALES) {
     const leads = getGrowthCopy(locale).leads;

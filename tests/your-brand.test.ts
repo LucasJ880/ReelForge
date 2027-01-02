@@ -90,14 +90,14 @@ test("存好了说清它管什么、给一颗「新建视频」；有没存的�
   for (const locale of LOCALES) {
     assert.doesNotMatch(JSON.stringify(BRAND_COPY[locale]), /brand kit|brand package|trousse|品牌包/iu, locale);
   }
-  assert.match(BRAND_COPY["en-US"].saved, /New videos start with this end card\. Videos you already have stay as they are\./u);
+  assert.match(BRAND_COPY["en-US"].saved, /Your next videos will end with this card, unless you switch it off\. Videos you already have stay as they are\./u);
 });
 
 test("预览吃的是正在填的草稿，画的是全站唯一的那一份片尾落款（新建视频页同一块）；只画最后两秒，垫干净的开场画面", () => {
   assert.match(source, /import \{ PicturePreview \} from "@\/components\/finishing\/picture-preview";/u);
   assert.match(source, /endingOnly=\{\{ width: "w-full" \}\}/u);
   assert.match(source, /signoffBrand: draft\.brandName,\s+signoffCta: draft\.closingLine,\s+signoffLogo: draft\.logo !== null,/u);
-  assert.match(source, /cornerLogo: draft\.logo !== null,/u, "没有 Logo 就不画角标");
+  assert.match(source, /cornerLogo: false,/u, "这一页只管片尾：角标每条片自己开，缺省是关的");
   const own = renderPage("en-US", React.createElement(YourBrand, { initialBrands: [brand()], shopName: "", scene: { url: "https://files.test/frame.jpg", own: true } }));
   assert.match(own, /src="https:\/\/files\.test\/frame\.jpg"[\s\S]*On the opening frame of your newest video/u);
   assert.doesNotMatch(own, /While it plays/u);

@@ -78,7 +78,7 @@ test("侧栏：标识、新建视频、成品库、商品、品牌、使用指�
   assert.equal(ACCOUNT_HREF, "/app/account");
   for (const locale of LOCALES) {
     const copy = getPlatformCopy(locale).shell;
-    assert.match(copy.videosLeft, /\{left\}.*\{limit\}/, locale);
+    for (const form of Object.values(copy.videosLeft)) assert.match(form, /\{n\}.*\{limit\}/u, locale);
     assert.ok(copy.account && copy.beingMade.includes("{n}") && copy.newReady, locale);
   }
 });

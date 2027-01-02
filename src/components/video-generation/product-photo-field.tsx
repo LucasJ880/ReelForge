@@ -59,7 +59,7 @@ const COPY: Record<Locale, PhotoCopy> = {
     onlyFirst: "The first {max} photos are used.",
     sending: "{done} of {total} photos in",
     slow: "Still trying to send photo {n}. Check your connection.",
-    offline: "You’re offline. The photos go on sending when the connection is back.",
+    offline: "You’re offline. Your photos will keep uploading once you’re back online.",
     photo: "Product photo {n} of {total}",
     remove: "Remove product photo {n}",
     removeFile: "Remove {name}",

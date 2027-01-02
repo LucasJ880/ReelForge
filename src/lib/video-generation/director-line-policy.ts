@@ -347,9 +347,9 @@ export function directorLineBlocker(input: DirectorLineRequest): DirectorLineBlo
 /** 做不了时给商家看的话（服务端拒绝时原样返回）。 */
 export const DIRECTOR_LINE_BLOCKER_MESSAGE: Record<DirectorLineBlocker, string> = {
   no_product_photo: "请先上传至少一张商品实拍图：片子里的商品是照着你的图拍的，没有图就会走样。",
-  duration: "现在只做 15 秒和 30 秒的视频，请改一下时长。",
+  duration: "现在只做 15 秒和 30 秒的视频，改一下时长。",
   person_reference: "现在不支持主播参考图，请去掉后再提交。",
-  template: "这个风格已经下线，请换一个，或者由 AI 导演定。",
+  template: "这个风格已经下线，换一个，或者由 AI 导演定。",
 };
 
 /** 同一件事的错误码：界面按自己的语言说（error-copy）。上面那几句中文留给旧页面和机器接口。 */

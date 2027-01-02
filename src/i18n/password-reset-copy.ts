@@ -75,16 +75,16 @@ const ZH: PasswordResetCopy = {
     sent: "如果这个邮箱注册过 Aivora，重置链接已经发出：{minutes} 分钟内有效，只能用一次。",
     sentHint: "几分钟内没收到，先看看垃圾邮件箱；也可能是注册时用了别的邮箱。",
     tryAnother: "换个邮箱再试",
-    unavailableBefore: "现在发不了重置邮件。请用注册时的邮箱写信到 ",
-    unavailableAfter: "，我们核对是你本人，就帮你重设密码。",
+    unavailableBefore: "现在发不了重置邮件。用注册时的邮箱写信到 ",
+    unavailableAfter: "，我们核对是你本人，就帮你重置密码。",
     limitHelp: "等不了的话，用注册时的邮箱写信到 {contact}。",
     remembered: "想起来了？",
     backToLogin: "返回登录",
     networkError: "没发出去。检查一下网络，再点一次。",
     errors: {
-      INVALID_EMAIL: "邮箱地址不太对，请检查一下。",
-      RATE_LIMITED: "申请太频繁了，请过一会儿再试。",
-      INVALID_INPUT: "有一项填得不太对，请检查后再提交。",
+      INVALID_EMAIL: "邮箱地址不太对，检查一下。",
+      RATE_LIMITED: "申请太频繁了，过一会儿再试。",
+      INVALID_INPUT: "有一项填得不太对，改好再提交。",
     },
   },
   reset: {
@@ -103,7 +103,7 @@ const ZH: PasswordResetCopy = {
     errors: {
       INVALID_OR_EXPIRED: "这个链接失效了：只能用一次，{minutes} 分钟内有效。重新要一个，我们再发给你。",
       WEAK_PASSWORD: "密码至少 8 位，最多 128 位。",
-      INVALID_INPUT: "有一项填得不太对，请检查后再提交。",
+      INVALID_INPUT: "有一项填得不太对，改好再提交。",
     },
   },
   email: {
@@ -145,7 +145,7 @@ const EN: PasswordResetCopy = {
   reset: {
     title: "Set a new password",
     lead: "Use at least 8 characters. Save it, then sign in with the new password. Your other devices are signed out within a minute.",
-    password: "New password (8+ characters)",
+    password: "New password (8 characters or more)",
     confirm: "Confirm password",
     submit: "Save new password",
     submitting: "Saving…",
@@ -218,7 +218,7 @@ const FR: PasswordResetCopy = {
   },
   email: {
     subject: "Réinitialisez votre mot de passe Aivora",
-    intro: "Quelqu’un (vous, espérons-le) a demandé à réinitialiser le mot de passe Aivora associé à cette adresse courriel.",
+    intro: "Nous avons reçu une demande de réinitialisation du mot de passe Aivora associé à cette adresse courriel.",
     action: "Ouvrez ce lien pour choisir un nouveau mot de passe. Il fonctionne une seule fois, pendant {minutes}\u00a0minutes\u00a0:",
     button: "Choisir un nouveau mot de passe",
     ignore: "Ce n’était pas vous? Ignorez ce courriel\u00a0: votre mot de passe ne changera pas.",

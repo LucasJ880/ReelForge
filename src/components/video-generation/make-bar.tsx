@@ -72,7 +72,7 @@ const COPY: Record<Locale, MakeCopy> = {
     restartGo: "改描述，重写脚本",
     make: "用这一张，生成视频",
     starting: "正在提交…",
-    cost: "用掉 1 条，本月共 {limit} 条，之后还剩 {left} 条。没做成或者你取消了，不算条数。",
+    cost: "用掉 1 条。做完这一条，这个月还剩 {left} 条，共 {limit} 条。没做成或者你取消了，不算条数。",
     costUnknown: "用掉 1 条。没做成或者你取消了，不算条数。",
     orderLost: "网络断了。连上之后会自动接着提交，只会做一条。",
     chosen: "你挑的开场画面",

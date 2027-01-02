@@ -8,7 +8,7 @@ import { plural, type PluralForms } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
 import { spokenLineProblem } from "@/lib/create/spoken-line";
 import { cn } from "@/lib/utils";
-import { frenchSpacing } from "@/lib/video-generation/burned-text";
+import { spokenText } from "@/lib/video-generation/burned-text";
 import type { DirectorScriptView } from "@/lib/video-generation/director-line-policy";
 import {
   SPOKEN_LANGUAGE_PROFILES,
@@ -150,7 +150,7 @@ export function ScriptSheet({
                     onRevert={() => lines.revert(at)}
                   />
                 ) : (
-                  <p key={line.line} lang={language} className="text-pretty text-subhead font-medium text-foreground">{shown(line.text, language)}</p>
+                  <p key={line.line} lang={language} className="text-pretty text-subhead font-medium text-foreground">{spokenText(line.text, language)}</p>
                 );
               })}
               {shot.lines.length === 0 ? <p className="text-meta text-muted-foreground">{copy.silent}</p> : null}
@@ -162,9 +162,6 @@ export function ScriptSheet({
     </section>
   );
 }
-
-/** 法语的标点前后按魁北克的习惯留空格，和成片字幕上看到的一样。 */
-const shown = (text: string, language: SpokenLanguage) => (language === "fr-CA" ? frenchSpacing(text) : text);
 
 function LineField({
   at,
@@ -194,7 +191,7 @@ function LineField({
   const copy = COPY[locale];
   const id = lineFieldId(at);
   const field = useRef<HTMLTextAreaElement>(null);
-  const text = draft ?? shown(stored, language);
+  const text = draft ?? spokenText(stored, language);
   /// 一句话多长，格子就多高
   useLayoutEffect(() => {
     const node = field.current;

@@ -44,7 +44,7 @@ function failure(error: unknown) {
     return NextResponse.json({ ok: false, code: "UNAVAILABLE", error: "商品档案暂时用不了，稍后再试。" }, { status: 503 });
   }
   if (error instanceof ProductProfileImagesError) {
-    return NextResponse.json({ ok: false, code: "INVALID_IMAGES", error: "有商品图用不了，请重新上传后再保存。" }, { status: 400 });
+    return NextResponse.json({ ok: false, code: "INVALID_IMAGES", error: "有商品图用不了，重新上传再保存。" }, { status: 400 });
   }
   if (error instanceof ProductProfileLimitError) {
     return NextResponse.json({ ok: false, code: "LIMIT_REACHED", error: "商品已经存满了，先归档几件不常拍的。" }, { status: 409 });

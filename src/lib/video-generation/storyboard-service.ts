@@ -2060,7 +2060,7 @@ async function approveOpeningCandidate(
 
 const LINE_EDIT_REFUSAL = {
   LINE_TEXT_INVALID: "台词不能空着，也不能带双引号或换行。",
-  LINE_TOO_LONG: "这句在这个镜头里说不完，请短一点。",
+  LINE_TOO_LONG: "这句在这个镜头里说不完，写短一点。",
   NOT_FOUND: "要改的那句台词不在这份脚本里，请刷新后再试。",
 } as const;
 

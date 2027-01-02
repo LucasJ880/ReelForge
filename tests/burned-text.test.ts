@@ -11,6 +11,7 @@ import {
 import {
   burnedText,
   frenchSpacing,
+  spokenText,
   layoutBurnedText,
   splitSpokenLine,
   textWidthEm,
@@ -52,6 +53,9 @@ test("一句台词切成几条：断在句子、逗号、词组之间，不留�
   /// 一个词的短句也不单独闪一下；一句话本来就这么短的除外
   assert.deepEqual(captions("Tested. Trusted. Loved by thousands of Canadian families."), ["Tested. Trusted.", "Loved by thousands of Canadian families."]);
   assert.deepEqual(captions(frenchSpacing("Où ? Là où ça compte.")), ["Où? Là où ça compte."]);
+  /// 页面上写台词（脚本、成品库的卡片、成片页、发布文案）走同一条：只动法语
+  assert.equal(spokenText("Où ? Là : 9 $", "fr-CA"), "Où? Là\u00a0: 9\u00a0$");
+  for (const language of ["en-CA", "zh-CN", null]) assert.equal(spokenText("Où ? Là : 9 $", language), "Où ? Là : 9 $");
 });
 
 test("价格、单位、缩写、门牌不拆开：不管一行多宽，也不管是切成两条还是折成两行", () => {

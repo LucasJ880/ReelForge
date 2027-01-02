@@ -1,5 +1,5 @@
 import { firstClause } from "@/lib/library/display-title";
-import { frenchSpacing } from "@/lib/video-generation/burned-text";
+import { spokenText } from "@/lib/video-generation/burned-text";
 import { guessSpokenLanguage, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
@@ -42,7 +42,7 @@ export function buildFilmPost(film: {
   const seen = new Set<string>();
   const hashtags = tags.filter((tag) => !seen.has(tag.toLocaleLowerCase()) && seen.add(tag.toLocaleLowerCase()));
   /// 法语的标点照魁北克的排法（和烧在片子上的字幕一样）：? 前不空，冒号前、« » 里、$ 和 % 前是不换行的空格
-  return { caption: language === "fr-CA" ? frenchSpacing(caption) : caption, hashtags };
+  return { caption: spokenText(caption, language), hashtags };
 }
 
 function joinLines(lines: readonly string[], language: SpokenLanguage): string {

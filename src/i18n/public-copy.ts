@@ -165,7 +165,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       metadata: {
         title: "Terms of Service · Aivora",
         description:
-          "The rules for using Aivora: what you may upload, what to check before you post, plans, limits and governing law.",
+          "The rules for using Aivora: what you may upload, what to check before you post, limits, fees and governing law.",
       },
       title: "Terms of Service",
       versionLabel: `Effective ${legalDate("en-US")}`,
@@ -201,9 +201,9 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         body: "Do not use Aivora to make content that is illegal, deceptive, abusive or sexually exploitative, or that infringes someone’s rights, invades their privacy or impersonates them. Do not try to get around safety controls, upload malware, reach other customers’ data or overload the service. We may stop a video, remove content or suspend an account to protect customers and the service.",
       },
       plans: {
-        title: "Plans, limits and availability",
+        title: "Limits, fees and availability",
         body: paragraphs(
-          "Your plan says how many videos you can make each month. A video that fails, or that you cancel, does not count. The number, and any fee for working with our team, are stated on the page or in your agreement with us. There is no online payment today.",
+          "Your account has a set number of videos each month. A video that fails, or that you cancel, does not count. The number, and any fee for working with our team, are stated on the page or in your agreement with us. There is no online payment today.",
           "The AI models we use can change or be busy. We may queue or pause a video to keep the service safe and reliable.",
         ),
       },
@@ -334,7 +334,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       metadata: {
         title: "Conditions d’utilisation · Aivora",
         description:
-          "Les règles pour utiliser Aivora\u00a0: ce que vous pouvez téléverser, ce qu’il faut vérifier avant de publier, les forfaits, les limites et le droit applicable.",
+          "Les règles pour utiliser Aivora\u00a0: ce que vous pouvez téléverser, ce qu’il faut vérifier avant de publier, les limites, les frais et le droit applicable.",
       },
       title: "Conditions d’utilisation",
       versionLabel: `En vigueur le ${legalDate("fr-CA")}`,
@@ -371,9 +371,9 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         body: "N’utilisez pas Aivora pour créer du contenu illégal, trompeur, injurieux ou d’exploitation sexuelle, ni du contenu qui viole les droits ou la vie privée de quelqu’un ou qui usurpe son identité. N’essayez pas de contourner les contrôles de sécurité, de téléverser un logiciel malveillant, d’accéder aux données d’autres clients ou de surcharger le service. Nous pouvons arrêter une vidéo, retirer du contenu ou suspendre un compte pour protéger les clients et le service.",
       },
       plans: {
-        title: "Forfaits, limites et disponibilité",
+        title: "Limites, frais et disponibilité",
         body: paragraphs(
-          "Votre forfait fixe le nombre de vidéos que vous pouvez créer par mois. Une vidéo qui échoue ou que vous annulez ne compte pas. Ce nombre et les frais d’un projet pilote, s’il y en a, sont indiqués sur la page ou dans votre entente avec nous. Il n’y a pas de paiement en ligne pour le moment.",
+          "Votre compte donne droit à un nombre fixe de vidéos par mois. Une vidéo qui échoue ou que vous annulez ne compte pas. Ce nombre et les frais d’un projet pilote, s’il y en a, sont indiqués sur la page ou dans votre entente avec nous. Il n’y a pas de paiement en ligne pour le moment.",
           "Les modèles d’IA que nous utilisons peuvent changer ou être très sollicités. Nous pouvons mettre une vidéo en file d’attente ou en pause pour que le service reste sûr et fiable.",
         ),
       },
@@ -428,7 +428,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- 你的账号：邮箱、你填的称呼、打乱后谁也看不懂的密码、你选的语言、要不要收邮件，以及你同意条款的日期。",
           "- 你的生意：店名、行业、城市、网站、Logo、商品，以及询盘页上写的内容。",
           "- 你上传和做出来的东西：照片、视频和音频文件、描述、脚本、开场画面、成片，以及你给成片的评价和留言。照片和视频里可能有人。照片上传时，我们会去掉里面的位置信息。2027 年 1 月以前传的照片、个别处理不了的照片，还有视频里，可能还有。",
-          "- 使用情况：做了哪些视频、用了多少额度，以及技术日志，里面可能有你的 IP 地址。",
+          "- 使用情况：做了哪些视频、用了几条，以及技术日志，里面可能有你的 IP 地址。",
           "- 询盘、申请和请求：在商家询盘页或「一起试 30 天」的申请表里留下的称呼、电话、邮箱、留言和其他回答，以及你向我们提出请求、举报视频时写的内容。询盘页上的信息由那家商家收集，我们代为保存并转给商家，商家自己也可能留一份。这些信息会一直保存到你申请删除为止。",
           "- 打开商家的追踪链接：打开的时间、从哪个网站过来、浏览器类型、是不是机器访问。我们不保存你的 IP 地址，只把它变成一个还原不了的代码，免得同一次访问算两遍。",
         ),
@@ -448,7 +448,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- Vercel 托管网站、合成视频、存放你的文件，在美国。",
           "- Neon 托管数据库，在美国。",
           "- OpenAI（美国公司）看你的照片和描述来写脚本，也可能听成片的声音，给字幕对时间。",
-          "- Resend（美国公司）替我们发邮件：重设密码、视频的进展、转给商家的新询盘，以及发给我们的申请。",
+          "- Resend（美国公司）替我们发邮件：重置密码、视频的进展、转给商家的新询盘，以及发给我们的申请。",
           "- 我们通过 Shuyu 使用 Seedance 2.5 视频模型与 GPT Image 2 图片模型。它会收到你的照片、脚本和我们的制作要求，这些内容可能在加拿大和美国以外的地区处理。",
           "所以你的照片、描述和账号资料，可能在魁北克以外、加拿大以外保存或处理，包括在美国。当地的法律不一样，当地政府部门也可能看到这些信息。每家公司还可能按自己的规定，把收到的内容保留一段时间。",
         ),
@@ -499,7 +499,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
     terms: {
       metadata: {
         title: "服务条款 · Aivora",
-        description: "使用 Aivora 的规则：可以上传什么、发布前要核对什么，以及额度、限制和适用法律。",
+        description: "使用 Aivora 的规则：可以上传什么、发布前要核对什么，以及条数、限制和适用法律。",
       },
       title: "服务条款",
       versionLabel: `${legalDate("zh-CN")}起生效`,
@@ -508,7 +508,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       summary: [
         "只上传你有权使用的照片和文件。",
         "视频是 AI 做的，会出错。发布前每条都要看一遍，发出去的内容由你负责。",
-        "没做成的、你取消的视频不算数。目前没有在线支付。",
+        "没做成的、你取消的视频不算条数。目前没有在线支付。",
         "服务按现状提供，我们的赔偿责任有上限。",
         "你和我们都可以随时关闭账号。",
       ],
@@ -535,7 +535,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         body: "不得用 Aivora 制作违法、欺骗、侮辱或性剥削的内容，也不得制作侵犯他人权利、侵犯隐私或冒充他人的内容。不得绕过安全控制、上传恶意软件、查看其他客户的数据，或让服务过载。为了保护客户和服务，我们可以停止制作、移除内容或暂停账号。",
       },
       plans: {
-        title: "额度、套餐与可用性",
+        title: "条数、收费与可用性",
         body: paragraphs(
           "没做成的视频和你取消的视频不算条数。每月能做多少条、一起试 30 天要不要收费，以页面上写的或你和我们签的协议为准。目前没有在线支付。",
           "我们用的 AI 模型可能更换，也可能很忙。为了让服务安全可靠，我们可以让视频排队或暂停。",

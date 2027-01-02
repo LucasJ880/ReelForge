@@ -23,7 +23,7 @@ export const ERROR_PAGE_COPY: Record<
   },
   "zh-CN": {
     title: "出了点问题。",
-    body: "刷新页面再试一次。如果还是这样，请写信到 {contact}。",
+    body: "刷新页面再试一次。还是这样，就写信到 {contact}。",
     code: "错误编号：{code}",
     reload: "刷新页面",
     home: "回首页",

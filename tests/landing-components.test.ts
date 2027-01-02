@@ -74,12 +74,12 @@ test("样片：有播放条、有封面、先不下载；每种语言放自己�
 test("英文、法文样片的字幕烧在画面里：脚本上写的台词要和片子里的一字不差", () => {
   const burned: Partial<Record<Locale, Array<string | null>>> = {
     "en-US": [
-      "One touch and you're hooked!",
-      "Velvety smooth on one side.",
+      "Feel how soft that is.",
+      "Smooth as velvet on this side.",
       "Flip it over: it's sherpa.",
       null,
-      "Wrap up and the sofa turns into a nest.",
-      "Take it home today!",
+      "Wrap up, and you're warm.",
+      "Bring one home.",
     ],
     "fr-CA": [
       "La toucher, c'est l'adopter!",

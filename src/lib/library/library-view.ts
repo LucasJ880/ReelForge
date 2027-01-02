@@ -19,6 +19,9 @@ export interface LibraryFilters {
 /// 一次摆出来几条成片：电脑上六列正好四排，手机上两列十二排
 export const WALL_PAGE = 24;
 
+/// 「还没开拍的脚本」那一栏的标题：移除一份之后焦点落在这里
+export const SCRIPTS_HEADING_ID = "library-scripts";
+
 type Params = Readonly<Record<string, string | string[] | undefined>>;
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value.trim() : "");

@@ -6,6 +6,7 @@ import { isMissingTableError } from "@/lib/prisma-errors";
 import {
   PRODUCT_PROFILES_MAX,
   productDraftFromPrompt,
+  productVideos,
   shelveProducts,
   type ArchivedProduct,
   type ProductProfileCreateInput,
@@ -235,12 +236,6 @@ export interface ProductShelf {
   archived: ArchivedProduct[];
 }
 
-/** 成品库里摆着的、算在某件商品上的每一条视频（样片不算）。 */
-async function filmedVideos(userId: string, locale: Locale): Promise<Array<{ productId: string; at: Date }>> {
-  const { rows } = await loadLibraryWall(userId, { locale });
-  return rows.flatMap((row) => (row.product && !row.isShowcase ? [{ productId: row.product.id, at: row.madeAt }] : []));
-}
-
 async function listArchivedProducts(userId: string): Promise<ArchivedProduct[]> {
   const rows = await db.productProfile.findMany({
     where: { userId, archivedAt: { not: null } },
@@ -261,8 +256,8 @@ export async function loadProductShelf(userId: string, locale: Locale): Promise<
     console.warn("[products] product profile table is not ready");
     return { available: false, products: [], unsaved: [], archived: [] };
   }
-  const [filmed, recent, archived] = await Promise.all([filmedVideos(userId, locale), listRecentCreateSources(userId, 8), listArchivedProducts(userId)]);
-  return { available: true, products: shelveProducts(products, filmed), unsaved: unsavedSources(recent, products), archived };
+  const [wall, recent, archived] = await Promise.all([loadLibraryWall(userId, { locale }), listRecentCreateSources(userId, 8), listArchivedProducts(userId)]);
+  return { available: true, products: shelveProducts(products, productVideos(wall.rows)), unsaved: unsavedSources(recent, products), archived };
 }
 
 /** 去掉已经存成档案的那些（档案里有这一单的第一张商品图）。 */

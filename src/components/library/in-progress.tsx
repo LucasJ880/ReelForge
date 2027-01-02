@@ -8,6 +8,7 @@ import { plural } from "@/i18n/format";
 import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { cn } from "@/lib/utils";
+import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -86,6 +87,9 @@ export interface ScriptItem {
   status: "GENERATING" | "AWAITING_APPROVAL" | "APPROVED" | "FAILED";
   readyFrames: number;
   totalFrames: number;
+  /// 说哪种语言（脚本还没写出来就是 null）、多少秒：同一件商品的几份脚本靠它们分开
+  language: SpokenLanguage | null;
+  durationSec: number;
   /// 留到哪一刻
   keptUntil: Date;
 }
@@ -104,7 +108,7 @@ export function ScriptList({ items, locale, now }: { items: readonly ScriptItem[
   const older = items.slice(shown.length);
   return (
     <div className="x-panel min-w-0 overflow-hidden" data-testid="script-rows">
-      <ScriptRows items={shown} locale={locale} now={now} />
+      <ScriptRows items={shown} only={items.length === 1} locale={locale} now={now} />
       {older.length > 0 ? (
         <details className="group/scripts border-t border-border">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-body text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
@@ -112,7 +116,7 @@ export function ScriptList({ items, locale, now }: { items: readonly ScriptItem[
             {plural(locale, older.length, more)}
           </summary>
           <div className="border-t border-border">
-            <ScriptRows items={older} locale={locale} now={now} />
+            <ScriptRows items={older} only={false} locale={locale} now={now} />
           </div>
         </details>
       ) : null}
@@ -120,9 +124,9 @@ export function ScriptList({ items, locale, now }: { items: readonly ScriptItem[
   );
 }
 
-function ScriptRows({ items, locale, now }: { items: readonly ScriptItem[]; locale: Locale; now: Date }) {
-  const copy = getLibraryCopy(locale).scripts;
-  const states = getPlatformCopy(locale).library.pendingStoryboard;
+function ScriptRows({ items, only, locale, now }: { items: readonly ScriptItem[]; only: boolean; locale: Locale; now: Date }) {
+  const { scripts: copy, languages } = getLibraryCopy(locale);
+  const { pendingStoryboard: states, seconds } = getPlatformCopy(locale).library;
   return (
     <ul className="divide-y divide-border">
       {items.map((item) => {
@@ -134,23 +138,26 @@ function ScriptRows({ items, locale, now }: { items: readonly ScriptItem[]; loca
             <Link
               href={`/app/create?resume=${encodeURIComponent(item.id)}`}
               aria-label={`${copy.continue} · ${item.name}`}
-              className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pl-3 pr-2 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-3 pr-2 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <span className="relative block size-10 shrink-0 overflow-hidden rounded-(--radius-sm) bg-raised">
                 {item.pictureUrl ? <StoredPicture src={item.pictureUrl} alt="" fill sizes="40px" loading="eager" className="object-cover" /> : null}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-medium">{item.name}</span>
-                <span className="block truncate text-meta text-muted-foreground" title={`${state} · ${kept}`}>
-                  {state} · {kept}
+                <span className="line-clamp-2 text-pretty text-meta text-muted-foreground">{state}</span>
+                {/* 这一行不截：窄屏上折成两行，「还留几天」看得全 */}
+                <span className="block text-pretty text-meta tabular-nums text-muted-foreground" data-testid="script-facts">
+                  {[item.language ? languages[item.language].name : null, seconds.replace("{n}", String(item.durationSec)), kept].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-body font-medium text-accent">
+              {/* 手机上另起一行，和字对齐：挤在右边的话，左边的字只剩一百像素宽 */}
+              <span className="inline-flex shrink-0 items-center gap-1 text-body font-medium text-accent max-sm:basis-full max-sm:pl-[3.25rem]">
                 {copy.continue}
                 <ArrowRight className="size-4" aria-hidden />
               </span>
             </Link>
-            <RemoveScriptButton id={item.id} name={item.name} copy={copy.remove} />
+            <RemoveScriptButton id={item.id} name={item.name} last={only} copy={copy.remove} />
           </li>
         );
       })}

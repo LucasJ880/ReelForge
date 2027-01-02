@@ -331,15 +331,16 @@ const REQUEST_FIELDS = ["message", "serviceInterest", "preferredTime"] as const;
 const sameRequest = (a: LeadRequest, b: LeadRequest) => REQUEST_FIELDS.every((key) => (a[key] ?? "").trim() === (b[key] ?? "").trim());
 
 /**
- * 这条询盘的客人后来又写了什么（meta.lastSubmission）。没再写过、这一次什么都没说、或者和登记的那条一字不差
- *（连点两下）→ null。
+ * 这条询盘的客人后来又写了什么（meta.lastSubmission）。没再写过、这一次什么都没说 → null。
+ * 带 changed 的是确实和商家上一次看到的不一样才记下的，哪怕写回了最早那一句也要摆出来；
+ * 2027-01 之前每次重复提交都记、没有这个标记：和登记的那条一字不差的（连点两下）→ null。
  */
 export function leadFollowUp(lead: LeadRequest & { meta: Prisma.JsonValue | null }): LeadFollowUp | null {
   const last = jsonObject(jsonObject(lead.meta).lastSubmission);
   const text = (key: string) => (typeof last[key] === "string" && last[key].trim() ? last[key] : null);
   const at = text("at");
   const again = { message: text("message"), serviceInterest: text("serviceInterest"), preferredTime: text("preferredTime") };
-  if (!at || REQUEST_FIELDS.every((key) => !again[key]) || sameRequest(again, lead)) return null;
+  if (!at || REQUEST_FIELDS.every((key) => !again[key]) || (last.changed !== true && sameRequest(again, lead))) return null;
   return { at, ...again };
 }
 
@@ -352,7 +353,7 @@ export function leadFollowUp(lead: LeadRequest & { meta: Prisma.JsonValue | null
  *  - public：匿名访客只凭一个电话 / 邮箱就能撞上已有询盘（包括商家手录的、已预约 / 已成交的），
  *    所以只补原来为空的字段，姓名、电话、邮箱、留言等已有内容一律不改；
  *    这次说的和商家上一次看到的不一样时，原样记进 meta.lastSubmission：询盘页把它摆在这一条上（「又来留言」）、
- *    排到最前，并再给商家发一封信（wroteAgain）。一字不差的重复提交（连点两下）什么都不记。
+ *    排到最前，并再给商家发一封信（wroteAgain）。一字不差的重复提交（连点两下）什么都不记；这次空着没填的格不算改了。
  */
 async function upsertLeadWithinWindow(args: {
   workspaceId: string;
@@ -408,8 +409,9 @@ async function upsertLeadWithinWindow(args: {
       for (const key of LEAD_OPTIONAL_FIELDS) {
         if (args.fields[key] && !existing[key]) patch[key] = args.fields[key];
       }
-      wroteAgain = REQUEST_FIELDS.some((key) => args.fields[key]) && !sameRequest(args.fields, leadFollowUp(existing) ?? existing);
-      if (wroteAgain) nextMeta.lastSubmission = { ...args.fields, at: args.now.toISOString() };
+      const seen = leadFollowUp(existing) ?? existing;
+      wroteAgain = REQUEST_FIELDS.some((key) => args.fields[key] && args.fields[key].trim() !== (seen[key] ?? "").trim());
+      if (wroteAgain) nextMeta.lastSubmission = { ...args.fields, at: args.now.toISOString(), changed: true };
     }
     patch.meta = nextMeta;
     await db.lead.update({ where: { id: existing.id }, data: patch });

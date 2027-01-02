@@ -304,7 +304,7 @@ export function DouyinPublishKit({
       <section className="x-panel flex min-w-0 flex-col gap-4 p-4 sm:p-5" aria-label={copy.copyTitle}>
         <SectionHead
           title={copy.copyTitle}
-          hint={copy.copyHint}
+          hint={starter ? copy.copyHint : copy.copyHintBlank}
           action={
             busy === "copy" ? (
               <Button type="button" variant="outline" size="sm" onClick={cancelWork}>
@@ -379,9 +379,7 @@ export function DouyinPublishKit({
             <label htmlFor="douyin-hashtags" className="text-body font-semibold text-foreground">
               {copy.fieldHashtags}
               <span className="ml-2 font-normal text-meta text-tertiary">
-                {copy.fieldHashtagsHint
-                  .replace("{min}", String(DOUYIN_HASHTAG_MIN))
-                  .replace("{max}", String(DOUYIN_HASHTAG_MAX))}
+                {copy.fieldHashtagsHint.replace("{max}", String(DOUYIN_HASHTAG_MAX))}
               </span>
             </label>
             <CopyButton text={hashtags.map((tag) => `#${tag}`).join(" ")} copy={copy} />

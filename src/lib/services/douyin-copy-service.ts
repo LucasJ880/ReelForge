@@ -13,11 +13,16 @@ import { AD_LAW_TERMS } from "@/lib/compliance/ad-law-terms";
 import {
   DOUYIN_BODY_MAX,
   DOUYIN_HASHTAG_MAX,
-  DOUYIN_HASHTAG_MIN,
   DOUYIN_TITLE_MAX,
   douyinCopySchema,
   type DouyinCopy,
 } from "@/lib/contracts/douyin-publish-kit";
+
+/// AI 写的那一版要几个话题：比商家自己填的下限多，从品类词到场景词才排得开
+const WRITER_HASHTAG_MIN = 3;
+const writerCopySchema = douyinCopySchema.extend({
+  hashtags: douyinCopySchema.shape.hashtags.min(WRITER_HASHTAG_MIN, `至少 ${WRITER_HASHTAG_MIN} 个话题`),
+});
 
 export type DouyinCopyErrorCode = "LLM_UNAVAILABLE" | "LLM_INVALID_OUTPUT" | "INPUT_EMPTY";
 
@@ -47,7 +52,7 @@ const SYSTEM_PROMPT = `你是抖音电商短视频的文案编辑。根据一条
 - 全部用简体中文，口语化，像真人在分享，不要营销腔。
 - title：${DOUYIN_TITLE_MAX} 个字以内，一句话说清这条视频的看点，会被印在封面上。
 - body：${DOUYIN_BODY_MAX} 个字以内，2–4 句，讲清商品是什么、解决什么问题、适合谁；不编造参数、价格、销量、功效。
-- hashtags：${DOUYIN_HASHTAG_MIN}–${DOUYIN_HASHTAG_MAX} 个话题，不带 # 号、不含空格，从品类词到场景词由大到小。
+- hashtags：${WRITER_HASHTAG_MIN}–${DOUYIN_HASHTAG_MAX} 个话题，不带 # 号、不含空格，从品类词到场景词由大到小。
 - 严禁广告法极限词与绝对化承诺，例如：${AD_LAW_TERMS.join("、")}。
 - 严禁站外引流：不出现网址、二维码、微信号、手机号，不写「私信」「加我」。
 - 不承诺疗效、收益，不贬低同行。
@@ -92,7 +97,7 @@ export async function generateDouyinCopy(
       detail.slice(0, 300),
     );
   }
-  const parsed = douyinCopySchema.safeParse(result.data);
+  const parsed = writerCopySchema.safeParse(result.data);
   if (!parsed.success) {
     const detail = parsed.error.issues
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)

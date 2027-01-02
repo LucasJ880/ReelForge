@@ -10,7 +10,7 @@ const noChanges = () => () => {};
  * 不让浏览器的播放条和它的暗影压在画面和字幕上。按了才开始放，之后交给浏览器自带的播放条，焦点留在片子上。
  * 脚本没跑起来的时候（服务端那一份）就是带播放条的普通视频。
  */
-export function FilmPlayer({ src, poster, playLabel, fallback }: { src: string; poster?: string; playLabel: string; fallback: string }) {
+export function FilmPlayer({ src, poster, title, playLabel, fallback }: { src: string; poster?: string; title: string; playLabel: string; fallback: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const scripted = useSyncExternalStore(noChanges, () => true, () => false);
   const [started, setStarted] = useState(false);
@@ -26,6 +26,7 @@ export function FilmPlayer({ src, poster, playLabel, fallback }: { src: string; 
     <>
       <video
         ref={video}
+        aria-label={title}
         controls={!waiting}
         tabIndex={waiting ? -1 : 0}
         playsInline

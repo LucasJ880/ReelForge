@@ -17,6 +17,7 @@ import { plural, quoted } from "@/i18n/format";
 import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
 import { getServerLocale } from "@/i18n/server";
+import { UNFINISHED_KEPT_MS } from "@/lib/create/unfinished-kept";
 import { libraryDisplayTitle } from "@/lib/library/display-title";
 import { needsChangeFirst } from "@/lib/library/film-failure";
 import { libraryCardName, libraryGroupName } from "@/lib/library/group-rows";
@@ -27,18 +28,17 @@ import {
   matchesLibraryFilters,
   productChoices,
   readLibraryFilters,
+  SCRIPTS_HEADING_ID,
   wallPlaces,
   WALL_PAGE,
 } from "@/lib/library/library-view";
 import { buildFilmPost } from "@/lib/library/post-text";
-import { matchesSearch } from "@/lib/library/search";
 import { loadLibraryWall, loadWaitingScripts } from "@/lib/services/unified-library-service";
 import { cn } from "@/lib/utils";
 import { loadShopBrand } from "@/lib/services/workspace-brand-package-service";
 import { spokenText } from "@/lib/video-generation/burned-text";
 import { filmFileName } from "@/lib/video-generation/film-file-name";
 import { SPOKEN_LANGUAGES } from "@/lib/video-generation/spoken-language";
-import { STORYBOARD_RESUME_WINDOW_MS } from "@/lib/video-generation/storyboard-service";
 
 export const dynamic = "force-dynamic";
 
@@ -81,10 +81,8 @@ export default async function PlatformLibraryPage({
   const making = rows.filter((row) => wallPlaces(row).making);
   const finished = rows.filter((row) => wallPlaces(row).finished).sort((a, b) => b.madeAt.getTime() - a.madeAt.getTime());
   const failed = rows.filter((row) => wallPlaces(row).failed).sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime());
-  /// 脚本还没有语言、没有评价：筛了这两样就不摆；商品按名字认
-  const waiting = filters.language || filters.liked
-    ? []
-    : scripts.filter((script) => matchesSearch(filters.q, [script.prompt, script.id]) && (!filters.product || libraryDisplayTitle(script.prompt) === filters.product));
+  /// 没开拍的脚本用同一套搜索和筛选；还没有片，也就没有评价
+  const waiting = scripts.filter((script) => matchesLibraryFilters({ ...script, title: script.prompt, source: "order", lines: [], liked: false }, filters));
   const cancelledRows: CancelledRow[] = rows
     .filter((row) => wallPlaces(row).cancelled)
     .sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime())
@@ -222,8 +220,8 @@ export default async function PlatformLibraryPage({
             </section>
           ) : null}
           {waiting.length > 0 ? (
-            <section aria-labelledby="library-scripts" className="flex min-w-0 flex-col gap-4" data-testid="library-unfinished-rounds">
-              <h2 id="library-scripts" className="text-title font-semibold">{copy.scripts.title}</h2>
+            <section aria-labelledby={SCRIPTS_HEADING_ID} className="flex min-w-0 flex-col gap-4" data-testid="library-unfinished-rounds">
+              <h2 id={SCRIPTS_HEADING_ID} tabIndex={-1} className="text-title font-semibold outline-none">{copy.scripts.title}</h2>
               <ScriptList
                 locale={locale}
                 now={now}
@@ -234,7 +232,9 @@ export default async function PlatformLibraryPage({
                   status: script.status,
                   readyFrames: script.readyFrames,
                   totalFrames: script.totalFrames,
-                  keptUntil: new Date(script.updatedAt.getTime() + STORYBOARD_RESUME_WINDOW_MS),
+                  language: script.language,
+                  durationSec: script.durationSec,
+                  keptUntil: new Date(script.updatedAt.getTime() + UNFINISHED_KEPT_MS),
                 }))}
               />
             </section>

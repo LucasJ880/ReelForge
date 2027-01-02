@@ -8,6 +8,7 @@ import {
   type SizeLanguage,
 } from "@/lib/create/product-size";
 import { firstClause } from "@/lib/library/display-title";
+import { wallPlaces, type PlacedRow } from "@/lib/library/library-view";
 import { guessSpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
@@ -103,20 +104,36 @@ export type ShelfProduct = ProductProfileView & { videoCount: number; lastUsedAt
 /** 归档了的一件：只够认出来、放回去。 */
 export type ArchivedProduct = { id: string; name: string; imageUrl: string | null };
 
+/** 成品库的一行算在某件商品上：什么时候做的，数不数进「N 条视频」。 */
+export interface ProductVideo {
+  productId: string;
+  at: Date;
+  /// 看得到的成片，或者正在做的。没做成、取消了的不数
+  counted: boolean;
+}
+
+/** 成品库的行里，算在商品上的那些（样片不算）。 */
+export function productVideos(
+  rows: ReadonlyArray<PlacedRow & { product: { id: string } | null; isShowcase: boolean; madeAt: Date }>,
+): ProductVideo[] {
+  return rows.flatMap((row) => {
+    if (!row.product || row.isShowcase) return [];
+    const places = wallPlaces(row);
+    return [{ productId: row.product.id, at: row.madeAt, counted: places.finished || places.making }];
+  });
+}
+
 /**
- * 每件商品拍过几条、最后一次用是什么时候，并按最后一次用排好（最近的在前）。
- * `filmed`：成品库里摆着的每一条视频算在哪件商品上、什么时候做的。就用成品库自己的那些行：
- * 这里写「3 条视频」，点过去（`/app/library?product=<id>`）摆出来的就是 3 条。
+ * 每件商品有几条视频、最后一次用是什么时候，并按最后一次用排好（最近的在前）。
+ * 条数只数做好了和正在做的：一件商品只试过一次、还没做成，不写「1 条视频」。
+ * 最后一次用把没做成的也算上：刚试过的那件照样排在前面。
  */
-export function shelveProducts(
-  products: readonly ProductProfileView[],
-  filmed: ReadonlyArray<{ productId: string; at: Date }>,
-): ShelfProduct[] {
+export function shelveProducts(products: readonly ProductProfileView[], filmed: readonly ProductVideo[]): ShelfProduct[] {
   return products
     .map((product) => {
       const videos = filmed.filter((video) => video.productId === product.id);
       const lastUsed = Math.max(Date.parse(product.updatedAt), ...videos.map((video) => video.at.getTime()));
-      return { ...product, videoCount: videos.length, lastUsedAt: new Date(lastUsed).toISOString() };
+      return { ...product, videoCount: videos.filter((video) => video.counted).length, lastUsedAt: new Date(lastUsed).toISOString() };
     })
     .sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
 }

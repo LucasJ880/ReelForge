@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 /**
@@ -34,12 +34,14 @@ export function FilmFold({
     return () => window.removeEventListener("hashchange", reveal);
   }, [id]);
 
+  /// 服务端画出来就是开着的（脚本没跑、手机慢都不用等）。这个值之后不变，React 不再碰这个属性：人自己合上的不会被重新打开
+  const [openAtFirst] = useState(open);
   useEffect(() => {
     if (open && fold.current) fold.current.open = true;
   }, [open]);
 
   return (
-    <details ref={fold} id={id} className="group/fold scroll-mt-6 border-b border-border" data-testid={`fold-${id}`}>
+    <details ref={fold} id={id} open={openAtFirst || undefined} className="group/fold scroll-mt-6 border-b border-border" data-testid={`fold-${id}`}>
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-4 rounded-(--radius-sm) py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 sm:flex-row sm:items-baseline">
           <h2 className="text-subhead font-semibold">{title}</h2>

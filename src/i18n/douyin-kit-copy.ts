@@ -22,7 +22,10 @@ export const DOUYIN_KIT_COPY = {
   subtitle: "发抖音要用的都在这里：带「AI生成」角标的成片、封面、标题、正文和话题。下载后自己用手机或抖音创作者中心发，发完回来登记一下。",
   back: "返回成片",
   copyTitle: "标题 · 正文 · 话题",
-  copyHint: "AI 先写一版，可以直接改。改完会查一遍广告法不让用的词。",
+  /** 三格里先填的是成片自己的台词，不是 AI 写的 */
+  copyHint: "先照片子里说的话起了一版，可以直接改；想换个写法，点「重写一版」让 AI 写。改完会查一遍广告法不让用的词。",
+  /** 片子里没有台词可取，三格是空的 */
+  copyHintBlank: "自己写，或者点「让 AI 写一版」。写完会查一遍广告法不让用的词。",
   generateCopy: "让 AI 写一版",
   regenerateCopy: "重写一版",
   generatingCopy: "正在写…",
@@ -32,7 +35,7 @@ export const DOUYIN_KIT_COPY = {
   fieldBody: "正文",
   fieldBodyHint: "{max} 字以内",
   fieldHashtags: "话题",
-  fieldHashtagsHint: "{min}–{max} 个，用空格或逗号隔开，# 不用写",
+  fieldHashtagsHint: "最多 {max} 个，用空格或逗号隔开，# 不用写",
   copyButton: "复制",
   copied: "已复制",
   copyAll: "复制整段（标题 + 正文 + 话题）",

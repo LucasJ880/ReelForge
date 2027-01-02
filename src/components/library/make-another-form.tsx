@@ -28,6 +28,7 @@ export function MakeAnotherForm({
   locale,
   copy,
   languages,
+  videosLeft,
 }: {
   videoId: string;
   /** 这条片说的语言：新的一条先照它 */
@@ -35,6 +36,8 @@ export function MakeAnotherForm({
   locale: Locale;
   copy: LibraryCopy["video"]["ways"];
   languages: LibraryCopy["languages"];
+  /** 这个月还有条数。没有了就不让脚本一到就自己写：先让人在创作页看到「用完了」，不白写一份 */
+  videosLeft: boolean;
 }) {
   const [nextLanguage, setNextLanguage] = useState(language);
   const [hook, setHook] = useState("");
@@ -61,7 +64,7 @@ export function MakeAnotherForm({
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button render={<Link href={makeAnotherHref(videoId, { language: nextLanguage, hook: hook || null, go: true })} />}>{copy.write}</Button>
+        <Button render={<Link href={makeAnotherHref(videoId, { language: nextLanguage, hook: hook || null, go: videosLeft })} />}>{copy.write}</Button>
         <Link
           href={makeAnotherHref(videoId)}
           className="inline-flex min-h-(--control-height) items-center rounded-(--radius-sm) text-body text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

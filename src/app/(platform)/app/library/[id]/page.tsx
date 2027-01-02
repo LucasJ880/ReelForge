@@ -41,7 +41,7 @@ import { concurrentWaitCount } from "@/lib/library/concurrent-wait";
 import { firstSentence } from "@/lib/library/display-title";
 import { libraryGroupName } from "@/lib/library/group-rows";
 import { buildFilmPost } from "@/lib/library/post-text";
-import { loadProductionCounts, loadTightFilmingAllowance } from "@/lib/services/exchange-readings";
+import { loadProductionCounts, loadTightFilmingAllowance, loadVideoQuota } from "@/lib/services/exchange-readings";
 import { isQuotaExemptSession } from "@/lib/services/quota-service";
 import { getUnifiedLibraryItem, loadShopName } from "@/lib/services/unified-library-service";
 import { getVideoFeedback } from "@/lib/services/video-feedback-service";
@@ -137,7 +137,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
   /// 在这一栏里订的改动（换字幕、落款）正在合成。重拍出来的新画面最后也要合成一遍：那是另一栏的事，不算在这里
   const changing = item.restitchInFlight && !item.redoInFlight;
 
-  const [generating, emailed, filmingLeft, feedback, brands, shopName] = await Promise.all([
+  const [generating, emailed, filmingLeft, videosUsedUp, feedback, brands, shopName] = await Promise.all([
     /// 只在这条正在生成时才查「同时在生成几条」（与壳层同一个读数）
     item.status === "generating" && !item.isShowcase ? loadProductionCounts(userId).then((counts) => counts.generating) : null,
     /// 「做好了会发邮件」只对真收得到的账号说
@@ -145,6 +145,10 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
     /// 重拍和新片用的是同一份总量：它比这个月还能做的新片更紧的时候，按下去之前先说还剩几次（宽裕时不说：
     /// 旁边的侧栏写着「还剩 3 条」，这里再写一个更大的数只会叫人糊涂）。内部账号不限量；查不到就不说，不挡这一页
     showsRedo && !isQuotaExemptSession(session) ? loadTightFilmingAllowance(userId).catch(() => null) : null,
+    /// 和创作页「用完了」同一个判断；查不到就当还有，创作页自己会再说一遍
+    canMakeAnother && !isQuotaExemptSession(session)
+      ? loadVideoQuota(userId).then((quota) => (quota.limit > 0 && quota.used >= quota.limit) || quota.filmingUsedUp).catch(() => false)
+      : false,
     /// 评价读不到（表还没建、库抖动）不挡这一页
     canRate && item.briefId ? getVideoFeedback(item.briefId).catch(() => null) : null,
     /// 落款、发布文案里的店名只用商家自己存的品牌；读不到就不预填
@@ -263,14 +267,15 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
       {item.videoUrl ? (
         <section
           id="film"
+          tabIndex={-1}
           aria-label={copy.view}
-          className={cn("grid min-w-0 scroll-mt-6 gap-x-14 gap-y-5 beside:grid-cols-[minmax(0,var(--film-desk))_minmax(0,34rem)]", filmShape.size)}
+          className={cn("grid min-w-0 scroll-mt-6 outline-none gap-x-14 gap-y-5 beside:grid-cols-[minmax(0,var(--film-desk))_minmax(0,34rem)]", filmShape.size)}
         >
           {/* 只有一列时（手机、竖着的平板）这一层不算数（contents）：片子、拿去用的那几样、评价，照这个顺序往下排 */}
           <div className="contents min-w-0 flex-col gap-4 beside:flex">
             <div className={cn("relative w-(--film-hand) max-w-full justify-self-center overflow-hidden rounded-(--radius-lg) bg-active beside:w-full", filmShape.ratio)} data-testid="library-player">
               {/* 带 key：成片地址一换就是一台新的播放器，不沿用浏览器里那条旧的 */}
-              <FilmPlayer key={item.videoUrl} src={item.videoUrl} poster={item.thumbnailUrl ?? undefined} playLabel={text.play} fallback={copy.cannotPlay} />
+              <FilmPlayer key={item.videoUrl} src={item.videoUrl} poster={item.thumbnailUrl ?? undefined} title={heading} playLabel={text.play} fallback={copy.cannotPlay} />
             </div>
             {canRate && item.briefId ? (
               <div className="order-last beside:order-none">
@@ -441,7 +446,7 @@ export default async function PlatformLibraryItemPage({ params }: { params: Prom
           ) : null}
           {canMakeAnother ? (
             <FilmFold id="another" title={text.ways.another} note={text.ways.anotherCost}>
-              <MakeAnotherForm videoId={item.id} language={item.speech.language} locale={locale} copy={text.ways} languages={more.languages} />
+              <MakeAnotherForm videoId={item.id} language={item.speech.language} videosLeft={!videosUsedUp} locale={locale} copy={text.ways} languages={more.languages} />
             </FilmFold>
           ) : null}
 

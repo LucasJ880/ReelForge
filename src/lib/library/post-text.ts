@@ -108,11 +108,16 @@ const NAMING = {
   },
 };
 
-/** 商品名 → 全名一个标签，外加它属于哪一类（soy candle、bougie de soja）；名字不是片子那种语言的只要全名。 */
+/**
+ * 商品名 → 全名一个标签，外加它属于哪一类（soy candle、bougie de soja）；名字不是片子那种语言的只要全名。
+ * 连文字都不是一种的（英语、法语片配中文名，普通话片配拉丁字母的名字）不给：整段文案底下挂一个读的人看不懂的标签，商家每次都得手动删。
+ */
 function nameTags(name: string, language: SpokenLanguage): Array<string | null> {
   const phrase = firstClause(name).replace(MEASURE, " ");
   const full = words(phrase);
-  if (language === "zh-CN") return [toTag(full)];
+  const han = /\p{Script=Han}/u.test(phrase);
+  if (language === "zh-CN") return han ? [toTag(full)] : [];
+  if (han) return [];
   const { kind, tail } = NAMING[language];
   const product = phrase.replace(tail, "");
   const wholeName = [full, words(product)].find((parts) => parts.length <= 5);

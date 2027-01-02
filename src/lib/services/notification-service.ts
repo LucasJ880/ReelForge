@@ -9,7 +9,7 @@ import { accountLocale } from "@/lib/services/account-locale-service";
 import { EMAIL_SENDER_LINE, emailHtml } from "@/lib/services/email-template";
 import { markCapability } from "@/lib/services/capability-status-service";
 import { leadFollowUp } from "@/lib/services/lead-service";
-import { RateLimitExceededError, bumpRateLimit, hourlyWindowKey } from "@/lib/services/rate-limit-service";
+import { RateLimitExceededError, bumpRateLimit, hourlyWindowKey, releaseRateLimit } from "@/lib/services/rate-limit-service";
 
 /**
  * 新询盘 / 试点申请 / 密码重置的邮件（计划 D8；密码重置为 1025 整合轮），以及全站共用的发信函数 sendEmail。
@@ -152,6 +152,10 @@ export function notifyLeadWroteAgain(leadId: string, deps: NotifyDeps = {}): Pro
 
 async function notifyLead(leadId: string, kind: "new" | "again", deps: NotifyDeps): Promise<NotifyOutcome> {
   const env = deps.env ?? process.env;
+  const wroteAgainBucket = `lead-wrote-again:${leadId}`;
+  /// 「又来留言」这一小时的那一封，是这一次占下的才记在这里：没发出去要还回去，不然这一小时里客人再写什么商家都收不到
+  let heldHour: string | null = null;
+  let sent = false;
   try {
     const config = emailConfig(env);
     if (!config) {
@@ -181,7 +185,8 @@ async function notifyLead(leadId: string, kind: "new" | "again", deps: NotifyDep
     if (kind === "again") {
       if (!again) return { sent: false, reason: "nothing_new" };
       if (lead.workspace.owner.disabledAt) return { sent: false, reason: "owner_disabled" };
-      const claimed = await bumpRateLimit(`lead-wrote-again:${lead.id}`, hourlyWindowKey(deps.now ?? new Date()), 1).then(
+      const hour = hourlyWindowKey(deps.now ?? new Date());
+      const claimed = await bumpRateLimit(wroteAgainBucket, hour, 1).then(
         () => true,
         (error: unknown) => {
           if (error instanceof RateLimitExceededError) return false;
@@ -189,6 +194,7 @@ async function notifyLead(leadId: string, kind: "new" | "again", deps: NotifyDep
         },
       );
       if (!claimed) return { sent: false, reason: "too_soon" };
+      heldHour = hour;
     } else {
       if (lead.notifiedAt) return { sent: false, reason: "already_notified" };
       if (lead.workspace.owner.disabledAt) return await noticeInquiryWaiting(lead, config, env, deps);
@@ -230,7 +236,7 @@ async function notifyLead(leadId: string, kind: "new" | "again", deps: NotifyDep
       footer: [copy.footer, EMAIL_SENDER_LINE[locale]],
     });
 
-    const ok = await sendEmail(
+    sent = await sendEmail(
       {
         to: [lead.workspace.owner.email],
         subject: [fillGrowth(again ? copy.againSubject : copy.subject, { name: lead.name }), request.serviceInterest].filter(Boolean).join(" · "),
@@ -242,7 +248,7 @@ async function notifyLead(leadId: string, kind: "new" | "again", deps: NotifyDep
       config,
       deps.fetchImpl,
     );
-    if (!ok) return { sent: false, reason: "send_failed" };
+    if (!sent) return { sent: false, reason: "send_failed" };
     if (!again) await db.lead.updateMany({ where: { id: lead.id, notifiedAt: null }, data: { notifiedAt: deps.now ?? new Date() } });
     return { sent: true };
   } catch (error) {
@@ -251,6 +257,8 @@ async function notifyLead(leadId: string, kind: "new" | "again", deps: NotifyDep
       error: error instanceof Error ? error.message : String(error),
     });
     return { sent: false, reason: "send_failed" };
+  } finally {
+    if (heldHour && !sent) await releaseRateLimit(wroteAgainBucket, heldHour).catch(() => undefined);
   }
 }
 

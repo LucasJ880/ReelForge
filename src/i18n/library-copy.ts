@@ -283,7 +283,7 @@ const COPY: Record<Locale, LibraryCopy> = {
         changeFirst: "Changer d’abord les photos ou la description",
         nothingChanged: "Rien à mettre à jour pour l’instant. Changez d’abord un réglage ci-dessus.",
       },
-      details: { title: "Détails", lines: "Ce qu’elle dit", carries: "Dans le fichier", made: "Créée le", steps: "Jusqu’où elle s’est rendue" },
+      details: { title: "Détails", lines: "Ce qu’elle dit", carries: "Dans le fichier", made: "Création", steps: "Jusqu’où elle s’est rendue" },
       waiting: { meanwhile: "En créer une autre en attendant", lines: "Ce qu’elle dira" },
       became: {
         ready: "Votre vidéo est prête.",

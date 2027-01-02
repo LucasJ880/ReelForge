@@ -14,7 +14,8 @@ export const DOUYIN_TITLE_MIN = 4;
 export const DOUYIN_TITLE_MAX = 30;
 export const DOUYIN_BODY_MIN = 10;
 export const DOUYIN_BODY_MAX = 300;
-export const DOUYIN_HASHTAG_MIN = 3;
+/// 抖音自己不要求几个：商家的文案有一个话题就能导出。让 AI 写的那一版要得更多，见 douyin-copy-service
+export const DOUYIN_HASHTAG_MIN = 1;
 export const DOUYIN_HASHTAG_MAX = 5;
 export const DOUYIN_HASHTAG_LENGTH_MAX = 20;
 

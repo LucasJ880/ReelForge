@@ -5,7 +5,6 @@ import { z } from "zod";
  *
  * 设计原则：
  * - 所有秒数都是 absolute（从视频开头算起），方便和 segmentPlan 对齐
- * - 每个 segment 的 sceneList 必须严格对应 timelineScript 中落在该段时间区间内的块
  * - seedancePrompt 字段是发给 Seedance 的最终 prompt
  */
 

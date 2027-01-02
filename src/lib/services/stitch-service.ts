@@ -798,8 +798,8 @@ const SETTLE_MAX_PER_RUN = 20;
  *   - 成片已经判失败，额度却没退：写到一半数据库断了；或者商家刚点过重试，要等几分钟才能再退；
  *   - 成片已经做好，这一单却没拿到成片地址。
  */
-export async function settleUnfinishedStitches(now = new Date()): Promise<void> {
-  const finishedAt = { gte: new Date(now.getTime() - SETTLE_LOOKBACK_MS) };
+export async function settleUnfinishedStitches(): Promise<void> {
+  const finishedAt = { gte: new Date(Date.now() - SETTLE_LOOKBACK_MS) };
   const status = { in: [...PRE_DELIVERY_RENDER_STATUSES] };
   const [failed, ready] = await Promise.all([
     db.videoBrief.findMany({
@@ -2044,5 +2044,4 @@ export const __test__ = {
   stitchRuntimeMode,
   persistStitchedFile,
   AWAITING_EXTERNAL_STITCHER,
-  briefHasUnifiedAssembly,
 };

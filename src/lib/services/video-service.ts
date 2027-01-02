@@ -1819,7 +1819,6 @@ export async function prepareSegmentRedo(
 export interface CommitSegmentRedoOptions {
   /// 扣费归属：豁免会话（运营 / 超管）与未开启计量时不扣
   session?: Session | null;
-  now?: Date;
 }
 
 /**
@@ -1833,7 +1832,7 @@ export async function commitSegmentRedo(
   prepared: PreparedSegmentRedo,
   options: CommitSegmentRedoOptions = {},
 ) {
-  const now = options.now ?? new Date();
+  const now = new Date();
   const session = options.session ?? null;
   const enforce = isQuotaEnforced() && !!session && !isQuotaExemptSession(session);
   const plan = enforce && session ? await resolveQuotaPlan(session.user.id) : null;

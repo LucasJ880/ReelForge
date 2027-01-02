@@ -463,7 +463,7 @@ function fromHttp(outcome: HttpOutcome, detail: CapabilityDetail): CapabilityObs
   if (!outcome.ok) return withDetail(classifyNetworkError(outcome.error), detail);
   return withDetail(classifyHttpStatus(outcome.status, outcome.body), {
     ...detail,
-    note: detail.note ?? errorCodeFrom(outcome.body),
+    note: errorCodeFrom(outcome.body),
   });
 }
 

@@ -360,7 +360,8 @@ export async function loadNeedsAttention(userId: string): Promise<{ items: Needs
 }
 
 /** 「看过了」：把这一刻之前的失败从徽标与「需要处理」里清掉（记录本身不动）。 */
-export async function acknowledgeFailures(userId: string, now = new Date()): Promise<Date> {
+export async function acknowledgeFailures(userId: string): Promise<Date> {
+  const now = new Date();
   await db.workspace.update({ where: { ownerId: userId }, data: { failuresAckedAt: now } });
   return now;
 }

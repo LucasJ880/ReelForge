@@ -16,10 +16,7 @@ import { recordAIUsage } from "./ai-usage-log-service";
 
 /// 常量本体在 client-safe 模块，避免客户端组件因取值而拖入 OpenAI/Prisma。
 /// 见 logo-style-keys.ts 顶部说明。
-export {
-  LOGO_STYLE_KEYS,
-  type LogoStyleKey,
-} from "@/lib/services/logo-style-keys";
+export { LOGO_STYLE_KEYS } from "@/lib/services/logo-style-keys";
 import type { LogoStyleKey } from "@/lib/services/logo-style-keys";
 
 export interface GenerateLogoArgs {
@@ -47,7 +44,7 @@ export async function generateLogoCandidates(
 ): Promise<GenerateLogoResult> {
   const order = await db.deliveryOrder.findUnique({
     where: { id: args.deliveryOrderId },
-    select: { id: true, title: true },
+    select: { id: true },
   });
   if (!order) throw new Error("项目不存在");
 

@@ -31,8 +31,8 @@ export function parseMachineAutoStartWeeklyLimit(raw: string | null | undefined)
   return Number.isSafeInteger(limit) && limit > 0 ? limit : null;
 }
 
-export function machineAutoStartWeeklyLimit(env: NodeJS.ProcessEnv = process.env): number | null {
-  return parseMachineAutoStartWeeklyLimit(env.MACHINE_VIDEO_AUTO_START_WEEKLY_LIMIT);
+export function machineAutoStartWeeklyLimit(): number | null {
+  return parseMachineAutoStartWeeklyLimit(process.env.MACHINE_VIDEO_AUTO_START_WEEKLY_LIMIT);
 }
 
 /** ISO 8601 周（UTC），如 `2026-W49`。周一 00:00 UTC 换周。 */

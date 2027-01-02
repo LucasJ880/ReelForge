@@ -22,7 +22,7 @@ import type {
 } from "./types";
 
 /** analyzeImages 的可选参数：只有精度与输出上限，图与提示词走位置参数。 */
-export type AiVisionCallOptions = Pick<AiVisionAnalyzeOptions, "detail" | "maxTokens" | "tier">;
+export type AiVisionCallOptions = Pick<AiVisionAnalyzeOptions, "detail" | "maxTokens">;
 
 let cached: AiProvider | null = null;
 
@@ -77,4 +77,4 @@ export function analyzeImages(
   return getAiProvider().analyzeImages({ imageUrls, system, user, ...options });
 }
 
-export type { AiProvider, AiTier, AiChatJsonResult, AiChatJsonByTierOptions, AiVisionAnalyzeOptions } from "./types";
+export type { AiChatJsonByTierOptions } from "./types";

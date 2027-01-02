@@ -351,10 +351,10 @@ export async function createTrackedLink(
 }
 
 /** 停用 = 归档（archivedAt），点击记录保留；不物理删除。 */
-export async function archiveTrackedLink(workspaceId: string, linkId: string, now = new Date()): Promise<void> {
+export async function archiveTrackedLink(workspaceId: string, linkId: string): Promise<void> {
   const result = await db.trackedLink.updateMany({
     where: { id: linkId, workspaceId, archivedAt: null },
-    data: { archivedAt: now },
+    data: { archivedAt: new Date() },
   });
   if (result.count === 0) throw new TrackedLinkError("NOT_FOUND", "追踪链接不存在或已停用");
 }

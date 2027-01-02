@@ -191,7 +191,8 @@ export async function updateBusinessProfile(userId: string, input: BusinessProfi
 }
 
 /** 走完或跳过：只写一次（重复调用保留第一次的时间）。 */
-export async function completeOnboarding(userId: string, now: Date = new Date()): Promise<string> {
+export async function completeOnboarding(userId: string): Promise<string> {
+  const now = new Date();
   const workspace = await requireWorkspace(userId);
   if (workspace.onboardingCompletedAt) return workspace.onboardingCompletedAt.toISOString();
   await db.workspace.updateMany({
@@ -223,7 +224,8 @@ export type ActivationRequestResult = { requestedAt: string; alreadyRequested: b
  * 第 4 步「申请开通询盘页」：记下时间并提醒创始人（开通与地址仍归超管）。
  * 条件更新保证只提醒一次：重复点返回第一次的时间，不再发信。
  */
-export async function requestLeadPageActivation(userId: string, now: Date = new Date()): Promise<ActivationRequestResult> {
+export async function requestLeadPageActivation(userId: string): Promise<ActivationRequestResult> {
+  const now = new Date();
   const workspace = await requireWorkspace(userId);
   if (workspace.leadPageEnabled) {
     return {

@@ -29,8 +29,8 @@ export function currentSessionRelease(): string | null {
 }
 
 /** 新登录写进 token 的声明：登录时刻（秒）与签发时的发布版本。 */
-export function newSessionClaims(nowMs: number = Date.now()): { loginAt: number; release: string | null } {
-  return { loginAt: Math.floor(nowMs / 1000), release: currentSessionRelease() };
+export function newSessionClaims(): { loginAt: number; release: string | null } {
+  return { loginAt: Math.floor(Date.now() / 1000), release: currentSessionRelease() };
 }
 
 export function evaluateSessionClaims(

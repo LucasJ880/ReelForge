@@ -25,21 +25,14 @@ import {
 /// 分档的纯定义住在 shuyu-video-plan-tiers.ts(契约与命令行也要用,
 /// 不能反向依赖本文件);这里 re-export,调用方照旧从 @/lib/providers/shuyu 导入。
 export {
-  SHUYU_DEFAULT_VIDEO_LANE_ENV,
   SHUYU_PREFERRED_VIDEO_LANE,
   shuyuDefaultVideoLane,
   shuyuVideoLaneLabel,
-  type ShuyuVideoLane,
   SHUYU_VIDEO_PLAN_LIST_MAX,
-  SHUYU_VIDEO_PLAN_RESOLUTION_RANK,
   shuyuVideoPlanFamily,
-  shuyuVideoPlanPointBounds,
   shuyuVideoPlanResolution,
   shuyuVideoPlanSalePointsWithinBounds,
   shuyuVideoPlanTier,
-  type ShuyuVideoPlanBillingUnit,
-  type ShuyuVideoPlanFamily,
-  type ShuyuVideoPlanResolution,
   type ShuyuVideoPlanTier,
 } from "./shuyu-video-plan-tiers";
 

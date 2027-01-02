@@ -48,17 +48,14 @@ const briefSelect = {
   durationSec: true,
   aspectRatio: true,
   brandedVideoUrl: true,
-  finalVideoUrl: true,
   finalThumbnailUrl: true,
   brandedAt: true,
-  takedownAt: true,
-  updatedAt: true,
   contentAngle: {
     select: {
       title: true,
       round: {
         select: {
-          deliveryOrder: { select: { title: true, createdById: true } },
+          deliveryOrder: { select: { title: true } },
         },
       },
     },
@@ -82,7 +79,6 @@ const batchJobSelect = {
   batchIndex: true,
   brandedVideoUrl: true,
   outputThumbUrl: true,
-  finishedAt: true,
   brandedAt: true,
   recipeId: true,
   hookType: true,
@@ -93,7 +89,6 @@ const batchJobSelect = {
   batchJob: {
     select: {
       productName: true,
-      userId: true,
       template: { select: { nameZh: true, name: true } },
     },
   },

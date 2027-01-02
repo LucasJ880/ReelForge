@@ -89,10 +89,8 @@ const ACTIVE_JOB_STATUSES: readonly VideoJobStatus[] = [
   VideoJobStatus.PAUSED,
 ];
 
-export function quotaRefundCutoff(
-  env: Record<string, string | undefined> = process.env,
-): Date {
-  const raw = env.QUOTA_REFUND_CUTOFF?.trim();
+export function quotaRefundCutoff(): Date {
+  const raw = process.env.QUOTA_REFUND_CUTOFF?.trim();
   if (raw) {
     const parsed = new Date(raw);
     if (!Number.isNaN(parsed.getTime())) return parsed;

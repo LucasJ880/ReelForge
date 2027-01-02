@@ -43,7 +43,7 @@ export function openAiProbePlan(): { textModels: string[]; visionModels: string[
  * 一次看图调用会按什么顺序试哪些模型（传给 analyzeImages 的 tier / model 相同时，实际走的就是这个顺序）。
  * 导演写手的命令行预演要先把模型报出来；走这里而不是直连 providers/openai，守住同一道门禁。
  */
-export function openAiVisionModelChain(tier: "vision" | "fast" | "director", model?: string): string[] {
+export function openAiVisionModelChain(tier: "vision" | "director", model?: string): string[] {
   return resolveVisionModelChain(tier, model);
 }
 

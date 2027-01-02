@@ -174,9 +174,7 @@ export async function composeFinalVideoForStitch(args: {
   finalVideoId: string;
   budget?: MediaBudget;
   checkpoint?: () => Promise<void>;
-  env?: Env;
 }): Promise<ComposedFinalVideo> {
-  const env = args.env ?? process.env;
   const fv = await db.finalVideo.findUnique({
     where: { id: args.finalVideoId },
     include: {
@@ -217,7 +215,7 @@ export async function composeFinalVideoForStitch(args: {
     throw new StitchCompositionError("POST_PRODUCTION_INVALID", (err as Error).message);
   }
   const aspectRatio = fv.brief?.aspectRatio || "9:16";
-  const aiTailTrimSec = resolveAiTailTrimSeconds(env);
+  const aiTailTrimSec = resolveAiTailTrimSeconds();
   /// 派发时持久化的各 AI 段台词；旧计划没有 → null，字幕按计划时长重切
   const voiceoverChunks = readDirectorPlanVoiceoverChunks(fv.brief?.directorPlan);
   /// 目标平台：字幕、落款让开哪一家的界面；抖音还会烧入常驻「AI生成」角标

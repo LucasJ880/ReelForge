@@ -55,11 +55,10 @@ export interface AiVisionAnalyzeOptions {
   /** 回答 token 上限，默认 1200（长结构化输出自己加）。 */
   maxTokens?: number;
   /**
-   * 用哪一档模型看图：缺省 "vision"（最强、最慢）。"fast" 走 fast 档的回退链（同样支持图像输入），
-   * 给「要看图但更在乎响应时间」的调用用。
+   * 用哪一档模型看图：缺省 "vision"（最强、最慢）。
    * "director" 走 director 档的回退链：看着商品图写客户最终看到的镜头脚本（导演写手）。
    */
-  tier?: "vision" | "fast" | "director";
+  tier?: "vision" | "director";
   /** 点名一个模型排在这一档回退链的最前：只给这一次调用换模型（导演写手的 OPENAI_DIRECTOR_WRITER_MODEL）。 */
   model?: string;
   /** 调用方等不下去时用它把请求停掉（导演写手有时间预算）。 */

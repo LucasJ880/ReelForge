@@ -253,7 +253,8 @@ export interface CreateShortcut {
   imageCount: number;
 }
 
-export async function loadCreateShortcutsOrNone(userId: string, limit = 4): Promise<CreateShortcut[]> {
+export async function loadCreateShortcutsOrNone(userId: string): Promise<CreateShortcut[]> {
+  const limit = 4;
   let products: ProductProfileView[] = [];
   try {
     products = (await listProductProfiles(userId)).filter((product) => product.images.length > 0);

@@ -1079,4 +1079,4 @@ export function cancelMachineVideoTask(userId: string, taskId: string): Promise<
   return cancelMachineVideoTaskWithDeps(userId, taskId, prismaCancelDeps);
 }
 
-export const __test__ = { prismaDeps, checkGenerationUser };
+export const __test__ = { prismaDeps };

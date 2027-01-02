@@ -82,8 +82,8 @@ const accountStatusCache = new Map<
 export async function loadAccountStatus(
   userId: string,
   maxAgeMs: number,
-  now = Date.now(),
 ): Promise<AccountStatus | null> {
+  const now = Date.now();
   const cached = accountStatusCache.get(userId);
   if (cached && now - cached.checkedAt < maxAgeMs) return cached.status;
 

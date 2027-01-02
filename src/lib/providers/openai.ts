@@ -459,10 +459,10 @@ export interface VisionAnalyzeOptions {
   /** 正文 token 上限（5.x 系落到 max_completion_tokens，并另加思考余量，见 completionTokenBudget）。 */
   maxTokens?: number;
   /**
-   * 用哪一档的回退链看图：缺省 vision；fast 换响应时间（fast 档的模型同样支持图像输入）；
+   * 用哪一档的回退链看图：缺省 vision；
    * director = 看着商品图写客户最终看到的镜头脚本（导演写手，2026-11-17；这一档的模型同样收图）。
    */
-  tier?: "vision" | "fast" | "director";
+  tier?: "vision" | "director";
   /** 点名一个模型排在这一档回退链的最前：只给这一次调用换模型，不动这一档的其他调用方。 */
   model?: string;
   /** 调用方等不下去时用它把请求停掉（不停的话模型照样写完、照样计费）。 */

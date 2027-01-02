@@ -555,19 +555,19 @@ export async function transitionLeadStatus(
   if (result.count === 0) throw new LeadConflictError();
 }
 
-export async function setLeadVerified(workspaceId: string, leadId: string, verified: boolean, now = new Date()) {
+export async function setLeadVerified(workspaceId: string, leadId: string, verified: boolean) {
   const result = await db.lead.updateMany({
     where: { id: leadId, workspaceId, archivedAt: null },
-    data: { verifiedAt: verified ? now : null },
+    data: { verifiedAt: verified ? new Date() : null },
   });
   if (result.count === 0) throw new LeadNotFoundError();
 }
 
 /** 归档：不再计入读数与列表，记录保留（铁律：只归档不删除）。 */
-export async function archiveLead(workspaceId: string, leadId: string, now = new Date()) {
+export async function archiveLead(workspaceId: string, leadId: string) {
   const result = await db.lead.updateMany({
     where: { id: leadId, workspaceId, archivedAt: null },
-    data: { archivedAt: now },
+    data: { archivedAt: new Date() },
   });
   if (result.count === 0) throw new LeadNotFoundError();
 }
@@ -605,7 +605,8 @@ export function pickTopSource(
   return top && total > 0 ? { ...top, total } : null;
 }
 
-export async function loadLeadsDashboard(workspaceId: string, now = new Date()) {
+export async function loadLeadsDashboard(workspaceId: string) {
+  const now = new Date();
   const since7 = new Date(now.getTime() - 7 * DAY_MS);
   const since30 = new Date(now.getTime() - 30 * DAY_MS);
   const [inquiries7, inquiries30, clicks7, clicks30, sourceGroups, leads, links] = await Promise.all([
@@ -645,7 +646,7 @@ export async function loadLeadsDashboard(workspaceId: string, now = new Date()) 
       where: { workspaceId, archivedAt: null },
       orderBy: { createdAt: "desc" },
       take: 100,
-      select: { id: true, code: true, label: true, channel: true, destinationUrl: true, clickCount: true, createdAt: true },
+      select: { id: true, code: true, label: true, channel: true, destinationUrl: true, clickCount: true },
     }),
   ]);
 

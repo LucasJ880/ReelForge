@@ -105,7 +105,6 @@ export interface UsageMeterSnapshot {
 
 export async function getUsageSummary(userId: string): Promise<{
   plan: QuotaPlanId;
-  periodKey: string;
   meters: UsageMeterSnapshot[];
 }> {
   const plan = await resolveQuotaPlan(userId);
@@ -129,7 +128,7 @@ export async function getUsageSummary(userId: string): Promise<{
     };
   });
 
-  return { plan, periodKey, meters };
+  return { plan, meters };
 }
 
 /**
@@ -859,8 +858,5 @@ export function userMessageForQuota(
 
 export const __test__ = {
   currentUsagePeriodKey,
-  hourlyWindowKey,
-  dailyWindowKey,
-  isQuotaEnforced,
   isQuotaExemptSession,
 };

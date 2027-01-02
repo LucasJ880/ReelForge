@@ -103,8 +103,13 @@ test("旧玻璃世界零残留：没有品牌橙、没有毛玻璃（2027-01-02 
     return hits.map((hit) => `${file}: ${hit}`);
   });
   assert.deepEqual(offenders, []);
-  // 品牌标记不再是胶片 / 场记板意象
-  assert.doesNotMatch(readFileSync("src/components/ui/logo.tsx", "utf8"), /Clapperboard/);
+  // 标识是画出来的名字，只有一种颜色；别处不再用大写字母另拼一个
+  const logo = readFileSync("src/components/ui/logo.tsx", "utf8");
+  assert.match(logo, /aria-label="Aivora"/);
+  assert.match(logo, /fill="currentColor"/);
+  for (const file of walk("src").filter((path) => path.endsWith(".tsx"))) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), />\s*AIVORA\s*</, file);
+  }
 });
 
 test("客户面不用 ✨ 图标：主行动用说清动作的图标（研究禁用项）", () => {

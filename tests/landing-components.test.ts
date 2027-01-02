@@ -27,7 +27,7 @@ test("AI 标签：眼睛看到两个字母，读屏听到全文，都是访客�
     const [badge, full] = expected[locale];
     const compact = render(locale, createElement(AiGeneratedLabel, { compact: true }));
     assert.ok(compact.includes(`<span aria-hidden="true">${badge}</span><span class="sr-only">${full}</span>`), compact);
-    assert.ok(render(locale, createElement(AiGeneratedLabel)).includes(`${full} · Aivora`), locale);
+    assert.ok(render(locale, createElement(AiGeneratedLabel)).endsWith(`>${full}</span>`), locale);
   }
 });
 

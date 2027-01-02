@@ -42,8 +42,7 @@ export async function ShowroomLanding({
     <div className="showroom min-h-screen">
       <header className="show-nav">
         <Link href={publicHref(address, "/")} aria-label={copy.home} className="show-home">
-          <Logo size={28} />
-          <span className="show-wordmark">AIVORA</span>
+          <Logo height={24} />
         </Link>
         {/* 页内的跳转也用 Link：原生的锚点会留下一条 Next 不认的历史记录，去了登录页再按返回就停在原地。
             法文的三个链接，加上语言和登录，要 790px 才排得下 */}

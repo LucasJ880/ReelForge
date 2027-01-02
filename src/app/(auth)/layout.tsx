@@ -53,11 +53,10 @@ export default async function AuthLayout({
         <header className="flex h-16 items-center justify-between px-4 sm:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-11 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             aria-label={landing.home}
           >
-            <Logo size={30} />
-            <span className="show-wordmark">AIVORA</span>
+            <Logo height={24} />
           </Link>
           <LanguageSwitcher variant="inline" className="w-auto min-w-32" />
         </header>

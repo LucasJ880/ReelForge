@@ -602,14 +602,7 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 10px;
   border-radius: var(--radius-pill);
-}
-
-.show-wordmark {
-  font-size: var(--show-text-wordmark);
-  font-weight: 600;
-  letter-spacing: 0.14em;
 }
 
 /* 顶栏只放字，指到才有底；「登录」是唯一带底的 */

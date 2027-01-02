@@ -11,10 +11,9 @@ export function BrandBar({ locale, href }: { locale: Locale; href: string }) {
       <Link
         href={href}
         aria-label={getPublicPageCopy(locale).home}
-        className="flex h-11 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex h-11 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <Logo size={32} />
-        <span className="font-heading text-[15px] font-semibold tracking-[0.14em]">AIVORA</span>
+        <Logo height={24} />
       </Link>
       <LanguageSwitcher variant="inline" className="w-auto min-w-32" />
     </header>

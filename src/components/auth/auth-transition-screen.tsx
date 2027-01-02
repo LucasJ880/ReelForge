@@ -17,11 +17,8 @@ export function AuthTransitionScreen({
       className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-background px-6 text-foreground"
     >
       <div className="flex max-w-sm flex-col items-center gap-5 text-center">
-        <Logo size={56} />
-        <div className="space-y-2">
-          <p className="text-title font-medium">Aivora</p>
-          <p className="text-body text-muted-foreground">{tagline}</p>
-        </div>
+        <Logo height={36} />
+        <p className="text-body text-muted-foreground">{tagline}</p>
         <div className="flex items-center gap-2 text-meta font-medium text-accent">
           <Loader2
             className="animate-spin motion-reduce:animate-none"

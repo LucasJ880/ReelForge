@@ -262,10 +262,9 @@ export function PlatformShell({
           不再有行情条、状态栏时钟与编号键帽；单个数字键跳页也删了——正要打字、焦点不在输入框里时按个「2」，
           人就被带去别的页，写到一半的东西没了，语音输入也会误触发（2026-12）。 */}
       <aside className="sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r bg-sidebar md:flex">
-        <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
-          <Link href="/app/create" prefetch={false} className="flex min-w-0 items-center gap-2.5" aria-label={copy.home}>
-            <Logo size={26} />
-            <span className="truncate font-heading text-[14px] font-semibold tracking-[0.14em]">AIVORA</span>
+        <div className="flex h-16 shrink-0 items-center px-5">
+          <Link href="/app/create" prefetch={false} className="flex h-11 items-center" aria-label={copy.home}>
+            <Logo height={22} />
           </Link>
         </div>
         <div className="px-3 pb-3 pt-1">
@@ -313,8 +312,8 @@ export function PlatformShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-1 border-b bg-background px-3 md:gap-3 md:px-6">
-          <Link href="/app/create" prefetch={false} className="-ml-2 flex size-11 shrink-0 items-center justify-center md:hidden" aria-label={copy.home}>
-            <Logo size={28} />
+          <Link href="/app/create" prefetch={false} className="flex h-11 shrink-0 items-center md:hidden" aria-label={copy.home}>
+            <Logo height={20} />
           </Link>
           <div className="shrink-0 md:hidden" data-mobile-language-switcher>
             <LanguageSwitcher variant="inline" className="size-11 justify-center gap-0 border-transparent bg-transparent p-0 [&>span]:sr-only" />

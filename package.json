@@ -8,7 +8,7 @@
   "scripts": {
     "predev": "prisma generate && tsx scripts/check-real-mode.ts || true",
     "dev": "next dev",
-    "dev:mock": "LLM_FORCE_MOCK=true VIDEO_ENGINE_MOCK=true IMAGE_ENGINE_MOCK=true VIDEO_ENGINE_MOCK_LATENCY_MS=0 npm run dev",
+    "dev:mock": "LLM_FORCE_MOCK=true VIDEO_ENGINE_MOCK=true IMAGE_ENGINE_MOCK=true npm run dev",
     "cleanup:library:dead": "node --env-file-if-exists=.env.local --import tsx scripts/cleanup-dead-library-records.ts",
     "build": "prisma generate && next build",
     "start": "next start",

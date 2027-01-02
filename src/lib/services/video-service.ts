@@ -1447,7 +1447,7 @@ export async function retryFailedVideoJob(
   const job = await db.videoJob.findUnique({ where: { id: jobId } });
   if (!job) throw new Error("VideoJob 不存在");
   if (!job.videoBriefId) {
-    throw new Error("批量 VideoJob 请使用 batch retry 接口");
+    throw new Error("以前批量做的片子不能在这里重试，请用同样的素材再做一条");
   }
   if (job.status !== VideoJobStatus.FAILED) {
     throw new SegmentRedoRejectedError("INVALID_STATE", "这条片不是失败状态，请刷新看最新进度。");

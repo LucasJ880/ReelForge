@@ -89,7 +89,7 @@ export async function requireOperator(): Promise<AuthGuardResult> {
 }
 
 /**
- * 共享 video generation 端点专用（prompt-draft / classify-asset / dispatch）。
+ * 出片相关接口专用（prompt-draft、classify-asset、storyboards、dispatch 等）。
  *
  * 任何已选 persona 的客户用户（BUSINESS 或 PERSONAL）都可调用；内部 staff bypass。
  * 调用方拿到 guard.ok=true 后，应再把请求 body 里的 `request.userType` 与

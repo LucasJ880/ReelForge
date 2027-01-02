@@ -20,7 +20,7 @@ Real Buddy / BytePlus calls: **0**
 - Three production templates were exercised: `ugc-handheld-review`, `lifestyle-use-demo`, and `one-action-proof`.
 - The temporary rehearsal-only `studio.batchConcurrencyLimit=50` was restored to 10 in `finally`; customer batch API/UI stays capped at 200 and the studio monthly limit stays 200.
 
-Evidence: [capacity-500x3.json](./evidence/phase-5a/capacity-500x3.json)
+Evidence: [capacity-500x3.json](../evidence/phase-5a/capacity-500x3.json)
 
 ## 2. Failure, retry and reconciliation readiness
 
@@ -43,7 +43,7 @@ The production-like browser suite used the deterministic mock distribution of 5%
 
 The first onboarding attempt exposed a real defect: `/privacy` and `/terms` were redirected to login during registration-page prefetch. They are now explicitly public, and both viewport reruns passed with no network or console blockers.
 
-Evidence: [user-journey-summary.json](./evidence/phase-5a/user-journey-summary.json)
+Evidence: [user-journey-summary.json](../evidence/phase-5a/user-journey-summary.json)
 
 ## 4. Template quality locking
 
@@ -55,7 +55,7 @@ Evidence: [user-journey-summary.json](./evidence/phase-5a/user-journey-summary.j
 
 This proves deterministic prompt construction and guard coverage. It does **not** prove real-provider hallucination rate or competitor parity; those require the locked real samples and blind VLM comparison in SL-C/P1/P2.
 
-Evidence: [template-quality-matrix.json](./evidence/phase-5a/template-quality-matrix.json)
+Evidence: [template-quality-matrix.json](../evidence/phase-5a/template-quality-matrix.json)
 
 ## 5. Regression status
 
@@ -65,7 +65,7 @@ Evidence: [template-quality-matrix.json](./evidence/phase-5a/template-quality-ma
 - Unit/integration suite: 642 total, 641 passed, 0 failed, 1 conditional database integration skip.
 - Production dependency audit: 0 critical (gate criterion met). Eight high, ten moderate and one low transitive advisory remain recorded for Phase 3.5 remediation; no forced breaking dependency upgrade was mixed into this capacity change.
 
-Evidence: [verification-summary.json](./evidence/phase-5a/verification-summary.json)
+Evidence: [verification-summary.json](../evidence/phase-5a/verification-summary.json)
 
 ## Remaining gates and limits
 

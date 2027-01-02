@@ -8,8 +8,8 @@
 
 ## 1. 找代码：先查索引，别扫 repo
 
-约 530 个 src 文件、64 个 API route、32 个 npm scripts（2027-01-01 实数：src 下 533 个文件 / 529 个 .ts·tsx，
-`src/app/api` 下 64 个 `route.ts`，package.json 32 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
+约 530 个 src 文件、64 个 API route、29 个 npm scripts（2027-01-02 清理之后的实数：src 下 526 个文件 / 522 个 .ts·tsx，
+`src/app/api` 下 64 个 `route.ts`，package.json 29 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
 
 ```bash
 npm run context:find -- "关键词1 关键词2"   # 0.3s，给 top 10 文件 + 阅读顺序
@@ -152,12 +152,15 @@ OpenAI 2027-02-10 停用 GPT Image 2，换型号只要改 `OPENING_FRAME_IMAGE_M
 Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免费取消）。
 抠图、商品链接抓取、实拍图库与配音这几条线路的代码 11-17 已删（瘦身第 2 批）。
 关着不用的那几样 11-17 也删了（瘦身第 4 批）：BytePlus / 火山直连出片（线路定义留在 `video-route-registry.ts` 里标成停用，只为读旧记录；
+旧值 `VIDEO_PROVIDER=byteplus` 按 shuyu 处理并提醒删掉）、内容审核、出方案的完整模型链路（`PLANNING_FULL_LLM`）、故事板 AI 审帧（`STORYBOARD_AI_REVIEW`）。
+
 **11-17 锁定出片能力（甲方与 CEO 认可了导演线路的出品之后）**：创作台只走导演线路，围绕出品稳定与质量；别的都删了——
 批量生产与模板库（页面、接口、定时任务、服务，旧网址由 `next.config.ts` 转走；以前做的批量成片仍在成品库，卡片直接打开成片文件）、
 行情大屏、出方案预览与 AI 起口播稿两个接口、老的分帧故事板与镜头卡、原话英译、看图盘点、创意简报的模型调用、老的 34 个模板与一致性锁、
-60 秒与纯文字创作、主播参考图、老的评测与压测脚本。`prompt-intelligence.ts`、`consistency-bible.ts`、`storyboard-beats.ts` 这几份还在：
+60 秒与纯文字创作、主播参考图、老的评测与压测脚本。`prompt-intelligence.ts`、`consistency-bible.ts` 还在：
 它们拼的是方案 / 分段记录的形状（派发、合成、成品库都在读），段提示词已整段换成脚本拼出来的那一份；要删得连方案格式一起重写，并重新真机验证。
-旧值 `VIDEO_PROVIDER=byteplus` 按 shuyu 处理并提醒删掉）、内容审核、出方案的完整模型链路（`PLANNING_FULL_LLM`）、故事板 AI 审帧（`STORYBOARD_AI_REVIEW`）。
+`storyboard-beats.ts` 只剩读旧故事板要用的名字（帧名、旧版参考图顺序）。
+**2027-01-02 又清理过一遍**：没人引用的文件、函数、参数、样式、文案和测试都删了（每条线另有一个人逐条复查过）；4–7 月的旧文档挪进 `docs/archive/`。
 
 ## 5. 交付门
 
@@ -189,5 +192,5 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 - 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发」这类内部叫法。
 - 要用户再点一次确认的事用 `ConfirmDialog`（`src/components/ui/confirm-dialog.tsx`），按钮写动作本身；`window.confirm` / `alert` 禁用（有门禁测试）。工作区正文 14px。
 - 等结果的按钮用 `<Button busy>`，不用 `disabled`（键盘焦点会掉到页面开头）；错误写在出错的那一格下面，焦点跟过去（`reveal()`，`src/components/ui/reveal.ts`）；填过字的窗口，关之前先问一句。
-- `.x-wall` 名字是 10-24 的，样子早换了：现在是有间距的卡片网格，现行材质可以用。`.x-beam`（生成中的边框光束）与 `.x-hatch`（已取消的斜纹）只表示状态，不当装饰。`.x-frame` 已删。
+- `.x-wall` 名字是 10-24 的，样子早换了：现在是有间距的卡片网格，现行材质可以用。`.x-beam`（生成中的边框光束）只表示状态，`.x-hatch` 是还没放 Logo 的占位格上的斜纹，都不当装饰。`.x-frame` 已删。
 - 方向契约在 `src/app/layout.tsx` 的代码注释里（grep `aivora-abyss-exchange`），`<body>` 上有同名的 `data-design-contract`。

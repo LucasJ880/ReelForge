@@ -50,7 +50,7 @@ npm run context:find -- "<你的任务关键词>"
 错误模式：
 - ❌ 一上来就 `Glob "**/*.ts"` 列出所有 TS 文件
 - ❌ 一上来就 `Grep` 整个 src 找关键字
-- ❌ 一上来就读 `prisma/schema.prisma` 全文（1100+ 行）
+- ❌ 一上来就读 `prisma/schema.prisma` 全文（2600 多行）
 
 正确模式：
 - ✅ Read `ai-context/agent-entry.md`
@@ -64,8 +64,8 @@ npm run context:find -- "<你的任务关键词>"
 |----------|----------------|
 | 视频生成 / Seedance / 即梦相关 | `npm run context:find -- "video generation seedance"` |
 | FFmpeg / 拼接 / loudness | `npm run context:find -- "ffmpeg stitching audio"` |
-| Demo 页面 / Real Footage Ads | `npm run context:find -- "demo real footage walkthrough"` |
-| Demo Leads / Waitlist | `npm run context:find -- "demo leads waitlist"` |
+| 导演线路 / 镜头脚本 | `npm run context:find -- "director line script"` |
+| 商家询盘 / 追踪链接 | `npm run context:find -- "leads tracked link"` |
 | Vercel Blob 上传 / URL | `npm run context:find -- "vercel blob upload"` |
 | Prisma schema 改动 | 读 `prisma/schema.prisma`（先查 `docs/` 中相关 spec） |
 | Next.js 路由 / API endpoint | 直接 cat `ai-context/route-map.json` |

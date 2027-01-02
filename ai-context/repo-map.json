@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T12:52:25.884Z",
+  "generatedAt": "2027-01-02T00:57:27.876Z",
   "package": {
     "name": "aivora",
     "version": "0.2.0"
@@ -9,7 +9,6 @@
     ".cursor",
     ".github",
     ".impeccable",
-    ".superpowers",
     "assets",
     "docs",
     "e2e",
@@ -32,49 +31,48 @@
     "bcryptjs (^3.0.3)"
   ],
   "fileTotals": {
-    "total": 1367,
+    "total": 1344,
     "byType": {
-      "unknown": 191,
-      "doc": 201,
+      "unknown": 187,
+      "doc": 198,
       "workflow": 4,
       "config": 9,
       "schema": 65,
       "prisma": 1,
-      "script": 23,
+      "script": 21,
       "page": 40,
       "layout": 6,
       "api": 64,
       "style": 2,
-      "component": 116,
+      "component": 115,
       "i18n": 25,
-      "util": 191,
-      "provider": 10,
+      "util": 186,
+      "provider": 9,
       "service": 63,
       "type": 2,
-      "test": 354
+      "test": 347
     },
     "byArea": {
-      "unknown": 348,
-      "media-processing": 49,
+      "unknown": 343,
+      "media-processing": 46,
       "config": 12,
       "shared": 306,
       "prisma": 63,
       "auth": 27,
-      "payments": 1,
       "upload": 10,
-      "scripts": 16,
+      "scripts": 14,
       "ffmpeg": 16,
       "marketing-site": 7,
       "admin": 2,
       "blob-storage": 10,
-      "video-generation": 95,
+      "video-generation": 91,
       "shared-ui": 13,
       "wizard": 1,
       "i18n": 25,
       "demo": 1,
-      "ai-providers": 10,
+      "ai-providers": 9,
       "publishing": 1,
-      "tests": 354
+      "tests": 347
     }
   },
   "routes": {
@@ -147,7 +145,7 @@
   "scripts": {
     "predev": "prisma generate && tsx scripts/check-real-mode.ts || true",
     "dev": "next dev",
-    "dev:mock": "LLM_FORCE_MOCK=true VIDEO_ENGINE_MOCK=true IMAGE_ENGINE_MOCK=true VIDEO_ENGINE_MOCK_LATENCY_MS=0 npm run dev",
+    "dev:mock": "LLM_FORCE_MOCK=true VIDEO_ENGINE_MOCK=true IMAGE_ENGINE_MOCK=true npm run dev",
     "cleanup:library:dead": "node --env-file-if-exists=.env.local --import tsx scripts/cleanup-dead-library-records.ts",
     "build": "prisma generate && next build",
     "start": "next start",
@@ -168,13 +166,10 @@
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "codemap:build": "tsx scripts/build-codemap.ts",
     "context:find": "tsx scripts/context-router.ts",
-    "context:video": "tsx scripts/context-router.ts video generation ffmpeg demo blob",
     "tokens:generate": "tsx scripts/generate-design-tokens.ts",
     "director": "tsx scripts/director/run.ts",
     "report:feedback": "tsx --env-file=.env.local scripts/ops/video-feedback-report.ts",
     "mode:check": "tsx scripts/check-real-mode.ts",
-    "mode:check:strict": "tsx scripts/check-real-mode.ts -- --strict",
-    "roadmap": "tsx scripts/roadmap.ts",
     "pretest": "node scripts/check-node-version.mjs",
     "test": "node --import tsx --test tests/*.test.ts"
   },

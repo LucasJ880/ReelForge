@@ -1,9 +1,7 @@
 {
   "detector": {
     "ignoreRules": [],
-    "ignoreFiles": [
-      "designs/aivora-v2-exchange/index.html"
-    ],
+    "ignoreFiles": [],
     "ignoreValues": [
       {
         "rule": "design-system-font-size",

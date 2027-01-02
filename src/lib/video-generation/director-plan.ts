@@ -38,7 +38,7 @@ import {
 export const DIRECTOR_ASPECT_RATIOS = ["9:16", "16:9", "1:1"] as const;
 export type DirectorAspectRatio = (typeof DIRECTOR_ASPECT_RATIOS)[number];
 
-/** Shuyu 单段提示词上限 5000（storyboard-beats.ts 的 VIDEO_PROMPT_LIMIT），留 200 余量。 */
+/** Shuyu 单段提示词上限 5000（shuyu-video-provider.ts 超了就拒绝），留 200 余量。 */
 export const DIRECTOR_VIDEO_PROMPT_MAX = 4_800;
 /**
  * 紧凑的目标：每秒不超过这么多字。官方 30 秒 9 镜头的例子约 1,200 个汉字；我们全英文（同样的意思英文字符数约多一倍）、

@@ -678,7 +678,7 @@ model VideoBrief {
   /// 用户选择的目标成片时长（15/30/60）。
   /// MVP 阶段允许其他值（如 20）以兼容历史数据；分段计划由 segment-planner 兜底。
   targetDurationSec Int   @default(30)
-  /// AI Video Director 输出的完整 DirectorPlan JSON（zod schema: src/lib/schemas/director-plan.ts）
+  /// 一条片的完整制作计划：派发时拼好写进来，出片、合成、成品库都读它（zod schema: src/lib/schemas/director-plan.ts）
   directorPlan      Json?
 
   /// Phase 5（Unified Input）：persona discriminator，便于后续按 Business / Personal 做 analytics

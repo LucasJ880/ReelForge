@@ -144,7 +144,7 @@ ls docs/   # 找跟你要改的实体相关的 spec
 
 **典型场景**
 
-- "加新字段" → schema → 跑 `npm run db:migrate`（dev）/ `db:migrate:deploy`（prod）。
+- "加新字段" → schema → 手写一份迁移 SQL，只用 `npm run db:migrate:deploy` 执行（`.env.local` 直连生产库，别跑 `db:migrate`；先迁移再合并）。
 - "只想看一个 model" → 用 Read 工具的 line range，例如 `Read prisma/schema.prisma offset=850 limit=80`，不要全文件吞。
 
 ---

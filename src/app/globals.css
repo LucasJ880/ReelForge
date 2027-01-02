@@ -317,7 +317,8 @@
 
 /*
  * 公开首页「展厅」（原型是 2026-10-28 学的 Seedance 2.5 官网，2027-01-01 按三种语言重排）。
- * 第一幕：全屏静音视频，上面压一句话标题、一段说明和三个胶囊。首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
+ * 第一幕：傍晚的一家小店（12 月到 3 月有雪，其余月份是香草），橱窗里的屏幕放着 Aivora 做的广告；砖墙那一边放一句话标题、一段说明和三个胶囊。
+ * 首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
  * 第二幕：浅灰画廊，片子和字分开放，字不压在片子上。
  * 毛玻璃只允许出现在 .on-media 作用域内（视频之上），门禁测试守着。
  */
@@ -338,31 +339,129 @@
   overflow-wrap: anywhere;
 }
 
-/* 不设 display：登录页在窄屏上用工具类把这一块整个藏掉 */
+/*
+ * 不设 display：登录页在窄屏上用工具类把这一块整个藏掉。
+ * --show-scene-height 是上下排时街景的高：登录页按左半屏的宽度撑满；首页竖着的窗口先给字留 --show-hero-text（法文长，多留一截），
+ * 手机上按钮和底下那行小字不用滚就看得到，剩下的都给街景，最多放大到照片和屏幕刚好占满宽度。
+ */
 .show-hero {
+  --show-scene-height: max(66svh, 33vw);
   position: relative;
   isolation: isolate;
   min-height: 100svh;
   overflow: hidden;
-  background: var(--show-field);
+  background: var(--show-night);
 }
 
-.show-hero-video {
+@media (max-aspect-ratio: 1/1) {
+  .showroom .show-hero {
+    --show-hero-text: 380px;
+    --show-scene-height: clamp(min(92vw, 50svh), (100svh - var(--show-hero-text)) / 0.87, 125vw);
+    --show-text-title: clamp(34px, 6vw, 60px);
+  }
+
+  .showroom:lang(fr) .show-hero {
+    --show-hero-text: 490px;
+  }
+}
+
+/* 大屏幕：字跟着橱窗一起放大，顶栏和首屏往两边展开 */
+@media (min-aspect-ratio: 1/1) and (min-width: 1700px) {
+  .showroom :is(.show-hero, .show-nav) {
+    --edge: max(112px, (100% - 1600px) / 2);
+    --show-text-title: 80px;
+    --show-text-lead: 20px;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  .showroom .show-hero {
+    --show-scene-height: 55.83vw;
+    min-height: 55.83vw;
+  }
+}
+
+/*
+ * 首屏的橱窗：街景（1920×1072）靠右放，屏幕是真的 <video>，位置、大小和透视都按街景的百分比写，所以图放多大，
+ * 片子都贴在屏幕框里。图里那块屏幕上已经印着片子的第一帧：片子没到之前画面也是完整的。
+ * .show-window-screen 里的数就是一块 9:16 的屏幕，绕着镜头中轴转到和店面平行；换了图要重新量，第一帧也要重新印。
+ */
+.show-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* 缺省上下排：街景占上面一截，往下化进夜色里，字排在它下面（手机、竖放的平板、登录页左半屏） */
+.show-window-scene {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(var(--show-scene-height) * 1.791);
+  height: var(--show-scene-height);
+  container-type: size;
+}
+
+.show-window-scene picture img {
+  mask-image: linear-gradient(to bottom, black 66%, transparent);
+}
+
+/* 首页横着的窗口左右排：街景和窗口一样高，靠右；窗口没那么宽时再往右让一点，把砖墙留给字，最多让到屏幕的框贴边 */
+@media (min-aspect-ratio: 1/1) and (min-height: 561px) {
+  .showroom .show-window-scene {
+    right: calc(-1 * clamp(0px, 80cqh - 50cqw, 7cqh));
+    width: 179.1cqh;
+    height: 100cqh;
+  }
+
+  .showroom .show-window-scene picture img {
+    mask-image: none;
+  }
+}
+
+/* 比街景还扁的窗口：砖墙往左渐渐隐进夜色，上下都不裁 */
+@media (min-aspect-ratio: 179/100) and (min-height: 561px) {
+  .showroom .show-window-scene picture img {
+    mask-image: linear-gradient(to right, transparent, black 30%);
+  }
+}
+
+.show-window-scene picture img,
+.show-window-words {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transform: scale(1.04);
-  transition:
-    opacity var(--reveal-slow) var(--ease-cinema),
-    transform 8s linear;
 }
 
-.show-hero-video[data-active="true"] {
-  opacity: 1;
-  transform: scale(1);
+/* 手写的字落在浅色木头上也要看得清 */
+.show-window-words {
+  filter: var(--show-words-shadow);
+}
+
+.show-window-screen {
+  position: absolute;
+  left: 77.07%;
+  top: 19.46%;
+  width: 14.45%;
+  height: 46.01%;
+  transform-origin: -27.07cqw 17.08cqh;
+  transform: perspective(97.2cqw) rotateY(-36.28deg);
+}
+
+.show-window-screen video {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* 玻璃上一道很淡的反光，屏幕才像在橱窗里 */
+.show-window-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--show-glass-glare);
 }
 
 .show-hero-scrim {
@@ -370,10 +469,10 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: var(--show-scrim-top), var(--show-scrim-side), var(--show-scrim-bottom);
+  background: var(--show-scrim-top), var(--show-scrim-bottom);
 }
 
-/* 上边留给顶栏，下边留给「AI 画面 + 暂停」那一条 */
+/* 上下排：「AI 生成」那一行压在街景的下沿，字从它下面开始；字多就让首屏长高，不盖住片子 */
 .show-hero-copy {
   position: relative;
   z-index: 2;
@@ -381,8 +480,30 @@
   min-height: 100svh;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
-  padding: 96px var(--edge) 72px;
+  padding: calc(var(--show-scene-height) * 0.87 + 64px) var(--edge) 40px;
+}
+
+/* 左右排：字在砖墙中间，底下的雪和石台露出来；最宽到窗框为止，不压到橱窗里亮的地方 */
+@media (min-aspect-ratio: 1/1) {
+  .showroom .show-hero-scrim {
+    background: var(--show-scrim-top), var(--show-scrim-side), var(--show-scrim-bottom);
+  }
+
+  .show-hero-copy {
+    justify-content: center;
+    padding: 96px calc(86svh - clamp(0px, 80svh - 50vw, 7svh)) 104px var(--edge);
+  }
+}
+
+/* 横放的手机：街景按窗口的宽来放，字比窗口高，往下滚；字会压到台子上的雪，左边的遮罩叠两层 */
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  .showroom .show-hero-scrim {
+    background: var(--show-scrim-top), var(--show-scrim-side), var(--show-scrim-side), var(--show-scrim-bottom);
+  }
+
+  .show-hero-copy {
+    padding: 80px 49vw 72px var(--edge);
+  }
 }
 
 .show-title {
@@ -439,6 +560,7 @@
 }
 
 .on-media .show-glass[data-shape="icon"] {
+  flex: none;
   width: 44px;
   min-height: 44px;
   padding: 0;
@@ -460,6 +582,7 @@
   outline-offset: 2px;
 }
 
+/* 哪些是 AI 生成的 + 停 / 放：缺省在首屏右下角；首页上下排时压在街景的下沿，字在它下面 */
 .show-reel-bar {
   position: absolute;
   right: 20px;
@@ -470,6 +593,17 @@
   gap: 12px;
   color: var(--show-on-media-2);
   font-size: var(--show-text-chip);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .showroom .show-reel-bar {
+    inset-inline: var(--edge);
+    top: calc(var(--show-scene-height) * 0.87);
+    bottom: auto;
+    justify-content: space-between;
+  }
 }
 
 .show-nav {
@@ -796,18 +930,15 @@
 }
 
 @media (max-width: 640px) {
-  .show-hero-scrim {
-    background: var(--show-scrim-phone);
-  }
-
-  .show-hero-copy {
-    padding-top: 80px;
-  }
-
+  /* 两颗按钮排得下就并排，法文排不下就各占一行 */
   .show-cta-row {
-    flex-direction: column;
     align-self: stretch;
     margin-top: 20px;
+  }
+
+  .show-cta-row > .show-glass {
+    flex: 1 1 auto;
+    padding-inline: 16px;
   }
 
   .show-example-pics {
@@ -988,10 +1119,5 @@ a.studio-card:hover {
   /* 减少动态：光束退成一圈静止的信号青细线 */
   .x-beam::before {
     background: var(--accent-line);
-  }
-
-  /* 展厅：不推镜，视频只留首帧海报（hero-reel 不自动播放） */
-  .show-hero-video {
-    transform: none;
   }
 }

@@ -1,5 +1,5 @@
 import type { Locale } from "./config";
-import type { LandingHeroScene, LandingProof } from "@/lib/config/landing-media";
+import type { LandingProof } from "@/lib/config/landing-media";
 
 /**
  * 获客闭环（1025 · A5）的全部界面文案：公开首页（试点申请）、商家询盘页 /l/[slug]、
@@ -65,10 +65,6 @@ interface GrowthCopy {
     backToVideos: string;
     /** 主行动（全页唯一实心钮）：自助注册，免费试做。 */
     trial: string;
-    /** 次行动：申请 30 天试点（跳到申请表）。 */
-    apply: string;
-    /** 首屏四段视频的名字，给读屏用；登录页左半屏放的是同一组。 */
-    heroScenes: Record<LandingHeroScene, string>;
     applyTitle: string;
     applyLead: string;
     applyNext: string[];
@@ -88,6 +84,9 @@ interface GrowthCopy {
       heroLead: string;
       heroNote: string;
       ctaSamples: string;
+      /** 首屏画面里有什么（给读屏用） */
+      heroAlt: string;
+      /** 压在画面边上的那一句：店铺、街景和广告都是 AI 生成的，广告是 Aivora 做的 */
       sceneLabel: string;
       samplesTitle: string;
       /** SunnyShutter 是关联方：哪种语言都必须写明，不能当第三方客户讲。 */
@@ -97,7 +96,7 @@ interface GrowthCopy {
       steps: TitledText[];
       exampleTitle: string;
       exampleBody: string;
-      /** 毛毯那条片的真实脚本。英文、法文的台词已经烧在各自那份样片的字幕里（landing-media.ts），改这里就得重做片子。 */
+      /** 毛毯那条片的真实脚本。三种语言的台词都已经烧在各自那份样片的字幕里（landing-media.ts），改这里就得重做片子。 */
       scriptSample: {
         inputs: string;
         /** 两张商品图和开场画面里有什么，给读屏用；顺序与 LANDING_SCRIPT_SAMPLE.productImages 一致。 */
@@ -322,13 +321,6 @@ const ZH: GrowthCopy = {
     signIn: "登录",
     backToVideos: "回到我的视频",
     trial: "免费试做 3 条",
-    apply: "申请 30 天试点",
-    heroScenes: {
-      serum: "精华 · 光与玻璃",
-      coffee: "咖啡 · 热气慢镜",
-      candle: "香薰 · 烛光与烟",
-      splash: "面霜 · 水花定格",
-    },
     applyTitle: "想有人带着做？一起试 30 天",
     applyLead: "说说你的生意，留一个联系方式。我们先约一次简短的通话，谈好了再开始。",
     applyNext: ["我们按你留的方式联系你", "简短通个话：你卖什么、在哪里发视频", "谈好做什么、多少钱、怎么看效果，之后才开始"],
@@ -341,11 +333,12 @@ const ZH: GrowthCopy = {
     footerAi: "本页的视频和图片均由 AI 生成。",
     showroom: {
       nav: { label: "本页内容", samples: "样片", how: "怎么做", apply: "30 天试点" },
-      heroTitle: "把一张商品图，做成一条视频广告",
-      heroLead: "Aivora 给加拿大的小商家用。放几张商品图，说说你卖什么；脚本和开场画面你点头之后，就能拿到一条 15 或 30 秒的广告，口播、配乐、字幕都带上。",
-      heroNote: "不用绑信用卡。在加拿大设计开发。",
+      heroTitle: "把你的商品照片，做成视频广告",
+      heroLead: "放几张照片，脚本你点头，就能拿到一条 15 或 30 秒的广告，口播、配乐、字幕都带上，发小红书、Instagram、TikTok 都行。",
+      heroNote: "在加拿大设计开发。不用绑信用卡。",
       ctaSamples: "看样片",
-      sceneLabel: "AI 生成的氛围画面",
+      heroAlt: "傍晚的街边小店。亮着灯的橱窗里，木凳上叠着一条灰绿色绒毛毯；玻璃上贴着两张毛毯照片，写着「你的照片」，箭头指向一块竖屏，屏上放着这条毛毯的视频广告，下面写着「你的广告」。",
+      sceneLabel: "画面由 AI 生成，广告用 Aivora 制作。",
       samplesTitle: "用 Aivora 做的三条广告",
       samplesBody: "给关联方 SunnyShutter 做的窗帘广告，每条 15 秒，这里放的是静音版。它和我们有关联，不算第三方评价。",
       samples: {
@@ -370,8 +363,8 @@ const ZH: GrowthCopy = {
         head: "镜头脚本",
         meta: "双面绒毛毯 · 15 秒 · 6 个镜头",
         shots: [
-          { time: "0–2 秒", action: "手按进毯面，绒毛陷到指根", line: "摸一下就回不去！" },
-          { time: "2–4 秒", action: "指尖划过绒面，留下一道深色的痕", line: "细绒面，顺滑不掉毛。" },
+          { time: "0–2 秒", action: "手按进毯面，绒毛陷到指根", line: "摸一下就回不去了！" },
+          { time: "2–4 秒", action: "指尖划过绒面，留下一道深色的痕", line: "这一面，细绒顺滑。" },
           { time: "4–7 秒", action: "掀开一角，捏一把里面的羊羔绒", line: "翻过来，是羊羔绒。" },
           { time: "7–10 秒", action: "两手把毯子朝镜头抖开，铺满画面", line: null },
           { time: "10–13 秒", action: "从背后看，她把毯子裹上肩，往沙发里一靠", line: "裹上它，沙发秒变暖窝。" },
@@ -379,7 +372,7 @@ const ZH: GrowthCopy = {
         ],
         noLine: "不说话，只有配乐",
         film: "成片",
-        filmNote: "原片是普通话口播，这里放的是静音版。",
+        filmNote: "原片是普通话口播。这里去掉了声音和片尾，字幕重新排过，有两句改了写法。",
       },
       trustTitle: "先跟你说清楚",
       trust: [
@@ -635,13 +628,6 @@ const EN: GrowthCopy = {
     signIn: "Sign in",
     backToVideos: "Back to my videos",
     trial: "Make 3 videos free",
-    apply: "Apply for the 30-day pilot",
-    heroScenes: {
-      serum: "Serum · Light and glass",
-      coffee: "Coffee · Slow-motion pour",
-      candle: "Candle · Flame and smoke",
-      splash: "Face cream · Frozen splash",
-    },
     applyTitle: "Want a hand? Try it with us for 30 days",
     applyLead: "Tell us about your business and how to reach you. We'll set up a short call before anything starts.",
     applyNext: [
@@ -658,12 +644,13 @@ const EN: GrowthCopy = {
     footerAi: "The videos and images on this page are AI-generated.",
     showroom: {
       nav: { label: "On this page", samples: "Samples", how: "How it works", apply: "30-day pilot" },
-      heroTitle: "Turn a product\u00a0photo into a video\u00a0ad",
+      heroTitle: "Turn product photos into a video\u00a0ad",
       heroLead:
-        "Aivora is for Canadian small businesses. Add a few photos, say what you sell, and approve the script and opening frame. You get an ad of 15 or 30 seconds, with voice, music and captions.",
-      heroNote: "No credit card. Designed and developed in Canada.",
+        "Add a few photos and approve the script. You get a 15- or 30-second ad with voice, music and captions for Instagram, Facebook or TikTok.",
+      heroNote: "Designed and developed in Canada. No credit card.",
       ctaSamples: "See samples",
-      sceneLabel: "AI-generated mood clip",
+      heroAlt: "A small street-side shop at dusk. In the lit window, a folded grey-green blanket lies on a wooden stool. Two photos of it are taped to the glass with the words \"your photos\" and an arrow to a tall screen playing a video ad for the blanket, marked \"your ad\".",
+      sceneLabel: "All AI-generated. The ad was made with Aivora.",
       samplesTitle: "Three ads made with Aivora",
       samplesBody:
         "Curtain ads for our affiliate SunnyShutter, 15\u00a0seconds each, shown here without sound. We're related companies, so this isn't an independent review.",
@@ -705,7 +692,7 @@ const EN: GrowthCopy = {
         meta: "Reversible fleece blanket, 15 seconds, 6 shots",
         shots: [
           { time: "0–2 s", action: "A hand sinks into the fleece", line: "One touch and you're hooked!" },
-          { time: "2–4 s", action: "Fingertips brush the pile and leave a darker trail", line: "Velvety smooth, and it doesn't shed." },
+          { time: "2–4 s", action: "Fingertips brush the pile and leave a darker trail", line: "Velvety smooth on one side." },
           { time: "4–7 s", action: "A corner flips over; the hand squeezes the sherpa inside", line: "Flip it over: it's sherpa." },
           { time: "7–10 s", action: "Two hands shake the blanket open until it fills the frame", line: null },
           { time: "10–13 s", action: "Seen from behind, she wraps up and sinks into the sofa", line: "Wrap up and the sofa turns into a nest." },
@@ -713,7 +700,7 @@ const EN: GrowthCopy = {
         ],
         noLine: "No line here, just music",
         film: "Finished ad",
-        filmNote: "The original is voiced in Mandarin. For this page we translated the captions and left the sound out.",
+        filmNote: "The original is voiced in Mandarin. For this page we rewrote the captions in English and left out the sound and the end card.",
       },
       trustTitle: "What you should know",
       trust: [
@@ -979,13 +966,6 @@ const FR: Omit<GrowthCopy, "admin"> = {
     signIn: "Se connecter",
     backToVideos: "Revenir à mes vidéos",
     trial: "Créer 3\u00a0vidéos gratuitement",
-    apply: "Projet pilote de 30\u00a0jours",
-    heroScenes: {
-      serum: "Sérum · Lumière et verre",
-      coffee: "Café · Versé au ralenti",
-      candle: "Bougie · Flamme et fumée",
-      splash: "Crème pour le visage · Éclaboussure figée",
-    },
     applyTitle: "Besoin d'un coup de main? Essayez Aivora avec nous pendant 30\u00a0jours",
     applyLead: "Parlez-nous de votre entreprise et dites-nous comment vous joindre. Tout commence par un court appel.",
     applyNext: [
@@ -1002,12 +982,13 @@ const FR: Omit<GrowthCopy, "admin"> = {
     footerAi: "Les vidéos et les images de cette page sont générées par\u00a0IA.",
     showroom: {
       nav: { label: "Sur cette page", samples: "Exemples", how: "Fonctionnement", apply: "Projet pilote" },
-      heroTitle: "Transformez une photo de\u00a0produit en\u00a0publicité\u00a0vidéo",
+      heroTitle: "Transformez vos photos de\u00a0produits en publicité\u00a0vidéo",
       heroLead:
-        "Aivora s'adresse aux petites entreprises d'ici. Ajoutez quelques photos, dites ce que vous vendez, puis approuvez le scénario et l'image d'ouverture. Vous recevez une publicité de 15 ou 30\u00a0secondes, avec voix, musique et sous-titres.",
-      heroNote: "Sans carte de crédit. Conçu et développé au Canada.",
+        "Ajoutez quelques photos et approuvez le scénario. Vous recevez une pub de 15 ou 30\u00a0secondes, avec voix, musique et sous-titres, pour Instagram, Facebook ou TikTok.",
+      heroNote: "Conçu et développé au Canada. Sans carte de crédit.",
       ctaSamples: "Voir des exemples",
-      sceneLabel: "Ambiance générée par IA",
+      heroAlt: "Une petite boutique sur rue, au crépuscule. Dans la vitrine éclairée, une couverture gris-vert pliée est posée sur un tabouret de bois. Deux photos de la couverture sont collées à la vitre avec les mots «\u00a0vos photos\u00a0» et une flèche vers un écran vertical qui diffuse sa publicité vidéo, avec les mots «\u00a0votre pub\u00a0».",
+      sceneLabel: "Tout est généré par\u00a0IA. Pub faite avec Aivora.",
       samplesTitle: "Trois publicités réalisées avec Aivora",
       samplesBody:
         "Des publicités de rideaux de 15\u00a0secondes pour SunnyShutter, présentées ici sans le son. Cette entreprise nous est affiliée\u00a0: ce n'est donc pas un avis indépendant.",
@@ -1050,7 +1031,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
         meta: "Couverture réversible en molleton, 15\u00a0secondes, 6\u00a0plans",
         shots: [
           { time: "0–2\u00a0s", action: "Une main s'enfonce dans le molleton", line: "La toucher, c'est l'adopter!" },
-          { time: "2–4\u00a0s", action: "Les doigts effleurent le poil et laissent une trace plus foncée", line: "Poil fin, tout doux, zéro peluche." },
+          { time: "2–4\u00a0s", action: "Les doigts effleurent le poil et laissent une trace plus foncée", line: "D'un côté, tout velours." },
           { time: "4–7\u00a0s", action: "Un coin se retourne; la main serre le sherpa à l'intérieur", line: "De l'autre côté\u00a0: du sherpa." },
           { time: "7–10\u00a0s", action: "Deux mains secouent la couverture jusqu'à ce qu'elle remplisse l'image", line: null },
           { time: "10–13\u00a0s", action: "Vue de dos, elle s'enveloppe et se laisse tomber dans le sofa", line: "Emmitouflez-vous, le sofa devient un nid." },
@@ -1058,7 +1039,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
         ],
         noLine: "Aucune réplique, seulement la musique",
         film: "Publicité terminée",
-        filmNote: "La version originale est narrée en mandarin. Pour cette page, nous avons traduit les sous-titres et retiré le son.",
+        filmNote: "La version originale est narrée en mandarin. Pour cette page, nous avons réécrit les sous-titres en français et retiré le son et la carte de fin.",
       },
       trustTitle: "Bon à savoir",
       trust: [

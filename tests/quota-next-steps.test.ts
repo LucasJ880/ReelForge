@@ -65,9 +65,9 @@ test("入口组件：申请试点链到首页的申请表，叫法和首页那�
   for (const locale of LOCALES) {
     const words = QUOTA_NEXT_STEPS[locale];
     /// 首页那个按钮说的是「30 天试点」，这里也得是同一样东西
-    const homeButton = getGrowthCopy(locale).landing.apply;
-    assert.match(homeButton, /30/, locale);
-    assert.ok(words.pilot.includes(homeButton.slice(homeButton.indexOf("30"))), `${locale}: ${words.pilot} / ${homeButton}`);
+    const homeButton = getGrowthCopy(locale).landing.showroom.nav.apply;
+    assert.match(words.pilot, /30/, locale);
+    assert.ok(words.pilot.toLowerCase().includes(homeButton.toLowerCase()), `${locale}: ${words.pilot} / ${homeButton}`);
 
     const withEmail = renderToStaticMarkup(React.createElement(QuotaNextSteps, { locale, contactEmail: " founder@aivora.test " })).replaceAll("&#x27;", "'");
     assert.ok(withEmail.includes(`href="${PILOT_APPLY_HREF}"`), locale);

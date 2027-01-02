@@ -8,7 +8,7 @@ import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { onboardingStyles } from "../src/lib/services/onboarding-service";
 import { LEGAL_EFFECTIVE_DATE, getPublicPageCopy, legalDate } from "../src/i18n/public-copy";
 import { stateTone, stateWord } from "../src/lib/exchange/state-vocab";
-import { LANDING_HERO_SCENES, LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE } from "../src/lib/config/landing-media";
+import { LANDING_HERO, LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE } from "../src/lib/config/landing-media";
 
 /**
  * 1025 整合轮 C1：首页 → 注册 → /app/welcome 上手向导 → 创作。
@@ -130,31 +130,28 @@ test("首页「怎么做」的样例是导演线路的真实产物：商品图 +
   assert.doesNotMatch(landing, /show-frames|LANDING_STORYBOARD_FRAMES/, "四帧故事板不再出现在首页");
 });
 
-test("首页媒体：大文件在生产 Blob（不走 /brand/*），英雄墙标 AI 生成，样片写明关联方", () => {
-  const all = [
-    ...LANDING_HERO_SCENES.flatMap((item) => [item.video, item.poster]),
-    ...LANDING_PROOF_VIDEOS.flatMap((item) => [item.film.video, item.film.poster]),
-  ];
-  for (const url of all) {
-    /// 1025 的证明片与分镜 + 2026-10-28 晚换上的英雄墙（landing-1028，Veo 3.1 商品广告镜头）
-    assert.match(url, /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/renders\/marketing\/landing-10(?:25|28)\//, url);
+test("首页媒体：首屏那张图和样片随仓库带、够小；证明片在生产 Blob（不走 /brand/*）；AI 生成与关联方都写明", () => {
+  const size = (url: string) => statSync(join(process.cwd(), "public", url)).size;
+  for (const url of LANDING_PROOF_VIDEOS.flatMap((item) => [item.film.video, item.film.poster])) {
+    assert.match(url, /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/renders\/marketing\/landing-1025\//, url);
     assert.doesNotMatch(url, /\/brand\//, url);
   }
-  for (const item of LANDING_HERO_SCENES) {
-    assert.match(item.video, /\/landing-1028\/hero-[a-z]+\.mp4$/, item.video);
-    assert.match(item.poster, /\/landing-1028\/hero-[a-z]+\.jpg$/, item.poster);
-    /// 手机版是裁好的小文件，随仓库带
-    assert.ok(statSync(join(process.cwd(), "public", item.phoneVideo)).size < 800_000, item.phoneVideo);
+  /// 首屏打开那一刻要看到的就是这张图：新浏览器拿 AVIF，旧的拿 JPG
+  for (const picture of Object.values(LANDING_HERO.picture)) {
+    assert.ok(size(picture.avif) < 160_000, picture.avif);
+    assert.ok(size(picture.jpg) < 260_000, picture.jpg);
   }
-  /// 英雄墙的场景名每种语言都齐，且不再写上门服务（原来查的 heroWallLabel 没有地方显示，已删，改查首屏真正显示的两句）
   for (const locale of LOCALES) {
-    const { heroScenes, showroom } = getGrowthCopy(locale).landing;
-    for (const item of LANDING_HERO_SCENES) assert.ok(heroScenes[item.scene]?.trim(), `${locale} ${item.scene}`);
+    const { showroom } = getGrowthCopy(locale).landing;
+    assert.ok(size(LANDING_HERO.words[locale]) < 24_000, LANDING_HERO.words[locale]);
+    assert.ok(size(LANDING_HERO.film[locale].poster) < 60_000 && size(LANDING_HERO.film[locale].video) < 800_000, `${locale}：首屏的片子`);
     assert.doesNotMatch(showroom.heroTitle + showroom.heroLead, /上门服务|local service|service à domicile/i);
+    /// 店、街景、贴着的照片和广告全是 AI 生成的，广告是用 Aivora 做的：都写在画面上，暂停钮旁边；手机上要排得进一行
+    assert.match(showroom.sceneLabel, /^(?:All AI-generated\.|Tout est généré par\s+IA\.|画面由 AI 生成，)/, locale);
+    assert.ok(showroom.sceneLabel.length <= 48, showroom.sceneLabel);
+    assert.match(showroom.sceneLabel, /Aivora/, locale);
   }
-  /// 首屏视频与每张图、每条成片都标 AI 生成。首屏的标注 2027-01-01 起是右下角暂停钮旁边的一句话，不再是标题上面的小标签
-  assert.match(read("src/components/landing/hero-reel.tsx"), /<span>\{sceneLabel\}<\/span>/);
-  for (const locale of LOCALES) assert.match(getGrowthCopy(locale).landing.showroom.sceneLabel, /AI[- ]generated|générée par IA|AI 生成/, locale);
+  assert.match(read("src/components/landing/hero-window.tsx"), /<span>\{note\}<\/span>/);
   const landing = read("src/components/landing/showroom-landing.tsx");
   assert.ok((landing.match(/<AiGeneratedLabel compact \/>/g) ?? []).length >= 4, "每张成片卡都有 AI 标注");
   /// 关联方写明关系，也写明不算第三方评价（原来分两处写，现在合成样片标题下面的一段）

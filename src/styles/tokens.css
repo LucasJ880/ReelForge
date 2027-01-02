@@ -5,16 +5,15 @@
 :root {
   color-scheme: light;
 
-  /* 底色从深到浅：侧栏 → 墙（页面底色，也是首屏照片里那面墙的颜色）→ 首页画廊 → 白纸（卡片、表单） */
+  /* 底色从深到浅：侧栏 → 墙（页面底色，也是首屏照片里那面墙的颜色）→ 白纸（卡片、表单） */
   --bg-deep: #ece8df;
   --bg: #f5f3ee;
-  --bg-light: #faf9f6;
   --surface: #ffffff;
   /* 白纸上的三档：下沉（输入框、轨道）、抬起（悬停、芯片）、选中 */
   --surface-sunken: #f7f5f1;
   --surface-raised: #f0ede6;
   --surface-active: #e4dfd5;
-  /* 放片子和白色 Logo 的深底；深色 Logo 垫白纸，由 useLogoTile 按图挑 */
+  /* 深底：放大看画面、垫白色的 Logo；深色的 Logo 垫白纸，由 useLogoPlate 按图挑 */
   --stage: #1d1e20;
   --brand-tile: var(--stage);
 
@@ -39,8 +38,6 @@
   --accent-line: rgb(43 92 135 / 0.4);
   --success: #2c6848;
   --gold: #855600;
-  --gold-soft: rgb(196 140 30 / 0.16);
-  --warning: var(--gold);
   --danger: #b3312c;
   --danger-soft: rgb(179 49 44 / 0.08);
   --iris: #6d4a9c;
@@ -77,8 +74,19 @@
   --media-mock-navy-accent: #60a5fa;
   --media-mock-olive-background: #2a3a0c;
   --media-mock-olive-accent: #a3e635;
+  /* 邮件：墙、白纸、墨色的字、小字、细线；night 是收件人用深色模式时的那一套 */
+  --media-mail-wall: #f5f3ee;
+  --media-mail-paper: #ffffff;
+  --media-mail-ink: #16181d;
+  --media-mail-soft: #646871;
+  --media-mail-line: #e3e0d9;
+  --media-mail-night-wall: #16181d;
+  --media-mail-night-paper: #22242a;
+  --media-mail-night-ink: #f5f3ee;
+  --media-mail-night-soft: #b5b1a8;
+  --media-mail-night-line: #3a3e47;
 
-  /* 圆角：按钮和芯片是药丸；输入框和小图 10，面板里的块 14，卡片 20，主创作卡 24 */
+  /* 圆角：按钮和芯片是药丸；输入框和小图 10，面板里的块 14，卡片 20，首页那几张大纸 24 */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -110,9 +118,6 @@
   --show-text-chip: 13px;
   --control-height: 40px;
   --control-padding-inline: 18px;
-  --card-padding-x: 24px;
-  --card-padding-y: 24px;
-  --card-gap: 16px;
 
   --font-body-family: var(--font-archivo), var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --font-display-family: var(--font-archivo), var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -124,11 +129,7 @@
   --font-size-section: 30px;
   --leading-body: 1.55;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
   --space-4: 16px;
-  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
   --space-10: 40px;
@@ -138,7 +139,6 @@
   --background: var(--bg);
   --foreground: var(--text-primary);
   --card: var(--surface);
-  --card-foreground: var(--text-primary);
   --popover: var(--surface);
   --popover-foreground: var(--text-primary);
   --primary: var(--primary-fill);
@@ -157,7 +157,6 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -169,11 +168,9 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
-  --color-accent-line: var(--accent-line);
   --color-accent-strong: var(--accent-strong);
   --color-iris: var(--iris);
   --color-gold: var(--gold);
-  --color-gold-soft: var(--gold-soft);
   --color-danger-soft: var(--danger-soft);
   --color-surface: var(--surface);
   --color-raised: var(--surface-raised);
@@ -188,7 +185,6 @@
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
-  --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-overlay: var(--overlay);
   --color-sidebar: var(--sidebar);
@@ -199,7 +195,6 @@
   --text-body: var(--font-size-body);
   --text-subhead: var(--font-size-subhead);
   --text-title: var(--font-size-title);
-  --shadow-panel: var(--shadow-card);
   --transition-duration-fast: var(--motion-fast);
   --transition-duration-base: var(--motion-base);
 }

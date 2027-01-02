@@ -3,6 +3,8 @@ import type { Dictionary } from "../types";
 export const frCA: Dictionary = {
   common: {
     close: "Fermer",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
   },
   brand: {
     aiGenerateCta: "Créer un logo avec l'IA",
@@ -49,7 +51,7 @@ export const frCA: Dictionary = {
   shell: {
     signOut: "Se déconnecter",
     platformNav: {
-      create: "Créer",
+      create: "Nouvelle vidéo",
       library: "Bibliothèque",
       products: "Produits",
       brands: "Marque",
@@ -58,7 +60,6 @@ export const frCA: Dictionary = {
     },
     platformShell: {
       primaryNav: "Navigation principale",
-      search: "Rechercher",
       accountSignOut: "Menu du compte",
     },
   },

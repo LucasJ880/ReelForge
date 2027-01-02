@@ -15,7 +15,7 @@ export function BrandBar({ locale, href }: { locale: Locale; href: string }) {
       >
         <Logo height={24} />
       </Link>
-      <LanguageSwitcher variant="inline" className="w-auto min-w-32" />
+      <LanguageSwitcher variant="inline" />
     </header>
   );
 }

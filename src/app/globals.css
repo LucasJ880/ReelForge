@@ -3,6 +3,20 @@
 @import "shadcn/tailwind.css";
 @import "../styles/tokens.css";
 
+/* 窗口够宽也够高才摆侧栏（desk）；窄的、横放的手机和放大到 400% 的窗口用手机那一套（hand） */
+@custom-variant desk (@media (min-width: 768px) and (min-height: 500px));
+@custom-variant hand {
+  @media (max-width: 767.98px), (max-height: 499.98px) {
+    @slot;
+  }
+}
+/* 登录、注册那几页：够宽也够高才在左边摆首页那张木桌 */
+@custom-variant gate (@media (min-width: 1024px) and (min-height: 560px));
+/* 矮到放不下固定的条：条跟着页面一起滚 */
+@custom-variant squat (@media (max-height: 499.98px));
+/* 片子在左、说明在右放得下：够宽的电脑，或者横放的手机。竖着的平板去掉侧栏只剩四百多像素，和手机一样一列 */
+@custom-variant beside (@media (min-width: 1024px) or ((min-width: 640px) and (max-height: 499.98px)));
+
 /* 生成光束沿边转动的角度：注册成可插值的属性，conic 才能平滑转 */
 @property --beam-angle {
   syntax: "<angle>";
@@ -27,6 +41,8 @@
 
   body {
     min-height: 100%;
+    /* 画面铺到刘海和圆角底下（viewport-fit=cover），左右两边的内容让开 */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     background-color: var(--bg);
     color: var(--text-primary);
     font-size: var(--font-size-body);
@@ -70,18 +86,15 @@
     box-shadow: var(--shadow-card);
   }
 
-  /* 卡片网格：每格自己一张白纸 */
-  .x-wall {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  .x-wall > * {
-    min-width: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    background-color: var(--surface);
-    box-shadow: var(--shadow-card);
+  /* 登录那几页放表单的纸：手机上不要框，字直接写在墙上 */
+  @media (min-width: 640px) {
+    .x-sheet {
+      padding: var(--space-8);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      background-color: var(--surface);
+      box-shadow: var(--shadow-card);
+    }
   }
 
   /* 小标签：一行小字 */
@@ -101,7 +114,9 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
     line-break: strict;
-    overflow-wrap: break-word;
+    /* 中文标题只在标点后面换行，不把「什么」拆成两行；一整行都没有标点的长词照样能断 */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   .x-page {
@@ -124,9 +139,34 @@
     animation: x-fade var(--motion-base) var(--ease-out) 320ms both;
   }
 
-  /* 触控板回弹会让 sticky 顶栏跟着文档下坠、侧栏原地不动：工作区里关掉根滚动的回弹 */
+  /*
+   * 工作区。--shell-tabs 是底部那排固定的条实际占的高度（没有固定的条就是 0）：正文的下留白、
+   * 滚动时焦点停在哪，都跟着它，键盘走到的那一格不会藏在条后面。
+   * 页面自己有一条贴底的条时给它写上 data-page-bar：底部那排让位，滚动的留白换成它的高度（--page-bar，缺省 5rem）。
+   */
   :root:has(.workspace) {
+    /* 触控板回弹时侧栏原地不动、正文下坠：关掉根滚动的回弹 */
     overscroll-behavior-y: none;
+    --shell-tabs: 0px;
+    scroll-padding-block: 12px calc(var(--shell-tabs) + 12px);
+  }
+
+  @media (max-width: 767.98px) and (min-height: 500px) {
+    :root:has(.workspace) {
+      --shell-tabs: calc(4rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* 矮到条不固定的窗口（squat）里没有这回事：条在正文里，导航在顶上 */
+  @media (min-height: 500px) {
+    :root:has(.workspace [data-page-bar]) {
+      --shell-tabs: 0px;
+      scroll-padding-bottom: calc(var(--page-bar, 5rem) + env(safe-area-inset-bottom) + 12px);
+    }
+
+    .workspace:has([data-page-bar]) [data-shell-tabs] {
+      display: none;
+    }
   }
 
   /* ?highlight=<id>：刚提交的那一条在成品库里描一圈蓝 */
@@ -283,7 +323,7 @@
 /*
  * 公开首页。第一屏：窗边的一张木桌（12 月到 3 月窗外有雪，其余月份是绿树），桌上的手机放着 Aivora 做的广告；
  * 旁边那面白墙上放一句话标题、一段说明和两颗按钮。首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
- * 往下是浅色画廊，片子和字分开放，字不压在片子上；最后的申请表是墙上的一张白纸。
+ * 往下还是同一面墙，片子和字分开放，字不压在片子上（排法写在 .show-reach 上面）。
  */
 .showroom {
   /* 左右留白；--show-edge 让顶栏、首屏文字、各节和页脚对齐同一条左边线（内容最宽 1216px） */
@@ -343,10 +383,54 @@
   line-height: 1.18;
 }
 
-/* 登录、注册、找回密码的左半屏：同一张桌子，按半屏的宽度排 */
+/*
+ * 登录、注册、找回密码的左边：同一张桌子，和窗口一样高，手机摆在这一栏六成宽的地方。
+ * 墙上只有标识和首页那一句话，字不压到手机上；「AI 生成」那一行和停 / 放的按钮在左下角。
+ */
 .show-gate {
   --show-edge: clamp(28px, 3.6vw, 64px);
   container-type: inline-size;
+}
+
+.show-gate .show-hero {
+  --show-scene-top: 0px;
+  --show-scene-height: 100svh;
+}
+
+.show-gate .show-desk-scene img {
+  mask-image: linear-gradient(to right, transparent, black 12%);
+}
+
+.show-gate .show-hero-copy {
+  gap: 28px;
+  max-width: calc(60cqw - var(--show-scene-height) * 0.1);
+  /* 标识那一行 44px 高：中线和右边顶上 64px 高的那一行（语言按钮）对齐 */
+  padding: 10px 0 0 var(--show-edge);
+}
+
+.show-gate-line {
+  font-family: var(--font-display-family);
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.show-gate .show-reel-bar {
+  position: absolute;
+  bottom: 16px;
+  left: var(--show-edge);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  color: var(--text-primary);
+}
+
+.show-gate .show-reel-bar .show-button {
+  position: static;
 }
 
 .show-desk {
@@ -627,15 +711,88 @@
   background: var(--show-chip-hover);
 }
 
+/*
+ * 第一屏以下：还是那面墙。墙上先挂三条样片（一大两小），再是一张白纸，从商品图到成片摆一个例子；
+ * 价目是第二张小一点的白纸，其余的直接写在墙上。大的只有片子和照片，字都往小里收。
+ */
+:root:has(.showroom) {
+  /* 页内跳转和键盘焦点都让开顶上那一条 */
+  scroll-padding-top: 72px;
+}
+
+/* 第一屏滚走以后才落下来的一条：标识、登录、主按钮。实底，不压着看不清的东西 */
+.show-reach {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px var(--show-edge);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    visibility 0s var(--motion-base);
+}
+
+.show-reach[data-shown="true"] {
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+/* 矮窗口（横放的手机、放大到 400%）放不下一条固定的东西：不出现，页面里那几颗按钮照样在 */
+@media (max-height: 499.98px) {
+  .show-reach {
+    display: none;
+  }
+}
+
+.show-reach .show-home {
+  margin-right: auto;
+}
+
+.show-reach .show-button {
+  min-height: 40px;
+  margin-left: 8px;
+  padding: 8px 18px;
+  box-shadow: none;
+  font-size: var(--show-text-ui);
+}
+
+.showroom main {
+  padding-bottom: clamp(72px, 9vw, 128px);
+}
+
+/* 大屏幕上第一屏往两边展开：下面各节的左边线跟着它，不另起一条 */
+@media (aspect-ratio >= 6/5) and (width >= 800px) {
+  .showroom :is(.show-section, .show-foot, .show-reach) {
+    --show-edge: max(var(--gutter), min((100% - 1216px) / 2, 112px), (100% - 1600px) / 2);
+  }
+}
+
 .show-section {
-  padding: clamp(64px, 8vw, 104px) var(--show-edge) 0;
+  padding: clamp(72px, 9vw, 128px) var(--show-edge) 0;
+}
+
+.show-section p {
+  max-width: 60ch;
+  text-wrap: pretty;
+  color: var(--text-secondary);
 }
 
 .show-section-title {
+  max-width: 18ch;
   font-family: var(--font-display-family);
   font-size: var(--show-text-section);
-  font-weight: 500;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 .show-item-title {
@@ -644,109 +801,284 @@
   line-height: 1.35;
 }
 
-.show-canvas {
-  padding-bottom: clamp(64px, 8vw, 104px);
-  background: var(--bg-light);
-  color: var(--text-primary);
-}
-
-.show-canvas p {
-  max-width: 64ch;
-  margin-top: 8px;
-  text-wrap: pretty;
-  color: var(--text-secondary);
-}
-
-.show-canvas .show-section-title + p {
+.show-words p {
   margin-top: 16px;
 }
 
-/* 片子按自己的长宽比占位，封面没到之前版面也不跳 */
+.show-link {
+  color: var(--text-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* 一张白纸 */
+.show-sheet {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-prompt);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* 片子按自己的长宽比占位（比例写在元素上），封面没到之前版面也不跳；等封面的时候是一块浅色，不在亮的页面上留黑块 */
 .show-film {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface-active);
+}
+
+.show-film video {
   display: block;
   width: 100%;
-  height: auto;
-  border-radius: var(--radius-card);
-  background: var(--stage);
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 整张封面都能点，看得见的是左下角那颗白色的圆钮 */
+.show-film button {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 16px;
+  cursor: pointer;
+}
+
+.show-film button span {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-button);
+  color: var(--text-primary);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+.show-film button:hover span {
+  transform: scale(1.08);
+}
+
+.show-film button:focus-visible {
+  outline: none;
+}
+
+.show-film button:focus-visible span {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
 }
 
 .show-caption {
+  margin-top: 12px;
+  font-size: var(--show-text-body);
+  font-weight: 600;
+}
+
+/* AI 标注跟标题排在同一行里，标题长了从它后面接着折 */
+.show-caption > span {
+  margin-right: 8px;
+}
+
+/* 再次出现的主按钮，旁边一句话 */
+.show-again {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-top: 12px;
-  font-weight: 500;
+  gap: 12px 20px;
+  max-width: none;
+  margin-top: 40px;
+  font-size: var(--show-text-ui);
 }
 
-.show-samples,
-.show-trust {
+.show-samples {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px 56px;
 }
 
 .show-films {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-
-.show-steps {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px 40px;
+  column-gap: 24px;
   margin-top: 32px;
 }
 
-/* 一个真实的例子，按真实顺序排：商品图和开场画面 → 脚本 → 成片 */
+.show-films p {
+  margin-top: 4px;
+  font-size: var(--show-text-ui);
+}
+
+/*
+ * 够宽时：第一条挂得大，另外两条小一号靠在它右下，字写在它们上面那块墙上，主按钮在最右下角。
+ * 三条片子的底边对齐，所以片子、标题、说明各占一行，大的那条多占上面一行。
+ */
+@media (min-width: 900px) {
+  @supports (grid-template-rows: subgrid) {
+    .show-samples {
+      --lead: clamp(240px, min(39svh, 30vw), 400px);
+      grid-template-columns: var(--lead) repeat(2, calc(var(--lead) * 0.6)) minmax(0, 1fr);
+      grid-template-rows: 1fr repeat(3, auto);
+      column-gap: 32px;
+    }
+
+    .show-samples .show-words {
+      grid-area: 1 / 2 / 2 / -1;
+      padding: 0 0 40px 24px;
+    }
+
+    .show-films {
+      grid-area: 1 / 1 / -1 / -1;
+      grid-template-columns: subgrid;
+      grid-template-rows: subgrid;
+      margin-top: 0;
+      /* 空着的那块上面压着字：别挡住选字 */
+      pointer-events: none;
+    }
+
+    .show-films li {
+      display: grid;
+      grid-row: 2 / -1;
+      grid-template-rows: subgrid;
+      pointer-events: auto;
+    }
+
+    .show-films li:first-child {
+      grid-row: 1 / -1;
+    }
+
+    .show-films li:first-child .show-film {
+      grid-row: span 2;
+      align-self: end;
+    }
+
+    .show-samples .show-again {
+      grid-area: 5 / 1 / auto / -1;
+    }
+  }
+}
+
+/* 右下角还空着一块墙：主按钮放在那里，底边和片子的底边对齐；那句话从片子标题那一行写起，法语要两行，所以占到说明那一行，不把标题撑高 */
+@media (min-width: 1200px) {
+  @supports (grid-template-rows: subgrid) {
+    .show-samples .show-again {
+      display: contents;
+    }
+
+    .show-samples .show-again .show-button {
+      grid-area: 2 / 4;
+      align-self: end;
+      justify-self: start;
+      margin-left: 24px;
+    }
+
+    .show-samples .show-again span {
+      grid-area: 3 / 4 / 5;
+      align-self: start;
+      margin: 14px 0 0 24px;
+      color: var(--text-secondary);
+    }
+  }
+}
+
+/* 一个例子，五步，序号就是眼睛走的顺序：第一栏商品图在上、一句描述在下 → 脚本 → 开场画面 → 成片（最大）。纸的最下面一行小字交代这条片改过什么 */
 .show-example {
+  --film: clamp(220px, min(32svh, 22vw), 340px);
+  margin-top: 40px;
+  padding: clamp(20px, 3.4vw, 44px);
+}
+
+.show-example > ol {
   display: grid;
   grid-template-areas:
-    "head head"
-    "pics pics"
-    "script film";
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
-  gap: 32px 40px;
-  margin-top: 64px;
-  padding-top: 40px;
+    "photos script frame film"
+    "words script frame film";
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) calc(var(--film) * 0.6) var(--film);
+  grid-template-rows: auto 1fr;
+  gap: 40px clamp(28px, 3.4vw, 48px);
+  counter-reset: stage;
+}
+
+.show-example > p {
+  max-width: none;
+  margin-top: clamp(20px, 3.4vw, 40px);
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
-.show-example-head {
-  grid-area: head;
+.show-example li[data-stage] {
+  min-width: 0;
+  counter-increment: stage;
 }
 
-.show-example-pics {
-  grid-area: pics;
+.show-example li[data-stage="photos"] { grid-area: photos; }
+.show-example li[data-stage="words"] { grid-area: words; }
+.show-example li[data-stage="script"] { grid-area: script; }
+.show-example li[data-stage="frame"] { grid-area: frame; }
+.show-example li[data-stage="film"] { grid-area: film; }
+
+/* 步骤的序号：小小的一个数字，换了排法也看得出先后 */
+.show-example li[data-stage]::before {
+  content: counter(stage);
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-tertiary);
+  font-size: var(--show-text-chip);
+}
+
+.show-example li p {
+  margin-top: 12px;
+  font-size: var(--show-text-ui);
+}
+
+.show-example blockquote {
+  margin-top: 12px;
+  color: var(--text-primary);
+  font-size: var(--show-text-item);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* 商品图像两张冲印出来的照片，随手放在纸上（首屏桌上也立着一张） */
+.show-prints {
+  position: relative;
   display: flex;
-  gap: 24px;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 4px;
 }
 
-.show-example-pics > figure > div {
-  display: flex;
-  gap: 8px;
+.show-prints img {
+  width: calc(50% - 6px);
+  max-width: 132px;
+  height: auto;
+  border: 5px solid var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-button);
+  rotate: -2deg;
 }
 
-/* 三张图一样高，宽度各按自己的比例；最窄的手机上也刚好排成一行 */
-.show-example-pics img {
-  width: auto;
-  max-width: none;
-  height: clamp(120px, 42vw, 240px);
+.show-prints img + img {
+  margin-top: 10px;
+  rotate: 1.5deg;
+}
+
+.show-frame {
+  position: relative;
+  margin-top: 16px;
+}
+
+.show-frame > img {
+  width: 100%;
+  height: auto;
   border-radius: var(--radius-lg);
 }
 
-.show-script {
-  grid-area: script;
-  align-self: start;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.show-script ol {
-  margin-top: 16px;
+/* AI 标注压在画面的左上角 */
+:is(.show-prints, .show-frame) > span {
+  position: absolute;
+  top: 10px;
+  left: 10px;
 }
 
 /* 左边时间，右边上一行画面、下一行台词 */
@@ -757,6 +1089,26 @@
   padding-block: 12px;
   border-top: 1px solid var(--border);
   font-size: var(--show-text-ui);
+}
+
+.show-script li > span {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* 脚本那一栏窄了，时间站到那句话上面 */
+.show-example li[data-stage="script"] {
+  container-type: inline-size;
+}
+
+@container (max-width: 300px) {
+  .show-script li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .show-script li p:last-child {
+    grid-column: 1;
+  }
 }
 
 .show-script li p {
@@ -770,62 +1122,132 @@
 .show-script li p[data-spoken="true"] {
   color: var(--text-primary);
   font-size: var(--show-text-body);
+  font-weight: 600;
+}
+
+.show-example details {
+  border-block: 1px solid var(--border);
+}
+
+.show-script {
+  margin-top: 12px;
+}
+
+details .show-script {
+  margin-top: 0;
+}
+
+.show-example summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--show-text-ui);
   font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-.show-script-time {
-  color: var(--text-secondary);
-  white-space: nowrap;
+.show-example summary:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
 }
 
-.show-example-film {
-  grid-area: film;
-}
-
-.show-trust ul {
+/* 标题在左，内容在右；窄了就上下排 */
+.show-split {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px 40px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px 56px;
+  align-items: start;
+}
+
+/* 价目表：一行一样东西，名字和价钱之间一串点 */
+.show-prices {
+  padding: 8px clamp(20px, 3vw, 32px);
+}
+
+.show-prices > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  padding-block: 24px;
+}
+
+.show-prices > div + div {
+  border-top: 1px solid var(--border);
+}
+
+.show-prices :is(dt, dd:first-of-type) {
+  font-size: var(--show-text-item);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.show-prices dt {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.show-prices dt::after {
+  content: "";
+  flex: 1;
+  min-width: 24px;
+  border-bottom: 2px dotted var(--border-strong);
+  translate: 0 -4px;
+}
+
+.show-prices dd:last-child {
+  grid-column: 1 / -1;
+  max-width: 60ch;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.show-facts li {
+  display: grid;
+  gap: 6px 40px;
+  padding-block: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.show-facts li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.show-contact {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+}
+
+/* 联系邮箱那一行；邮箱挂在关联公司域名上时，下面多一句说明 */
+.show-contact > p + p {
+  color: var(--text-primary);
+  font-size: var(--show-text-item);
+}
+
+.show-contact > p span {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: var(--show-text-ui);
 }
 
 .show-apply {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 40px 56px;
-  padding-bottom: clamp(64px, 8vw, 104px);
-}
-
-
-.show-apply ol {
-  display: grid;
-  gap: 12px;
-  margin-block: 24px;
-  color: var(--text-secondary);
-}
-
-.show-apply li {
-  display: flex;
-  gap: 12px;
-}
-
-.show-apply li > span {
-  color: var(--text-primary);
-}
-
-.show-apply .show-lead {
-  color: var(--text-secondary);
-}
-
-.show-link {
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  gap: 24px;
+  width: 100%;
+  max-width: 640px;
+  padding: clamp(20px, 3vw, 32px);
 }
 
 .show-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px 32px;
   margin-inline: var(--show-edge);
   padding-block: 20px 32px;
@@ -835,17 +1257,26 @@
   text-wrap: pretty;
 }
 
+/* 两句话：排得下就接在一行，排不下各占一行 */
+.show-foot > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
 .show-foot nav {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0 24px;
 }
 
-.show-foot a {
+.show-foot :is(a, button) {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
   color: var(--text-primary);
+  font-size: inherit;
 }
 
 .show-foot a:hover {
@@ -853,38 +1284,45 @@
   text-underline-offset: 4px;
 }
 
-@media (min-width: 1120px) {
-  .show-samples,
-  .show-trust {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 2.2fr);
+@media (min-width: 720px) {
+  .show-facts li {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
   }
+}
 
-  .show-steps {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: 32px;
+@media (min-width: 1000px) {
+  .show-split {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr);
   }
+}
 
-  .show-example {
+/* 放不下四栏：片子靠右占满高度，其余四步在左边排成一列 */
+@media (max-width: 1099px) {
+  .show-example > ol {
     grid-template-areas:
-      "head head head"
-      "pics script film";
-    grid-template-columns: 224px minmax(0, 1fr) minmax(0, 0.84fr);
-    column-gap: 48px;
+      "photos film"
+      "words film"
+      "script film"
+      "frame film";
+    grid-template-columns: minmax(0, 1fr) var(--film);
+    grid-template-rows: none;
+    row-gap: 32px;
   }
 
-  .show-example-pics {
-    flex-direction: column;
+  .show-example li[data-stage="frame"] {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 16px;
   }
 
-  /* 竖着排时图撑满这一列：两张商品图并排，开场画面在下面 */
-  .show-example-pics img {
-    width: 100%;
-    min-width: 0;
-    height: auto;
+  .show-example li[data-stage="frame"] > :is(h3, p),
+  .show-example li[data-stage="frame"]::before {
+    grid-column: 2;
   }
 
-  .show-apply {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  .show-example li[data-stage="frame"] .show-frame {
+    grid-area: 1 / 1 / span 4;
+    margin-top: 0;
   }
 }
 
@@ -906,13 +1344,18 @@
     padding-inline: 16px;
   }
 
-  .show-example-pics {
-    gap: 16px;
+  /* 顶上那一条放不下标识：留登录和主按钮 */
+  .show-reach .show-home {
+    display: none;
   }
 
-  /* 图注跟着图的宽度换行，不把三张图挤出屏幕 */
-  .show-example-pics > figure {
-    width: min-content;
+  .show-reach .show-nav-link {
+    margin-right: auto;
+    padding-inline: 4px;
+  }
+
+  .show-again .show-button {
+    flex: 1 1 100%;
   }
 
   /* 手机上横着滑：一条占七成宽，露出下一条的边 */
@@ -920,11 +1363,11 @@
     grid-template-columns: none;
     grid-auto-columns: 72%;
     grid-auto-flow: column;
-    gap: 12px;
-    margin-inline: calc(-1 * var(--gutter));
-    padding-inline: var(--gutter);
+    column-gap: 12px;
+    margin-inline: calc(-1 * var(--show-edge));
+    padding-inline: var(--show-edge);
     overflow-x: auto;
-    scroll-padding-inline: var(--gutter);
+    scroll-padding-inline: var(--show-edge);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
@@ -933,25 +1376,29 @@
     scroll-snap-align: start;
   }
 
-  .show-steps,
-  .show-trust ul {
+  .show-example > ol {
+    grid-template-areas: "photos" "words" "script" "frame" "film";
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
   }
 
-  .show-example {
-    grid-template-areas:
-      "head"
-      "pics"
-      "script"
-      "film";
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: 48px;
-    padding-top: 32px;
+  .show-example > ol {
+    row-gap: 28px;
   }
 
-  .show-script {
-    padding: 20px 16px;
+  .show-prints img {
+    max-width: 104px;
+  }
+
+  .show-example li[data-stage="film"] .show-frame {
+    width: 78%;
+  }
+
+  .show-prices > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .show-prices dt::after {
+    content: none;
   }
 }
 

@@ -30,3 +30,8 @@ export function formatNumber(locale: Locale, value: number, options?: Intl.Numbe
 export function listOf(locale: Locale, items: readonly string[]): string {
   return new Intl.ListFormat(LOCALE_TAG[locale].html, { type: "conjunction" }).format(items);
 }
+
+/** 几句话接成一段：英语、法语中间空一格，中文的句号自带空，不再加。没有的那一句（null、空）略过。 */
+export function sentences(locale: Locale, ...parts: ReadonlyArray<string | null | undefined | false>): string {
+  return parts.filter(Boolean).join(locale === "zh-CN" ? "" : " ");
+}

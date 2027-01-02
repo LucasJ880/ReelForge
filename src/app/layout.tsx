@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Archivo, Noto_Sans_SC } from "next/font/google";
 import { getServerSession } from "next-auth";
 import { Toaster } from "@/components/ui/sonner";
 import { ContactProvider } from "@/components/providers/contact-provider";
 import { AuthProvider } from "@/components/providers/session-provider";
-import { SessionExpiryWatcher } from "@/components/providers/session-expiry-watcher";
 import { StuckPageNudge } from "@/components/providers/stuck-page-nudge";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { LOCALE_TAG } from "@/i18n/config";
@@ -33,6 +32,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return siteMetadata(locale, address);
 }
 
+/// 画面铺到刘海和底部那道横条底下；让开它们的留白由 globals.css 和壳层用 env(safe-area-inset-*) 给
+export const viewport: Viewport = { viewportFit: "cover" };
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -52,11 +54,10 @@ export default async function RootLayout({
         <AuthProvider session={session}>
           <I18nProvider initialLocale={locale}>
             <ContactProvider email={contactEmail()}>
-              <SessionExpiryWatcher />
               <StuckPageNudge />
               {children}
-              {/* 提示停在顶栏（3.5rem）下面：不盖住搜索、语言和头像，「做好了 / 没做成」那两条会停 20 秒 */}
-              <Toaster richColors position="top-right" offset={{ top: "4rem" }} mobileOffset={{ top: "4rem" }} />
+              {/* 「做好了 / 没做成」那两条会停 20 秒：放在顶上正中，不盖住页面右上角的按钮；手机上让开标识和头像那一行 */}
+              <Toaster richColors position="top-center" mobileOffset={{ top: "3.75rem" }} />
             </ContactProvider>
           </I18nProvider>
         </AuthProvider>

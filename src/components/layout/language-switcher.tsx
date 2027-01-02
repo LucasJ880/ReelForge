@@ -25,10 +25,10 @@ export function LanguageSwitcher({ variant = "sidebar", className }: LanguageSwi
       <DropdownMenuTrigger
         className={cn(
           /// 手机和触屏上 44px 高，拇指点得准
-          "flex h-10 w-full items-center gap-3 rounded-(--radius-md) text-meta font-medium transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:h-11 pointer-coarse:h-11 motion-reduce:transition-none",
+          "flex h-10 items-center gap-3 text-meta font-medium transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:h-11 pointer-coarse:h-11 motion-reduce:transition-none",
           variant === "sidebar"
-            ? "px-3 text-muted-foreground hover:bg-muted hover:text-foreground"
-            : "border border-border bg-card px-3 text-foreground hover:bg-muted",
+            ? "w-full rounded-(--radius-md) px-3 text-muted-foreground hover:bg-muted hover:text-foreground"
+            : "w-auto rounded-(--radius-pill) border border-border bg-card px-3.5 text-foreground hover:bg-muted",
           className,
         )}
         /// 名字里带上看得见的那个词，语音控制说「点 English」才找得到它

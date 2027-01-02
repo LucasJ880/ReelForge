@@ -2,6 +2,8 @@
 export type Dictionary = {
   common: {
     close: string;
+    showPassword: string;
+    hidePassword: string;
   };
   brand: {
     aiGenerateCta: string;
@@ -60,7 +62,6 @@ export type Dictionary = {
     };
     platformShell: {
       primaryNav: string;
-      search: string;
       accountSignOut: string;
     };
   };

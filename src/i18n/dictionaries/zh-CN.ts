@@ -3,6 +3,8 @@ import type { Dictionary } from "../types";
 export const zhCN: Dictionary = {
   common: {
     close: "关闭",
+    showPassword: "显示密码",
+    hidePassword: "隐藏密码",
   },
   brand: {
     aiGenerateCta: "用 AI 生成 Logo",
@@ -58,7 +60,6 @@ export const zhCN: Dictionary = {
     },
     platformShell: {
       primaryNav: "平台主导航",
-      search: "搜索成品",
       accountSignOut: "账号菜单",
     },
   },

@@ -3,6 +3,8 @@ import type { Dictionary } from "../types";
 export const enUS: Dictionary = {
   common: {
     close: "Close",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
   },
   brand: {
     aiGenerateCta: "Make one with AI",
@@ -58,7 +60,6 @@ export const enUS: Dictionary = {
     },
     platformShell: {
       primaryNav: "Main navigation",
-      search: "Search videos",
       accountSignOut: "Account menu",
     },
   },

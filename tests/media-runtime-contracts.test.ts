@@ -3,7 +3,7 @@
  * - 4.1 ffmpeg 调用只走 src/lib/media/ffmpeg-bin；函数运行时不再依赖 ffprobe；
  *   GitHub Actions 拼接 runner 的依赖图里没有 ffmpeg-bin / ffmpeg-static。
  * - 4.1/4.2 二进制、中文字体、BGM 只精确打进需要的 5 个函数（C3 加上 stitch-dispatch 合成函数）。
- * - 4.3 两个 cron 设 maxDuration 并在看图预算上下文里跑（故事板 AI 审帧只在这里预约得到时长）。
+ * - 4.3 两个 cron 都要给满 300 秒；合成函数的字面量与它自己算时间预算的常量一致。
  * - 4.5 两处拼接不再强转 30fps。
  * - 尾卡：生产默认（inprocess）当场渲染；只有回滚模式 external 才延迟给 runner；
  *   品牌封装 forceLocal 任何模式都内联。
@@ -19,6 +19,8 @@ import { BUNDLED_CJK_FONT_CANDIDATES } from "../src/lib/media/media-fonts";
 import { BGM_TRACKS } from "../src/lib/video-generation/audio-post-production";
 import { renderBrandEndCard } from "../src/lib/video-generation/brand-end-card-renderer";
 import * as pollVideosRoute from "../src/app/api/cron/poll-videos/route";
+import * as stitchDispatchRoute from "../src/app/api/cron/stitch-dispatch/route";
+import { STITCH_DISPATCH_MAX_DURATION_SEC } from "../src/lib/services/stitch-dispatch-service";
 import { __test__ as binTest } from "../src/lib/media/ffmpeg-bin";
 
 const ROOT = process.cwd();
@@ -190,6 +192,13 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
   }
   /// BGM 文件真实存在于仓库（被 gitignore 的话线上必 404）
   for (const bgmPath of bgmPaths) assert.ok(existsSync(path.join(ROOT, bgmPath)), bgmPath);
+});
+
+test("[media-runtime] 4.3 两个 cron 设 maxDuration=300，stitch-dispatch 的与时间预算常量一致", () => {
+  assert.equal(pollVideosRoute.maxDuration, 300);
+  assert.equal(stitchDispatchRoute.maxDuration, 300);
+  assert.equal(stitchDispatchRoute.maxDuration, STITCH_DISPATCH_MAX_DURATION_SEC);
+  assert.equal(stitchDispatchRoute.runtime, "nodejs");
 });
 
 test("[media-runtime] 4.3 poll-videos 照常跑轮询与清扫（看图预算上下文随故事板 AI 审帧一起删了）；响应不再带已删的帧质检字段", async (t: TestContext) => {

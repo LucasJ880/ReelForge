@@ -237,7 +237,7 @@ export async function dispatchExternalStitchRunner(
 // inprocess：专用 Vercel 函数里认领 + 用应用内合成器合成（C3 生产默认）
 // ---------------------------------------------------------------------------
 
-/** stitch-dispatch 路由的 maxDuration（秒）；路由与这里共用，改一处即可 */
+/** stitch-dispatch 路由的 maxDuration（秒）。路由里只能写字面量，改的时候两处一起改（有测试查） */
 export const STITCH_DISPATCH_MAX_DURATION_SEC = 300;
 /// 认领之后又过了一个函数寿命 + 这段余量，那次合成一定已经没了
 const LOST_ATTEMPT_MARGIN_MS = 60_000;

@@ -8,7 +8,7 @@
 
 ## 1. 找代码：先查索引，别扫 repo
 
-约 550 个 src 文件、67 个 API route、29 个 npm scripts（2027-01-02 实数：src 下 552 个文件 / 548 个 .ts·tsx，
+约 560 个 src 文件、67 个 API route、29 个 npm scripts（2027-01-02 实数：src 下 565 个文件 / 560 个 .ts·tsx，
 `src/app/api` 下 67 个 `route.ts`，package.json 29 个 scripts；2026-11-17 锁定导演线路之后是 418 / 59 / 29）。全 repo grep 是本项目最大的 token 漏斗。
 
 ```bash

@@ -179,11 +179,11 @@ Shuyu 现在没有备用线路，明确失败就是失败（可重试、可免�
 - 主按钮墨色实底白字、药丸形，一屏一个。别的颜色都在说事情：湖蓝 `text-accent` = 正在进行 / 当前 / 链接 / 焦点，绿 `--success` = 做好了，
   赭石 `--gold` = 需要你处理，砖红 `--danger` = 没做成，李紫 `--iris` = AI 生成。
 - 颜色、圆角、影子、字号只写在 `src/styles/tokens.css`（字号五档 13 / 15 / 17 / 21 / 30）。一套字体：Archivo + 设备自带的中文字体（不下载中文网页字体），没有等宽字体、没有全大写，标题上面不加小字。
-- 标识只用 `src/components/ui/logo.tsx`（一种颜色，跟着字走）。窗口宽窄只用 `globals.css` 里那六个变体（`desk` / `hand` / `beside` / `pair` / `squat` / `gate`）。
+- 标识只用 `src/components/ui/logo.tsx`（一种颜色，跟着字走）。窗口宽窄只用 `globals.css` 里那七个变体（`desk` / `hand` / `beside` / `pair` / `squat` / `gate` / `cramped`，都按 rem 算：字调大的人早一点换成窄的那一套）。
 - 现成的零件先用：`Input` / `Textarea` / `NativeSelect` / `Checkbox`（一个样子）、`SelectPill`、`SwitchRow`、`Foldout`、`Button busy`、`Tag`、`StatusTick`、`EmptyState`、`ConfirmDialog`、
   加载页 `RouteLoading`、出错页 `ErrorNotice`（整页重新加载，不用 `reset()`：那只在原地重画，服务端那次失败还在）。
 - 工作区页面从 `WorkspacePage` 开始（`src/components/exchange/page-header.tsx`，标题就是菜单上那个词），创作页和成片详情例外。不摆数字格；状态词只从 `state-vocab` 取，「成交」只留给询盘。
-- 电脑上只有 240px 的侧栏（顶部「新建视频」就是创作页入口），没有顶栏；手机上是顶上一行加底部一排。壳层数字都来自 `/api/exchange/pulse`。
+- 电脑上（窗口宽 1024 起）只有 240px 的侧栏（顶部「新建视频」就是创作页入口），没有顶栏；手机和竖着的平板是顶上一行加底部一排。壳层数字都来自 `/api/exchange/pulse`。
 - **对客户怎么称呼模型（2026-11-17 用户定）**：写明实际用的模型——出片是 Seedance 2.5，出开场画面是 GPT Image 2，写脚本是 AI 导演。
   不写「Shuyu」「合作方」「视频通道」这类说法（有门禁测试）；唯一的例外是隐私政策里披露数据处理方的那一段。客户页面上也不摆线路卡和模型清单。
 - 客户看到的词三种语言各一份词表：视频 video / vidéo，片尾落款 end card / carte de fin，成品库 Library / Bibliothèque（全表见 [CANADA_POSITIONING.md](docs/brand/CANADA_POSITIONING.md)）。界面文字不说「故事板、派发」这类内部叫法。

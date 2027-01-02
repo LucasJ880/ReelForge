@@ -70,7 +70,7 @@ function DialogContent({
         /// 手指点开的：光标先放在窗口本身，不进第一个输入框，键盘不会一打开就弹上来盖住半张表单
         initialFocus={initialFocus ?? ((openType) => (openType === "touch" ? popup.current : true))}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--radius-card) border border-border bg-popover p-6 text-body text-popover-foreground shadow-panel duration-fast outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--radius-card) border border-border bg-popover p-6 text-body text-popover-foreground shadow-(--shadow-float) duration-fast outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none",
           sheet && SHEET_CLASS,
           className
         )}

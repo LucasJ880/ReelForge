@@ -96,7 +96,7 @@
   /* 影子都是暖的、很淡：卡片贴着墙，浮层离得远一点 */
   --shadow-card: 0 1px 2px rgb(64 50 30 / 0.05);
   --shadow-button: 0 1px 2px rgb(64 50 30 / 0.08), 0 8px 24px -12px rgb(64 50 30 / 0.28);
-  --shadow-float: 0 0 0 1px var(--border), 0 24px 56px -20px rgb(64 50 30 / 0.38);
+  --shadow-float: 0 24px 56px -20px rgb(64 50 30 / 0.38);
   --motion-fast: 120ms;
   --motion-base: 200ms;
   --motion-slow: 300ms;

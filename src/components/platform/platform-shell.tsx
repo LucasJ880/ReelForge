@@ -131,7 +131,7 @@ export function PlatformShell({
             prefetch={false}
             data-testid="sidebar-new-video"
             aria-current={activePath(pathname, "/app/create") ? "page" : undefined}
-            className="mb-3 flex h-10 items-center gap-2.5 rounded-(--radius-pill) border border-border bg-surface px-2.5 text-body font-medium text-foreground shadow-panel transition-colors duration-fast hover:border-border-bright motion-reduce:transition-none aria-[current=page]:border-border-bright pointer-coarse:h-11"
+            className="mb-3 flex h-10 items-center gap-2.5 rounded-(--radius-pill) border border-border bg-surface px-2.5 text-body font-medium text-foreground shadow-(--shadow-card) transition-colors duration-fast hover:border-border-bright motion-reduce:transition-none aria-[current=page]:border-border-bright pointer-coarse:h-11"
           >
             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden>
               <Plus className="size-3.5" />

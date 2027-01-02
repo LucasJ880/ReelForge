@@ -9,6 +9,7 @@ let playing: HTMLVideoElement | null = null;
 
 /**
  * 样片：一张封面加一颗播放按钮，访客点了才下载、才放（循环，没有声音：这几份都是去掉声音的版本）。
+ * 封面是一张单独的图，快滚到才取：写在 `<video poster>` 上的话，页面一打开就会下载。
  * 开始之后换成浏览器自带的播放条，能停、能拖、能全屏；滚出屏幕就停。
  */
 export function ShowFilm({ film, label, play }: { film: LandingFilm; label: string; play: string }) {
@@ -46,7 +47,7 @@ export function ShowFilm({ film, label, play }: { film: LandingFilm; label: stri
       <video
         ref={ref}
         src={film.video}
-        poster={film.poster}
+        poster={started ? film.poster : undefined}
         width={film.width}
         height={film.height}
         controls={started}
@@ -58,11 +59,15 @@ export function ShowFilm({ film, label, play }: { film: LandingFilm; label: stri
         aria-label={label}
       />
       {started ? null : (
-        <button type="button" aria-label={`${play} · ${label}`} onClick={start}>
-          <span aria-hidden>
-            <Play className="size-5" fill="currentColor" />
-          </span>
-        </button>
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={film.poster} alt="" width={film.width} height={film.height} loading="lazy" />
+          <button type="button" aria-label={`${play} · ${label}`} onClick={start}>
+            <span aria-hidden>
+              <Play className="size-5" fill="currentColor" />
+            </span>
+          </button>
+        </>
       )}
     </div>
   );

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import tailwind from "@tailwindcss/postcss";
+import postcss from "postcss";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Button } from "../src/components/ui/button";
@@ -42,6 +44,27 @@ test("键盘焦点看得见：outline-none 会把后面的 focus-visible:outline
   assert.deepEqual(silent, []);
   /// 提示条里的按钮：组件自带的焦点圈是一圈黑影，深色条上看不见
   assert.match(readFileSync("src/components/ui/sonner.tsx", "utf8"), /actionButton: "focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-ring/);
+});
+
+/// 2027-01-02：清理时删了 --shadow-panel 这个值，弹窗、菜单和开关上的 shadow-panel 就成了空名字，没有任何报错
+test("组件里写的样式名都真的有样式", async () => {
+  const entry = path.resolve("src/app/globals.css");
+  const { css } = await postcss([tailwind({ optimize: false })]).process(readFileSync(entry, "utf8"), { from: entry });
+  const unescape = (name: string) => name.replace(/\\([0-9a-f]+) |\\(.)/gi, (_, code: string | undefined, char: string) => (code ? String.fromCodePoint(parseInt(code, 16)) : char));
+  const known = new Set([...css.matchAll(/\.((?:\\[0-9a-f]+ |\\.|[\w-])+)/gi)].map(([, name]) => unescape(name!)));
+  assert.ok(known.size > 500 && known.has("min-h-(--control-height)"), `只认出 ${known.size} 个样式名`);
+  const empty = walk("src")
+    .filter((file) => file.endsWith(".tsx"))
+    .flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/"([^"\n]+)"/g)].flatMap(([, text]) => {
+        const names = text!.split(/\s+/).filter(Boolean);
+        /// group/名字、peer/名字 只是给别的样式认的记号，自己没有样式
+        const missing = names.filter((name) => !known.has(name) && !/^(?:group|peer)\//.test(name));
+        /// 一串字里至少一半是认得的样式名，才当它是 className
+        return names.length > 1 && missing.length * 2 < names.length ? missing.map((name) => `${file}: ${name}`) : [];
+      }),
+    );
+  assert.deepEqual(empty, []);
 });
 
 /// 原生的 disabled 一打开，焦点就掉到页面最上面；正在做事的按钮用 busy

@@ -270,16 +270,6 @@
   }
 }
 
-/*
- * ── 浮层（未分层，覆盖 utilities）──
- * 弹出面一律不透明实底 + 浮空投影；不做 backdrop 模糊。
- */
-[data-slot="dialog-content"],
-[data-slot="dropdown-menu-content"] {
-  background-color: var(--popover);
-  box-shadow: var(--shadow-float);
-}
-
 /* 入场：整页一次，从 4px 下方升起，不逐节重复 */
 @keyframes x-enter {
   from {
@@ -828,11 +818,17 @@
   background: var(--surface-active);
 }
 
-.show-film video {
+.show-film video,
+.show-film img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.show-film img {
+  position: absolute;
+  inset: 0;
 }
 
 /* 整张封面都能点，看得见的是左下角那颗白色的圆钮 */

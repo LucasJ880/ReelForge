@@ -68,6 +68,8 @@ test("样片：点了才放。打开时只有封面和一颗叫得出名字的�
     const html = render(locale, createElement(ShowFilm, { film, label: "Blanket ad", play: "Play" }));
     for (const part of ["playsInline", 'preload="none"', film.video, film.poster]) assert.ok(html.includes(part), `${locale} ${part}`);
     assert.doesNotMatch(html, /autoplay|controls/i, "没点之前不放，也不摆播放条");
+    assert.doesNotMatch(html, /<video[^>]*poster=/, "封面写在片子上的话，一打开页面就下载");
+    assert.match(html, /<img[^>]*loading="lazy"/, "封面快滚到才取");
     assert.match(html, /<button type="button" aria-label="Play · Blanket ad"/, "三条样片的按钮各有各的名字");
     assert.match(html, /aspect-ratio:\s*720\s*\/\s*1280/, "封面没到之前也按片子的长宽比占位");
   }

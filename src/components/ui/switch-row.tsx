@@ -44,7 +44,7 @@ export function SwitchRow({
       {/* 轨道有边：分不清颜色、开着高对比度的人也看得出它在哪一头 */}
       <span
         aria-hidden
-        className="relative h-6 w-10 shrink-0 rounded-(--radius-pill) border border-input bg-raised transition-colors duration-fast after:absolute after:left-0.5 after:top-1/2 after:size-[18px] after:-translate-y-1/2 after:rounded-full after:bg-surface after:shadow-panel after:outline after:outline-1 after:outline-border-strong after:transition-transform after:duration-fast peer-checked:border-primary peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring motion-reduce:transition-none motion-reduce:after:transition-none"
+        className="relative h-6 w-10 shrink-0 rounded-(--radius-pill) border border-input bg-raised transition-colors duration-fast after:absolute after:left-0.5 after:top-1/2 after:size-[18px] after:-translate-y-1/2 after:rounded-full after:bg-surface after:shadow-(--shadow-card) after:outline after:outline-1 after:outline-border-strong after:transition-transform after:duration-fast peer-checked:border-primary peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring motion-reduce:transition-none motion-reduce:after:transition-none"
       />
     </label>
   );

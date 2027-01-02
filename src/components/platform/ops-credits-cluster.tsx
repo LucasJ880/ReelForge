@@ -91,7 +91,7 @@ export function OpsCreditsCluster({ locale }: { locale: Locale }) {
         <span className="text-muted-foreground">{copy.unit}</span>
       </button>
       {open ? (
-        <div className="absolute right-0 top-full z-40 mt-2 w-72 space-y-2 rounded-(--radius-md) border border-border bg-card p-4 shadow-panel">
+        <div className="absolute right-0 top-full z-40 mt-2 w-72 space-y-2 rounded-(--radius-md) border border-border bg-card p-4 shadow-(--shadow-float)">
           {state.phase === "ready" ? (
             <>
               <div className="flex items-center justify-between text-meta">

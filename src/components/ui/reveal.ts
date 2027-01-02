@@ -1,4 +1,7 @@
-/** 刚展开的输入表要整块看得见：光把输入框滚出来，提示和按钮还压在底下那条大按钮后面。当 ref 用，只在展开时滚一次。 */
+/**
+ * 刚展开的输入表、刚冒出来的那句「存好了」要整块看得见：光把输入框滚出来，提示和按钮还压在底下那一条后面。
+ * 当 ref 用，只在出现的那一下滚一次。
+ */
 export const bringIntoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: "nearest" });
 
 /**

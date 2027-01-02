@@ -13,7 +13,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
-import { reveal } from "@/components/ui/reveal";
+import { bringIntoView, reveal } from "@/components/ui/reveal";
 import { useKeptDraft } from "@/components/ui/use-kept-draft";
 import { sentences } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
@@ -410,17 +410,17 @@ export function YourBrand({
               ) : null}
             </div>
             {/* 这一页唯一的一处「刚才发生了什么」：存好了、移除了、没存上、Logo 正在传 */}
-            <div role="status" className={notice || busy === "logo" ? "mt-4 flex flex-wrap items-center gap-x-4 gap-y-2" : "sr-only"} data-testid="brand-notice">
+            <div role="status" className={notice || busy === "logo" ? "mt-4" : "sr-only"} data-testid="brand-notice">
               {busy === "logo" ? <p className="text-meta text-muted-foreground">{copy.uploading}</p> : null}
               {notice ? (
-                <>
+                <div ref={bringIntoView} className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <p className={cn("min-w-0 flex-1 basis-64 text-pretty", notice.tone === "failed" ? "text-danger" : "text-foreground")}>{notice.text}</p>
                   {notice.offerNewVideo ? (
                     <Link href={scriptId ? `/app/create?resume=${encodeURIComponent(scriptId)}` : "/app/create"} className={buttonVariants({ variant: "outline" })}>
                       {scriptId ? copy.backToScript : copy.newVideo}
                     </Link>
                   ) : null}
-                </>
+                </div>
               ) : null}
             </div>
           </div>

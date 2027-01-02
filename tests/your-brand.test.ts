@@ -81,6 +81,8 @@ test("Logo 用不了，话说在 Logo 这一格里，用说 Logo 的话；说完
 });
 
 test("存好了说清它管什么、给一颗「新建视频」；有没存的改动，换品牌、撤回之前先问；移除先问", () => {
+  /// 手机上「保存」下面就是底栏：那句话和它旁边的按钮一出来就整块滚进视野
+  assert.match(source, /\{notice \? \(\s+<div ref=\{bringIntoView\}/u);
   assert.match(source, /setNotice\(\{ tone: "done", text: copy\.saved, offerNewVideo: true \}\)/u);
   /// 从一份开着的脚本过来存 Logo 的（地址里带着它）：存好了回到那份脚本，不是开一张空白的新表
   assert.match(source, /<Link href=\{scriptId \? `\/app\/create\?resume=\$\{encodeURIComponent\(scriptId\)\}` : "\/app\/create"\}[^>]*>\s+\{scriptId \? copy\.backToScript : copy\.newVideo\}\s+<\/Link>/u);

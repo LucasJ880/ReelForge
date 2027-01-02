@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import type { AiTier } from "@/lib/ai/types";
 import { isDryRun } from "@/lib/config/dry-run";
 import { markCapability } from "@/lib/services/capability-status-service";
 import {
@@ -9,7 +10,7 @@ import {
 /**
  * OpenAI 模型分层。
  *
- * 调用点用 `OpenAITier` 声明这次调用属于哪一类，在这里统一映射到具体模型（DEFAULTS），
+ * 调用点用 `AiTier` 声明这次调用属于哪一类，在这里统一映射到具体模型（DEFAULTS），
  * 首选模型不存在 / 没权限时按 FALLBACK_CHAIN 换下一个。
  *
  * 这把密钥能用的对话模型（2026-11 核对过的清单）只有：
@@ -26,7 +27,7 @@ import {
  * 后五档没有调用方，留着是因为类型与环境变量名还在。
  *
  * 临时换模型：在环境变量里覆写对应档，例如
- *   OPENAI_CREATIVE_MODEL=gpt-6-astra
+ *   OPENAI_DIRECTOR_MODEL=gpt-6-astra
  *   OPENAI_FAST_MODEL=gpt-5.2
  * 覆写成账号里没有的模型时，那次调用会报「模型不存在」，chatJsonByTier 按回退链换下一个
  *（日志标 fallback=true）。限流、5xx、内容被拒不回退——那不是模型选错。
@@ -50,50 +51,32 @@ function refreshOpenAiKeyFromEnv(): void {
   if (key && openai.apiKey !== key) openai.apiKey = key;
 }
 
-export type OpenAITier =
-  | "director"
-  | "script"
-  | "videoPrompt"
-  | "creative"
-  | "qa"
-  | "fast"
-  | "research"
-  | "vision";
-
 /**
  * ⚠️ 2026-08-01 的教训：当时整条回退链都是 4 系，而这把密钥对 4 系一律 403——
  * 每个 LLM 阶段都跑完三次 403 再静默降级到启发式，线上看不出来，因为降级是「成功」路径。
  * 改模型前先跑 `GET /v1/models` 确认权限，别照抄文档。
  */
-const DEFAULTS: Record<OpenAITier, string> = {
-  /// 最强的视频导演 / 脚本 / Seedance prompt 阶段 — 客户最终看到的输出
+const DEFAULTS: Record<AiTier, string> = {
+  /// AI 导演写的镜头脚本：客户最终看到的东西，用最强的一档
   director: "gpt-5.6-sol",
-  script: "gpt-5.6-sol",
-  videoPrompt: "gpt-5.6-sol",
-  creative: "gpt-5.6-sol",
-  qa: "gpt-5.6-terra",
+  /// 发布文案、帮写描述这类短文字
   fast: "gpt-5.6-terra",
-  research: "gpt-5.6-terra",
+  /// 看商品图
   vision: "gpt-5.6-sol",
 };
 
 /**
  * 当首选模型不可用（不存在 / 没权限）时按顺序回退。链里只放这把密钥真能用的模型。
  *
- * 1. director / script / videoPrompt 不退到轻量档（terra / nano）——这三档是给客户最终看到的脚本与提示词用的。
- *    原来的备用 gpt-5.5、gpt-4.1 这把密钥都用不了；去掉后这三档就没有备用了，所以补上能用的里最强的 gpt-6-astra。
- *    它没有在这三档上真跑过，只在 sol 被下架时才会用到。
- * 2. 其余各档在 sol 与 terra 之间互为备用；链尾原来的 4 系（gpt-4.1 / gpt-4.1-mini / gpt-4o-mini）已删。
+ * 1. director 不退到轻量档（terra / nano）——这一档写的是客户最终看到的脚本。
+ *    原来的备用 gpt-5.5、gpt-4.1 这把密钥都用不了；去掉后就没有备用了，所以补上能用的里最强的 gpt-6-astra。
+ *    它没有在这一档上真跑过，只在 sol 被下架时才会用到。
+ * 2. 另外两档在 sol 与 terra 之间互为备用；链尾原来的 4 系（gpt-4.1 / gpt-4.1-mini / gpt-4o-mini）已删。
  * 3. vision 的备用是 gpt-5.6-terra（也支持图像输入），analyzeImages 真的会走这条链。
  */
-const FALLBACK_CHAIN: Record<OpenAITier, string[]> = {
+const FALLBACK_CHAIN: Record<AiTier, string[]> = {
   director: ["gpt-5.6-sol", "gpt-6-astra"],
-  script: ["gpt-5.6-sol", "gpt-6-astra"],
-  videoPrompt: ["gpt-5.6-sol", "gpt-6-astra"],
-  creative: ["gpt-5.6-sol", "gpt-5.6-terra"],
-  qa: ["gpt-5.6-terra", "gpt-5.6-sol"],
   fast: ["gpt-5.6-terra", "gpt-5.6-sol"],
-  research: ["gpt-5.6-terra", "gpt-5.6-sol"],
   vision: ["gpt-5.6-sol", "gpt-5.6-terra"],
 };
 
@@ -106,17 +89,7 @@ const FALLBACK_CHAIN: Record<OpenAITier, string[]> = {
  */
 const KNOWN_UNAVAILABLE = /^gpt-4/;
 
-/**
- * 客户最终看到的 tier（director / script / videoPrompt）必须避免 mini —
- * 即使旧部署在 OPENAI_MODEL 设了 mini 也要保留 DEFAULTS。
- */
-const NO_MINI_TIERS: ReadonlySet<OpenAITier> = new Set([
-  "director",
-  "script",
-  "videoPrompt",
-]);
-
-export function resolveModelForTier(tier: OpenAITier): string {
+export function resolveModelForTier(tier: AiTier): string {
   /// 优先 Tier 专属 env，其次通用 OPENAI_MODEL（向后兼容旧部署），最后默认值
   const tierEnv = `OPENAI_${tier.toUpperCase()}_MODEL`;
   const explicit = process.env[tierEnv];
@@ -124,8 +97,8 @@ export function resolveModelForTier(tier: OpenAITier): string {
 
   const legacy = process.env.OPENAI_MODEL;
   if (legacy) {
-    /// 客户面向 tier 不允许退化到 mini；其它 tier 仍可沿用旧 OPENAI_MODEL
-    if (NO_MINI_TIERS.has(tier) && /mini/i.test(legacy)) {
+    /// 客户最终看到的脚本不许退到 mini，旧部署在 OPENAI_MODEL 里设了 mini 也一样；另外两档可以沿用
+    if (tier === "director" && /mini/i.test(legacy)) {
       return DEFAULTS[tier];
     }
     return legacy;
@@ -133,7 +106,7 @@ export function resolveModelForTier(tier: OpenAITier): string {
   return DEFAULTS[tier];
 }
 
-export function resolveFallbackChain(tier: OpenAITier): string[] {
+export function resolveFallbackChain(tier: AiTier): string[] {
   const preferred = resolveModelForTier(tier);
   /// 把 env 指定的 preferred model 放在最前，去重保留顺序
   const seen = new Set<string>();
@@ -165,7 +138,7 @@ export interface ChatJsonResult<T> {
 }
 
 export interface ChatJsonByTierOptions extends Omit<ChatJsonOptions, "model"> {
-  tier: OpenAITier;
+  tier: AiTier;
   /// 阶段名（用于日志，如 "douyin_publish_copy"）
   stage?: string;
 }

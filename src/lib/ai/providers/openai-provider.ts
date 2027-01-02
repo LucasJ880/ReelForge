@@ -14,7 +14,6 @@ import {
   isLLMForcedMock,
   resolveFallbackChain,
   resolveVisionModelChain,
-  type OpenAITier,
 } from "@/lib/providers/openai";
 import { generateImages as legacyGenerateImages } from "@/lib/providers/openai-image";
 import type {
@@ -69,10 +68,9 @@ export class OpenAiProvider implements AiProvider {
   async chatJsonByTier<T = unknown>(
     options: AiChatJsonByTierOptions,
   ): Promise<AiChatJsonResult<T>> {
-    /// AiTier 与 OpenAITier 完全同构（同样 8 个值）
     return legacyChatJsonByTier<T>({
       ...options,
-      tier: options.tier as OpenAITier,
+      tier: options.tier,
     });
   }
 

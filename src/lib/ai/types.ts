@@ -6,15 +6,8 @@
  *   绝不直接 import OpenAI SDK。
  */
 
-export type AiTier =
-  | "director"
-  | "script"
-  | "videoPrompt"
-  | "creative"
-  | "qa"
-  | "fast"
-  | "research"
-  | "vision";
+/// 这次调用属于哪一类；具体用哪个型号由 src/lib/providers/openai.ts 决定
+export type AiTier = "director" | "fast" | "vision";
 
 export interface AiChatJsonByTierOptions {
   system: string;

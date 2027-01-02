@@ -17,7 +17,7 @@ import {
 const ENV: Record<string, string | undefined> = {
   OPENAI_API_KEY: "sk-test-budget",
   OPENAI_MODEL: undefined,
-  OPENAI_VIDEOPROMPT_MODEL: undefined,
+  OPENAI_DIRECTOR_MODEL: undefined,
   OPENAI_FAST_MODEL: undefined,
   OPENAI_VISION_MODEL: undefined,
   LLM_FORCE_MOCK: undefined,
@@ -73,7 +73,7 @@ function ok(payload: unknown, completion = 568) {
   };
 }
 
-const BIBLE = { tier: "videoPrompt" as const, stage: "consistency_bible", system: "sys", user: "user", maxTokens: 1200 };
+const BIBLE = { tier: "director" as const, stage: "consistency_bible", system: "sys", user: "user", maxTokens: 1200 };
 
 test("completionTokenBudget：推理模型在正文上限外另留思考余量；4 系照旧只给正文上限", () => {
   assert.equal(completionTokenBudget("gpt-5.6-sol", 1200), 1200 + REASONING_HEADROOM_TOKENS);

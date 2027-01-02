@@ -338,7 +338,7 @@ const ZH: GrowthCopy = {
       heroNote: "在加拿大设计开发。不用绑信用卡。",
       ctaSamples: "看样片",
       heroAlt: "大窗边的一张浅色木桌，自然光。桌上叠着一条灰绿色绒毛毯，旁边立着它的商品照片；手机立在橡木底座上，正放着这条毛毯的视频广告。",
-      sceneLabel: "画面由 AI 生成，广告用 Aivora 制作。",
+      sceneLabel: "桌面、毛毯和广告都由 AI 生成，广告是用 Aivora 做的。",
       samplesTitle: "用 Aivora 做的三条广告",
       samplesBody: "给关联方 SunnyShutter 做的窗帘广告，每条 15 秒，这里放的是静音版。它和我们有关联，不算第三方评价。",
       samples: {
@@ -650,7 +650,7 @@ const EN: GrowthCopy = {
       heroNote: "Designed and developed in Canada. No credit card.",
       ctaSamples: "See samples",
       heroAlt: "A pale wooden table by a large window, in natural light. A folded grey-green blanket lies next to a small print of its product photo and a phone in an oak stand, which is playing the blanket's video ad.",
-      sceneLabel: "All AI-generated. The ad was made with Aivora.",
+      sceneLabel: "AI-generated scene, blanket and ad. The ad was made with Aivora.",
       samplesTitle: "Three ads made with Aivora",
       samplesBody:
         "Curtain ads for our affiliate SunnyShutter, 15\u00a0seconds each, shown here without sound. We're related companies, so this isn't an independent review.",
@@ -988,7 +988,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
       heroNote: "Conçu et développé au Canada. Sans carte de crédit.",
       ctaSamples: "Voir des exemples",
       heroAlt: "Une table de bois clair près d'une grande fenêtre, en lumière naturelle. Une couverture gris-vert pliée est posée à côté d'une petite photo du produit et d'un téléphone, debout dans un socle en chêne, qui diffuse la publicité vidéo de la couverture.",
-      sceneLabel: "Tout est généré par\u00a0IA. Pub faite avec Aivora.",
+      sceneLabel: "Décor, couverture et pub générés par\u00a0IA. Pub faite avec Aivora.",
       samplesTitle: "Trois publicités réalisées avec Aivora",
       samplesBody:
         "Des publicités de rideaux de 15\u00a0secondes pour SunnyShutter, présentées ici sans le son. Cette entreprise nous est affiliée\u00a0: ce n'est donc pas un avis indépendant.",

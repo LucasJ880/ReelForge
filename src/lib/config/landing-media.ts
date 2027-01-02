@@ -28,16 +28,16 @@ export function torontoSeason(now = new Date()): Season {
  */
 export const LANDING_HERO: {
   picture: Record<Season, { avif: string; jpg: string }>;
-  film: Record<Locale, LandingFilm>;
+  film: Record<Locale, { video: string; poster: string }>;
 } = {
   picture: {
     winter: { avif: "/landing/desk-winter.avif", jpg: "/landing/desk-winter.jpg" },
     summer: { avif: "/landing/desk-summer.avif", jpg: "/landing/desk-summer.jpg" },
   },
   film: {
-    "en-US": { video: "/landing/desk-en.mp4", poster: "/landing/desk-en.jpg", width: 448, height: 960 },
-    "fr-CA": { video: "/landing/desk-fr.mp4", poster: "/landing/desk-fr.jpg", width: 448, height: 960 },
-    "zh-CN": { video: "/landing/desk-zh.mp4", poster: "/landing/desk-zh.jpg", width: 448, height: 960 },
+    "en-US": { video: "/landing/desk-en.mp4", poster: "/landing/desk-en.jpg" },
+    "fr-CA": { video: "/landing/desk-fr.mp4", poster: "/landing/desk-fr.jpg" },
+    "zh-CN": { video: "/landing/desk-zh.mp4", poster: "/landing/desk-zh.jpg" },
   },
 };
 

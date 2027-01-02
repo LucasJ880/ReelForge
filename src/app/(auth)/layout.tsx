@@ -14,7 +14,7 @@ import Link from "next/link";
 const PHRASE_GAP: Record<Locale, string> = { "en-US": " ", "fr-CA": " ", "zh-CN": "" };
 
 /**
- * 登录、注册、找回密码共用的版式：左半屏是首页那张窗边木桌（照片是 AI 画的，手机里放着用 Aivora 做的广告，右下角写明），口号排在下面；
+ * 登录、注册、找回密码共用的版式：左半屏是首页那张窗边木桌（照片是 AI 画的，手机里放着用 Aivora 做的广告，最下面写明），口号排在照片下面；
  * 右半屏是中性底上的登录卡片，提交钮是这一屏唯一的实心钮，「申请试点」描边。
  * 窄屏只留表单。登录页不查库。
  */
@@ -29,11 +29,10 @@ export default async function AuthLayout({
   return (
     <div className="gate-theme relative grid min-h-screen bg-background text-foreground lg:grid-cols-[minmax(0,1.15fr)_minmax(440px,0.85fr)]">
       {/* 注册表单比窗口长：往下填的时候左半屏留在原地 */}
-      <div className="sticky top-0 hidden self-start lg:block">
+      <div className="show-gate sticky top-0 hidden self-start lg:block">
         <section className="show-hero" aria-label={copy.tagline}>
-          <HeroDesk alt={landing.showroom.heroAlt} note={landing.showroom.sceneLabel} season={torontoSeason()} />
-          <div className="absolute inset-x-0 bottom-0 z-[2] space-y-4 px-12 pb-14">
-            <h1 className="show-gate-title">
+          <div className="show-hero-copy">
+            <h1 className="show-title">
               {copy.titleLead}
               <br />
               {copy.titleAccent.map((part, index) => (
@@ -46,6 +45,7 @@ export default async function AuthLayout({
             <p className="show-lead">{copy.subtitle}</p>
             <p className="show-hero-note">{copy.origin}</p>
           </div>
+          <HeroDesk alt={landing.showroom.heroAlt} note={landing.showroom.sceneLabel} season={torontoSeason()} lazy />
         </section>
       </div>
 

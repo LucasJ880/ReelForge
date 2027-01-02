@@ -23,11 +23,23 @@ function onMotionPreferenceChange(notify: () => void) {
 /**
  * 首页第一屏和登录页左半屏：窗边的一张木桌，窗外是雪还是绿树跟着季节走。桌上叠着一条毛毯，旁边的手机里放着用 Aivora 给它做的广告。
  * 照片是 AI 画的，广告也是 AI 出的，两件事都写在画面边上。
- *  - 手机的边框是页面自己画的，压在照片里那台手机上，放多大都不糊；位置写在 globals.css 的 .show-phone，换了照片要重新量。
+ *  - 片子铺在照片里那块手机屏幕上，位置写在 globals.css 的 .show-phone，换了照片要重新量。照片里的屏幕印着第一帧，片子放不了画面也完整。
  *  - 系统要求减少动态时不自动播放，屏幕上摆一张带字幕的定格；谁都可以随时按那颗按钮停掉。
- *  - 滚出屏幕就停；没露过面（窄屏的登录页把整块藏掉）连片子都不下载。
+ *  - 滚出屏幕就停；没露过面连片子都不下载。
  */
-export function HeroDesk({ alt, note, season }: { /** 画面里有什么，给读屏用 */ alt: string; note: string; season: Season }) {
+export function HeroDesk({
+  alt,
+  note,
+  season,
+  lazy = false,
+}: {
+  /** 画面里有什么，给读屏用 */
+  alt: string;
+  note: string;
+  season: Season;
+  /** 登录页：窄屏上整块藏掉，藏着就不下载照片 */
+  lazy?: boolean;
+}) {
   const { locale } = useI18n();
   const toggle = TOGGLE[locale];
   const film = LANDING_HERO.film[locale];
@@ -37,6 +49,7 @@ export function HeroDesk({ alt, note, season }: { /** 画面里有什么，给�
   const [onScreen, setOnScreen] = useState(false);
   /// 访客按过按钮就听访客的，没按过听系统设置
   const [choice, setChoice] = useState<boolean | null>(null);
+  const [broken, setBroken] = useState(false);
   const reduced = useSyncExternalStore(onMotionPreferenceChange, () => window.matchMedia(REDUCED_MOTION).matches, () => false);
 
   const wanted = choice ?? !reduced;
@@ -60,12 +73,12 @@ export function HeroDesk({ alt, note, season }: { /** 画面里有什么，给�
 
   return (
     <>
-      <div ref={stage} className="show-desk" data-playing={playing}>
+      <div ref={stage} className="show-desk">
         <div className="show-desk-scene">
           <picture>
             <source type="image/avif" srcSet={picture.avif} />
             {/* 首屏最大的一张图，已经压好，不再过图片服务 */}
-            <img src={picture.jpg} alt={alt} fetchPriority="high" />
+            <img src={picture.jpg} alt={alt} {...(lazy ? { loading: "lazy" } : { fetchPriority: "high" })} />
           </picture>
           <div className="show-phone">
             <video
@@ -76,6 +89,8 @@ export function HeroDesk({ alt, note, season }: { /** 画面里有什么，给�
               loop
               playsInline
               preload={onScreen ? "metadata" : "none"}
+              hidden={broken}
+              onError={() => setBroken(true)}
               aria-hidden
             />
           </div>
@@ -83,16 +98,22 @@ export function HeroDesk({ alt, note, season }: { /** 画面里有什么，给�
       </div>
       <div className="show-reel-bar">
         <span>{note}</span>
-        <button
-          type="button"
-          className="show-button"
-          data-shape="icon"
-          aria-label={wanted ? toggle.pause : toggle.play}
-          onClick={() => setChoice(!wanted)}
-        >
-          {wanted ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-        </button>
+        {broken ? null : (
+          <button
+            type="button"
+            className="show-button"
+            data-shape="icon"
+            aria-label={wanted ? toggle.pause : toggle.play}
+            onClick={() => setChoice(!wanted)}
+          >
+            {wanted ? <Pause className="size-4" fill="currentColor" aria-hidden /> : <Play className="size-4" fill="currentColor" aria-hidden />}
+          </button>
+        )}
       </div>
+      {/* 没有脚本就放不了片子：露出照片里印着的第一帧，不留一颗按了没反应的按钮 */}
+      <noscript>
+        <style>{".show-phone video, .show-reel-bar button { display: none }"}</style>
+      </noscript>
     </>
   );
 }

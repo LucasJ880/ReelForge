@@ -126,14 +126,12 @@
   --show-veil: linear-gradient(to bottom, rgb(245 243 238 / 0.7), rgb(245 243 238 / 0));
   /* 桌上那台手机：边框由页面画 */
   --show-phone: #0e0f11;
-  --show-phone-side: #34373c;
   --radius-show-card: 20px;
   --radius-pill: 999px;
   /* 首页字阶：首屏一句话标题 / 节标题 / 小标题 / 首屏说明 / 正文 / 导航 / 角标 */
-  --show-text-title: clamp(34px, 4.4vw, 68px);
+  --show-text-title: clamp(34px, min(6.2cqw, 6.4svh), 56px);
   --show-text-section: clamp(26px, 2.6vw, 32px);
   --show-text-item: 18px;
-  --show-text-gate-title: clamp(40px, 3.6vw, 56px);
   --show-text-lead: clamp(16px, 1.3vw, 18px);
   --show-text-body: 16px;
   --show-text-ui: 14px;

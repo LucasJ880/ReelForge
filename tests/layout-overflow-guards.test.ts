@@ -11,7 +11,7 @@ test("auth gate: picture half only from lg up, form column bounded, no wall that
     "utf8",
   );
   // 登录门与首页同一张窗边木桌：左半屏窄屏隐藏，填长表单时留在原地；右侧表单限宽，不再有三格样片墙。
-  assert.match(source, /<div className="sticky top-0 hidden self-start lg:block">\s*<section className="show-hero"/);
+  assert.match(source, /<div className="show-gate sticky top-0 hidden self-start lg:block">\s*<section className="show-hero"/);
   assert.match(source, /<div className="w-full max-w-md space-y-6">/);
   assert.doesNotMatch(source, /x-wall|listActiveStyleTemplates/);
 });

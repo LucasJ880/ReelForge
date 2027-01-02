@@ -45,22 +45,23 @@ export async function ShowroomLanding({
           <Logo size={28} />
           <span className="show-wordmark">AIVORA</span>
         </Link>
-        {/* 法文的三个胶囊，加上语言和登录，要 790px 才排得下 */}
-        <nav aria-label={show.nav.label} className="hidden items-center gap-2 min-[800px]:flex">
-          <a href="#samples" className="show-nav-pill">
+        {/* 页内的跳转也用 Link：原生的锚点会留下一条 Next 不认的历史记录，去了登录页再按返回就停在原地。
+            法文的三个链接，加上语言和登录，要 790px 才排得下 */}
+        <nav aria-label={show.nav.label} className="hidden items-center min-[800px]:flex">
+          <Link href="#samples" className="show-nav-link">
             {show.nav.samples}
-          </a>
-          <a href="#how" className="show-nav-pill">
+          </Link>
+          <Link href="#how" className="show-nav-link">
             {show.nav.how}
-          </a>
-          <a href="#pilot-apply" className="show-nav-pill">
+          </Link>
+          <Link href="#pilot-apply" className="show-nav-link">
             {show.nav.apply}
-          </a>
+          </Link>
         </nav>
         <div className="flex shrink-0 items-center gap-2">
           {/* 手机上只留地球图标，名字在 aria-label 里 */}
-          <LanguageSwitcher className="show-nav-pill w-auto gap-2 max-sm:[&>span]:hidden" />
-          <Link href={accountEmail ? "/app/library" : "/login"} className="show-nav-pill">
+          <LanguageSwitcher className="show-nav-link w-auto gap-2 max-sm:[&>span]:hidden" />
+          <Link href={accountEmail ? "/app/library" : "/login"} className="show-nav-link" data-filled="true">
             {accountEmail ? copy.backToVideos : copy.signIn}
           </Link>
         </div>
@@ -78,9 +79,9 @@ export async function ShowroomLanding({
               <Link href="/register" className="show-button" data-primary="true">
                 {copy.trial}
               </Link>
-              <a href="#samples" className="show-button">
+              <Link href="#samples" className="show-button">
                 {show.ctaSamples}
-              </a>
+              </Link>
             </div>
             <p className="show-hero-note">{show.heroNote}</p>
           </div>

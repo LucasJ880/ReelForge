@@ -44,7 +44,13 @@ test("首屏的木桌：打开那一刻就是一张完整的图；手机里的�
     assert.doesNotMatch(html, /autoplay/i, "由脚本来放：系统要求减少动态时不放");
     assert.ok(html.includes(`<span>${sceneLabel}</span>`), `${locale}：哪些是 AI 生成的，写在画面上`);
     assert.match(html, pause[locale]);
+    assert.match(html, /<img [^>]*fetchPriority="high"/, "首屏最大的一张图先下载");
+    assert.match(html, /<noscript><style>[^<]*\.show-phone video[^<]*button[^<]*display: none/, "没有脚本就放不了片子：不留一颗按了没反应的按钮");
   }
+  /// 登录页窄屏上整块藏掉：藏着就不下载照片
+  const gate = render("en-US", createElement(HeroDesk, { alt: "", note: "", season: "winter", lazy: true }));
+  assert.match(gate, /<img [^>]*loading="lazy"/);
+  assert.doesNotMatch(gate, /fetchPriority/);
 });
 
 test("窗外的季节照多伦多的月份走：12 月到 3 月有雪", () => {

@@ -193,8 +193,10 @@ test("LENS-10 首页：全页唯一实心主行动是「免费试做」墨色胶
   assert.match(primaries[0]!, /href="\/register"/);
   /// 2027-01-02：首屏只留两颗按钮，30 天试点从顶栏进，页尾也有表单
   assert.equal((landing.match(/className="show-button"/g) ?? []).length, 2);
-  assert.match(landing, /<a href="#samples" className="show-button">/);
-  assert.match(landing, /<a href="#pilot-apply" className="show-nav-pill">/);
+  assert.match(landing, /<Link href="#samples" className="show-button">/);
+  assert.match(landing, /<Link href="#pilot-apply" className="show-nav-link">/);
+  /// 页内跳转用普通的 <a href="#…">，去了登录页再按返回会停在原地
+  assert.doesNotMatch(landing, /<a\b[^>]*href="#/);
   /// 首页不用 <Button> 实心钮；申请表的提交仍然描边
   assert.doesNotMatch(landing, /<Button\b/);
   assert.match(form, /<Button type="submit" variant="outline"/);

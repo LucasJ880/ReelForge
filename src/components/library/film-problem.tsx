@@ -14,7 +14,7 @@ function FilmContact({ videoId, contactEmail, locale }: { videoId: string; conta
     <p className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-4 text-meta text-tertiary">
       <a
         href={filmContactHref(locale, contactEmail, videoId)}
-        className="inline-flex min-h-(--control-height) items-center rounded-(--radius-sm) text-body text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex min-h-(--control-height) items-center rounded-(--radius-sm) text-body text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {copy.contact}
       </a>
@@ -65,9 +65,9 @@ export function FilmProblem({
     </div>
   ) : null;
   return (
-    <div className="flex w-full max-w-md flex-col gap-5 py-4 sm:py-10" data-testid="library-failed">
+    <div className="flex w-full max-w-xl flex-col gap-5" data-testid="library-failed">
       <div className="flex flex-col gap-1.5">
-        <p className="text-pretty text-subhead font-semibold">{problem.happened}</p>
+        <h2 className="text-pretty text-title font-semibold">{problem.happened}</h2>
         {problem.credit ? <p className="text-pretty text-body text-muted-foreground">{problem.credit}</p> : null}
       </div>
       <div className="flex flex-col items-start gap-3">
@@ -95,9 +95,9 @@ export function FilmCancelled({
   const copy = getFilmPageCopy(locale).cancelled;
   const credit = filmCreditText(locale, { creditReturned, at });
   return (
-    <div className="flex w-full max-w-md flex-col items-start gap-5 py-4 sm:py-10" data-testid="library-cancelled">
+    <div className="flex w-full max-w-xl flex-col items-start gap-5" data-testid="library-cancelled">
       <div className="flex flex-col gap-1.5">
-        <p className="text-subhead font-semibold">{copy.title}</p>
+        <h2 className="text-title font-semibold">{copy.title}</h2>
         {credit ? <p className="text-pretty text-body text-muted-foreground">{credit}</p> : null}
         <p className="text-pretty text-body text-muted-foreground">{copy.kept}</p>
       </div>

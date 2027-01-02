@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { NoteField, overLimit } from "@/components/library/note-field";
+import { getLibraryCopy } from "@/i18n/library-copy";
 import { Flag, Loader2 } from "lucide-react";
 import { useContactEmail } from "@/components/providers/contact-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/config";
 import { useTranslation } from "@/i18n/useTranslation";
 
@@ -79,57 +81,87 @@ const COPY: Record<Locale, {
   },
 };
 
+/// 说明最多多少字（和接口收的一样长）
+const DETAILS_MAX = 2000;
+
 export function ReportContentButton({ briefId }: { briefId: string }) {
   const { locale } = useTranslation();
   const copy = COPY[locale];
+  const unsent = getLibraryCopy(locale).video.closeUnsent;
   const contact = useContactEmail();
   const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<(typeof REASONS)[number]>("QUALITY_FAILURE");
+  const [details, setDetails] = useState("");
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  async function submit(formData: FormData) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (overLimit(details, DETAILS_MAX) > 0) return;
     setBusy(true);
     setMessage(null);
     const response = await fetch("/api/reports", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ briefId, reason: formData.get("reason"), details: formData.get("details") }),
+      body: JSON.stringify({ briefId, reason, details }),
     }).catch(() => null);
     setBusy(false);
+    if (response?.ok) setDetails("");
     setMessage(response?.ok ? copy.submitted.replace("{contact}", contact) : copy.failed);
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" variant="ghost" size="sm" />}>
-        <Flag aria-hidden />
-        {copy.open}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.hint}</DialogDescription>
-        </DialogHeader>
-        <form action={(data) => void submit(data)} className="space-y-4">
-          <label className="block space-y-2 text-body">
-            <span>{copy.reason}</span>
-            <NativeSelect name="reason" required defaultValue="QUALITY_FAILURE">
-              {REASONS.map((reason) => (
-                <option key={reason} value={reason}>{copy.reasons[reason]}</option>
-              ))}
-            </NativeSelect>
-          </label>
-          <label className="block space-y-2 text-body">
-            <span>{copy.details}</span>
-            <Textarea name="details" maxLength={2000} rows={4} />
-          </label>
-          {message ? <p role="status" className="text-meta text-muted-foreground">{message}</p> : null}
-          <Button type="submit" busy={busy}>
-            {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Flag aria-hidden />}
-            {copy.submit}
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          /// 写了字还没发：Esc、点外面、点关闭都先问一句
+          if (!next && details.trim()) setAsking(true);
+          else setOpen(next);
+        }}
+      >
+        <DialogTrigger render={<Button type="button" variant="ghost" size="sm" />}>
+          <Flag aria-hidden />
+          {copy.open}
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription>{copy.hint}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(event) => void submit(event)} className="space-y-4">
+            <label className="block space-y-2 text-body">
+              <span>{copy.reason}</span>
+              <NativeSelect value={reason} onChange={(event) => setReason(event.target.value as (typeof REASONS)[number])}>
+                {REASONS.map((option) => (
+                  <option key={option} value={option}>{copy.reasons[option]}</option>
+                ))}
+              </NativeSelect>
+            </label>
+            <NoteField label={copy.details} value={details} onChange={setDetails} max={DETAILS_MAX} rows={4} />
+            {message ? <p role="status" className="text-meta text-muted-foreground">{message}</p> : null}
+            <Button type="submit" busy={busy}>
+              {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Flag aria-hidden />}
+              {copy.submit}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={unsent.title}
+        description={unsent.body}
+        confirmLabel={unsent.close}
+        cancelLabel={unsent.keep}
+        onConfirm={() => {
+          setAsking(false);
+          setDetails("");
+          setOpen(false);
+        }}
+        testId="report-close-dialog"
+      />
+    </>
   );
 }

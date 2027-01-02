@@ -1,4 +1,5 @@
 import { firstClause } from "@/lib/library/display-title";
+import { frenchSpacing } from "@/lib/video-generation/burned-text";
 import { guessSpokenLanguage, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
 /**
@@ -40,7 +41,8 @@ export function buildFilmPost(film: {
   ].filter((tag): tag is string => tag !== null);
   const seen = new Set<string>();
   const hashtags = tags.filter((tag) => !seen.has(tag.toLocaleLowerCase()) && seen.add(tag.toLocaleLowerCase()));
-  return { caption, hashtags };
+  /// 法语的标点照魁北克的排法（和烧在片子上的字幕一样）：? 前不空，冒号前、« » 里、$ 和 % 前是不换行的空格
+  return { caption: language === "fr-CA" ? frenchSpacing(caption) : caption, hashtags };
 }
 
 function joinLines(lines: readonly string[], language: SpokenLanguage): string {
@@ -55,9 +57,11 @@ function words(text: string): string[] {
   return text.normalize("NFC").replace(/(?<=\p{L})['’](?=\p{L})/gu, "").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 }
 
-/** Maple & Clay Studio → #MapleClayStudio。太长的没人会点，不要。 */
+/** Maple & Clay Studio → #MapleClayStudio。商家自己写了大小写的词照原样（iPhone、eBay）。太长的没人会点，不要。 */
 function toTag(parts: readonly string[]): string | null {
-  const body = parts.map((part) => part.charAt(0).toLocaleUpperCase() + part.slice(1)).join("");
+  const body = parts
+    .map((part) => (part === part.toLocaleLowerCase() ? part.charAt(0).toLocaleUpperCase() + part.slice(1) : part))
+    .join("");
   return body && Array.from(body).length <= 30 && /\p{L}/u.test(body) ? `#${body}` : null;
 }
 

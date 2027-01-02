@@ -1,7 +1,6 @@
 import {
   CheckCircle2,
   CircleDashed,
-  Clock3,
   Loader2,
   TriangleAlert,
   X,
@@ -36,12 +35,10 @@ type StepSummary =
   | "post_pending";
 
 const COPY: Record<Locale, {
-  title: string;
   steps: Record<MakingProcessStepKey, string>;
   summaries: Record<StepSummary, string>;
 }> = {
   "zh-CN": {
-    title: "制作过程",
     steps: { brief: "描述和照片", storyboard: "脚本和开场画面", generation: "生成画面", "post-production": "配字幕、合成成片" },
     summaries: {
       brief_locked: "已确认",
@@ -64,7 +61,6 @@ const COPY: Record<Locale, {
     },
   },
   "en-US": {
-    title: "How it was made",
     steps: {
       brief: "Description and photos",
       storyboard: "Script and opening frame",
@@ -92,7 +88,6 @@ const COPY: Record<Locale, {
     },
   },
   "fr-CA": {
-    title: "Les étapes de création",
     steps: {
       brief: "Description et photos",
       storyboard: "Scénario et image d'ouverture",
@@ -142,67 +137,30 @@ function statusIcon(status: MakingProcessStepStatus) {
   return <CircleDashed className="size-5 text-muted-foreground" aria-hidden />;
 }
 
-/** 做完、没做成、取消之后才摆出来（在做的时候舞台上已经写着哪一步）：没轮到的步骤就是没进行到。 */
-export function MakingProcessTimeline({
-  steps,
-  locale,
-}: {
-  steps: MakingProcessStep[];
-  locale: Locale;
-}) {
+/** 没做成、取消了的片：做到了哪一步。做好的片不摆（四步都写「完成」，什么也没告诉人）；标题由外面那一栏给。 */
+export function MakingProcessTimeline({ steps, locale }: { steps: MakingProcessStep[]; locale: Locale }) {
   const copy = COPY[locale];
   return (
-    <section
-      aria-labelledby="making-process-title"
-      className="rounded-(--radius-lg) border border-border bg-card p-5 shadow-panel md:p-6"
-    >
-      <div className="mb-5 flex items-center gap-2">
-        <Clock3 className="size-5 text-accent" aria-hidden />
-        <h2 id="making-process-title" className="font-heading text-subhead">
-          {copy.title}
-        </h2>
-      </div>
-      <ol className="grid gap-3 md:grid-cols-4">
-        {steps.map((step, index) => (
-          <li
-            key={step.key}
-            className={cn(
-              "relative rounded-(--radius-md) border p-4",
-              step.status === "current"
-                ? "border-primary/40 bg-primary/5"
-                : "border-border bg-background/60",
-            )}
-          >
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 shrink-0">{statusIcon(step.status)}</span>
-              <div className="min-w-0 space-y-1">
-                <p className="font-medium">
-                  <span className="mr-1.5 text-meta text-muted-foreground">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  {copy.steps[step.key]}
-                </p>
-                <p className="text-meta leading-relaxed text-muted-foreground">
-                  {copy.summaries[step.summary as StepSummary]}
-                  {/* 整条一次拍完的片只有一段，「1/1」不告诉商家任何事 */}
-                  {step.total && step.total > 1
-                    ? ` · ${step.completed ?? 0}/${step.total}`
-                    : ""}
-                </p>
-                {step.timestamp ? (
-                  /// 服务端（Vercel 是 UTC）只传 ISO，按访问者时区显示，非今天带月日。
-                  <LocalTime
-                    iso={step.timestamp.toISOString()}
-                    locale={locale}
-                    variant="datetime"
-                    className="block text-meta tabular-nums text-muted-foreground"
-                  />
-                ) : null}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
+    <ol className="flex flex-col gap-3" data-testid="making-process">
+      {steps.map((step) => (
+        <li key={step.key} className="flex items-start gap-3">
+          <span className="mt-0.5 shrink-0">{statusIcon(step.status)}</span>
+          <div className="min-w-0">
+            <p className={cn("text-body", step.status === "pending" ? "text-muted-foreground" : "font-medium text-foreground")}>{copy.steps[step.key]}</p>
+            <p className="text-meta text-muted-foreground">
+              {copy.summaries[step.summary as StepSummary]}
+              {/* 整条一次拍完的片只有一段，「1/1」不告诉商家任何事 */}
+              {step.total && step.total > 1 ? ` · ${step.completed ?? 0}/${step.total}` : ""}
+              {step.timestamp ? (
+                <>
+                  {" · "}
+                  <LocalTime iso={step.timestamp.toISOString()} locale={locale} variant="datetime" className="tabular-nums" />
+                </>
+              ) : null}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }

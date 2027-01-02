@@ -117,8 +117,11 @@ export function DouyinPublishKit({
   matrixAccount,
   registration,
   registrationAvailable,
+  starter,
 }: {
   orderId: string;
+  /** 成片页上那份发布文案：还没写过、也没让 AI 写过时，三格先填它，不从空白开始 */
+  starter: { title: string; body: string; hashtags: string } | null;
   locale: Locale;
   copy: DouyinKitCopy;
   /** 服务端按矩阵账号名单判定的结果：true 才会在发布版成片后接 Aivora 尾卡 */
@@ -129,7 +132,7 @@ export function DouyinPublishKit({
 }) {
   const { refreshPage, refreshing } = usePageRefresh();
   const storageKey = `aivora:douyin-kit:${orderId}`;
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, ...starter });
   const [busy, setBusy] = useState<Busy>(null);
   const [feedback, setFeedback] = useState<{ area: "copy" | "render" | "register"; tone: "ok" | "fault"; text: string } | null>(null);
   const [accountLabel, setAccountLabel] = useState(registration?.accountLabel ?? "");

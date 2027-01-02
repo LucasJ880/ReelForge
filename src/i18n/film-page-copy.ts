@@ -1,5 +1,4 @@
 import type { Locale } from "@/i18n/config";
-import { getPlatformCopy } from "@/i18n/platform-copy";
 import type { FilmFailureCause, FilmRetryBlock } from "@/lib/library/film-failure";
 import type { FilmFollowState } from "@/lib/video-generation/film-follow-state";
 
@@ -45,8 +44,6 @@ export interface FilmPageCopy {
   mail: { subject: string; body: string };
   share: { action: string; preparing: string; tapAgain: string; failed: string };
   post: {
-    title: string;
-    hint: string;
     copy: string;
     copied: string;
     copyFailed: string;
@@ -123,8 +120,6 @@ const COPY: Record<Locale, FilmPageCopy> = {
       failed: "这里分享不了，请改用下载。",
     },
     post: {
-      title: "发布这条视频",
-      hint: "文案只用了视频里的台词和你填过的名字，没有另外编。粘贴以后随便改。",
       copy: "复制文案和话题",
       copied: "复制好了，去平台里粘贴。",
       copyFailed: "没复制上，请长按文字自己复制。",
@@ -198,8 +193,6 @@ const COPY: Record<Locale, FilmPageCopy> = {
       failed: "Sharing doesn't work here. Use the download instead.",
     },
     post: {
-      title: "Post this video",
-      hint: "A text for your post, put together from what the video says and the names you gave us. Change what you like after you paste it.",
       copy: "Copy the text and hashtags",
       copied: "Copied. Now paste it into your post.",
       copyFailed: "That didn't copy. Press and hold the text to copy it yourself.",
@@ -273,8 +266,6 @@ const COPY: Record<Locale, FilmPageCopy> = {
       failed: "Le partage ne fonctionne pas ici. Téléchargez plutôt la vidéo.",
     },
     post: {
-      title: "Publier cette vidéo",
-      hint: "Ce texte reprend les répliques de la vidéo et les noms que vous nous avez donnés. Copiez-le, puis changez ce que vous voulez.",
       copy: "Copier le texte et les mots-clics",
       copied: "Copié. Collez-le maintenant dans votre publication.",
       copyFailed: "La copie n'a pas fonctionné. Maintenez le doigt sur le texte pour le copier vous-même.",
@@ -333,7 +324,7 @@ export function filmProblemText(
       film.cause === "photo_missing"
         ? copy.changePhotos
         : film.retryBlocked
-          ? getPlatformCopy(locale).library.makeAnother
+          ? COPY[locale].cancelled.restart
           : copy.change,
   };
 }

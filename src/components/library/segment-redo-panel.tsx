@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, RotateCcw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { NoteField, overLimit } from "@/components/library/note-field";
 import { usePageRefresh } from "@/components/exchange/use-page-refresh";
 import { filmContactHref, getFilmPageCopy } from "@/i18n/film-page-copy";
 import { useTranslation } from "@/i18n/useTranslation";
@@ -38,7 +38,6 @@ export function SegmentRedoPanel({
   noteMax: number;
   contactEmail: string;
   copy: {
-    title: string;
     hint: string;
     segmentLabel: string;
     seconds: string;
@@ -108,7 +107,7 @@ export function SegmentRedoPanel({
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (selected == null) return;
+    if (selected == null || overLimit(note, noteMax) > 0) return;
     const trimmed = note.trim();
     void post(
       { redoSegment: { segmentIndex: selected, ...(trimmed ? { promptOverride: trimmed } : {}) } },
@@ -119,24 +118,16 @@ export function SegmentRedoPanel({
   const disabled = busy !== null || refreshing;
 
   return (
-    <section
-      data-testid="segment-redo-panel"
-      aria-label={copy.title}
-      className="flex min-w-0 flex-col gap-3 border-t border-border pt-4"
-    >
-      <div>
-        <p className="flex items-center gap-2 text-body font-semibold text-foreground">
-          <RotateCcw className="size-4 text-muted-foreground" aria-hidden />
-          {copy.title}
-        </p>
-        <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.hint}</p>
-        {left ? <p className="mt-1 text-pretty text-meta text-foreground" data-testid="redo-left">{left}</p> : null}
-        {redoInFlight ? <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.inFlightHint}</p> : null}
+    <div data-testid="segment-redo-panel" className="flex min-w-0 max-w-2xl flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <p className="text-pretty text-body text-muted-foreground">{copy.hint}</p>
+        {left ? <p className="text-pretty text-body text-foreground" data-testid="redo-left">{left}</p> : null}
+        {redoInFlight ? <p className="text-pretty text-body text-muted-foreground">{copy.inFlightHint}</p> : null}
       </div>
 
       <ul className="flex flex-col gap-2">
         {segments.map((segment) => (
-          <li key={segment.segmentIndex} className="bg-sunken flex flex-col gap-2 rounded-(--radius-md) px-3 py-2">
+          <li key={segment.segmentIndex} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
               <span className="text-body text-foreground">
                 {copy.segmentLabel.replace("{n}", String(segment.segmentIndex + 1))}
@@ -195,24 +186,9 @@ export function SegmentRedoPanel({
 
             {selected === segment.segmentIndex ? (
               <form onSubmit={submit} className="flex flex-col gap-2">
-                <label className="text-meta font-medium text-muted-foreground">
-                  {copy.noteLabel}
-                  <Textarea
-                    autoFocus
-                    value={note}
-                    maxLength={noteMax}
-                    rows={3}
-                    disabled={disabled}
-                    placeholder={copy.notePlaceholder}
-                    className="mt-2"
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                  <span className="mt-1 block text-right tabular-nums">
-                    {note.length}/{noteMax}
-                  </span>
-                </label>
+                <NoteField autoFocus label={copy.noteLabel} value={note} onChange={setNote} max={noteMax} disabled={disabled} placeholder={copy.notePlaceholder} />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" variant="outline" size="sm" busy={disabled}>
+                  <Button type="submit" size="sm" busy={disabled}>
                     {busy === "submit" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
                     {busy === "submit" ? copy.submitting : copy.submit}
                   </Button>
@@ -245,6 +221,6 @@ export function SegmentRedoPanel({
           {feedback.text}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }

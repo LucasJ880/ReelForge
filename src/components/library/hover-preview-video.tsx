@@ -2,15 +2,8 @@
 
 import { useRef } from "react";
 
-export function HoverPreviewVideo({
-  src,
-  poster,
-  ariaLabel,
-}: {
-  src: string;
-  poster?: string;
-  ariaLabel: string;
-}) {
+/** 墙上的一格：鼠标移上去静音放，移开回到开头。只是给看的，名字和链接在外面那一层。 */
+export function HoverPreviewVideo({ src, poster }: { src: string; poster?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
 
   function play() {
@@ -32,12 +25,11 @@ export function HoverPreviewVideo({
       loop
       playsInline
       preload="none"
+      tabIndex={-1}
+      aria-hidden
       onPointerEnter={play}
       onPointerLeave={reset}
-      onFocus={play}
-      onBlur={reset}
-      className="size-full object-cover transition-transform duration-base group-hover:scale-[1.02] motion-reduce:transition-none"
-      aria-label={ariaLabel}
+      className="size-full object-cover"
     />
   );
 }

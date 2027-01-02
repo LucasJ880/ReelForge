@@ -5,6 +5,7 @@ export const enUS: Dictionary = {
     close: "Close",
     showPassword: "Show password",
     hidePassword: "Hide password",
+    notifications: "Notifications",
   },
   brand: {
     aiGenerateCta: "Make one with AI",

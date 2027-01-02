@@ -19,7 +19,8 @@ export function PageHeader({ title, subtitle, meta, primaryAction, secondaryActi
   return (
     <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between" data-page-header>
       <div className="min-w-0 max-w-4xl space-y-2">
-        <h1 className="x-display">{title}</h1>
+        {/* 能接住焦点：最后一份没开拍的脚本移除之后，那一栏没了，焦点落在这里 */}
+        <h1 tabIndex={-1} className="x-display outline-none">{title}</h1>
         {meta ? <div className="text-meta text-muted-foreground">{meta}</div> : null}
         {subtitle ? <p className="max-w-[64ch] text-pretty text-muted-foreground">{subtitle}</p> : null}
       </div>

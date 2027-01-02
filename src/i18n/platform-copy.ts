@@ -389,7 +389,7 @@ const fr: PlatformCopy = {
     privacy: "Confidentialité",
     terms: "Conditions",
     account: "Compte",
-    videosLeft: { one: "Il vous reste {n}\u00a0vidéo sur {limit} ce mois-ci", other: "Il vous reste {n}\u00a0vidéos sur {limit} ce mois-ci" },
+    videosLeft: { one: "Il vous reste {n}\u00a0vidéo sur {limit} ce mois-\u2060ci", other: "Il vous reste {n}\u00a0vidéos sur {limit} ce mois-\u2060ci" },
     beingMade: "{n} en création",
     newReady: "Une nouvelle vidéo est prête",
     readyAnnouncement: {

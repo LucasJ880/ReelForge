@@ -255,6 +255,8 @@ const nextConfig: NextConfig = {
       // 公开旧页 /persona、/showcase 2026-10-28 删除
       { source: "/persona", destination: "/app/create", permanent: false },
       { source: "/showcase", destination: "/", permanent: false },
+      // 2027-01 之前的分享图只有一张：已经发出去的链接里还是旧地址。指到冬天那张；文件名跟着季节，所以不写成永久
+      ...["en-CA", "fr-CA", "zh-Hans"].map((lang) => ({ source: `/og/${lang}.jpg`, destination: `/og/${lang}-winter.jpg`, permanent: false })),
 
       // 更早的 /projects、/videos：落到成品库
       { source: "/projects", destination: "/app/library", permanent: true },

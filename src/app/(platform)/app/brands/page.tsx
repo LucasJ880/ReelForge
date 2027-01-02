@@ -4,6 +4,7 @@ import { BRAND_COPY } from "@/components/brand/brand-copy";
 import { YourBrand } from "@/components/brand/your-brand";
 import { WorkspacePage, workspaceNavTitle } from "@/components/exchange/page-header";
 import { getServerLocale } from "@/i18n/server";
+import { isPathId } from "@/lib/api/path-id";
 import { authOptions } from "@/lib/auth";
 import { LANDING_SCRIPT_SAMPLE } from "@/lib/config/landing-media";
 import { db } from "@/lib/db";
@@ -19,11 +20,12 @@ export async function generateMetadata() {
 }
 
 /** 你的品牌：视频结尾和角上带的那几样。这一页就是表单，旁边是成片最后两秒的样子。 */
-export default async function YourBrandPage() {
+export default async function YourBrandPage({ searchParams }: { searchParams: Promise<{ back?: string | string[] }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?from=/app/brands");
   const userId = session.user.id;
-  const [brands, workspace, newestPicture, locale] = await Promise.all([
+  const [{ back }, brands, workspace, newestPicture, locale] = await Promise.all([
+    searchParams,
     listShopBrands(userId),
     db.workspace.findUnique({ where: { ownerId: userId }, select: { name: true } }),
     /// 预览里垫这家店最新一条视频的开场画面（干净的那张，不带字幕）；没有、或者读不到，就用首页那条样片，不挡这一页
@@ -39,7 +41,13 @@ export default async function YourBrandPage() {
   ]);
   return (
     <WorkspacePage nav="brands" locale={locale} subtitle={BRAND_COPY[locale].subtitle} primaryAction={null}>
-      <YourBrand initialBrands={brands} shopName={workspace?.name ?? ""} scene={{ url: newestPicture ?? LANDING_SCRIPT_SAMPLE.openingFrame, own: newestPicture !== null }} />
+      <YourBrand
+        initialBrands={brands}
+        shopName={workspace?.name ?? ""}
+        scene={{ url: newestPicture ?? LANDING_SCRIPT_SAMPLE.openingFrame, own: newestPicture !== null }}
+        /// 从一份开着的脚本过来存 Logo 的：存好了送她回去。是不是她的脚本由创作页查
+        scriptId={typeof back === "string" && isPathId(back) ? back : null}
+      />
     </WorkspacePage>
   );
 }

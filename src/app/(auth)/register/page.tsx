@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthHeading, AuthSwitch } from "@/components/auth/auth-parts";
 import { Field, FormAlert } from "@/components/leads/form-fields";
@@ -40,7 +39,6 @@ const FRENCH_LINK = "inline-flex min-h-11 items-center underline underline-offse
  * 注册好自动登录，直接进创作页。
  */
 export default function RegisterPage() {
-  const router = useRouter();
   const { locale } = useTranslation();
   const copy = getAuthCopy(locale);
   const reg = getOnboardingCopy(locale).register;
@@ -85,7 +83,8 @@ export default function RegisterPage() {
       forgetDraft();
       const signedIn = await signIn("credentials", { email, password, redirect: false });
       if (!signedIn || signedIn.error) return fail(copy.autoLoginFailed);
-      router.replace("/app/create");
+      /// 整页重新打开，理由同登录页
+      window.location.replace("/app/create");
     } catch {
       fail(CUSTOMER_ERROR_COPY[locale].NETWORK_ERROR);
     }

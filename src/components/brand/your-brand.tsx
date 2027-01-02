@@ -82,12 +82,15 @@ export function YourBrand({
   initialBrands,
   shopName,
   scene,
+  scriptId = null,
 }: {
   initialBrands: ShopBrand[];
   /** 还没存过品牌时，品牌名先填上店名 */
   shopName: string;
   /** 预览里垫在落款下面的画面：这家店最新一条做好的视频，还没有就用首页那条样片 */
   scene: { url: string; own: boolean };
+  /** 从哪份脚本过来的：存好了回到它那里，不是开一张空白的新表 */
+  scriptId?: string | null;
 }) {
   const { locale } = useTranslation();
   const copy = BRAND_COPY[locale];
@@ -413,7 +416,9 @@ export function YourBrand({
                 <>
                   <p className={cn("min-w-0 flex-1 basis-64 text-pretty", notice.tone === "failed" ? "text-danger" : "text-foreground")}>{notice.text}</p>
                   {notice.offerNewVideo ? (
-                    <Link href="/app/create" className={buttonVariants({ variant: "outline" })}>{copy.newVideo}</Link>
+                    <Link href={scriptId ? `/app/create?resume=${encodeURIComponent(scriptId)}` : "/app/create"} className={buttonVariants({ variant: "outline" })}>
+                      {scriptId ? copy.backToScript : copy.newVideo}
+                    </Link>
                   ) : null}
                 </>
               ) : null}

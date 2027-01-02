@@ -4,6 +4,8 @@ export type Dictionary = {
     close: string;
     showPassword: string;
     hidePassword: string;
+    /** 读屏的地标清单里，提示那一块的名字 */
+    notifications: string;
   };
   brand: {
     aiGenerateCta: string;

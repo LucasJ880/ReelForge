@@ -5,6 +5,7 @@ export const frCA: Dictionary = {
     close: "Fermer",
     showPassword: "Afficher le mot de passe",
     hidePassword: "Masquer le mot de passe",
+    notifications: "Notifications",
   },
   brand: {
     aiGenerateCta: "Créer un logo avec l’IA",

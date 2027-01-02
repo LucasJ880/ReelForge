@@ -12,9 +12,15 @@ function inOwnStore(src: string): boolean {
 /**
  * 商家的照片、画好的开场画面、成片封面：原图常有好几 MB，页面上多半只摆一小张，所以按摆出来的宽度取一张小的。
  * 宽度写在 `sizes` 里（固定大小的写 `width`、`height`），写大了就白下载。
- * 刚从本机选的照片、还指着老地址的封面、小图没取到的时候，放原图。
+ * 刚从本机选的照片、还指着老地址的封面、小图没取到的时候，放原图。原图也没取到才叫 `onFailed`。
  */
-export function StoredPicture({ src, alt, ...rest }: Omit<ImageProps, "src" | "unoptimized" | "onError"> & { src: string }) {
+export function StoredPicture({
+  src,
+  alt,
+  onFailed,
+  ...rest
+}: Omit<ImageProps, "src" | "unoptimized" | "onError"> & { src: string; onFailed?: () => void }) {
   const [failed, setFailed] = useState<string | null>(null);
-  return <Image {...rest} src={src} alt={alt} unoptimized={failed === src || !inOwnStore(src)} onError={() => setFailed(src)} />;
+  const original = failed === src || !inOwnStore(src);
+  return <Image {...rest} src={src} alt={alt} unoptimized={original} onError={original ? onFailed : () => setFailed(src)} />;
 }

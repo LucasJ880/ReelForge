@@ -4,6 +4,7 @@ import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, isLocale, type Locale } from "@/i
 import { PUBLIC_ADDRESS_HEADER, readPublicAddress, type PublicAddress } from "@/i18n/public-address";
 import { customerApiError } from "@/lib/contracts/customer-api";
 import { decideDemoAccess, demoBlockedBody } from "@/lib/demo-account";
+import { safeReturnPath } from "@/lib/safe-return-path";
 import { evaluateSessionClaims } from "@/lib/session-policy";
 
 const SESSION_COOKIE = /^(__Secure-)?next-auth\.session-token(\.\d+)?$/;
@@ -26,11 +27,15 @@ function clearSessionCookies(req: NextRequest, res: NextResponse): NextResponse 
   return res;
 }
 
+function isPrefetch(req: NextRequest): boolean {
+  const purpose = `${req.headers.get("sec-purpose")} ${req.headers.get("purpose")}`;
+  return purpose.includes("prefetch") || req.headers.has("next-router-prefetch");
+}
+
 /** 真的打开了这一页。站内链接的预取和后台取数不算：鼠标划过一个法文链接，不该把整站换成法文。 */
 function isPageVisit(req: NextRequest): boolean {
   const destination = req.headers.get("sec-fetch-dest");
-  const purpose = `${req.headers.get("sec-purpose")} ${req.headers.get("purpose")}`;
-  return req.method === "GET" && (!destination || destination === "document") && !purpose.includes("prefetch");
+  return req.method === "GET" && (!destination || destination === "document") && !isPrefetch(req);
 }
 
 /**
@@ -62,6 +67,37 @@ function withAccountLocale(req: NextRequest, locale: Locale): NextResponse {
   headers.set("cookie", [req.headers.get("cookie"), `${LOCALE_COOKIE}=${locale}`].filter(Boolean).join("; "));
   const response = NextResponse.next({ request: { headers } });
   rememberLocale(response, locale);
+  return response;
+}
+
+const SIGN_IN_PAGES = new Set(["/login", "/register"]);
+const LEFT_SIGN_IN_PAGE_COOKIE = "aivora_left_sign_in";
+
+/**
+ * 登录着的人打开登录页、注册页：送回 `from` 指的那一页，没有就去创作页。不然从旧的首页点「免费做 3 条」，
+ * 看到的是一张空的注册表，再填一遍只得到「这个邮箱已经注册过」。
+ *
+ * 这里只看得懂 token；页面那一层还要查库（换过密码、账号停用），两边可能判得不一样。所以不会来回跳靠的是两条：
+ * 别处刚说过这次登录不算数的（reason、reset）不送走；送走一次就记 10 秒，这 10 秒里又被送回来就留下，让人重新登录。
+ */
+async function leaveSignInPage(req: NextRequest): Promise<NextResponse> {
+  const { searchParams } = req.nextUrl;
+  const staying =
+    req.method !== "GET" || searchParams.has("reason") || searchParams.has("reset") || req.cookies.has(LEFT_SIGN_IN_PAGE_COOKIE);
+  if (staying) return NextResponse.next();
+
+  const token = await getToken({ req, secret: process.env.AUTH_SECRET });
+  const signedIn =
+    token !== null &&
+    evaluateSessionClaims(token) === "ok" &&
+    decideDemoAccess({ email: typeof token.email === "string" ? token.email : null, method: req.method, pathname: req.nextUrl.pathname }) === "allow";
+  if (!signedIn) return NextResponse.next();
+
+  const response = NextResponse.redirect(new URL(safeReturnPath(searchParams.get("from")), req.url));
+  /// 预取不记：不然鼠标划过「登录」之后真点进去，就被当成第二次
+  if (!isPrefetch(req)) {
+    response.cookies.set({ name: LEFT_SIGN_IN_PAGE_COOKIE, value: "1", path: "/", maxAge: 10, httpOnly: true, sameSite: "lax" });
+  }
   return response;
 }
 
@@ -154,6 +190,7 @@ export async function middleware(req: NextRequest) {
 
   const publicAddress = readPublicAddress(pathname);
   if (publicAddress) return servePublicPage(req, publicAddress);
+  if (SIGN_IN_PAGES.has(pathname)) return leaveSignInPage(req);
 
   const isPublic =
     exactPublicPaths.includes(pathname) ||

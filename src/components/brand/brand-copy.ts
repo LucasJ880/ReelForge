@@ -24,6 +24,7 @@ export interface BrandCopy {
   save: string;
   saved: string;
   newVideo: string;
+  backToScript: string;
   failed: string;
   discard: string;
   discardTitle: string;
@@ -82,6 +83,7 @@ export const BRAND_COPY: Record<Locale, BrandCopy> = {
     save: "Save",
     saved: "Saved. Your next videos will end with this card, unless you switch it off. Videos you already have stay as they are.",
     newVideo: "New video",
+    backToScript: "Back to your script",
     failed: "That didn’t save. Try again.",
     discard: "Discard changes",
     discardTitle: "Discard your changes?",
@@ -109,7 +111,7 @@ export const BRAND_COPY: Record<Locale, BrandCopy> = {
     brandName: "Nom de la marque",
     closingLine: "Phrase de fin",
     closingLineHint: "Ce que les gens devraient faire ensuite. Facultatif.",
-    closingLineExample: "Commandez à mapleandclay.ca",
+    closingLineExample: "Commandez sur mapleandclay.ca",
     count: "{count} / {max}",
     logo: "Logo",
     logoFormats: "PNG, JPG ou WebP. Si vous avez un SVG ou un PDF, exportez-le d’abord en PNG.",
@@ -136,6 +138,7 @@ export const BRAND_COPY: Record<Locale, BrandCopy> = {
     save: "Enregistrer",
     saved: "C’est enregistré. Vos prochaines vidéos se termineront par cette carte de fin, sauf si vous la désactivez. Celles que vous avez déjà restent telles quelles.",
     newVideo: "Nouvelle vidéo",
+    backToScript: "Retour à votre scénario",
     failed: "L’enregistrement n’a pas fonctionné. Réessayez.",
     discard: "Annuler les modifications",
     discardTitle: "Annuler vos modifications?",
@@ -190,6 +193,7 @@ export const BRAND_COPY: Record<Locale, BrandCopy> = {
     save: "保存",
     saved: "存好了。之后的新视频会带上这个片尾落款，不想要可以关掉。已经做好的视频不变。",
     newVideo: "新建视频",
+    backToScript: "回到刚才的脚本",
     failed: "没存上，再试一次。",
     discard: "不改了",
     discardTitle: "放弃刚才的修改？",

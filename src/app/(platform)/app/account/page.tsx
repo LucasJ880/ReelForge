@@ -75,6 +75,8 @@ export default async function AccountPage() {
         <Row label={copy.email.label}>
           <p className="break-words">{email}</p>
           <p className="mt-1 text-pretty text-meta text-muted-foreground">{withContact(copy.email.change)}</p>
+          {/* 这个地址第一次出现的地方就说它是谁的。各占一行：用代码把两句接在一起，中文中间会多出半个空格 */}
+          {affiliate ? <p className="mt-1 text-pretty text-meta text-muted-foreground">{affiliate}</p> : null}
           <div className="mt-4">
             {filmEmailsEnabled() ? (
               <MailRow initialOn={!mailOff} />
@@ -106,8 +108,6 @@ export default async function AccountPage() {
         <Row label={copy.data.label}>
           <p className="text-pretty">{withContact(copy.data.body)}</p>
           <p className="mt-1 text-pretty text-meta text-muted-foreground">{copy.data.keep}</p>
-          {/* 各占一行：用代码把两句接在一起，中文中间会多出半个空格 */}
-          {affiliate ? <p className="mt-1 text-pretty text-meta text-muted-foreground">{affiliate}</p> : null}
           <Link href={publicHref(null, "/privacy")} className="mt-1 inline-flex min-h-11 items-center text-meta text-muted-foreground underline underline-offset-4 hover:text-foreground">
             {copy.data.privacy}
           </Link>

@@ -5,6 +5,7 @@ export const zhCN: Dictionary = {
     close: "关闭",
     showPassword: "显示密码",
     hidePassword: "隐藏密码",
+    notifications: "通知",
   },
   brand: {
     aiGenerateCta: "用 AI 生成 Logo",

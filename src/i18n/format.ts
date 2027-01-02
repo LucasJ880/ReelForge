@@ -11,9 +11,12 @@ export function plural(locale: Locale, count: number, forms: PluralForms): strin
   return ((rule === "one" && forms.one) || forms.other).replaceAll("{n}", formatNumber(locale, count));
 }
 
+/** 法语里引的话自己带着 «»（« Tasse « Mouton » en grès »）：里面那一对换成 “ ”，不套两层一样的。 */
+const innerQuotes = (text: string) => text.replace(/«\s*/gu, "“").replace(/\s*»/gu, "”");
+
 const QUOTES: Record<Locale, (text: string) => string> = {
   "en-US": (text) => `“${text}”`,
-  "fr-CA": (text) => `«\u00a0${text}\u00a0»`,
+  "fr-CA": (text) => `«\u00a0${innerQuotes(text)}\u00a0»`,
   "zh-CN": (text) => `「${text}」`,
 };
 

@@ -48,7 +48,7 @@ export default async function RootLayout({
             <ContactProvider email={contactEmail()}>
               <StuckPageNudge />
               {children}
-              {/* 「做好了 / 没做成」那两条会停 20 秒：放在顶上正中，不盖住页面右上角的按钮；手机上让开标识和头像那一行 */}
+              {/* 「做好了 / 没做成」那两条会停 10 秒：放在顶上正中，不盖住页面右上角的按钮；手机上让开标识和头像那一行 */}
               <Toaster richColors position="top-center" mobileOffset={{ top: "3.75rem" }} />
             </ContactProvider>
           </I18nProvider>

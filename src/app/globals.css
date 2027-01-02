@@ -295,6 +295,10 @@
   }
 }
 
+/* 弹窗开着时，顶上的提示退到遮罩后面，不盖住弹窗的标题。写在层外面：提示组件自己的样式不在层里 */
+body:has([data-slot="dialog-content"]) [data-sonner-toaster] {
+  z-index: 40;
+}
 
 @keyframes x-fade {
   from {

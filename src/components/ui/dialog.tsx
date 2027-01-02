@@ -73,14 +73,15 @@ function DialogContent({
     <DialogPortal>
       <DialogOverlay />
       {/* 内容比屏幕高时在弹窗里面滚（页面本身锁住了）；标题和按钮那两条粘在上下沿，滚到哪都在。
-          粘的位置从内容区算起，所以偏移写成负的留白（-top-6 / -bottom-6），才贴得到纸的边 */}
+          粘的位置从内容区算起，所以偏移写成负的留白（-top-6 / -bottom-6），才贴得到纸的边。
+          那两条是不透明的：scroll-pt / scroll-pb 让 Tab 到的那一格停在它们之间，手机上两颗按钮叠着，下面留得更多 */}
       <DialogPrimitive.Popup
         ref={popup}
         data-slot="dialog-content"
         /// 手指点开的：光标先放在窗口本身，不进第一个输入框，键盘不会一打开就弹上来盖住半张表单
         initialFocus={initialFocus ?? ((openType) => (openType === "touch" ? popup.current : true))}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-(--radius-card) border border-border bg-popover p-6 text-body text-popover-foreground shadow-(--shadow-float) duration-fast outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain scroll-pt-20 scroll-pb-24 max-sm:scroll-pb-40 rounded-(--radius-card) border border-border bg-popover p-6 text-body text-popover-foreground shadow-(--shadow-float) duration-fast outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none",
           sheet && SHEET_CLASS,
           className
         )}

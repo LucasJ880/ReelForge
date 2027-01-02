@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { AuthHeading, AuthNotice, AuthSwitch, SIGN_IN_DRAFT } from "@/components/auth/auth-parts";
 import { Field } from "@/components/leads/form-fields";
@@ -19,7 +19,6 @@ import { customerErrorText } from "@/lib/api/customer-error-text";
 import { safeReturnPath } from "@/lib/safe-return-path";
 
 export default function LoginPage() {
-  const router = useRouter();
   const { locale } = useTranslation();
   const copy = getAuthCopy(locale);
   const searchParams = useSearchParams();
@@ -50,9 +49,10 @@ export default function LoginPage() {
       /// 试错太多、服务繁忙带着自己的错误码；其余都是邮箱或密码不对
       if (!result || result.error) return fail(customerErrorText({ code: result?.error }, locale, copy.invalidCredentials));
       forgetDraft();
+      /// 整页重新打开：账号上记着的语言这一页就生效，退回去看到的也不是登录前留下的首页。
       /// 链接里的 #锚点不进 from（浏览器不把它发给服务器），但跟着跳转留在了这一页的地址上：带回去。
       /// 按钮一直转到换页为止，不会被点第二次
-      router.replace(from.includes("#") ? from : `${from}${window.location.hash}`);
+      window.location.replace(from.includes("#") ? from : `${from}${window.location.hash}`);
     } catch {
       fail(CUSTOMER_ERROR_COPY[locale].NETWORK_ERROR);
     }

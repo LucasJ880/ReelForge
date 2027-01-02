@@ -85,7 +85,7 @@ test("该说的都说了：30 天答复、两个可以投诉的机构、不卖�
   // 法语的数字和单位之间是不换行空格
   const said: Record<(typeof LOCALES)[number], RegExp[]> = {
     "en-US": [/within 30 days/, /do not sell/, /AI-generated/, /A video that fails, or that you cancel, does not count/, /laws of Ontario, Canada/, /another format/],
-    "fr-CA": [/30\u00a0jours/, /ne vendons pas/, /générée par IA/, /Une vidéo qui échoue ou que vous annulez ne compte pas/, /lois de l'Ontario, au Canada/, /autre format/],
+    "fr-CA": [/30\u00a0jours/, /ne vendons pas/, /générée par IA/, /Une vidéo qui échoue ou que vous annulez ne compte pas/, /lois de l’Ontario, au Canada/, /autre format/],
     "zh-CN": [/30 天内/, /不出售/, /AI 生成/, /没做成的视频和你取消的视频不算条数/, /安大略省法律/, /其他格式/],
   };
   for (const locale of LOCALES) {

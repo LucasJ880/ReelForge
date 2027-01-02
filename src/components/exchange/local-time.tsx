@@ -55,7 +55,7 @@ function sameDay(a: Date, b: Date): boolean {
  */
 const STYLE: Record<Locale, { today: string; justNow: string; hour: "numeric" | "2-digit"; join: string; figureGap: string }> = {
   "en-US": { today: "Today", justNow: "Just now", hour: "numeric", join: ", ", figureGap: "" },
-  "fr-CA": { today: "Aujourd'hui", justNow: "À l'instant", hour: "numeric", join: ", ", figureGap: "" },
+  "fr-CA": { today: "Aujourd’hui", justNow: "À l’instant", hour: "numeric", join: ", ", figureGap: "" },
   /// 数字和汉字之间空一格、不在这里换行（「2 小时前」）：浏览器给的是「2小时前」
   "zh-CN": { today: "今天", justNow: "刚刚", hour: "2-digit", join: " ", figureGap: "\u00a0" },
 };

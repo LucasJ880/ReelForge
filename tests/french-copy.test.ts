@@ -106,19 +106,22 @@ function readTables(file: string, code: string): { tables: Table[]; phrases: Phr
 /** 照着写会让法文读起来不像魁北克人写的。占位符先换成 {}，里面的变量名不是文案。 */
 const UNIT = String.raw`(?:secondes?|min(?:utes?)?|heures?|jours?|semaines?|mois|ans?|vidéos?|photos?|images?|plans?|mots?|caractères?|répliques?|demandes?|fonctions?|clics?|Mo|Go|cm|mm|ml|kg|[hmsg])`;
 const word = (words: string) => new RegExp(String.raw`(?<![\p{L}-])(?:${words})(?!\p{L})`, "iu");
+/// 占位符也算：「{name}'s」
+const STRAIGHT_APOSTROPHE = /[\p{L}\d}]'[\p{L}{]|s'(?=[\s.,;:!?)]|$)/u;
 const FRENCH_RULES: readonly (readonly [string, RegExp])[] = [
   ["! ? ; 前不空格", /[\s\u202f][!?;]/u],
   ["冒号前是不换行空格 \\u00a0", /(?<![\d\u00a0]):(?!\/\/)/u],
   ["% $ 前是不换行空格 \\u00a0", /[^\u00a0][%$]/u],
   ["« » 里面两头是不换行空格 \\u00a0", /«(?!\u00a0)|(?<!\u00a0)»/u],
   ["数字和后面的词之间是不换行空格 \\u00a0", new RegExp(String.raw`[\d}] ${UNIT}(?!\p{L})|\bh \d|\d \d{3}(?![\d-])`, "u")],
-  ["引号用 « »，撇号用直的 '", /["“”‘’]/u],
+  ["引号用 « »", /["“”‘]/u],
+  ["撇号用弯的 ’", STRAIGHT_APOSTROPHE],
   ["省略号用 …，词之间一个空格", /\.{3}| {2}/u],
   /// 「A entendu…」「A réécrit」是动词 avoir（省了主语的「Il a…」），不是介词 À
   ["句首的 À 带重音", /(?:^|[.!?…] )A (?!entendu|réécrit)/u],
   ["对用户用 vous", word("tu|toi|tes")],
   ["courriel", word("e-?mails?|mails?")],
-  ["scénario、image d'ouverture", word("scripts?|storyboards?|sc[ée]narimages?")],
+  ["scénario、image d’ouverture", word("scripts?|storyboards?|sc[ée]narimages?")],
   ["vidéo，不说 film", word("films?")],
   ["téléverser / télécharger / mot-clic", word("upload\\p{L}*|download\\p{L}*|hashtags?|tags?")],
   ["按「vidéos du mois」说，不说点数", /(?<!carte de )(?<!\p{L})crédits?(?!\p{L}| musical)/iu],
@@ -206,6 +209,12 @@ test("法文照魁北克的写法和排法", () => {
   assert.deepEqual(inLanguage("fr").flatMap((phrase) => brokenRules(phrase.text).map((rule) => `${show(phrase)} —— ${rule}`)), []);
 });
 
+test("英文的撇号也用弯的 ’：don’t、your video’s page", () => {
+  /// 换个开头的那几句存在旧描述里，拿来比对，一个字不能改；摆到页面上时 hookAngleOnPage 会换成弯的
+  const stored = "src/lib/create/hook-angles.ts";
+  assert.deepEqual(inLanguage("en").filter(({ at, text }) => !at.startsWith(stored) && STRAIGHT_APOSTROPHE.test(plain(text))).map(show), []);
+});
+
 test("英文、法文里没有中文", () => {
   assert.deepEqual([...inLanguage("en"), ...inLanguage("fr")].filter(({ text }) => HAN.test(text)).map(show), []);
 });
@@ -254,14 +263,14 @@ test("这些检查自己认得出错的，也不误伤对的", () => {
 
   const wrong = [
     "Prêt ?", "Prêt\u00a0!", "Un ; deux", "Inclus : sous-titres", "Inclus: sous-titres", "50 %", "50%", "300 $", "« Créer »", "«Créer»",
-    "15 secondes", "{n} photos", "14 h 05", "1 000 personnes", 'Le bouton "Créer"', "L’image", "Chargement...", "À  faire", "A vous de jouer",
+    "15 secondes", "{n} photos", "14 h 05", "1 000 personnes", 'Le bouton "Créer"', "Chargement...", "À  faire", "L'image", "A vous de jouer",
     "Tu peux fermer", "Votre email", "Votre e-mail", "Écrire le script", "Votre film est prêt", "Uploader une photo", "Il reste 3\u00a0crédits",
     "Un template", "Votre site web", "Choose your video",
   ];
   assert.deepEqual(wrong.filter((text) => brokenRules(text).length === 0), []);
   const right = [
     "Prêt?", "Un; deux", "Inclus\u00a0: sous-titres", "50\u00a0%", "300\u00a0$", "«\u00a0Créer\u00a0»", "De 10 à 15\u00a0minutes", "{n}\u00a0photos", "14\u00a0h\u00a005",
-    "9:16 vertical", "514 555-0199, poste 12", "https://exemple.ca/?a=b", "L'image d'ouverture", "Seedance 2.5 crée les images", "{used} sur {limit}",
+    "9:16 vertical", "514 555-0199, poste 12", "https://exemple.ca/?a=b", "L’image d’ouverture", "Seedance 2.5 crée les images", "{used} sur {limit}",
     "Sans carte de crédit", "Crédit musical", "Écrivez-nous à {email}.", "Votre site Web", "Le ton et le style", "Un scénario filmé de près", "A entendu parler de vous par",
   ];
   assert.deepEqual(right.flatMap((text) => brokenRules(text).map((rule) => `${text} —— ${rule}`)), []);

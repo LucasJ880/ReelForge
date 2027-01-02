@@ -36,8 +36,8 @@ export const READINGS = {
   needsAttention: {
     name: { "en-US": "Needs attention", "fr-CA": "À régler", "zh-CN": "需要处理" },
     formula: {
-      "en-US": "Videos from the last 7 days that didn't work out and that you haven't marked as seen",
-      "fr-CA": "Vidéos des 7\u00a0derniers jours qui n'ont pas fonctionné et que vous n'avez pas marquées comme vues",
+      "en-US": "Videos from the last 7 days that didn’t work out and that you haven’t marked as seen",
+      "fr-CA": "Vidéos des 7\u00a0derniers jours qui n’ont pas fonctionné et que vous n’avez pas marquées comme vues",
       "zh-CN": "近 7 天没做成、还没看过的视频",
     },
     tone: "fault",
@@ -83,7 +83,7 @@ export const READINGS = {
   monthlyQuota: {
     name: { "en-US": "This month", "fr-CA": "Ce mois-ci", "zh-CN": "本月已用" },
     formula: {
-      "en-US": "Videos used this month out of your plan, including those being made. Videos that fail or that you cancel don't count.",
+      "en-US": "Videos used this month out of your plan, including those being made. Videos that fail or that you cancel don’t count.",
       "fr-CA": "Vidéos utilisées ce mois-ci sur celles de votre forfait, y compris celles en création. Celles qui échouent ou que vous annulez ne comptent pas.",
       "zh-CN": "正在做的也算在内，没做成的、你取消的都不算。每月 1 日重新算。",
     },

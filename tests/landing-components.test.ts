@@ -81,18 +81,18 @@ test("英文、法文样片的字幕烧在画面里：脚本上写的台词要�
     "en-US": [
       "Feel how soft that is.",
       "Smooth as velvet on this side.",
-      "Flip it over: it's sherpa.",
+      "Flip it over: it’s sherpa.",
       null,
-      "Wrap up, and you're warm.",
+      "Wrap up, and you’re warm.",
       "Bring one home.",
     ],
     "fr-CA": [
-      "La toucher, c'est l'adopter!",
-      "D'un côté, tout velours.",
-      "De l'autre côté\u00a0: du sherpa.",
+      "La toucher, c’est l’adopter!",
+      "D’un côté, tout velours.",
+      "De l’autre côté\u00a0: du sherpa.",
       null,
       "Emmitouflez-vous, le sofa devient un nid.",
-      "Elle est à vous dès aujourd'hui!",
+      "Elle est à vous dès aujourd’hui!",
     ],
   };
   for (const [locale, lines] of Object.entries(burned)) {

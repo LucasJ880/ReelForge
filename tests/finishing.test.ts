@@ -99,7 +99,7 @@ test("视频做好之后「AI 生成」小字改不了：不摆开关，只说�
   const carried = render({ aiLabel: "carried" }).html;
   assert.equal(carried.split('role="switch"').length - 1, 2);
   assert.match(textOf(carried), /This video carries the “AI-generated” label in the picture\./);
-  assert.match(textOf(render({ aiLabel: "absent" }).html), /has no “AI-generated” label in the picture, and one can't be added now/);
+  assert.match(textOf(render({ aiLabel: "absent" }).html), /has no “AI-generated” label in the picture, and one can’t be added now/);
 });
 
 test("那一行话：这条片会带上什么，三种语言；没有 Logo 就不说带 Logo", () => {

@@ -1110,7 +1110,7 @@ test("申请页的回执是中性的：不说「没找到账号」，也不说�
     const neutral = `${forgot.sent}${forgot.sentHint}`;
     assert.doesNotMatch(
       neutral,
-      /不存在|没有找到|未注册|not found|no account|doesn't exist|does not exist|introuvable|aucun compte|n'existe pas/i,
+      /不存在|没有找到|未注册|not found|no account|doesn['’]t exist|does not exist|introuvable|aucun compte|n['’]existe pas/i,
       locale,
     );
   }

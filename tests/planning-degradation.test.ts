@@ -107,8 +107,8 @@ test("运维日志：有降级打一行「前缀 + JSON」（带原因原文）�
 
 /// 2027-01-01：按界面语言取，加了法语
 const NOTICE_START: Record<Locale, RegExp> = {
-  "en-US": /^AI couldn't /,
-  "fr-CA": /^Cette fois, l'IA n'a pas pu /,
+  "en-US": /^AI couldn’t /,
+  "fr-CA": /^Cette fois, l’IA n’a pas pu /,
   "zh-CN": /^这次 AI /,
 };
 

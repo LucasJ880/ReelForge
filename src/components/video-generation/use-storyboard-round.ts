@@ -13,8 +13,8 @@ const SAVED_SHOWS_MS = 2_000;
 
 const LINE_NOT_SAVED: Record<Locale, string> = {
   "zh-CN": "这句没存上。再点一下这一句，然后点别处，就会再存一次。",
-  "en-US": "This line wasn't saved. Tap it and leave it again to retry.",
-  "fr-CA": "Cette réplique n'a pas été enregistrée. Touchez-la, puis sortez du champ pour réessayer.",
+  "en-US": "This line wasn’t saved. Tap it and leave it again to retry.",
+  "fr-CA": "Cette réplique n’a pas été enregistrée. Touchez-la, puis sortez du champ pour réessayer.",
 };
 
 /** 一句台词在脚本里的位置：第几个镜头（从 1 数）的第几句（从 0 数）。 */

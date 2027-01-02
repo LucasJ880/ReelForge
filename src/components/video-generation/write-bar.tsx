@@ -39,8 +39,8 @@ interface WriteCopy {
 const COPY: Record<Locale, WriteCopy> = {
   "en-US": {
     write: "Write the script",
-    cost: "This step doesn't use up a video. It takes one to three minutes.",
-    usedUp: "This step doesn't use up a video.",
+    cost: "This step doesn’t use up a video. It takes one to three minutes.",
+    usedUp: "This step doesn’t use up a video.",
     waitingForPhotos: "Starts when your photos are in ({done} of {total})",
     cancel: "Cancel",
     writing: {
@@ -50,7 +50,7 @@ const COPY: Record<Locale, WriteCopy> = {
     },
     leave: "You can leave. Once it is written, the script will be here and in your library.",
     longer: "This is taking longer than usual. Still working.",
-    autoStart: "Your new script is being written from that video's photos and description.",
+    autoStart: "Your new script is being written from that video’s photos and description.",
     scriptsLeft: { one: "Scripts have their own limit: {limit} a month. You have {n} left.", other: "Scripts have their own limit: {limit} a month. You have {n} left." },
   },
   "fr-CA": {
@@ -65,8 +65,8 @@ const COPY: Record<Locale, WriteCopy> = {
       finding: "Nous cherchons le scénario que vous avez commencé",
     },
     leave: "Vous pouvez quitter la page. Une fois écrit, le scénario sera ici et dans votre bibliothèque.",
-    longer: "C'est plus long que d'habitude. Le travail continue.",
-    autoStart: "Votre nouveau scénario s'écrit à partir des photos et de la description de cette vidéo.",
+    longer: "C’est plus long que d’habitude. Le travail continue.",
+    autoStart: "Votre nouveau scénario s’écrit à partir des photos et de la description de cette vidéo.",
     scriptsLeft: { one: "Les scénarios ont leur propre limite\u00a0: {limit} par mois. Il vous en reste {n}.", other: "Les scénarios ont leur propre limite\u00a0: {limit} par mois. Il vous en reste {n}." },
   },
   "zh-CN": {

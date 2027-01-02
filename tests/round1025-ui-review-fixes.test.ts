@@ -144,11 +144,11 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   /// 两条按钮旁边的那句话直接看渲染出来的字：写脚本不算条数；生成视频说用掉几条、之后还剩几条
   const usage = { used: 12, limit: 30 };
   assert.match(textOf(renderWriteBar()), /^写脚本 这一步不算条数，一般一到三分钟。$/);
-  assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn't use up a video\./);
+  assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn’t use up a video\./);
   assert.match(textOf(renderMakeBar({ usage })), /用掉 1 条，本月共 30 条，之后还剩 17 条。没做成或者你取消了，不算条数。 用这一张，生成视频$/);
   assert.match(
     textOf(renderMakeBar({ usage, locale: "en-US" })),
-    /Uses 1 of your 30 videos this month; 17 left after this\. A failed or cancelled one doesn't count\. Make the video$/,
+    /Uses 1 of your 30 videos this month; 17 left after this\. A failed or cancelled one doesn’t count\. Make the video$/,
   );
   for (const bar of [read("src/components/video-generation/write-bar.tsx"), read("src/components/video-generation/make-bar.tsx")]) {
     assert.doesNotMatch(bar, /reviewSpecs|shuyuEstimate|900|积分|credits?/);
@@ -159,7 +159,7 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
   /// 读数注册表：三种语言的口径一致——正在做的也算，没做成和取消的都不算。
   /// 2027-01-01：英文从一行算式（÷、UTC month、refunded）改成两句人话，这里跟着改成核对意思
   const counted = {
-    "en-US": [/including those being made/, /fail or that you cancel don't count/],
+    "en-US": [/including those being made/, /fail or that you cancel don’t count/],
     "fr-CA": [/y compris celles en création/, /échouent ou que vous annulez ne comptent pas/],
     "zh-CN": [/正在做的也算在内/, /没做成的、你取消的都不算/],
   };

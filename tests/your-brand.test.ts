@@ -52,7 +52,7 @@ test("放不下的字当场说是哪一格、最多几个；片子画不出来�
   const html = page([brand({ brandName: "M".repeat(SIGNOFF_BRAND_MAX + 1), closingLine: "See you ☺" })]);
   assert.match(html, /<input[^>]*id="brand-name"[^>]*aria-invalid="true"[^>]*aria-describedby="brand-name-problem"/u);
   assert.match(html, new RegExp(`id="brand-name-problem" role="alert"[^>]*>This name is too long for the end card\\. It can have up to ${SIGNOFF_BRAND_MAX} characters\\.`, "u"));
-  assert.match(html, /Can't be shown in the video, so it is left out:[\s\S]*☺/u);
+  assert.match(html, /Can’t be shown in the video, so it is left out:[\s\S]*☺/u);
 });
 
 test("好几个品牌：上面一排能换，表单里多出列表里的名字和「新视频用这个」", () => {

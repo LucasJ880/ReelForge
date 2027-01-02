@@ -4,7 +4,7 @@ import type { Locale } from "@/i18n/config";
 
 const TITLE: Record<Locale, string> = {
   "en-US": "Start from a product",
-  "fr-CA": "Partir d'un produit",
+  "fr-CA": "Partir d’un produit",
   "zh-CN": "从一件商品开始",
 };
 

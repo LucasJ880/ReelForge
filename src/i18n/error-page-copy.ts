@@ -16,7 +16,7 @@ export const ERROR_PAGE_COPY: Record<
   "fr-CA": {
     title: "Un problème est survenu.",
     body: "Actualisez la page pour réessayer. Si cela se reproduit, écrivez-nous à {contact}.",
-    code: "Code d'erreur\u00a0: {code}",
+    code: "Code d’erreur\u00a0: {code}",
     reload: "Actualiser la page",
     home: "Accueil",
     library: "Aller à la bibliothèque",

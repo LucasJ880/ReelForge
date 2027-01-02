@@ -29,8 +29,8 @@ test("三种语言各写各的时间：5:51 a.m. / 5 h 51 / 05:51", () => {
   assert.equal(formatLocalTime(at(5), "fr-CA", "datetime", NOW), `23${nbsp}oct., 5${nbsp}h${nbsp}51`);
   assert.equal(formatLocalTime(at(14, 24), "fr-CA", "datetime", NOW), `14${nbsp}h${nbsp}51`);
   assert.equal(formatLocalTime(at(5), "zh-CN", "datetime", NOW), "10月23日 05:51");
-  assert.equal(formatLocalTime(at(1, 24), "fr-CA", "date", NOW), "Aujourd'hui");
-  assert.equal(formatLocalTime(new Date(2026, 9, 24, 15, 29, 40).toISOString(), "fr-CA", "relative", NOW), "À l'instant");
+  assert.equal(formatLocalTime(at(1, 24), "fr-CA", "date", NOW), "Aujourd’hui");
+  assert.equal(formatLocalTime(new Date(2026, 9, 24, 15, 29, 40).toISOString(), "fr-CA", "relative", NOW), "À l’instant");
   assert.equal(formatLocalTime(new Date(2026, 9, 24, 12, 30).toISOString(), "fr-CA", "relative", NOW), "il y a 3 heures");
 });
 

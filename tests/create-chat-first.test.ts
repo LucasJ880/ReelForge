@@ -140,7 +140,7 @@ test("查看提示词：折叠的原文不带模型名；几帧用的是同一�
   assert.match(en, /See the text sent to the AI/);
   assert.doesNotMatch(en, /发给 AI 的原文/);
   const fr = renderScriptStep({ frames }, { locale: "fr-CA" });
-  assert.match(fr, /Voir le texte envoyé à l(?:'|&#x27;)IA/);
+  assert.match(fr, /Voir le texte envoyé à l’IA/);
   assert.doesNotMatch(fr, /发给 AI 的原文|See the text/);
   assert.equal(count(renderScriptStep({ frames: [openingFrame({ prompt: "" })] }), 'data-testid="frame-prompt"'), 0);
 });

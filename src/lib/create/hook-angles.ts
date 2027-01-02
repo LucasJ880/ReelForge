@@ -13,25 +13,25 @@ export const HOOK_ANGLES = [
   {
     id: "pain",
     "en-US": { label: "Start with the problem", direction: "Open on the hassle of not having it (one small, visible awkward moment), then bring the product in to fix it." },
-    "fr-CA": { label: "Commencer par le problème", direction: "On montre d'abord ce qui cloche sans le produit (un petit moment gênant, bien visible), puis il arrive et règle le problème." },
+    "fr-CA": { label: "Commencer par le problème", direction: "On montre d’abord ce qui cloche sans le produit (un petit moment gênant, bien visible), puis il arrive et règle le problème." },
     "zh-CN": { label: "先拍问题", direction: "开头先拍没有它时的麻烦（一个看得见的小窘境），再让商品出场解决。" },
   },
   {
     id: "result",
     "en-US": { label: "Start with the result", direction: "Make the very first shot the result after using it, then go back and show how it got there." },
-    "fr-CA": { label: "Le résultat d'abord", direction: "La toute première image montre le résultat, puis on revient en arrière pour voir comment on y est arrivé." },
+    "fr-CA": { label: "Le résultat d’abord", direction: "La toute première image montre le résultat, puis on revient en arrière pour voir comment on y est arrivé." },
     "zh-CN": { label: "先看结果", direction: "开头第一个画面就是用完之后的效果，再回头交代是怎么做到的。" },
   },
   {
     id: "detail",
     "en-US": { label: "Start with a close-up", direction: "Open on a close-up of the product's most tactile detail, hold a beat, then pull back to show who is using it and where." },
-    "fr-CA": { label: "Commencer par un détail", direction: "On commence par un gros plan du plus beau détail du produit, on s'y arrête un instant, puis on recule pour voir qui s'en sert, et où." },
+    "fr-CA": { label: "Commencer par un détail", direction: "On commence par un gros plan du plus beau détail du produit, on s’y arrête un instant, puis on recule pour voir qui s’en sert, et où." },
     "zh-CN": { label: "先看细节", direction: "开头先给商品最有质感的一个细节特写，停一拍，再拉开交代是谁在什么场合用它。" },
   },
   {
     id: "contrast",
     "en-US": { label: "Before and after", direction: "Open by putting before and after side by side so the difference is obvious at a glance, then show it in use." },
-    "fr-CA": { label: "Avant et après", direction: "La même scène deux fois, d'abord sans votre produit, puis avec lui. Pour la beauté et la santé, on ne compare jamais un visage ou un corps." },
+    "fr-CA": { label: "Avant et après", direction: "La même scène deux fois, d’abord sans votre produit, puis avec lui. Pour la beauté et la santé, on ne compare jamais un visage ou un corps." },
     "zh-CN": { label: "先看前后对比", direction: "开头把用之前和用之后放在一起对比，一眼看出差别，再展示使用过程。" },
   },
 ] as const satisfies ReadonlyArray<{ id: string } & Record<Locale, { label: string; direction: string }>>;
@@ -70,11 +70,12 @@ export function detectHookAngle(prompt: string): HookAngleId | null {
 /// 「先看前后对比」在页面上说的话和交给写手的不一样：存着的那句不能动（旧描述靠它认），页面要多说一句不比什么
 const CONTRAST_ON_PAGE: Record<Locale, string> = {
   "en-US": "The same scene twice: first without your product, then with it. For beauty and health products we never compare a face or body before and after.",
-  "fr-CA": "La même scène deux fois\u00a0: d'abord sans votre produit, puis avec lui. Pour la beauté et la santé, on ne compare jamais un visage ou un corps avant et après.",
+  "fr-CA": "La même scène deux fois\u00a0: d’abord sans votre produit, puis avec lui. Pour la beauté et la santé, on ne compare jamais un visage ou un corps avant et après.",
   "zh-CN": "同一个场景拍两次：先是没有它，再是有了它。美妆、健康类商品不拿脸和身体做用前用后的对比。",
 };
 
 /** 创作页上这种开头下面的那句说明。 */
 export function hookAngleOnPage(angle: (typeof HOOK_ANGLES)[number], locale: Locale): string {
-  return angle.id === "contrast" ? CONTRAST_ON_PAGE[locale] : angle[locale].direction;
+  /// 存着的英文句子里是直撇号，拿来认旧描述的，不能改；摆到页面上换成弯的
+  return angle.id === "contrast" ? CONTRAST_ON_PAGE[locale] : angle[locale].direction.replaceAll("'", "’");
 }

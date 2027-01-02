@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 const COPY: Record<Locale, { label: string; done: string; steps: readonly [string, string, string] }> = {
   "en-US": { label: "Steps", done: " (done)", steps: ["Photos and description", "Script and opening frame", "Make the video"] },
-  "fr-CA": { label: "Étapes", done: " (terminé)", steps: ["Photos et description", "Scénario et image d'ouverture", "Créer la vidéo"] },
+  "fr-CA": { label: "Étapes", done: " (terminé)", steps: ["Photos et description", "Scénario et image d’ouverture", "Créer la vidéo"] },
   "zh-CN": { label: "步骤", done: "（已完成）", steps: ["照片和描述", "脚本和开场画面", "生成视频"] },
 };
 

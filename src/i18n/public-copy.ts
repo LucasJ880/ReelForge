@@ -91,10 +91,10 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         body: paragraphs(
           "- Your account: your email, your name if you give it, your password in a scrambled form nobody can read, your language, your email choices, and the date you accepted the terms.",
           "- Your business: shop name, industry, city, website, logo, products and the text of your inquiry page.",
-          "- What you upload and make: photos, video and audio files, descriptions, scripts, opening frames, finished videos, and your ratings and comments. Photos and videos can show people. We remove the location from photos as you upload them. Photos uploaded before January 2027, photos we can't clean, and videos can still contain it.",
+          "- What you upload and make: photos, video and audio files, descriptions, scripts, opening frames, finished videos, and your ratings and comments. Photos and videos can show people. We remove the location from photos as you upload them. Photos uploaded before January 2027, photos we can’t clean, and videos can still contain it.",
           "- How you use the service: the videos you made, how many you made each month, and technical logs that can include your IP address.",
-          "- Inquiries, applications and requests: the name, phone number, email, message and other answers left on a business's inquiry page or the form for working with our team, and what you write when you send us a request or report a video. On an inquiry page, the business is the one collecting them; we store them and pass them on to that business, which may keep its own copy. They are kept until you ask us to delete them.",
-          "- Visits to a business's tracked link: the date and time, the site you came from, your type of browser and whether the visit looked automated. We do not keep your IP address; we turn it into a one-way code so that the same visit is not counted twice.",
+          "- Inquiries, applications and requests: the name, phone number, email, message and other answers left on a business’s inquiry page or the form for working with our team, and what you write when you send us a request or report a video. On an inquiry page, the business is the one collecting them; we store them and pass them on to that business, which may keep its own copy. They are kept until you ask us to delete them.",
+          "- Visits to a business’s tracked link: the date and time, the site you came from, your type of browser and whether the visit looked automated. We do not keep your IP address; we turn it into a one-way code so that the same visit is not counted twice.",
         ),
       },
       purpose: {
@@ -145,7 +145,7 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       },
       complaints: {
         title: "If you have a complaint",
-        body: "Write to us first at {contact} and we will look into it. You can also complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca) or, in Québec, to the [Commission d'accès à l'information](https://www.cai.gouv.qc.ca).",
+        body: "Write to us first at {contact} and we will look into it. You can also complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca) or, in Québec, to the [Commission d’accès à l’information](https://www.cai.gouv.qc.ca).",
       },
       cookies: {
         title: "Cookies",
@@ -192,13 +192,13 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       output: {
         title: "What AI makes",
         body: paragraphs(
-          "Scripts, pictures and videos are made by AI, and they can be wrong. A colour, a detail or a claim may not match your product, and a result can look like someone else's work. Watch every video and check it before you post it: you are responsible for what you publish.",
+          "Scripts, pictures and videos are made by AI, and they can be wrong. A colour, a detail or a claim may not match your product, and a result can look like someone else’s work. Watch every video and check it before you post it: you are responsible for what you publish.",
           "Label a video as AI-generated wherever the platform or the law requires it, and keep any AI label that has to stay on it.",
         ),
       },
       prohibited: {
         title: "What is not allowed",
-        body: "Do not use Aivora to make content that is illegal, deceptive, abusive or sexually exploitative, or that infringes someone's rights, invades their privacy or impersonates them. Do not try to get around safety controls, upload malware, reach other customers' data or overload the service. We may stop a video, remove content or suspend an account to protect customers and the service.",
+        body: "Do not use Aivora to make content that is illegal, deceptive, abusive or sexually exploitative, or that infringes someone’s rights, invades their privacy or impersonates them. Do not try to get around safety controls, upload malware, reach other customers’ data or overload the service. We may stop a video, remove content or suspend an account to protect customers and the service.",
       },
       plans: {
         title: "Plans, limits and availability",
@@ -236,23 +236,23 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
   "fr-CA": {
     home: "Aivora, accueil",
     previewAlt:
-      "Un bureau près d'une fenêtre. Le téléphone diffuse une publicité vidéo pour la couverture posée à côté. Le texte dit\u00a0: Transformez vos photos de produits en publicité vidéo.",
+      "Un bureau près d’une fenêtre. Le téléphone diffuse une publicité vidéo pour la couverture posée à côté. Le texte dit\u00a0: Transformez vos photos de produits en publicité vidéo.",
     privacy: {
       metadata: {
         title: "Politique de confidentialité · Aivora",
         description:
-          "Ce qu'Aivora recueille, pourquoi, qui traite ces renseignements et où, combien de temps ils sont gardés, et comment demander à les consulter, à les corriger ou à les supprimer.",
+          "Ce qu’Aivora recueille, pourquoi, qui traite ces renseignements et où, combien de temps ils sont gardés, et comment demander à les consulter, à les corriger ou à les supprimer.",
       },
       title: "Politique de confidentialité",
       versionLabel: `En vigueur le ${legalDate("fr-CA")}`,
       intro:
-        "Cette politique s'applique à Aivora, un service exploité depuis l'Ontario, au Canada. La date affichée en haut change chaque fois que ce texte est modifié.",
+        "Cette politique s’applique à Aivora, un service exploité depuis l’Ontario, au Canada. La date affichée en haut change chaque fois que ce texte est modifié.",
       summaryTitle: "En bref",
       summary: [
         "Nous recueillons ce que vous nous confiez pour créer vos vidéos\u00a0: les renseignements de votre compte, vos photos, vos descriptions et les vidéos elles-mêmes.",
-        "D'autres entreprises traitent vos photos et vos descriptions pour nous, aux États-Unis et peut-être ailleurs à l'extérieur du Canada.",
+        "D’autres entreprises traitent vos photos et vos descriptions pour nous, aux États-Unis et peut-être ailleurs à l’extérieur du Canada.",
         "Nous ne vendons pas ces renseignements et nous ne les utilisons pas à des fins publicitaires.",
-        "Rien n'est supprimé automatiquement. Tout est conservé jusqu'à ce que vous demandiez sa suppression.",
+        "Rien n’est supprimé automatiquement. Tout est conservé jusqu’à ce que vous demandiez sa suppression.",
         "Pour consulter, corriger ou faire supprimer ce que nous détenons à votre sujet, écrivez à {contact}. Nous répondons dans un délai de 30\u00a0jours.",
       ],
       information: {
@@ -260,10 +260,10 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
         body: paragraphs(
           "- Votre compte\u00a0: votre adresse courriel, votre nom si vous le donnez, votre mot de passe sous une forme brouillée que personne ne peut lire, votre langue, vos préférences pour les courriels et la date à laquelle vous avez accepté les conditions.",
           "- Votre commerce\u00a0: nom, secteur, ville, site Web, logo, produits et texte de votre page de demandes.",
-          "- Ce que vous téléversez et créez\u00a0: photos, fichiers vidéo et audio, descriptions, scénarios, images d'ouverture, vidéos terminées, évaluations et commentaires. Des personnes peuvent apparaître sur ces photos et dans ces vidéos. Nous retirons les données de localisation des photos au moment du téléversement. Les photos téléversées avant janvier\u00a02027, celles que nous n'arrivons pas à nettoyer et les vidéos peuvent encore en contenir.",
+          "- Ce que vous téléversez et créez\u00a0: photos, fichiers vidéo et audio, descriptions, scénarios, images d’ouverture, vidéos terminées, évaluations et commentaires. Des personnes peuvent apparaître sur ces photos et dans ces vidéos. Nous retirons les données de localisation des photos au moment du téléversement. Les photos téléversées avant janvier\u00a02027, celles que nous n’arrivons pas à nettoyer et les vidéos peuvent encore en contenir.",
           "- Votre utilisation du service\u00a0: les vidéos créées, leur nombre par mois et des journaux techniques, qui peuvent contenir votre adresse IP.",
-          "- Les demandes et les candidatures\u00a0: le nom, le téléphone, le courriel, le message et les autres réponses laissés sur la page de demandes d'un commerce ou dans notre formulaire de projet pilote, ainsi que ce que vous nous écrivez quand vous nous envoyez une demande ou signalez une vidéo. Sur la page d'un commerce, c'est ce commerce qui recueille ces renseignements; nous les conservons et les lui transmettons, et il peut en garder une copie. Ils sont gardés jusqu'à ce que vous demandiez leur suppression.",
-          "- Les visites sur le lien de suivi d'un commerce\u00a0: la date et l'heure, le site d'où vous venez, le type de navigateur et si la visite semble automatisée. Nous ne gardons pas votre adresse IP\u00a0: nous la transformons en un code à sens unique pour ne pas compter deux fois la même visite.",
+          "- Les demandes et les candidatures\u00a0: le nom, le téléphone, le courriel, le message et les autres réponses laissés sur la page de demandes d’un commerce ou dans notre formulaire de projet pilote, ainsi que ce que vous nous écrivez quand vous nous envoyez une demande ou signalez une vidéo. Sur la page d’un commerce, c’est ce commerce qui recueille ces renseignements; nous les conservons et les lui transmettons, et il peut en garder une copie. Ils sont gardés jusqu’à ce que vous demandiez leur suppression.",
+          "- Les visites sur le lien de suivi d’un commerce\u00a0: la date et l’heure, le site d’où vous venez, le type de navigateur et si la visite semble automatisée. Nous ne gardons pas votre adresse IP\u00a0: nous la transformons en un code à sens unique pour ne pas compter deux fois la même visite.",
         ),
       },
       purpose: {
@@ -283,21 +283,21 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "- Neon héberge notre base de données, aux États-Unis.",
           "- OpenAI, une entreprise américaine, analyse vos photos et vos descriptions pour écrire les scénarios. Elle peut aussi écouter une vidéo terminée pour synchroniser les sous-titres.",
           "- Resend, une entreprise américaine, envoie nos courriels\u00a0: réinitialisation du mot de passe, nouvelles de vos vidéos, demandes transmises au commerce, candidatures et demandes qui nous sont adressées.",
-          "- Shuyu nous donne accès au modèle vidéo Seedance\u00a02.5 et au modèle d'image GPT\u00a0Image\u00a02. Cette entreprise reçoit vos photos, le scénario et nos instructions, qui peuvent être traités à l'extérieur du Canada et des États-Unis.",
-          "Vos photos, vos descriptions et les renseignements de votre compte peuvent donc être conservés ou traités à l'extérieur du Québec et du Canada, notamment aux États-Unis. Les lois y sont différentes, et les autorités de ces pays pourraient avoir accès à ces renseignements. Chaque entreprise peut aussi garder ce qu'elle reçoit pendant un certain temps, selon ses propres règles.",
+          "- Shuyu nous donne accès au modèle vidéo Seedance\u00a02.5 et au modèle d’image GPT\u00a0Image\u00a02. Cette entreprise reçoit vos photos, le scénario et nos instructions, qui peuvent être traités à l’extérieur du Canada et des États-Unis.",
+          "Vos photos, vos descriptions et les renseignements de votre compte peuvent donc être conservés ou traités à l’extérieur du Québec et du Canada, notamment aux États-Unis. Les lois y sont différentes, et les autorités de ces pays pourraient avoir accès à ces renseignements. Chaque entreprise peut aussi garder ce qu’elle reçoit pendant un certain temps, selon ses propres règles.",
         ),
       },
       retention: {
         title: "Combien de temps nous les gardons",
         body: paragraphs(
-          "Nous ne supprimons pas automatiquement votre compte, vos fichiers, vos scénarios ni vos vidéos. Ils sont gardés jusqu'à ce que vous nous demandiez de les supprimer. Retirer un élément dans l'application le masque, mais ne l'efface pas.",
-          "Deux choses seulement sont supprimées d'elles-mêmes\u00a0: les fichiers dont le téléversement n'a jamais été terminé, environ un jour plus tard, et les compteurs qui servent à prévenir les abus, quand ils n'ont pas changé depuis 31\u00a0jours.",
-          "Quand nous supprimons un compte, nous gardons les dates, l'utilisation et le coût des vidéos, ainsi que la trace des conditions acceptées, sans votre nom, votre courriel ni votre contenu. Des copies restent un peu plus longtemps dans les sauvegardes et les journaux techniques, jusqu'à ce qu'elles soient remplacées.",
+          "Nous ne supprimons pas automatiquement votre compte, vos fichiers, vos scénarios ni vos vidéos. Ils sont gardés jusqu’à ce que vous nous demandiez de les supprimer. Retirer un élément dans l’application le masque, mais ne l’efface pas.",
+          "Deux choses seulement sont supprimées d’elles-mêmes\u00a0: les fichiers dont le téléversement n’a jamais été terminé, environ un jour plus tard, et les compteurs qui servent à prévenir les abus, quand ils n’ont pas changé depuis 31\u00a0jours.",
+          "Quand nous supprimons un compte, nous gardons les dates, l’utilisation et le coût des vidéos, ainsi que la trace des conditions acceptées, sans votre nom, votre courriel ni votre contenu. Des copies restent un peu plus longtemps dans les sauvegardes et les journaux techniques, jusqu’à ce qu’elles soient remplacées.",
         ),
       },
       security: {
         title: "Comment les fichiers sont protégés",
-        body: "La connexion au site est chiffrée. Les photos et les vidéos terminées sont conservées à de longues adresses Web aléatoires. Toute personne qui a l'adresse exacte peut ouvrir le fichier tant qu'il n'est pas supprimé\u00a0: partagez ces adresses avec prudence.",
+        body: "La connexion au site est chiffrée. Les photos et les vidéos terminées sont conservées à de longues adresses Web aléatoires. Toute personne qui a l’adresse exacte peut ouvrir le fichier tant qu’il n’est pas supprimé\u00a0: partagez ces adresses avec prudence.",
       },
       rights: {
         title: "Vos droits",
@@ -314,11 +314,11 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
       },
       complaints: {
         title: "Si vous avez une plainte",
-        body: "Écrivez-nous d'abord à {contact} et nous examinerons la situation. Vous pouvez aussi porter plainte auprès du [Commissariat à la protection de la vie privée du Canada](https://www.priv.gc.ca) ou, au Québec, auprès de la [Commission d'accès à l'information](https://www.cai.gouv.qc.ca).",
+        body: "Écrivez-nous d’abord à {contact} et nous examinerons la situation. Vous pouvez aussi porter plainte auprès du [Commissariat à la protection de la vie privée du Canada](https://www.priv.gc.ca) ou, au Québec, auprès de la [Commission d’accès à l’information](https://www.cai.gouv.qc.ca).",
       },
       cookies: {
         title: "Témoins (cookies)",
-        body: "Nous utilisons seulement les témoins nécessaires pour maintenir votre connexion et retenir votre langue. Votre navigateur garde aussi, sur votre appareil, votre travail en cours et de petits choix d'affichage. Nous n'utilisons ni témoins publicitaires ni outils de mesure d'audience.",
+        body: "Nous utilisons seulement les témoins nécessaires pour maintenir votre connexion et retenir votre langue. Votre navigateur garde aussi, sur votre appareil, votre travail en cours et de petits choix d’affichage. Nous n’utilisons ni témoins publicitaires ni outils de mesure d’audience.",
       },
       contact: {
         title: "Nous joindre",
@@ -327,68 +327,68 @@ export const PUBLIC_PAGE_COPY: Record<Locale, PublicPageCopy> = {
           "Vous avez besoin de cette politique dans un autre format? Écrivez-nous; nous vous la fournirons sans frais supplémentaires.",
         ),
       },
-      termsLink: "Conditions d'utilisation",
+      termsLink: "Conditions d’utilisation",
       signInLink: "Se connecter",
     },
     terms: {
       metadata: {
-        title: "Conditions d'utilisation · Aivora",
+        title: "Conditions d’utilisation · Aivora",
         description:
-          "Les règles pour utiliser Aivora\u00a0: ce que vous pouvez téléverser, ce qu'il faut vérifier avant de publier, les forfaits, les limites et le droit applicable.",
+          "Les règles pour utiliser Aivora\u00a0: ce que vous pouvez téléverser, ce qu’il faut vérifier avant de publier, les forfaits, les limites et le droit applicable.",
       },
-      title: "Conditions d'utilisation",
+      title: "Conditions d’utilisation",
       versionLabel: `En vigueur le ${legalDate("fr-CA")}`,
       intro:
-        "Ces conditions s'appliquent à Aivora, un service exploité depuis l'Ontario, au Canada. Vous les acceptez en créant un compte.",
+        "Ces conditions s’appliquent à Aivora, un service exploité depuis l’Ontario, au Canada. Vous les acceptez en créant un compte.",
       summaryTitle: "En bref",
       summary: [
-        "Téléversez seulement des photos et des fichiers que vous avez le droit d'utiliser.",
+        "Téléversez seulement des photos et des fichiers que vous avez le droit d’utiliser.",
         "Les vidéos sont générées par IA et peuvent contenir des erreurs. Vérifiez chacune avant de la publier\u00a0: vous êtes responsable de ce que vous publiez.",
-        "Une vidéo qui échoue ou que vous annulez ne compte pas. Il n'y a pas de paiement en ligne pour le moment.",
+        "Une vidéo qui échoue ou que vous annulez ne compte pas. Il n’y a pas de paiement en ligne pour le moment.",
         "Le service est fourni tel quel, et notre responsabilité est limitée.",
         "Vous pouvez fermer votre compte en tout temps, et nous pouvons aussi mettre fin au service.",
       ],
       account: {
         title: "Votre compte",
-        body: "Donnez des renseignements exacts à l'inscription, gardez votre mot de passe pour vous et utilisez Aivora seulement à des fins commerciales légales.",
+        body: "Donnez des renseignements exacts à l’inscription, gardez votre mot de passe pour vous et utilisez Aivora seulement à des fins commerciales légales.",
       },
       inputs: {
         title: "Ce que vous téléversez",
         body: paragraphs(
-          "Téléversez seulement des photos et d'autres fichiers que vous avez le droit d'utiliser, avec la permission de chaque personne qu'on peut y reconnaître. Cela vaut aussi pour les marques, la musique et les textes.",
+          "Téléversez seulement des photos et d’autres fichiers que vous avez le droit d’utiliser, avec la permission de chaque personne qu’on peut y reconnaître. Cela vaut aussi pour les marques, la musique et les textes.",
           "Vous conservez vos droits sur ce que vous téléversez. Vous nous autorisez, ainsi que les entreprises nommées dans la politique de confidentialité, à conserver et à traiter ces fichiers pour créer et livrer vos vidéos.",
         ),
       },
       output: {
-        title: "Ce que l'IA produit",
+        title: "Ce que l’IA produit",
         body: paragraphs(
-          "Les scénarios, les images et les vidéos sont produits par l'IA et peuvent contenir des erreurs. Une couleur, un détail ou une affirmation peut ne pas correspondre à votre produit, et un résultat peut ressembler à l'œuvre de quelqu'un d'autre. Regardez et vérifiez chaque vidéo avant de la publier\u00a0: vous êtes responsable de ce que vous publiez.",
-          "Indiquez qu'une vidéo est générée par IA partout où la plateforme ou la loi l'exige, et gardez les mentions d'IA qui doivent y rester.",
+          "Les scénarios, les images et les vidéos sont produits par l’IA et peuvent contenir des erreurs. Une couleur, un détail ou une affirmation peut ne pas correspondre à votre produit, et un résultat peut ressembler à l’œuvre de quelqu’un d’autre. Regardez et vérifiez chaque vidéo avant de la publier\u00a0: vous êtes responsable de ce que vous publiez.",
+          "Indiquez qu’une vidéo est générée par IA partout où la plateforme ou la loi l’exige, et gardez les mentions d’IA qui doivent y rester.",
         ),
       },
       prohibited: {
         title: "Ce qui est interdit",
-        body: "N'utilisez pas Aivora pour créer du contenu illégal, trompeur, injurieux ou d'exploitation sexuelle, ni du contenu qui viole les droits ou la vie privée de quelqu'un ou qui usurpe son identité. N'essayez pas de contourner les contrôles de sécurité, de téléverser un logiciel malveillant, d'accéder aux données d'autres clients ou de surcharger le service. Nous pouvons arrêter une vidéo, retirer du contenu ou suspendre un compte pour protéger les clients et le service.",
+        body: "N’utilisez pas Aivora pour créer du contenu illégal, trompeur, injurieux ou d’exploitation sexuelle, ni du contenu qui viole les droits ou la vie privée de quelqu’un ou qui usurpe son identité. N’essayez pas de contourner les contrôles de sécurité, de téléverser un logiciel malveillant, d’accéder aux données d’autres clients ou de surcharger le service. Nous pouvons arrêter une vidéo, retirer du contenu ou suspendre un compte pour protéger les clients et le service.",
       },
       plans: {
         title: "Forfaits, limites et disponibilité",
         body: paragraphs(
-          "Votre forfait fixe le nombre de vidéos que vous pouvez créer par mois. Une vidéo qui échoue ou que vous annulez ne compte pas. Ce nombre et les frais d'un projet pilote, s'il y en a, sont indiqués sur la page ou dans votre entente avec nous. Il n'y a pas de paiement en ligne pour le moment.",
-          "Les modèles d'IA que nous utilisons peuvent changer ou être très sollicités. Nous pouvons mettre une vidéo en file d'attente ou en pause pour que le service reste sûr et fiable.",
+          "Votre forfait fixe le nombre de vidéos que vous pouvez créer par mois. Une vidéo qui échoue ou que vous annulez ne compte pas. Ce nombre et les frais d’un projet pilote, s’il y en a, sont indiqués sur la page ou dans votre entente avec nous. Il n’y a pas de paiement en ligne pour le moment.",
+          "Les modèles d’IA que nous utilisons peuvent changer ou être très sollicités. Nous pouvons mettre une vidéo en file d’attente ou en pause pour que le service reste sûr et fiable.",
         ),
       },
       liability: {
         title: "Garantie et responsabilité",
         body: paragraphs(
-          "Le service est fourni tel quel. Nous travaillons pour qu'il reste disponible et pour que les résultats correspondent à votre description, mais nous ne promettons pas qu'il sera sans interruption ni erreur, ni qu'un résultat conviendra à un usage particulier.",
-          "Dans la mesure permise par la loi, Aivora n'est pas responsable des pertes indirectes ni des pertes de profits liées à l'utilisation du service, et sa responsabilité totale se limite aux frais que vous avez réellement payés pour le service au cours des trois mois précédant la réclamation, ou à 100\u00a0$\u00a0CA si vous n'avez rien payé. Vous êtes responsable de ce que vous téléversez et publiez, ainsi que des réclamations de tiers qui en découlent.",
+          "Le service est fourni tel quel. Nous travaillons pour qu’il reste disponible et pour que les résultats correspondent à votre description, mais nous ne promettons pas qu’il sera sans interruption ni erreur, ni qu’un résultat conviendra à un usage particulier.",
+          "Dans la mesure permise par la loi, Aivora n’est pas responsable des pertes indirectes ni des pertes de profits liées à l’utilisation du service, et sa responsabilité totale se limite aux frais que vous avez réellement payés pour le service au cours des trois mois précédant la réclamation, ou à 100\u00a0$\u00a0CA si vous n’avez rien payé. Vous êtes responsable de ce que vous téléversez et publiez, ainsi que des réclamations de tiers qui en découlent.",
         ),
       },
       ending: {
         title: "Fin du service et droit applicable",
         body: paragraphs(
-          "Vous pouvez cesser d'utiliser le service ou fermer votre compte en tout temps, et nous pouvons aussi y mettre fin. Vous pourrez encore demander une copie ou la suppression de vos données, comme le prévoit la politique de confidentialité.",
-          "Ces conditions sont régies par les lois de l'Ontario, au Canada. Si vous avez signé une entente écrite distincte avec nous, cette entente prévaut.",
+          "Vous pouvez cesser d’utiliser le service ou fermer votre compte en tout temps, et nous pouvons aussi y mettre fin. Vous pourrez encore demander une copie ou la suppression de vos données, comme le prévoit la politique de confidentialité.",
+          "Ces conditions sont régies par les lois de l’Ontario, au Canada. Si vous avez signé une entente écrite distincte avec nous, cette entente prévaut.",
         ),
       },
       language: {

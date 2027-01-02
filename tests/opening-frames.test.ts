@@ -72,13 +72,13 @@ test("没画成的三种说法：能重画的给重画；在核对的说不用�
   assert.equal(count(again, 'id="create-redraw-'), 2);
 
   const checking = board("FRAME_CHECKING", true);
-  assert.match(checking, /We're still checking on the frames\. This page follows by itself\./);
+  assert.match(checking, /We’re still checking on the frames\. This page follows by itself\./);
   assert.equal(count(checking, 'id="create-redraw-'), 0, "说了不用管，就不摆重画按钮");
   /// 以前每张下面还挂着「Pending billing check」，手机上截成半截：我们在核对的是画好没有，不是商家的钱
   assert.doesNotMatch(checking, /billing|>Failed</i);
 
   const stuck = board("BILLING_STATE_UNCONFIRMED", false);
-  assert.match(stuck, /Change the description to get a new script\. That doesn't use up a video\./);
+  assert.match(stuck, /Change the description to get a new script\. That doesn’t use up a video\./);
   assert.equal(count(stuck, 'id="create-redraw-'), 0);
   for (const html of [again, checking, stuck]) assert.match(html, /data-testid="change-description"/, "哪一种都退得出去");
 });
@@ -167,5 +167,5 @@ test("重画没画成：之前那张回来了，下面说一句；还能重画�
   const html = render({ frames: [frame({ redrawFailed: true }), frame({ id: "f1", ordinal: 1 })] });
   assert.equal(count(html, 'data-testid="redraw-failed"'), 1);
   assert.match(textOf(html), /新的一张没画成，这是之前那一张。这次重画不算次数。/);
-  assert.match(textOf(render({ frames: [frame({ redrawFailed: true })], openingCandidates: 1 }, { locale: "en-US" })), /The new picture didn't come out, so this is the earlier one\. That redraw doesn't count\./);
+  assert.match(textOf(render({ frames: [frame({ redrawFailed: true })], openingCandidates: 1 }, { locale: "en-US" })), /The new picture didn’t come out, so this is the earlier one\. That redraw doesn’t count\./);
 });

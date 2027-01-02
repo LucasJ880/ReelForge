@@ -58,8 +58,8 @@ test("刷新之后草稿接回来了，没传完的照片回不来：在放照�
     textOf(renderApp(locale, React.createElement(ProductPhotoField, { photos, locale, disabled: false, missing: false, lostPhotos })));
   for (const [locale, one, several] of [
     ["zh-CN", "有 1 张照片当时还没传完，重新加一下。", "有 3 张照片当时还没传完，重新加一下。"],
-    ["en-US", "1 photo hadn't finished uploading. Add it again.", "3 photos hadn't finished uploading. Add them again."],
-    ["fr-CA", "1 photo n'était pas encore téléversée", "3 photos n'étaient pas encore téléversées"],
+    ["en-US", "1 photo hadn’t finished uploading. Add it again.", "3 photos hadn’t finished uploading. Add them again."],
+    ["fr-CA", "1 photo n’était pas encore téléversée", "3 photos n’étaient pas encore téléversées"],
   ] as const) {
     assert.ok(note(locale, 1).includes(one), note(locale, 1));
     assert.ok(note(locale, 3).includes(several), note(locale, 3));

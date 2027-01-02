@@ -81,18 +81,18 @@ const ARTICLES: readonly Source[] = [
         question: "How do I make my first video?",
         answer: `Open New video, add photos of one product and a sentence or two about it, then press “Write the script”. You read the script, pick one of ${frames} opening frames and press “Make the video”.`,
         more: [
-          "The script and the opening frames take a few minutes and don't use up a video. Only “Make the video” does.",
+          "The script and the opening frames take a few minutes and don’t use up a video. Only “Make the video” does.",
           "The video is usually ready in 10 to 15 minutes. You can close the page: the finished video will be in your library.",
           "Watch it to the end before you post it. AI can get a detail of your product wrong.",
         ],
       }),
       "fr-CA": ({ frames }) => ({
         question: "Comment créer ma première vidéo?",
-        answer: `Ouvrez Nouvelle vidéo, ajoutez des photos d'un seul produit et une phrase ou deux pour le décrire, puis appuyez sur «\u00a0Écrire le scénario\u00a0». Vous lisez le scénario, vous choisissez l'une des ${frames}\u00a0images d'ouverture, puis vous appuyez sur «\u00a0Créer la vidéo\u00a0».`,
+        answer: `Ouvrez Nouvelle vidéo, ajoutez des photos d’un seul produit et une phrase ou deux pour le décrire, puis appuyez sur «\u00a0Écrire le scénario\u00a0». Vous lisez le scénario, vous choisissez l’une des ${frames}\u00a0images d’ouverture, puis vous appuyez sur «\u00a0Créer la vidéo\u00a0».`,
         more: [
-          "Le scénario et les images d'ouverture prennent quelques minutes et ne comptent pas dans vos vidéos du mois. Seul «\u00a0Créer la vidéo\u00a0» compte.",
+          "Le scénario et les images d’ouverture prennent quelques minutes et ne comptent pas dans vos vidéos du mois. Seul «\u00a0Créer la vidéo\u00a0» compte.",
           "La vidéo est habituellement prête en 10 à 15\u00a0minutes. Vous pouvez fermer la page\u00a0: la vidéo terminée sera dans votre bibliothèque.",
-          "Regardez-la jusqu'au bout avant de la publier. L'IA peut se tromper sur un détail de votre produit.",
+          "Regardez-la jusqu’au bout avant de la publier. L’IA peut se tromper sur un détail de votre produit.",
         ],
       }),
       "zh-CN": ({ frames }) => ({
@@ -115,8 +115,8 @@ const ARTICLES: readonly Source[] = [
         question: "Which photos work best?",
         answer: `Real photos of one product, sharp and in good light: the front, a side and a close-up. A video uses the first ${photosUsed} photos you add.`,
         more: [
-          "What the photos don't show, the AI guesses. If the back, the inside or the label matters, photograph it.",
-          "JPG, PNG and WebP work. An iPhone HEIC photo doesn't: take a screenshot of it, or export it as JPG.",
+          "What the photos don’t show, the AI guesses. If the back, the inside or the label matters, photograph it.",
+          "JPG, PNG and WebP work. An iPhone HEIC photo doesn’t: take a screenshot of it, or export it as JPG.",
           "One product per video. Photos of two different products get blended into one.",
           "Only use photos you have the right to use, and only show people who have agreed.",
           "A product you film often can be saved under Products with its photos. The next video with it starts in one tap.",
@@ -124,12 +124,12 @@ const ARTICLES: readonly Source[] = [
       }),
       "fr-CA": ({ photosUsed }) => ({
         question: "Quelles photos donnent les meilleurs résultats?",
-        answer: `De vraies photos d'un seul produit, nettes et bien éclairées\u00a0: de face, de côté et de près. Une vidéo se sert des ${photosUsed}\u00a0premières photos que vous ajoutez.`,
+        answer: `De vraies photos d’un seul produit, nettes et bien éclairées\u00a0: de face, de côté et de près. Une vidéo se sert des ${photosUsed}\u00a0premières photos que vous ajoutez.`,
         more: [
-          "Ce que les photos ne montrent pas, l'IA le devine. Si le dos, l'intérieur ou l'étiquette compte, photographiez-le.",
-          "Les formats JPG, PNG et WebP conviennent. Une photo HEIC d'iPhone ne passe pas\u00a0: faites-en une capture d'écran, ou exportez-la en JPG.",
+          "Ce que les photos ne montrent pas, l’IA le devine. Si le dos, l’intérieur ou l’étiquette compte, photographiez-le.",
+          "Les formats JPG, PNG et WebP conviennent. Une photo HEIC d’iPhone ne passe pas\u00a0: faites-en une capture d’écran, ou exportez-la en JPG.",
           "Un seul produit par vidéo. Les photos de deux produits différents se mélangent en un seul.",
-          "N'utilisez que des photos que vous avez le droit d'utiliser, et ne montrez que des personnes qui ont donné leur accord.",
+          "N’utilisez que des photos que vous avez le droit d’utiliser, et ne montrez que des personnes qui ont donné leur accord.",
           "Un produit que vous filmez souvent peut être enregistré dans Produits avec ses photos. La prochaine vidéo avec lui démarre en un geste.",
         ],
       }),
@@ -152,23 +152,23 @@ const ARTICLES: readonly Source[] = [
     action: NEW_VIDEO,
     copy: {
       "en-US": ({ redraws, scripts, keepDays }) => ({
-        question: "The script or the opening frame isn't right. What can I do?",
+        question: "The script or the opening frame isn’t right. What can I do?",
         answer: `Change any spoken line before the video is made, and redraw an opening frame up to ${redraws} times. Neither uses up a video.`,
         more: [
           "The spoken lines are said aloud and shown as captions. Check prices, names and offers: what you approve is what the video says.",
           "When you redraw a frame, you can add one wish, for example “closer, show the zipper”. The other frame and the script stay as they are.",
           `If every frame gets your product wrong, start a new script with a clearer photo or a more exact description. You can write ${scripts} scripts a month.`,
-          `A script you haven't used waits in your library for ${keepDays} days.`,
+          `A script you haven’t used waits in your library for ${keepDays} days.`,
         ],
       }),
       "fr-CA": ({ redraws, scripts, keepDays }) => ({
-        question: "Le scénario ou l'image d'ouverture ne convient pas. Que faire?",
-        answer: `Modifiez n'importe quelle réplique avant de créer la vidéo, et refaites une image d'ouverture jusqu'à ${redraws}\u00a0fois. Rien de tout ça ne compte dans vos vidéos du mois.`,
+        question: "Le scénario ou l’image d’ouverture ne convient pas. Que faire?",
+        answer: `Modifiez n’importe quelle réplique avant de créer la vidéo, et refaites une image d’ouverture jusqu’à ${redraws}\u00a0fois. Rien de tout ça ne compte dans vos vidéos du mois.`,
         more: [
           "Les répliques sont dites à voix haute et affichées en sous-titres. Vérifiez les prix, les noms et les offres\u00a0: la vidéo dira ce que vous approuvez.",
-          "Quand vous refaites une image, vous pouvez ajouter un souhait, par exemple «\u00a0plus près, montrer la fermeture éclair\u00a0». L'autre image et le scénario ne changent pas.",
+          "Quand vous refaites une image, vous pouvez ajouter un souhait, par exemple «\u00a0plus près, montrer la fermeture éclair\u00a0». L’autre image et le scénario ne changent pas.",
           `Si toutes les images déforment votre produit, commencez un nouveau scénario avec une photo plus nette ou une description plus précise. Vous pouvez écrire ${scripts}\u00a0scénarios par mois.`,
-          `Un scénario que vous n'avez pas utilisé vous attend ${keepDays}\u00a0jours dans votre bibliothèque.`,
+          `Un scénario que vous n’avez pas utilisé vous attend ${keepDays}\u00a0jours dans votre bibliothèque.`,
         ],
       }),
       "zh-CN": ({ redraws, scripts, keepDays }) => ({
@@ -191,7 +191,7 @@ const ARTICLES: readonly Source[] = [
       "en-US": () => ({
         question: "How do I choose the style or the opening?",
         answer:
-          "You don't have to: the AI director chooses both from your photos and your description. To decide yourself, choose them on the New video page before you write the script.",
+          "You don’t have to: the AI director chooses both from your photos and your description. To decide yourself, choose them on the New video page before you write the script.",
         more: [
           `Styles come in groups: ${styleGroups("en-US")}. Each style says in a line what kind of video you get.`,
           `The opening decides the first seconds: ${openings("en-US")}.`,
@@ -201,11 +201,11 @@ const ARTICLES: readonly Source[] = [
       "fr-CA": () => ({
         question: "Comment choisir le style ou le début de la vidéo?",
         answer:
-          "Vous n'avez pas à le faire\u00a0: le réalisateur IA choisit les deux à partir de vos photos et de votre description. Pour décider vous-même, choisissez-les dans la page Nouvelle vidéo, avant d'écrire le scénario.",
+          "Vous n’avez pas à le faire\u00a0: le réalisateur IA choisit les deux à partir de vos photos et de votre description. Pour décider vous-même, choisissez-les dans la page Nouvelle vidéo, avant d’écrire le scénario.",
         more: [
           `Les styles sont classés par groupes\u00a0: ${styleGroups("fr-CA")}. Chaque style dit en une ligne le genre de vidéo que vous obtenez.`,
           `Le début fixe les premières secondes\u00a0: ${openings("fr-CA")}.`,
-          "Le même produit avec un autre début donne une nouvelle vidéo. Elle compte comme n'importe quelle autre.",
+          "Le même produit avec un autre début donne une nouvelle vidéo. Elle compte comme n’importe quelle autre.",
         ],
       }),
       "zh-CN": () => ({
@@ -230,18 +230,18 @@ const ARTICLES: readonly Source[] = [
           "The script takes 1 to 3 minutes, the opening frames another minute or two, and the video usually 10 to 15 minutes. You never have to wait on the page.",
         more: [
           "If you leave while the script is written, it waits for you in your library.",
-          "When the video is ready, or if it didn't work, we tell you: by email, or the next time you open Aivora.",
-          "A few videos take over half an hour. If one takes too long, we stop it, and it doesn't count toward your videos this month.",
+          "When the video is ready, or if it didn’t work, we tell you: by email, or the next time you open Aivora.",
+          "A few videos take over half an hour. If one takes too long, we stop it, and it doesn’t count toward your videos this month.",
         ],
       }),
       "fr-CA": () => ({
         question: "Combien de temps faut-il, et dois-je rester sur la page?",
         answer:
-          "Le scénario prend de 1 à 3\u00a0minutes, les images d'ouverture une minute ou deux de plus, et la vidéo habituellement de 10 à 15\u00a0minutes. Vous n'avez jamais à rester sur la page.",
+          "Le scénario prend de 1 à 3\u00a0minutes, les images d’ouverture une minute ou deux de plus, et la vidéo habituellement de 10 à 15\u00a0minutes. Vous n’avez jamais à rester sur la page.",
         more: [
-          "Si vous partez pendant l'écriture du scénario, il vous attend dans votre bibliothèque.",
+          "Si vous partez pendant l’écriture du scénario, il vous attend dans votre bibliothèque.",
           "Quand la vidéo est prête, ou si elle échoue, nous vous le disons\u00a0: par courriel, ou à votre prochaine visite dans Aivora.",
-          "Quelques vidéos prennent plus d'une demi-heure. Si l'une d'elles prend trop de temps, nous l'arrêtons, et elle ne compte pas dans vos vidéos du mois.",
+          "Quelques vidéos prennent plus d’une demi-heure. Si l’une d’elles prend trop de temps, nous l’arrêtons, et elle ne compte pas dans vos vidéos du mois.",
         ],
       }),
       "zh-CN": () => ({
@@ -263,9 +263,9 @@ const ARTICLES: readonly Source[] = [
       "en-US": () => ({
         question: "How do I download my video and post it?",
         answer:
-          "Open the video in your library and download it: one MP4 file with the voice, the music and the captions in it. Aivora doesn't post for you; you upload the file in the app yourself.",
+          "Open the video in your library and download it: one MP4 file with the voice, the music and the captions in it. Aivora doesn’t post for you; you upload the file in the app yourself.",
         more: [
-          "The video's page gives you a text and hashtags to copy. They are taken from the script; nothing is made up.",
+          "The video’s page gives you a text and hashtags to copy. They are taken from the script; nothing is made up.",
           "TikTok, Instagram, Facebook and YouTube ask you to label realistic AI videos. The page shows where to switch the label on in each app.",
           "Your videos stay in your library. You can download one again at any time.",
         ],
@@ -273,10 +273,10 @@ const ARTICLES: readonly Source[] = [
       "fr-CA": () => ({
         question: "Comment télécharger ma vidéo et la publier?",
         answer:
-          "Ouvrez la vidéo dans votre bibliothèque et téléchargez-la\u00a0: un seul fichier MP4, avec la voix, la musique et les sous-titres. Aivora ne publie pas à votre place; vous téléversez le fichier vous-même dans l'application.",
+          "Ouvrez la vidéo dans votre bibliothèque et téléchargez-la\u00a0: un seul fichier MP4, avec la voix, la musique et les sous-titres. Aivora ne publie pas à votre place; vous téléversez le fichier vous-même dans l’application.",
         more: [
-          "La page de la vidéo vous donne un texte et des mots-clics à copier. Ils sont tirés du scénario; rien n'est inventé.",
-          "TikTok, Instagram, Facebook et YouTube demandent d'indiquer qu'une vidéo réaliste a été créée par IA. La page montre où activer cette mention dans chaque application.",
+          "La page de la vidéo vous donne un texte et des mots-clics à copier. Ils sont tirés du scénario; rien n’est inventé.",
+          "TikTok, Instagram, Facebook et YouTube demandent d’indiquer qu’une vidéo réaliste a été créée par IA. La page montre où activer cette mention dans chaque application.",
           "Vos vidéos restent dans votre bibliothèque. Vous pouvez en télécharger une de nouveau à tout moment.",
         ],
       }),
@@ -299,23 +299,23 @@ const ARTICLES: readonly Source[] = [
       "en-US": ({ filming }) => ({
         question: "Something in my video looks wrong. What can I do?",
         answer:
-          "Open the video in your library. Captions, logo and end card can be changed there in under a minute, and that doesn't use up a video. If the picture itself is wrong, remake the video from the same page.",
+          "Open the video in your library. Captions, logo and end card can be changed there in under a minute, and that doesn’t use up a video. If the picture itself is wrong, remake the video from the same page.",
         more: [
-          `A remake doesn't count as a new video, but new videos and remakes share one total: ${filming} a month.`,
-          "While the new version is made, you keep the old one. If the new one doesn't work, nothing is lost.",
+          `A remake doesn’t count as a new video, but new videos and remakes share one total: ${filming} a month.`,
+          "While the new version is made, you keep the old one. If the new one doesn’t work, nothing is lost.",
           "For a fresh take, make another video with the same photos: a different opening, or another language. That one counts as a new video.",
-          "A thumbs down with a reason, on the video's page, tells us what went wrong and points you to the fix that fits.",
+          "A thumbs down with a reason, on the video’s page, tells us what went wrong and points you to the fix that fits.",
         ],
       }),
       "fr-CA": ({ filming }) => ({
         question: "Quelque chose cloche dans ma vidéo. Que faire?",
         answer:
-          "Ouvrez la vidéo dans votre bibliothèque. Les sous-titres, le logo et la carte de fin s'y changent en moins d'une minute, sans compter comme une vidéo. Si c'est l'image elle-même qui cloche, refaites la vidéo à partir de la même page.",
+          "Ouvrez la vidéo dans votre bibliothèque. Les sous-titres, le logo et la carte de fin s’y changent en moins d’une minute, sans compter comme une vidéo. Si c’est l’image elle-même qui cloche, refaites la vidéo à partir de la même page.",
         more: [
           `Une vidéo refaite ne compte pas comme une nouvelle vidéo, mais les nouvelles vidéos et les vidéos refaites partagent un même total\u00a0: ${filming} par mois.`,
-          "Pendant que la nouvelle version se prépare, vous gardez la version actuelle. Si la nouvelle échoue, rien n'est perdu.",
+          "Pendant que la nouvelle version se prépare, vous gardez la version actuelle. Si la nouvelle échoue, rien n’est perdu.",
           "Pour repartir autrement, créez une autre vidéo avec les mêmes photos\u00a0: un autre début, ou une autre langue. Celle-là compte comme une nouvelle vidéo.",
-          "Un pouce vers le bas avec une raison, dans la page de la vidéo, nous dit ce qui n'a pas fonctionné et vous dirige vers la bonne correction.",
+          "Un pouce vers le bas avec une raison, dans la page de la vidéo, nous dit ce qui n’a pas fonctionné et vous dirige vers la bonne correction.",
         ],
       }),
       "zh-CN": ({ filming }) => ({
@@ -350,7 +350,7 @@ const ARTICLES: readonly Source[] = [
         answer:
           "Enregistrez-les une fois dans Marque\u00a0: votre nom, une phrase de fin et, si vous en avez un, votre logo. Activez ensuite la carte de fin ou le logo dans le coin au moment de créer une vidéo, ou ajoutez-les à une vidéo terminée sans que ça compte comme une vidéo de plus.",
         more: [
-          "Les deux sont posés sur l'image terminée, pas dessinés par l'IA. Votre nom s'écrit comme vous l'avez tapé, et votre logo garde sa forme.",
+          "Les deux sont posés sur l’image terminée, pas dessinés par l’IA. Votre nom s’écrit comme vous l’avez tapé, et votre logo garde sa forme.",
           "La carte de fin apparaît dans les deux dernières secondes. Le logo reste dans le coin supérieur droit pendant toute la vidéo.",
           "Pas de fichier de logo? Votre nom et une phrase de fin suffisent pour une carte de fin. Vous pourrez ajouter un logo plus tard.",
         ],
@@ -385,8 +385,8 @@ const ARTICLES: readonly Source[] = [
         question: "Combien de vidéos puis-je créer par mois?",
         answer: `${videos}\u00a0vidéos par mois avec votre compte. Vous en aurez de nouvelles le 1er du mois.`,
         more: [
-          `Les scénarios ont leur propre limite\u00a0: ${scripts} par mois. Chaque scénario vient avec ${frames}\u00a0images d'ouverture.`,
-          `Chaque image d'ouverture peut être refaite ${redraws}\u00a0fois.${framesPerDay ? ` Avec un compte gratuit, jusqu'à ${framesPerDay}\u00a0images sont créées par jour.` : ""}`,
+          `Les scénarios ont leur propre limite\u00a0: ${scripts} par mois. Chaque scénario vient avec ${frames}\u00a0images d’ouverture.`,
+          `Chaque image d’ouverture peut être refaite ${redraws}\u00a0fois.${framesPerDay ? ` Avec un compte gratuit, jusqu’à ${framesPerDay}\u00a0images sont créées par jour.` : ""}`,
           `Nouvelles vidéos et vidéos refaites, ensemble\u00a0: ${filming} par mois.`,
           "Il vous en faut plus? Écrivez-nous. Nous convenons du travail et du prix avant de commencer quoi que ce soit.",
         ],
@@ -409,22 +409,22 @@ const ARTICLES: readonly Source[] = [
     action: null,
     copy: {
       "en-US": () => ({
-        question: "What counts as a video, and what doesn't?",
+        question: "What counts as a video, and what doesn’t?",
         answer:
-          "A video counts when you press “Make the video”. If it fails, or you cancel it before it is finished, it doesn't count toward your videos this month.",
+          "A video counts when you press “Make the video”. If it fails, or you cancel it before it is finished, it doesn’t count toward your videos this month.",
         more: [
           "These never use up a video: writing a script, opening frames and redrawing them, changing a spoken line, and changing captions, logo or end card on a finished video.",
-          "You can cancel on the video's page from the moment it starts until it is put together. Your photos and the script are kept.",
-          "A remake doesn't count as a new video. A second video of the same product does.",
+          "You can cancel on the video’s page from the moment it starts until it is put together. Your photos and the script are kept.",
+          "A remake doesn’t count as a new video. A second video of the same product does.",
         ],
       }),
       "fr-CA": () => ({
-        question: "Qu'est-ce qui compte comme une vidéo, et qu'est-ce qui ne compte pas?",
+        question: "Qu’est-ce qui compte comme une vidéo, et qu’est-ce qui ne compte pas?",
         answer:
           "Une vidéo compte au moment où vous appuyez sur «\u00a0Créer la vidéo\u00a0». Une vidéo qui échoue ou que vous annulez avant la fin ne compte pas dans vos vidéos du mois.",
         more: [
-          "Ceci ne compte jamais comme une vidéo\u00a0: écrire un scénario, créer et refaire les images d'ouverture, modifier une réplique, et changer les sous-titres, le logo ou la carte de fin d'une vidéo terminée.",
-          "Vous pouvez annuler dans la page de la vidéo, du début de la création jusqu'au montage final. Vos photos et le scénario sont conservés.",
+          "Ceci ne compte jamais comme une vidéo\u00a0: écrire un scénario, créer et refaire les images d’ouverture, modifier une réplique, et changer les sous-titres, le logo ou la carte de fin d’une vidéo terminée.",
+          "Vous pouvez annuler dans la page de la vidéo, du début de la création jusqu’au montage final. Vos photos et le scénario sont conservés.",
           "Une vidéo refaite ne compte pas comme une nouvelle vidéo. Une deuxième vidéo du même produit, oui.",
         ],
       }),
@@ -445,23 +445,23 @@ const ARTICLES: readonly Source[] = [
     action: LIBRARY,
     copy: {
       "en-US": () => ({
-        question: "My video didn't work. What now?",
+        question: "My video didn’t work. What now?",
         answer:
-          "It doesn't count toward your videos this month. Open it in your library: the page says what went wrong and offers the next step, usually trying again with the same script.",
+          "It doesn’t count toward your videos this month. Open it in your library: the page says what went wrong and offers the next step, usually trying again with the same script.",
         more: [
           "If the content filter stopped it, trying again rarely helps. It can be a word in your description or one of your photos: change one, then start a new script.",
-          "If the page says we don't know yet whether the video started, wait a few minutes and open it again. We don't send it a second time on our own.",
+          "If the page says we don’t know yet whether the video started, wait a few minutes and open it again. We don’t send it a second time on our own.",
           "If it keeps failing, write to us and say which video. We can see what happened.",
         ],
       }),
       "fr-CA": () => ({
         question: "Ma vidéo a échoué. Que faire?",
         answer:
-          "Elle ne compte pas dans vos vidéos du mois. Ouvrez-la dans votre bibliothèque\u00a0: la page dit ce qui s'est passé et propose la suite, le plus souvent de réessayer avec le même scénario.",
+          "Elle ne compte pas dans vos vidéos du mois. Ouvrez-la dans votre bibliothèque\u00a0: la page dit ce qui s’est passé et propose la suite, le plus souvent de réessayer avec le même scénario.",
         more: [
-          "Si le filtre de contenu l'a arrêtée, réessayer aide rarement. La cause peut être un mot de la description ou une photo\u00a0: changez l'un des deux, puis commencez un nouveau scénario.",
-          "Si la page dit que nous ne savons pas encore si la vidéo a démarré, attendez quelques minutes et rouvrez-la. Nous ne l'envoyons pas une deuxième fois de notre propre chef.",
-          "Si elle échoue encore, écrivez-nous en précisant de quelle vidéo il s'agit. Nous pouvons voir ce qui s'est passé.",
+          "Si le filtre de contenu l’a arrêtée, réessayer aide rarement. La cause peut être un mot de la description ou une photo\u00a0: changez l’un des deux, puis commencez un nouveau scénario.",
+          "Si la page dit que nous ne savons pas encore si la vidéo a démarré, attendez quelques minutes et rouvrez-la. Nous ne l’envoyons pas une deuxième fois de notre propre chef.",
+          "Si elle échoue encore, écrivez-nous en précisant de quelle vidéo il s’agit. Nous pouvons voir ce qui s’est passé.",
         ],
       }),
       "zh-CN": () => ({
@@ -483,7 +483,7 @@ const ARTICLES: readonly Source[] = [
       "en-US": () => ({
         question: "Who sees my photos?",
         answer:
-          "Your photos and your description are sent to the AI services that write the script, draw the opening frames and make the video. They are run by other companies, outside Canada. We don't sell your files and don't use them for advertising.",
+          "Your photos and your description are sent to the AI services that write the script, draw the opening frames and make the video. They are run by other companies, outside Canada. We don’t sell your files and don’t use them for advertising.",
         more: [
           "Where a photo was taken, and other details your phone stores in the file, are removed when you upload it.",
           "Files are kept at long, random web addresses. Anyone who has the exact address of a file can open it, so share links with care.",
@@ -494,11 +494,11 @@ const ARTICLES: readonly Source[] = [
       "fr-CA": () => ({
         question: "Qui voit mes photos?",
         answer:
-          "Vos photos et votre description sont envoyées aux services d'IA qui écrivent le scénario, créent les images d'ouverture et la vidéo. Ils appartiennent à d'autres entreprises, à l'extérieur du Canada. Nous ne vendons pas vos fichiers et ne nous en servons pas pour de la publicité.",
+          "Vos photos et votre description sont envoyées aux services d’IA qui écrivent le scénario, créent les images d’ouverture et la vidéo. Ils appartiennent à d’autres entreprises, à l’extérieur du Canada. Nous ne vendons pas vos fichiers et ne nous en servons pas pour de la publicité.",
         more: [
           "Le lieu de la prise de vue et les autres renseignements que votre téléphone inscrit dans le fichier sont retirés au téléversement.",
-          "Les fichiers sont conservés à de longues adresses Web aléatoires. Toute personne qui a l'adresse exacte d'un fichier peut l'ouvrir\u00a0: partagez les liens avec prudence.",
-          "Vos fichiers restent dans votre compte jusqu'à ce que vous nous demandiez de les supprimer. Écrivez-nous pour obtenir une copie de vos données ou fermer votre compte.",
+          "Les fichiers sont conservés à de longues adresses Web aléatoires. Toute personne qui a l’adresse exacte d’un fichier peut l’ouvrir\u00a0: partagez les liens avec prudence.",
+          "Vos fichiers restent dans votre compte jusqu’à ce que vous nous demandiez de les supprimer. Écrivez-nous pour obtenir une copie de vos données ou fermer votre compte.",
           "La Politique de confidentialité, dans le menu du compte, précise qui reçoit quoi.",
         ],
       }),
@@ -541,16 +541,16 @@ export interface GuidePageCopy {
 export const GUIDE_PAGE_COPY: Record<Locale, GuidePageCopy> = {
   "en-US": {
     title: "Guide",
-    groups: { making: "Making a video", after: "After it's made", account: "Your account and limits" },
+    groups: { making: "Making a video", after: "After it’s made", account: "Your account and limits" },
     back: "All questions",
-    contact: "Didn't find your answer? Write to us at {email}.",
+    contact: "Didn’t find your answer? Write to us at {email}.",
     status: "Service status",
   },
   "fr-CA": {
     title: "Guide",
     groups: { making: "Créer une vidéo", after: "Une fois la vidéo prête", account: "Votre compte et vos limites" },
     back: "Toutes les questions",
-    contact: "Vous n'avez pas trouvé la réponse? Écrivez-nous à {email}.",
+    contact: "Vous n’avez pas trouvé la réponse? Écrivez-nous à {email}.",
     status: "État des services",
   },
   "zh-CN": {

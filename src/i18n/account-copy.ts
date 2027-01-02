@@ -51,7 +51,7 @@ interface AccountCopy {
 const COPY: Record<Locale, AccountCopy> = {
   "en-US": {
     tab: "Account · Aivora",
-    notSaved: "That wasn't saved. Check your internet and try again.",
+    notSaved: "That wasn’t saved. Check your internet and try again.",
     shop: {
       label: "Business name",
       rename: "Rename",
@@ -73,8 +73,8 @@ const COPY: Record<Locale, AccountCopy> = {
     language: { label: "Language", hint: "Our emails to you use this language too." },
     mail: {
       label: "Email me when a video is ready",
-      hint: "Also when one couldn't be made.",
-      unavailable: "We can't send email right now, so no message will come when a video is ready. You'll find it in your library.",
+      hint: "Also when one couldn’t be made.",
+      unavailable: "We can’t send email right now, so no message will come when a video is ready. You’ll find it in your library.",
     },
     password: {
       label: "Password",
@@ -87,31 +87,31 @@ const COPY: Record<Locale, AccountCopy> = {
       signInAgain: "Your password is changed. Sign in again with the new one.",
       forgot: "Forgot your current password?",
       errors: {
-        WRONG_PASSWORD: "That isn't your current password.",
+        WRONG_PASSWORD: "That isn’t your current password.",
         WEAK_PASSWORD: "Use {min} to {max} characters for the new password.",
-        SAME_PASSWORD: "That's the password you already have. Choose a different one.",
+        SAME_PASSWORD: "That’s the password you already have. Choose a different one.",
       },
     },
     data: {
       label: "Your data",
       body: "To get a copy of your data or to delete your account, write to {contact} from the address above. We check that the request comes from you and answer within 30 days.",
-      keep: "Deleting can't be undone. Download the videos you want to keep first.",
+      keep: "Deleting can’t be undone. Download the videos you want to keep first.",
       privacy: "Privacy policy",
     },
   },
   "fr-CA": {
     tab: "Compte · Aivora",
-    notSaved: "Ce n'est pas enregistré. Vérifiez votre accès Internet, puis réessayez.",
+    notSaved: "Ce n’est pas enregistré. Vérifiez votre accès Internet, puis réessayez.",
     shop: {
-      label: "Nom de l'entreprise",
+      label: "Nom de l’entreprise",
       rename: "Renommer",
       save: "Enregistrer",
       cancel: "Annuler",
-      invalid: "Entrez un nom d'au plus {max}\u00a0caractères.",
+      invalid: "Entrez un nom d’au plus {max}\u00a0caractères.",
     },
     email: {
       label: "Courriel",
-      change: "C'est l'adresse de votre compte; nous vous écrivons à cette adresse. Pour la changer, écrivez à {contact}.",
+      change: "C’est l’adresse de votre compte; nous vous écrivons à cette adresse. Pour la changer, écrivez à {contact}.",
     },
     videos: {
       label: "Vidéos",
@@ -122,31 +122,31 @@ const COPY: Record<Locale, AccountCopy> = {
     },
     language: { label: "Langue", hint: "Nos courriels vous sont aussi envoyés dans cette langue." },
     mail: {
-      label: "M'écrire quand une vidéo est prête",
-      hint: "Et aussi quand une vidéo n'a pas pu être créée.",
+      label: "M’écrire quand une vidéo est prête",
+      hint: "Et aussi quand une vidéo n’a pas pu être créée.",
       unavailable:
-        "Nous ne pouvons pas envoyer de courriels pour l'instant\u00a0: vous ne recevrez donc rien quand une vidéo sera prête. Vous la trouverez dans votre bibliothèque.",
+        "Nous ne pouvons pas envoyer de courriels pour l’instant\u00a0: vous ne recevrez donc rien quand une vidéo sera prête. Vous la trouverez dans votre bibliothèque.",
     },
     password: {
       label: "Mot de passe",
       change: "Changer le mot de passe",
       current: "Mot de passe actuel",
       next: "Nouveau mot de passe ({min}\u00a0caractères ou plus)",
-      note: "Vos autres appareils seront déconnectés d'ici une minute.",
+      note: "Vos autres appareils seront déconnectés d’ici une minute.",
       save: "Enregistrer le mot de passe",
       done: "Votre mot de passe a été changé.",
       signInAgain: "Votre mot de passe a été changé. Connectez-vous de nouveau avec le nouveau.",
       forgot: "Mot de passe actuel oublié?",
       errors: {
-        WRONG_PASSWORD: "Ce n'est pas votre mot de passe actuel.",
+        WRONG_PASSWORD: "Ce n’est pas votre mot de passe actuel.",
         WEAK_PASSWORD: "Le nouveau mot de passe doit contenir de {min} à {max}\u00a0caractères.",
-        SAME_PASSWORD: "C'est déjà votre mot de passe. Choisissez-en un autre.",
+        SAME_PASSWORD: "C’est déjà votre mot de passe. Choisissez-en un autre.",
       },
     },
     data: {
       label: "Vos renseignements",
-      body: "Pour obtenir une copie de vos renseignements ou supprimer votre compte, écrivez à {contact} à partir de l'adresse ci-dessus. Nous vérifions que la demande vient bien de vous et nous répondons dans un délai de 30\u00a0jours.",
-      keep: "La suppression est définitive. Téléchargez d'abord les vidéos que vous voulez garder.",
+      body: "Pour obtenir une copie de vos renseignements ou supprimer votre compte, écrivez à {contact} à partir de l’adresse ci-dessus. Nous vérifions que la demande vient bien de vous et nous répondons dans un délai de 30\u00a0jours.",
+      keep: "La suppression est définitive. Téléchargez d’abord les vidéos que vous voulez garder.",
       privacy: "Politique de confidentialité",
     },
   },

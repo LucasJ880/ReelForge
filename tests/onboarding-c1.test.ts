@@ -143,7 +143,7 @@ test("首页媒体：首屏那张图和样片随仓库带、够小；证明片�
   /// 关联方写明关系，也写明不算第三方评价（原来分两处写，现在合成样片标题下面的一段）
   const samples = (locale: (typeof LOCALES)[number]) => getGrowthCopy(locale).landing.showroom.samplesBody;
   assert.match(samples("zh-CN"), /SunnyShutter 是我们的关联公司[\s\S]*不算第三方评价/);
-  assert.match(samples("en-US"), /affiliate SunnyShutter[\s\S]*isn't an independent review/);
+  assert.match(samples("en-US"), /affiliate SunnyShutter[\s\S]*isn’t an independent review/);
   assert.match(samples("fr-CA"), /SunnyShutter[\s\S]*nous est affiliée[\s\S]*pas un avis indépendant/);
 });
 
@@ -162,8 +162,8 @@ test("询盘页：没开通时给「申请开通」，申请过显示已申请�
   assert.match(settings, /\{copy\.pageRequestFailed\} <a href=\{`mailto:\$\{contact\}`\}/);
   assert.match(settings, /fillGrowth\(copy\.pageAdminOnly, \{ contact \}\)/);
   assert.deepEqual(LOCALES.map((locale) => getGrowthCopy(locale).leads.pageRequestFailed), [
-    "Your request didn't go out. Try again.",
-    "Votre demande n'a pas été envoyée. Réessayez.",
+    "Your request didn’t go out. Try again.",
+    "Votre demande n’a pas été envoyée. Réessayez.",
     "申请没发出去，请再试一次。",
   ]);
   for (const locale of LOCALES) {

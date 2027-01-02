@@ -51,15 +51,15 @@ const COPY: Record<Locale, {
     reasons: {
       QUALITY_FAILURE: "Something is badly wrong with it",
       UNSAFE_CONTENT: "Unsafe content",
-      IP_OR_BRAND: "Copyright or someone else's brand",
+      IP_OR_BRAND: "Copyright or someone else’s brand",
       PRIVACY: "Privacy",
       MISLEADING: "Misleading",
       OTHER: "Something else",
     },
     details: "Details (optional)",
     submit: "Send report",
-    submitted: "Report sent to our team. If it's urgent, write to {contact}.",
-    failed: "That didn't send. Try again.",
+    submitted: "Report sent to our team. If it’s urgent, write to {contact}.",
+    failed: "That didn’t send. Try again.",
   },
   "fr-CA": {
     open: "Signaler cette vidéo",
@@ -69,15 +69,15 @@ const COPY: Record<Locale, {
     reasons: {
       QUALITY_FAILURE: "Problème grave dans la vidéo",
       UNSAFE_CONTENT: "Contenu dangereux",
-      IP_OR_BRAND: "Droit d'auteur ou marque d'autrui",
+      IP_OR_BRAND: "Droit d’auteur ou marque d’autrui",
       PRIVACY: "Vie privée",
       MISLEADING: "Contenu trompeur",
       OTHER: "Autre chose",
     },
     details: "Précisions (facultatif)",
     submit: "Envoyer le signalement",
-    submitted: "Signalement transmis à notre équipe. Si c'est urgent, écrivez à {contact}.",
-    failed: "Le signalement n'a pas été envoyé. Réessayez.",
+    submitted: "Signalement transmis à notre équipe. Si c’est urgent, écrivez à {contact}.",
+    failed: "Le signalement n’a pas été envoyé. Réessayez.",
   },
 };
 

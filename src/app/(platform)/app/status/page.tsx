@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const COPY: Record<Locale, { allGood: string; trouble: PluralForms; restWorks: string; everything: string }> = {
   "en-US": {
     allGood: "Everything is working.",
-    trouble: { one: "{n} thing isn't working as it should right now.", other: "{n} things aren't working as they should right now." },
+    trouble: { one: "{n} thing isn’t working as it should right now.", other: "{n} things aren’t working as they should right now." },
     restWorks: "Everything else works.",
     everything: "Each part, one by one",
   },

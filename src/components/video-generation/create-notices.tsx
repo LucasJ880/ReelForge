@@ -30,9 +30,9 @@ const COPY: Record<Locale, NoticeCopy> = {
     contact: "写信给我们",
   },
   "en-US": {
-    usedUp: "You've used your {limit} videos for this month. On {date} you get {limit} more. Your finished videos stay in your library.",
-    filmingUsedUp: "You've reached this month's limit for new videos and remakes together. It starts over on {date}. Your finished videos stay in your library.",
-    scriptsUsedUp: "You've used your {limit} scripts for this month. On {date} you get {limit} more. Your videos and the scripts you have are in your library.",
+    usedUp: "You’ve used your {limit} videos for this month. On {date} you get {limit} more. Your finished videos stay in your library.",
+    filmingUsedUp: "You’ve reached this month’s limit for new videos and remakes together. It starts over on {date}. Your finished videos stay in your library.",
+    scriptsUsedUp: "You’ve used your {limit} scripts for this month. On {date} you get {limit} more. Your videos and the scripts you have are in your library.",
     prepare: "You can get a script ready now. It is kept for 14 days.",
     signIn: "Sign in again",
     library: "Open your library",

@@ -79,6 +79,6 @@ test("能用、但做出来多半不好看的照片只提醒不拦：短边不�
   } as ProductPhotos;
   const html = textOf(renderApp("en-US", React.createElement(ProductPhotoField, { photos, locale: "en-US", disabled: false, missing: false })));
   assert.match(html, /Photo 1 is small \(480 px\)\. A sharper photo gives a better video\./);
-  assert.match(html, /empty\.jpg This file is empty, so it probably didn't download completely\./);
+  assert.match(html, /empty\.jpg This file is empty, so it probably didn’t download completely\./);
   assert.match(html, /huge\.jpg This file is over 100 MB\. Try a smaller version\./);
 });

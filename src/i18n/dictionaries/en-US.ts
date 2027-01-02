@@ -43,7 +43,7 @@ export const enUS: Dictionary = {
     },
     states: {
       generating: "Making logos…",
-      failed: "The logo couldn't be made. Please try again.",
+      failed: "The logo couldn’t be made. Please try again.",
       mockNotice: "Demo mode: these logos are placeholders.",
     },
     candidate: "Logo {n}",

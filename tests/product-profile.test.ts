@@ -263,7 +263,7 @@ test("货架：每件一张图、名字、拍过几条（去成品库里它的�
   assert.match(shelf, /if \(products\.length >= PRODUCT_PROFILES_MAX\) setNotice\(\{ failed: true, text: copy\.errors\.LIMIT_REACHED \}\);\s+else setForm/, "存满了直说，不打开一张存不了的表单");
   const empty = renderPage("fr-CA", React.createElement(ProductShelf, { locale: "fr-CA", shelf: { products: [], unsaved: [], archived: [] } }));
   /// 什么都没有：整页一句话、一颗按钮，不再另摆一段说同一件事的话
-  assert.match(empty, /<p[^>]*>Rien d'enregistré pour l'instant\.[^<]*<\/p>/u);
+  assert.match(empty, /<p[^>]*>Rien d’enregistré pour l’instant\.[^<]*<\/p>/u);
   assert.doesNotMatch(empty, /Vos produits, enregistrés avec leurs photos/u);
   assert.equal(empty.match(/Nouveau produit/gu)?.length, 1);
 });

@@ -241,7 +241,7 @@ test("详情页：白名单为空时样片账号的订单一律 404（不再按�
 test("接线：样片标注写明不计入读数", async () => {
   assert.match(getPlatformCopy("zh-CN").library.showcaseBadge, /^样片$/);
   assert.match(getPlatformCopy("zh-CN").library.showcaseHint, /不算在你的成品里/);
-  assert.match(getPlatformCopy("en-US").library.showcaseHint, /it doesn't count toward your videos/);
+  assert.match(getPlatformCopy("en-US").library.showcaseHint, /it doesn’t count toward your videos/);
   assert.match(getPlatformCopy("fr-CA").library.showcaseHint, /à regarder seulement, sans compter dans vos chiffres/);
   /// 样片是关联方的，三种语言都要写明关系，不能让人以为是客户的片子
   const affiliate = { "en-US": /our affiliate SunnyShutter/, "fr-CA": /SunnyShutter, une entreprise qui nous est affiliée/, "zh-CN": /关联公司 SunnyShutter/ };

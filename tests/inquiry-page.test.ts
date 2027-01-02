@@ -110,8 +110,8 @@ test("填错的几格一起标出来，照表单的顺序；每一格有自己�
 
 test("打不开的询盘页：对商家的客人说话，三种语言；不摆 Aivora 的标识，不叫人去做视频", async () => {
   const words: Record<Locale, [string, string]> = {
-    "en-US": ["This page isn't available", "Please contact the business that gave you the link."],
-    "fr-CA": ["Cette page n'est pas disponible", "Communiquez avec l'entreprise qui vous a donné le lien."],
+    "en-US": ["This page isn’t available", "Please contact the business that gave you the link."],
+    "fr-CA": ["Cette page n’est pas disponible", "Communiquez avec l’entreprise qui vous a donné le lien."],
     "zh-CN": ["这个页面打不开了", "请直接联系给你链接的商家。"],
   };
   for (const locale of LOCALES) assert.deepEqual(Object.values(getGrowthCopy(locale).leadPage.gone), words[locale], locale);

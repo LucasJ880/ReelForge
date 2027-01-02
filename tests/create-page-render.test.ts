@@ -51,7 +51,7 @@ function assertInOrder(html: string, marks: readonly string[], message: string) 
 test("三步从第一次打开就在标题下面，名字和按钮对得上；标题就是菜单上那个词", () => {
   const names: Record<Locale, string[]> = {
     "en-US": ["New video", "Photos and description", "Script and opening frame", "Make the video", "Write the script"],
-    "fr-CA": ["Nouvelle vidéo", "Photos et description", "Scénario et image d'ouverture", "Créer la vidéo", "Écrire le scénario"],
+    "fr-CA": ["Nouvelle vidéo", "Photos et description", "Scénario et image d’ouverture", "Créer la vidéo", "Écrire le scénario"],
     "zh-CN": ["新建视频", "照片和描述", "脚本和开场画面", "生成视频", "写脚本"],
   };
   for (const locale of LOCALES) {
@@ -257,7 +257,7 @@ test("台词就是输入框：每一句一直能改，先写明放得下多少�
 });
 
 test("按钮和它旁边那句话：每一步写的都是按下去真会发生的事，最后那颗在哪条路上都叫同一个名字", () => {
-  assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn't use up a video\. It takes one to three minutes\.$/);
+  assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn’t use up a video\. It takes one to three minutes\.$/);
   /// 照片还在传时按了：记着，传完自己开始；旁边有「取消」
   const waiting = renderWriteBar({ locale: "en-US", state: { kind: "photos", done: 1, total: 2, since: 0 } });
   assert.match(textOf(waiting), /Starts when your photos are in \(1 of 2\) Cancel/);
@@ -277,13 +277,13 @@ test("按钮和它旁边那句话：每一步写的都是按下去真会发生�
     }
   }
   const bar = textOf(renderMakeBar({ locale: "en-US", carries: "Captions · end card: Kiln & Clay", usage: { used: 1, limit: 3 } }));
-  assert.match(bar, /Captions · end card: Kiln & Clay Uses 1 of your 3 videos this month; 1 left after this\. A failed or cancelled one doesn't count\./);
+  assert.match(bar, /Captions · end card: Kiln & Clay Uses 1 of your 3 videos this month; 1 left after this\. A failed or cancelled one doesn’t count\./);
   assert.match(tagOf(renderMakeBar(), 'data-testid="make-bar"'), /data-page-bar/, "壳层靠这个记号让出手机底部那排导航");
 });
 
 test("这个月的条数用完了：一进来就在最上面说哪天有新的、脚本还能备着；最后那颗按钮的位置上是同一句话，不是一颗会拒绝人的按钮", () => {
   const texts: Record<Locale, RegExp> = {
-    "en-US": /You've used your 3 videos for this month\. On February 1 you get 3 more\. Your finished videos stay in your library\./,
+    "en-US": /You’ve used your 3 videos for this month\. On February 1 you get 3 more\. Your finished videos stay in your library\./,
     "fr-CA": /Vous avez utilisé vos 3\u00a0vidéos du mois\. Le 1 février, vous en aurez 3 de plus\./,
     "zh-CN": /这个月的 3 条用完了，2月1日 会有新的 3 条。/,
   };
@@ -327,7 +327,7 @@ test("贴进来的描述太长：一个字不截，说多了多少，快写满�
   const long = renderCreatePage("en-US", filled({}, "a".repeat(4012)));
   assert.equal(count(long, "a".repeat(4012)), 1);
   assert.doesNotMatch(tagOf(long, 'id="create-description"'), /maxlength/i);
-  assert.match(textOf(long), /That's 12 characters too many: 4,000 characters at most\. Nothing was cut\./);
+  assert.match(textOf(long), /That’s 12 characters too many: 4,000 characters at most\. Nothing was cut\./);
   assert.doesNotMatch(textOf(renderCreatePage("en-US", filled())), /\/ 4,000/);
   assert.match(textOf(renderCreatePage("en-US", filled({}, "a".repeat(3500)))), /3,500 \/ 4,000/);
 });
@@ -350,7 +350,7 @@ test("没有单键快捷键：壳层和创作页都不监听整页的按键", ()
 
 test("第二批的小处：用完时按钮旁边只说按钮做什么；那句话是正文大小；Ctrl/⌘+回车等于按「写脚本」；同一页换参数的链接不预取", () => {
   const usedUp = textOf(renderWriteBar({ locale: "en-US", usedUp: true }));
-  assert.match(usedUp, /^Write the script This step doesn't use up a video\.$/);
+  assert.match(usedUp, /^Write the script This step doesn’t use up a video\.$/);
   assert.match(tagOf(renderWriteBar(), 'data-testid="cost-line"'), /text-body/);
   assert.match(tagOf(renderWriteBar(), 'id="create-write-script"'), /aria-keyshortcuts="Control\+Enter Meta\+Enter"/);
   const field = readFileSync("src/components/video-generation/description-field.tsx", "utf8");
@@ -410,7 +410,7 @@ test("这个月的脚本：快用完了在按钮下面说一声；用完了在�
     /// 脚本写不了，不碍着已经写好的那一份开拍
     assert.match(renderMakeBar({ locale }), /id="create-make-video"/);
   }
-  assert.match(usedUpText(none, "en-US"), /You've used your 10 scripts for this month\. On February 1 you get 10 more\./);
+  assert.match(usedUpText(none, "en-US"), /You’ve used your 10 scripts for this month\. On February 1 you get 10 more\./);
   assert.match(studio, /usedUp && usedUp\.kind !== "scripts" \? usedUpText\(usedUp, locale\) : null/);
   /// 内部账号不限量：页面根本不去数
   assert.match(readFileSync("src/app/(platform)/app/create/page.tsx", "utf8"), /const scripts = isQuotaExemptSession\(session\) \? null : await readStoryboardRoundsLeft\(userId\);/);

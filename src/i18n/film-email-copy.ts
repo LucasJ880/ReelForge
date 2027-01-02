@@ -38,9 +38,9 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
       action: "Open your video",
     },
     failed: {
-      subject: "We couldn't make your video: {title}",
-      heading: "We couldn't make this video",
-      body: "“{title}” didn't work out. It doesn't count toward your videos this month, and your photos and description are still there. Open it to see what you can do next.",
+      subject: "We couldn’t make your video: {title}",
+      heading: "We couldn’t make this video",
+      body: "“{title}” didn’t work out. It doesn’t count toward your videos this month, and your photos and description are still there. Open it to see what you can do next.",
       action: "Open this video",
     },
     footer: {
@@ -50,25 +50,25 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     },
     page: {
       title: "Emails about your videos",
-      receiving: "We email you when a video is ready, or when we couldn't make it. You can stop these emails here. Every video stays in your library either way.",
+      receiving: "We email you when a video is ready, or when we couldn’t make it. You can stop these emails here. Every video stays in your library either way.",
       turnOff: "Stop these emails",
-      stopped: "These emails are stopped. Every video is still in your library, and you'll still get emails you ask for, such as a password reset.",
+      stopped: "These emails are stopped. Every video is still in your library, and you’ll still get emails you ask for, such as a password reset.",
       turnOn: "Start them again",
-      invalid: "This link doesn't work any more. Write to {contact} from the address that gets the emails, and we'll stop them for you.",
-      notSaved: "We couldn't save that. Try again in a minute, or write to {contact} and we'll do it for you.",
+      invalid: "This link doesn’t work any more. Write to {contact} from the address that gets the emails, and we’ll stop them for you.",
+      notSaved: "We couldn’t save that. Try again in a minute, or write to {contact} and we’ll do it for you.",
     },
   },
   "fr-CA": {
     ready: {
       subject: "Votre vidéo est prête\u00a0: {title}",
       heading: "Votre vidéo est prête",
-      body: "Votre vidéo «\u00a0{title}\u00a0» est terminée. Regardez-la jusqu'au bout avant de la publier\u00a0: l'IA peut se tromper sur une couleur, un détail, un prix ou un mot de votre étiquette.",
+      body: "Votre vidéo «\u00a0{title}\u00a0» est terminée. Regardez-la jusqu’au bout avant de la publier\u00a0: l’IA peut se tromper sur une couleur, un détail, un prix ou un mot de votre étiquette.",
       action: "Ouvrir votre vidéo",
     },
     failed: {
-      subject: "Nous n'avons pas pu créer votre vidéo\u00a0: {title}",
-      heading: "Nous n'avons pas pu créer cette vidéo",
-      body: "La vidéo «\u00a0{title}\u00a0» ne compte pas dans vos vidéos du mois, et vos photos et votre texte sont toujours là. Ouvrez-la pour voir ce qui s'est passé et ce que vous pouvez faire.",
+      subject: "Nous n’avons pas pu créer votre vidéo\u00a0: {title}",
+      heading: "Nous n’avons pas pu créer cette vidéo",
+      body: "La vidéo «\u00a0{title}\u00a0» ne compte pas dans vos vidéos du mois, et vos photos et votre texte sont toujours là. Ouvrez-la pour voir ce qui s’est passé et ce que vous pouvez faire.",
       action: "Ouvrir cette vidéo",
     },
     footer: {
@@ -78,12 +78,12 @@ const COPY: Record<EmailLocale, FilmEmailCopy> = {
     },
     page: {
       title: "Courriels au sujet de vos vidéos",
-      receiving: "Nous vous écrivons quand une vidéo est prête ou n'a pas pu être créée. Vous pouvez cesser de recevoir ces courriels; toutes vos vidéos restent dans votre bibliothèque.",
+      receiving: "Nous vous écrivons quand une vidéo est prête ou n’a pas pu être créée. Vous pouvez cesser de recevoir ces courriels; toutes vos vidéos restent dans votre bibliothèque.",
       turnOff: "Ne plus recevoir ces courriels",
-      stopped: "C'est fait\u00a0: vous ne recevrez plus ces courriels. Toutes vos vidéos restent dans votre bibliothèque, et vous recevrez toujours les courriels que vous demandez, comme celui qui sert à réinitialiser votre mot de passe.",
+      stopped: "C’est fait\u00a0: vous ne recevrez plus ces courriels. Toutes vos vidéos restent dans votre bibliothèque, et vous recevrez toujours les courriels que vous demandez, comme celui qui sert à réinitialiser votre mot de passe.",
       turnOn: "Les recevoir de nouveau",
-      invalid: "Ce lien ne fonctionne plus. Écrivez à {contact} à partir de l'adresse qui reçoit les courriels et nous ferons le changement pour vous.",
-      notSaved: "Nous n'avons pas pu enregistrer ce choix. Réessayez dans une minute ou écrivez à {contact} et nous le ferons pour vous.",
+      invalid: "Ce lien ne fonctionne plus. Écrivez à {contact} à partir de l’adresse qui reçoit les courriels et nous ferons le changement pour vous.",
+      notSaved: "Nous n’avons pas pu enregistrer ce choix. Réessayez dans une minute ou écrivez à {contact} et nous le ferons pour vous.",
     },
   },
   "zh-CN": {

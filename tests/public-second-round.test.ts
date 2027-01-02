@@ -57,8 +57,8 @@ test("样片那一块：按钮跟在那段话下面，和标题一条左边线�
 
 test("询盘页出故障：对商家的客人说话，一颗真的重新打开页面的按钮，没有我们的地址，也没有回首页的链接", () => {
   const words: Record<Locale, string[]> = {
-    "en-US": ["This page isn't working right now.", "Reload it in a minute, or contact the business directly.", "Reload the page"],
-    "fr-CA": ["Cette page ne fonctionne pas pour l'instant.", "Actualisez-la dans une minute, ou communiquez directement avec l'entreprise.", "Actualiser la page"],
+    "en-US": ["This page isn’t working right now.", "Reload it in a minute, or contact the business directly.", "Reload the page"],
+    "fr-CA": ["Cette page ne fonctionne pas pour l’instant.", "Actualisez-la dans une minute, ou communiquez directement avec l’entreprise.", "Actualiser la page"],
     "zh-CN": ["这个页面暂时打不开。", "过一分钟刷新一下，或者直接联系商家。", "刷新页面"],
   };
   for (const locale of LOCALES) assert.deepEqual(Object.values(getGrowthCopy(locale).leadPage.broken), words[locale], locale);

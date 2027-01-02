@@ -7,13 +7,13 @@ export const frCA: Dictionary = {
     hidePassword: "Masquer le mot de passe",
   },
   brand: {
-    aiGenerateCta: "Créer un logo avec l'IA",
+    aiGenerateCta: "Créer un logo avec l’IA",
   },
   logo: {
-    title: "Créer un logo avec l'IA",
+    title: "Créer un logo avec l’IA",
     subtitle: "Parlez-nous un peu de votre entreprise, puis choisissez le logo que vous préférez.",
     form: {
-      businessName: "Nom de l'entreprise",
+      businessName: "Nom de l’entreprise",
       industry: "Ce que vous vendez",
       style: "Style",
       colors: "Couleurs (facultatif)",
@@ -38,12 +38,12 @@ export const frCA: Dictionary = {
     },
     actions: {
       generate: "Créer des logos",
-      regenerate: "En créer d'autres",
+      regenerate: "En créer d’autres",
       select: "Utiliser ce logo",
     },
     states: {
       generating: "Création des logos…",
-      failed: "Le logo n'a pas pu être créé. Réessayez.",
+      failed: "Le logo n’a pas pu être créé. Réessayez.",
       mockNotice: "Mode démo\u00a0: ces logos sont de simples exemples.",
     },
     candidate: "Logo {n}",

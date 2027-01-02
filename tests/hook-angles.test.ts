@@ -57,7 +57,7 @@ test("四种开头每种界面语言都有名字和一句说明，同一种语�
     for (const angle of HOOK_ANGLES) {
       assert.match(angle[locale].direction, /[.。]$/u, `${locale} ${angle.id}`);
       /// 页面上那句说明：只有「先看前后对比」另写（多说一句不比什么），别的就是交给写手的那句
-      assert.equal(hookAngleOnPage(angle, locale) === angle[locale].direction, angle.id !== "contrast", `${locale} ${angle.id}`);
+      assert.equal(hookAngleOnPage(angle, locale) === angle[locale].direction.replaceAll("'", "’"), angle.id !== "contrast", `${locale} ${angle.id}`);
     }
     assert.equal(new Set(HOOK_ANGLES.map((angle) => angle[locale].label)).size, HOOK_ANGLES.length, locale);
   }

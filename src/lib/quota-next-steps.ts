@@ -27,13 +27,13 @@ export const QUOTA_NEXT_STEPS: Record<Locale, QuotaNextStepsCopy> = {
     lead: "If you need more before then:",
     pilot: "Work with our team for 30 days",
     contact: "Contact us",
-    mailSubject: "Aivora · I've used all my videos for this month",
+    mailSubject: "Aivora · I’ve used all my videos for this month",
   },
   "fr-CA": {
-    lead: "Pour en créer plus d'ici là\u00a0:",
+    lead: "Pour en créer plus d’ici là\u00a0:",
     pilot: "Demander un projet pilote de 30\u00a0jours",
     contact: "Nous écrire",
-    mailSubject: "Aivora · J'ai utilisé toutes mes vidéos du mois",
+    mailSubject: "Aivora · J’ai utilisé toutes mes vidéos du mois",
   },
   "zh-CN": {
     lead: "想现在就接着做：",

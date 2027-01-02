@@ -253,15 +253,20 @@ test("只重拼：可以只改落款；口播仍然不能在这里改；落款�
 });
 
 test("界面：默认不带；落款有变化才提交；预填只取商家自己工作区的品牌包", async () => {
-  const form = await readFile("src/components/library/restitch-form.tsx", "utf8");
-  assert.match(form, /useState\(Boolean\(savedSignoff\?\.enabled\)\)/);
-  assert.match(form, /\.\.\.\(signoffChanged\s*\? \{\s*signoff: \{\s*enabled: signoffEnabled,\s*brandName: signoffBrand\.trim\(\),\s*cta: signoffCta\.trim\(\) \|\| null,/);
-  assert.match(form, /\.\.\.\(signoffLogo && logoAvailable \? \{ logo: true \} : \{\}\)/);
-  /// 没改动、或落款填得不对就按不下去；正在提交、正在更新时用 busy 等着（焦点不丢）
+  /// 2027-01-02：成片页的表单换成和创作页同一套开关（Finishing），交出去的东西不变
+  const form = await readFile("src/components/library/change-form.tsx", "utf8");
+  assert.match(form, /signoffEnabled: Boolean\(signoff\?\.enabled\),/);
+  assert.match(form, /\.\.\.\(signoffChanged\s*\? \{\s*signoff: \{\s*enabled: value\.signoffEnabled,\s*brandName: value\.signoffBrand\.trim\(\),\s*cta: value\.signoffCta\.trim\(\) \|\| null,/);
+  assert.match(form, /\.\.\.\(value\.signoffLogo && hasLogo \? \{ logo: true \} : \{\}\)/);
+  /// 按钮不发灰：没改动、落款还差字，按下去说差什么、把焦点带过去；正在提交、正在更新时用 busy 等着（焦点不丢）
   assert.match(form, /const locked = submitting \|\| updating;/);
-  assert.match(form, /disabled=\{!locked && \(unchanged \|\| signoffInvalid\)\} busy=\{locked \|\| refreshing\}/);
+  assert.match(form, /<Button type="submit" busy=\{locked \|\| refreshing\}>/);
+  assert.match(form, /reveal\(problem === "signoff_cta" \? FINISHING_CTA_ID : FINISHING_BRAND_NAME_ID, \{ focus: true \}\);/);
+  assert.match(form, /if \(unchanged\) \{\s*setFault\(copy\.nothingChanged\);/);
+  /// 预填只取商家自己存的品牌（listShopBrands 只读本人工作区），不取全局包
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(detail, /packages\.filter\(\(entry\) => entry\.scope === "workspace"\)/);
+  assert.match(detail, /listShopBrands\(userId\)/);
+  assert.doesNotMatch(detail, /listWorkspaceBrandPackagesForUser|scope === "global"/);
   const pipeline = await readFile("src/lib/media/stitch-pipeline.ts", "utf8");
   assert.match(pipeline, /signoffActive\(signoff\) \? signoffWindow\(totalSec, captionWindowSec\) : null/);
   assert.match(pipeline, /"SIGNOFF_FONT_MISSING"/);
@@ -296,13 +301,17 @@ test("创作时就勾落款：随请求进方案的后期快照；没勾时快�
   assert.equal(unifiedVideoGenerationRequestSchema.safeParse(request).success, true);
 });
 
-test("创作页：落款默认不带、预填只取自己工作区的品牌包、没勾时请求里没有这个键、勾了没填品牌名不让提交", async () => {
-  /// 2027-01-01：创作页拆开了，请求体在 creation-request.ts 里拼、大按钮在 next-step.ts 里判断，这里直接看它们给出的值
+test("创作页：没存过品牌的店落款默认不带，存过的默认带上、只用自己存的品牌；没开时请求里没有这个键，开了没填名字不让提交", async () => {
+  /// 请求体在 creation-request.ts 里拼、按钮在 next-step.ts 里判断，这里直接看它们给出的值
   assert.equal(DEFAULT_CREATE_OPTIONS.signoffEnabled, false);
   assert.equal(DEFAULT_CREATE_OPTIONS.signoffLogo, false);
+  assert.equal(DEFAULT_CREATE_OPTIONS.cornerLogo, false, "右上角 Logo 一直等商家自己开");
   const page = await readFile("src/app/(platform)/app/create/page.tsx", "utf8");
-  assert.match(page, /const ownBrands = brandPackages\.filter\(\(entry\) => entry\.scope === "workspace"\);/);
-  assert.match(page, /signoffBrand: ownBrand\?\.brandName \?\? "",/);
+  /// 2027-01-02：存过品牌的店，新片一开始就带落款（以前两个开关藏在收着的「更多设置」里，存了品牌也用不上）。
+  /// 只认这家店自己存的（listShopBrands 不含 Aivora 备好的）：10-28「保温杯配窗帘厂 Logo」不能再来
+  assert.match(page, /listShopBrands\(userId\)/);
+  assert.doesNotMatch(page, /listWorkspaceBrandPackagesForUser/);
+  assert.match(page, /signoffEnabled: ownBrand !== null,\s+signoffBrand: ownBrand\?\.brandName \?\? "",/);
   const signoff = { signoffEnabled: true, signoffBrand: " 梦馨家纺 ", signoffCta: " 源头工厂直供 " };
   const request = (options: Partial<CreateOptions>, hasLogo = false) =>
     filmRequest(
@@ -313,9 +322,9 @@ test("创作页：落款默认不带、预填只取自己工作区的品牌包�
   assert.deepEqual(request(signoff).signoff, { enabled: true, brandName: "梦馨家纺", cta: "源头工厂直供" });
   assert.deepEqual(request({ ...signoff, signoffCta: " ", signoffLogo: true }, true).signoff, { enabled: true, brandName: "梦馨家纺", cta: null, logo: true });
   assert.equal("logo" in request({ ...signoff, signoffLogo: true }).signoff!, false, "没有 Logo 就不带这个开关");
-  const filled = { busy: null, photoCount: 1, uploading: false, description: "婴儿纱布口水巾，三条一包。", lineBlocked: false, round: null };
+  const filled = { busy: null, photoCount: 1, uploading: false, description: "婴儿纱布口水巾，三条一包。", ownLines: "", lineBlocked: false, round: null };
   assert.deepEqual(nextCreateStep({ ...filled, signoff: { enabled: true, brandName: " ", cta: "" } }), { kind: "missing", item: "signoff_brand" });
-  assert.match(await readFile("src/components/video-generation/more-options.tsx", "utf8"), /data-testid="streamlined-signoff"/);
+  assert.match(await readFile("src/components/finishing/finishing.tsx", "utf8"), /data-testid="finishing-end-card"/);
   /// 派发时落库的是服务端按请求重建的方案（不是客户端传来的那份）
   const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
   assert.match(dispatch, /videoGenerationPlan: plan as unknown as object,/);
@@ -396,7 +405,8 @@ test("落款带 Logo：只是一个开关，图片由服务端按成片主人取
   assert.equal(await resolveSignoffLogoUrl(plain, "user-1"), null);
   assert.equal(await resolveSignoffLogoUrl(logo, null), null);
   const composer = await readFile("src/lib/services/stitch-composer.ts", "utf8");
-  assert.match(composer, /\.filter\(\(entry\) => entry\.scope === "workspace"\)/, "只取自己工作区的品牌包，不取全局包");
+  /// 只取这家店自己的品牌（loadShopBrand 只认自己的工作区，不取全局包，见 shop-brand.test.ts）
+  assert.match(composer, /\(await loadShopBrand\(ownerUserId\)\)\?\.logo\?\.url \?\? null/);
   const pipeline = await readFile("src/lib/media/stitch-pipeline.ts", "utf8");
   /// Logo 输入必须排在 BGM 之前（BGM 约定是最后一个输入）
   assert.ok(pipeline.indexOf("input.signoffLogoPath);") < pipeline.indexOf("bgmInputIndex: effects.bgmPath ? nextInput : undefined"));

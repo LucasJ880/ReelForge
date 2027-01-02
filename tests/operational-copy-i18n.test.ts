@@ -7,7 +7,7 @@ const ROOT = process.cwd();
 
 test("RF-013 customer operational labels resolve through platform copy", async () => {
   const [studio] = await Promise.all([
-    readFile(path.join(ROOT, "src/components/video-generation/streamlined-video-studio.tsx"), "utf8"),
+    readFile(path.join(ROOT, "src/components/video-generation/create-copy.ts"), "utf8"),
   ]);
   for (const hardcoded of ["QUALITY LOCK", "PRODUCTION BRIEF", "QUALITY-LOCKED"]) {
     assert.doesNotMatch(studio, new RegExp(hardcoded), hardcoded);

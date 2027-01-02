@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
+import { BRAND_COPY } from "../src/components/brand/brand-copy";
 import { LOCALES, type Locale } from "@/i18n/config";
-import { getPlatformCopy } from "@/i18n/platform-copy";
 import { DEFAULT_CREATE_OPTIONS } from "@/lib/create/create-draft";
 import { readingFormula } from "@/lib/exchange/readings-registry";
 import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
 
 test("品牌页不再承诺已经停用的片尾品牌卡会用在每条视频上", async () => {
-  const copy = getPlatformCopy("zh-CN");
-  /// 2026-11-17：副标题只说现在能做的事（右上角 Logo、片尾落款），不提已经停用的片尾品牌卡
-  assert.match(copy.brands.subtitle, /右上角 Logo.*片尾落款/);
-  assert.doesNotMatch(copy.brands.subtitle, /停用|片尾品牌卡/);
-  assert.doesNotMatch(copy.brands.subtitle, /让单条与批量生产保持同一套品牌表达/);
-  const manager = await readFile("src/components/brand/brand-package-manager.tsx", "utf8");
-  assert.doesNotMatch(manager, /每条视频都能直接套用/);
+  /// 只说现在能做的事（片尾落款、角上的 Logo），不提已经停用的片尾品牌卡，也不说每条视频都自动带
+  const words = JSON.stringify(BRAND_COPY["zh-CN"]);
+  assert.match(BRAND_COPY["zh-CN"].saved, /片尾落款/);
+  assert.doesNotMatch(words, /停用|片尾品牌卡|联系方式帧|每条视频都能直接套用|让单条与批量生产保持同一套品牌表达/);
   const policy = await readFile("src/lib/brand/brand-end-card-policy.ts", "utf8");
   assert.match(policy, /export const BRAND_END_CARD_ENTRY_ENABLED = false;/, "入口放回时，把品牌页的说明一起改回来");
 });
@@ -23,9 +20,9 @@ test("再做一条 / 重新生成带回的商品图，不说成「从产品图�
   const initial = { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS };
   /// 2027-01-01：直接看渲染出来的那句话；英文一张和几张各写各的
   const notice = (locale: Locale) =>
-    textOf(renderCreatePage(locale, { origin: "retry:order-1:", loadedFrom: { kind: "film" }, initial }));
-  assert.match(notice("zh-CN"), /那条视频的 1 张商品图和描述都带过来了，改一改就能再做一条。/);
-  assert.match(notice("en-US"), /We brought in 1 photo and the description from that video\./);
+    textOf(renderCreatePage(locale, { origin: "retry:order-1:", loadedFrom: { kind: "film", newLanguage: false }, initial }));
+  assert.match(notice("zh-CN"), /那条视频的 1 张照片、描述和设置都带过来了，想改就改。/);
+  assert.match(notice("en-US"), /1 photo, the description and the settings of that video are here\./);
   for (const locale of LOCALES) assert.doesNotMatch(notice(locale), /产品图工作台|image studio/i);
 });
 
@@ -37,11 +34,9 @@ test("代码索引不收各会话的 worktree 副本", async () => {
   assert.ok(summary.length < 5_000_000, `索引不该再涨到几十 MB，现在 ${summary.length} 字节`);
 });
 
-test("成品库第三格是真实读数（已登记发布），不再恒为「—」，说明里没有已停用的品牌封装", async () => {
+test("成品库不摆数字格（2027-01-02）；「已登记发布」的数法还在，说明里没有已停用的品牌封装", async () => {
   const page = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(page, /readingName\("publishRegistered", locale\)/);
-  assert.match(page, /value: publishRegistered,/);
-  assert.doesNotMatch(page, /copy\.workflowDeliverHint, value: "—"/);
+  assert.doesNotMatch(page, /readings=|readingName\(|value: "—"/);
   const readings = await readFile("src/lib/services/exchange-readings.ts", "utf8");
   assert.match(readings, /export async function countPublishRegistered\(userId: string\)/);
   assert.match(readings, /distinct: \["videoBriefId"\]/);

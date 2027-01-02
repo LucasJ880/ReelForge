@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openingFramesAnnouncement, type StoryboardFrameView } from "../src/components/video-generation/storyboard-workflow-panel";
-import { count, openingFrame as frame, renderStoryboardPanel as render, storyboardRun, tagOf } from "./helpers/create-page";
+import { openingFramesAnnouncement } from "../src/components/video-generation/opening-frames";
+import { redrawsLeft, type StoryboardFrameView, type StoryboardRunView } from "../src/components/video-generation/round-view";
+import type { Locale } from "../src/i18n/config";
+import { count, openingFrame as frame, renderScriptStep, storyboardRun, tagOf, textOf } from "./helpers/create-page";
+
+const render = (run: Partial<StoryboardRunView>, over: { pickedOrdinal?: number | null; locale?: Locale; busyFrameId?: string | null } = {}) =>
+  renderScriptStep(run, { locale: over.locale ?? "zh-CN", round: { pickedOrdinal: over.pickedOrdinal ?? null, busyFrameId: over.busyFrameId ?? null } });
 
 /**
  * 开场画面两张里挑一张（2026-11-17）的面板：两张并排、画好的能选；选定之后只剩一张——
  * 留下的可能是第 2 张候选（序号 1），面板要照样把它画出来（真机验证时按序号去找，画成了一个空的「正在绘制」）。
  *
- * 2027-01-01：不再替商家默认选中第一张，面板里也没有「确认」按钮了——页面那枚大按钮「用这张画面生成视频」
- * 一下就确认并开拍、用掉一条视频，所以选哪一张得商家自己点（大按钮怎么判断见 tests/create-next-step.test.ts）。
+ * 不替商家默认选中第一张：最底下那颗「生成视频」一下就确认并开拍、用掉一条，所以选哪一张得商家自己点
+ *（那颗按钮怎么判断见 tests/create-next-step.test.ts）。
+ * 2027-01-02：点图就是选；图角上另有一颗「放大看」，全屏把两张摆在一起比。重画写明还能重画几次。
  */
 
 test("两张候选：一张画好一张在画 → 两格都在，画好的那张点得动，没点之前谁也不算选中", () => {
@@ -21,7 +27,10 @@ test("两张候选：一张画好一张在画 → 两格都在，画好的那张
   assert.equal(count(html, 'data-testid="opening-candidate-pick"'), 1, "在画的那一格没有可点的按钮");
   assert.doesNotMatch(tagOf(html, 'data-testid="opening-candidate-pick"'), /disabled=""/);
   assert.equal(count(html, 'data-chosen="true"'), 0);
-  assert.match(html, /一张开场画面已经画好，另一张还在画/);
+  assert.match(html, /一张画好了，另一张还在画。可以现在就用这一张/);
+  /// 放大看是另一颗按钮，不和「选它」抢同一下
+  assert.equal(count(html, 'data-testid="opening-candidate-look"'), 1);
+  assert.match(tagOf(html, 'data-testid="opening-candidate-look"'), /aria-label="放大看 · 第 1 张开场画面"/);
   /// 还没画好的那一格也有名字，读屏听得出是第几张
   assert.match(html, /<article aria-label="第 2 张开场画面"/);
 
@@ -45,7 +54,7 @@ test("两张候选：一张都没画好 → 没有能选的", () => {
   assert.equal(count(html, 'data-testid="opening-candidate"'), 2);
   assert.equal(count(html, 'data-testid="opening-candidate-pick"'), 0);
   assert.equal(count(html, 'data-chosen="true"'), 0);
-  assert.match(html, /两张开场画面正在画，一般一两分钟，画好了你挑一张/);
+  assert.match(html, /两张正在画，一般一两分钟。现在什么都还没定：先看看脚本。/);
 });
 
 test("没画成的三种说法：能重画的给重画；在核对的说不用管；都不能重画的请商家重新写一份", () => {
@@ -58,19 +67,19 @@ test("没画成的三种说法：能重画的给重画；在核对的说不用�
     }, { locale: "en-US" });
 
   const again = board("FRAME_FAILED", true);
-  assert.match(again, /redraw one frame to go on/);
+  assert.match(again, /redraw one to go on/);
   assert.equal(count(again, 'id="create-redraw-'), 2);
 
   const checking = board("FRAME_CHECKING", true);
-  assert.match(checking, /We're still checking on the opening frames\. The page will update\./);
+  assert.match(checking, /We're still checking on the frames\. This page follows by itself\./);
   assert.equal(count(checking, 'id="create-redraw-'), 0, "说了不用管，就不摆重画按钮");
   /// 以前每张下面还挂着「Pending billing check」，手机上截成半截：我们在核对的是画好没有，不是商家的钱
   assert.doesNotMatch(checking, /billing|>Failed</i);
 
   const stuck = board("BILLING_STATE_UNCONFIRMED", false);
-  assert.match(stuck, /Start a new script\. Your photos and description stay, and this doesn't use up a video\./);
+  assert.match(stuck, /Change the description to get a new script\. That doesn't use up a video\./);
   assert.equal(count(stuck, 'id="create-redraw-'), 0);
-  for (const html of [again, checking, stuck]) assert.match(html, /data-testid="discard-round"/, "哪一种都退得出去");
+  for (const html of [again, checking, stuck]) assert.match(html, /data-testid="change-description"/, "哪一种都退得出去");
 });
 
 test("读屏听得到进展：画好一张说一次，都好了说可以挑了；还没画好、已经确认的不说", () => {
@@ -78,7 +87,7 @@ test("读屏听得到进展：画好一张说一次，都好了说可以挑了�
   const drawing = frame({ id: "f1", ordinal: 1, status: "PROCESSING", imageUrl: null });
   const say = (over: Parameters<typeof storyboardRun>[0]) => openingFramesAnnouncement(storyboardRun(over), "en-US");
   assert.equal(say({ status: "GENERATING", frames: [{ ...done, status: "PROCESSING" }, drawing] }), "");
-  assert.match(say({ status: "FAILED", frames: [{ ...done, status: "FAILED" }, { ...drawing, status: "FAILED" }] }), /redraw one frame/);
+  assert.match(say({ status: "FAILED", frames: [{ ...done, status: "FAILED" }, { ...drawing, status: "FAILED" }] }), /redraw one to go on/);
   assert.equal(say({ frames: [done, drawing] }), "Opening frame 1 of 2 is ready.");
   assert.equal(say({ frames: [done, { ...drawing, status: "SUCCEEDED" }] }), "Your 2 opening frames are ready. Pick one.");
   assert.equal(say({ openingCandidates: 1, frames: [done] }), "Your opening frame is ready.");
@@ -95,12 +104,25 @@ test("选定之后只剩一张：留下的是第 2 张候选（序号 1）也照
   assert.match(html, /https:\/\/blob\.example\/opening-1\.png/);
   assert.doesNotMatch(html, /正在绘制此分镜|正在画这一张|排队中/);
   assert.equal(count(html, 'data-testid="opening-candidate"'), 0, "选定之后不再是挑选状态");
-  assert.match(html, /脚本已确认/);
-  assert.match(html, /1\/1/);
+  assert.match(textOf(html), /成片从这一张开始。/);
+  assert.doesNotMatch(html, /id="create-redraw-/, "定了就不再重画");
 });
 
 test("11-17 之前的轮次（响应里没有候选张数）：按一张开场画面显示", () => {
   const html = render({ status: "AWAITING_APPROVAL", openingCandidates: undefined, frames: [frame({})] });
   assert.equal(count(html, 'data-testid="opening-candidate"'), 0);
   assert.match(html, /成片从这一张开始/);
+});
+
+test("重画：每张另有三次，用掉几次就少几次；画好的那张下面摆着「重画」", () => {
+  assert.equal(redrawsLeft({ attempt: 1 }), 3);
+  assert.equal(redrawsLeft({ attempt: 3 }), 1);
+  assert.equal(redrawsLeft({ attempt: 9 }), 0);
+  const html = render({});
+  assert.equal(count(html, 'id="create-redraw-'), 2);
+  assert.match(tagOf(html, 'id="create-redraw-1"'), /aria-label="重画 · 第 2 张开场画面"/);
+  /// 正在重画的那一张当作还没画好：不能选，也不摆「重画」
+  const busy = render({}, { busyFrameId: "f1", pickedOrdinal: 1 });
+  assert.equal(count(busy, 'data-testid="opening-candidate-pick"'), 1);
+  assert.equal(count(busy, 'data-chosen="true"'), 0);
 });

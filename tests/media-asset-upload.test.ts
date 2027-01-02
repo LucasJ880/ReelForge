@@ -65,6 +65,11 @@ test("media asset persistence hashes bytes and inspects image dimensions", async
 
     assert.equal(asset.width, 1);
     assert.equal(asset.height, 1);
+    /// 还靠方向标记摆正的图（转不了的、以前传的）：记的是看上去的宽高
+    const sharp = (await import("sharp")).default;
+    const flagged = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#b0522a" } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const sideways = await createOwnedMediaAsset({ userId: "user-a", storageKey: "uploads/user-a/flagged.jpg", url: "https://assets.example.test/f.jpg", mimeType: "image/jpeg", bytes: flagged });
+    assert.deepEqual([sideways.width, sideways.height], [30, 40]);
     assert.equal(writes[0]?.byteSize, png.byteLength);
     assert.equal(
       writes[0]?.sha256,

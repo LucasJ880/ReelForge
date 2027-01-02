@@ -82,27 +82,14 @@ test("申请开通询盘页：条件更新只记第一次、重复点不重复�
   assert.match(route, /requireAuth\(\)/);
 });
 
-test("/app 的去处：客户走完或跳过向导前先进 /app/welcome；内部角色不进向导；完成只记第一次", () => {
-  const page = read("src/app/(platform)/app/page.tsx");
-  assert.match(page, /!isInternalRole\(session\.user\.role\) && \(await needsOnboarding\(session\.user\.id\)\)/);
-  assert.match(page, /redirect\("\/app\/welcome"\)/);
-  assert.match(page, /redirect\("\/app\/create"\)/);
-  const service = read("src/lib/services/onboarding-service.ts");
-  assert.match(service, /where: \{ id: workspace\.id, onboardingCompletedAt: null \}/);
-  /// 查库失败不把人挡在门外
-  assert.match(service, /export async function needsOnboarding[\s\S]*?catch \{\s*return false;/);
-});
-
-test("上手向导：客户端小岛只做类型导入服务层；全页实心钮只给当前一步（都做完交给「完成上手」）", () => {
-  const steps = read("src/components/onboarding/welcome-steps.tsx");
-  assert.match(steps, /^"use client";/);
-  assert.match(steps, /import type \{ OnboardingState \} from "@\/lib\/services\/onboarding-service";/);
-  assert.doesNotMatch(steps, /from "@\/lib\/db"|from "@\/lib\/services\/(?!onboarding-service)/);
-  assert.match(steps, /solid=\{active === null\}/);
-  assert.match(steps, /<StatusTick entity="setupStep"/);
-  const page = read("src/app/(platform)/app/welcome/page.tsx");
-  assert.match(page, /primaryAction=\{null\}/);
-  assert.match(page, /value: `\$\{state\.quota\.used\} \/ \$\{state\.quota\.limit\}`/);
+test("上手页撤了：/app 和旧地址 /app/welcome 都直接进新建视频页；它的组件和文案不在了", () => {
+  for (const file of ["src/app/(platform)/app/page.tsx", "src/app/(platform)/app/welcome/page.tsx"]) {
+    const page = read(file);
+    assert.match(page, /redirect\("\/app\/create"\)/, file);
+    assert.doesNotMatch(page, /needsOnboarding|loadOnboardingState|WelcomeSteps/, file);
+  }
+  assert.equal(existsSync("src/components/onboarding"), false);
+  for (const locale of LOCALES) assert.equal("welcome" in getOnboardingCopy(locale), false, locale);
 });
 
 test("状态词典：上手一步的三种状态（进行中是半圆金，等你接着做）", () => {
@@ -168,14 +155,26 @@ test("迁移只加可空列（铁律：只加不删）", () => {
   }
 });
 
-test("询盘页设置：没开通时给「申请开通」，申请过显示已申请（不再只说联系对接人）", () => {
+test("询盘页：没开通时给「申请开通」，申请过显示已申请；没发出去说清楚并写上能写信的地址", () => {
   const settings = read("src/components/leads/lead-page-settings.tsx");
   assert.match(settings, /sendJson\("\/api\/leads\/page\/activation-request", "POST", \{\}\)/);
-  assert.match(settings, /requestedAt \? \(/);
+  assert.match(settings, /if \(requestedAt\) return <p role="status">\{copy\.pageRequested\}<\/p>;/);
+  assert.match(settings, /\{copy\.pageRequestFailed\} <a href=\{`mailto:\$\{contact\}`\}/);
+  assert.match(settings, /fillGrowth\(copy\.pageAdminOnly, \{ contact \}\)/);
+  assert.deepEqual(LOCALES.map((locale) => getGrowthCopy(locale).leads.pageRequestFailed), [
+    "Your request didn't go out. Try again.",
+    "Votre demande n'a pas été envoyée. Réessayez.",
+    "申请没发出去，请再试一次。",
+  ]);
   for (const locale of LOCALES) {
     const leads = getGrowthCopy(locale).leads;
     assert.doesNotMatch(leads.pageNotEnabledHint, /对接人|Aivora contact/);
-    assert.ok(leads.pageRequest && leads.pageRequested);
+    assert.ok(leads.pageRequest && leads.pageRequested && leads.pageAdminOnly.includes("{contact}"));
   }
+  /// 还没开通、也没有询盘：只摆它是什么、客人看到的样子、申请开通；开通之后列表在最前，设置折着
+  const page = read("src/app/(platform)/app/leads/page.tsx");
+  assert.match(page, /\{pagePath \|\| leads\.length > 0 \? \(/);
+  assert.match(page, /data-testid="lead-page-offer"[\s\S]*copy\.pageWhat[\s\S]*<LeadPageRequest[\s\S]*copy\.pagePreview/);
+  assert.ok(page.indexOf("<LeadsBoard") < page.indexOf("<TrackedLinksPanel") && page.indexOf("<TrackedLinksPanel") < page.indexOf("{pageForm}"));
+  assert.match(page, /<details[^>]*data-testid="lead-page-settings"/);
 });
-

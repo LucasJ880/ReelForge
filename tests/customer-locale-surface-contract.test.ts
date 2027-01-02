@@ -8,21 +8,11 @@ const shell = readFileSync(
 );
 
 test("390px /app shell exposes the same locale switcher as desktop", () => {
-  /// 1025 · B1.8：桌面的语言切换收进账户菜单（头像不再一点就退出）；移动端顶栏仍有独立切换。
-  assert.equal(
-    (shell.match(/<LanguageSwitcher/g) ?? []).length,
-    1,
-    "mobile header keeps its own language switcher",
-  );
-  const accountMenu = shell.slice(shell.indexOf("function AccountMenu"), shell.indexOf("export function PlatformShell"));
-  assert.match(accountMenu, /LOCALES\.map\(\(code\) =>[\s\S]*?setLocale\(code\)/, "account menu must switch language on desktop and mobile");
-  assert.match(
-    shell,
-    /className="shrink-0 md:hidden" data-mobile-language-switcher/,
-  );
-  assert.match(
-    shell,
-    /data-mobile-language-switcher>[\s\S]{0,240}variant="inline"/,
-  );
+  /// 语言只在账号菜单里换，电脑和手机是同一份菜单（手机顶上不再另摆一颗地球）
+  assert.equal((shell.match(/<LanguageSwitcher/g) ?? []).length, 0);
+  assert.equal((shell.match(/<AccountMenu placement="(sidebar|head)"/g) ?? []).length, 2, "the phone head and the sidebar open the same menu");
+  const accountMenu = readFileSync("src/components/platform/account-menu.tsx", "utf8");
+  assert.match(accountMenu, /<DropdownMenuRadioGroup value=\{locale\} onValueChange=\{setLocale\}>/, "account menu must switch language on desktop and mobile");
+  assert.match(accountMenu, /PUBLISHED_LOCALES\.map/);
 });
 

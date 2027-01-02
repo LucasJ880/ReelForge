@@ -14,7 +14,6 @@ import {
 } from "../src/lib/video-generation/planning-degradation";
 import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { storyboardRunView } from "../src/lib/video-generation/storyboard-service";
-import { renderStoryboardPanel } from "./helpers/create-page";
 
 /**
  * 2026-10-29 · AI 没用上、退回兜底时要看得到：哪一步（stage）、为什么（reason，直接用错误信息）、
@@ -155,18 +154,6 @@ test("故事板视图只下发降级的步骤（去重），不下发原因原�
   assert.deepEqual(viewOf(null).degradedStages, []);
 });
 
-test("故事板面板：镜头卡退回模板节奏时提醒一句（与「请注意」同色），锁定后、没降级时都不提醒", () => {
-  const degraded = viewOf([{ stage: "shot_cards", reason: "x", fallback: "template_beats" }]);
-  for (const locale of LOCALES) {
-    const panel = renderStoryboardPanel(degraded, { locale });
-    assert.match(panel, /data-testid="storyboard-degraded-notice"/);
-    assert.match(panel, /text-warning/);
-    assert.ok(panel.includes(planningDegradationNotice("shot_cards", locale)), locale);
-  }
-  assert.doesNotMatch(renderStoryboardPanel(viewOf(null)), /storyboard-degraded-notice/);
-  const approved = viewOf([{ stage: "shot_cards", reason: "x", fallback: "template_beats" }], "APPROVED");
-  assert.doesNotMatch(renderStoryboardPanel(approved), /storyboard-degraded-notice/);
-});
 
 // ---------------------------------------------------------------------------
 // 2026-11-09：此前只打一行 console.warn 的三处降级

@@ -33,8 +33,11 @@ before(async () => {
   assert.ok(photo.includes(PLACE));
 });
 
-const isClean = async (bytes: Uint8Array) =>
-  !Buffer.from(bytes).includes(PLACE) && (await sharp(bytes).metadata()).orientation === 6;
+/// 存下来的那一份：拍摄地点没了，而且像素已经转正（竖的 30×40），不再靠方向标记
+const isClean = async (bytes: Uint8Array) => {
+  const { orientation, width, height } = await sharp(bytes).metadata();
+  return !Buffer.from(bytes).includes(PLACE) && orientation === undefined && width === 30 && height === 40;
+};
 
 /// 内存里的存储桶 + 资产表
 function world(uploaded: Uint8Array) {

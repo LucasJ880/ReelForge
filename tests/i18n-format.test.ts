@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { listOf, plural, quoted } from "../src/i18n/format";
+import { listOf, plural, quoted, sentences } from "../src/i18n/format";
 
 /** 日期与时刻不在这里：页面上的都走 LocalTime（components/exchange/local-time.tsx）。 */
 describe("数量、引号、并列按语言写", () => {
@@ -23,6 +23,13 @@ describe("数量、引号、并列按语言写", () => {
     assert.equal(plural("en-US", 1200, videos["en-US"]), "1,200 videos");
     /// 千位中间的不断行空格，ICU 版本不同宽窄不同，比较前先抹平
     assert.equal(plural("fr-CA", 1200, videos["fr-CA"]).replace(/[\u00a0\u202f]/gu, " "), "1 200 vidéos");
+  });
+
+  it("几句话接成一段：英法中间空一格，中文不空；没有的那一句略过", () => {
+    assert.equal(sentences("en-US", "Watch it first.", "You can remake it."), "Watch it first. You can remake it.");
+    assert.equal(sentences("fr-CA", "Regardez-la.", null, "Vous pouvez la refaire."), "Regardez-la. Vous pouvez la refaire.");
+    assert.equal(sentences("zh-CN", "先看一遍。", "能重拍。"), "先看一遍。能重拍。");
+    assert.equal(sentences("zh-CN", "先看一遍。", false), "先看一遍。");
   });
 
   it("引号", () => {

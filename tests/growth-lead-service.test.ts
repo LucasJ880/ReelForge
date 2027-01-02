@@ -240,8 +240,13 @@ test("显示号码：要折行就折在号码和分机之间，字一个不少",
   assert.deepEqual(phoneParts("416-555-0199 x5"), ["416-555-0199", "x5"]);
 });
 
-test("试点申请输入：至少一种联系方式（只留微信也行），同意带版本", () => {
-  const base = { consent: true, consentVersion: PILOT_CONSENT_VERSION };
+test("试点申请输入：要店名，至少一种联系方式（只留微信也行），同意带版本", () => {
+  const base = { company: "Kiln & Clay", consent: true, consentVersion: PILOT_CONSENT_VERSION };
+  for (const company of [undefined, null, "", "   ", 7]) {
+    const nameless = pilotApplicationInputSchema.safeParse({ ...base, company, email: "a@b.co" });
+    assert.equal(nameless.success, false, String(company));
+    if (!nameless.success) assert.equal(publicValidationReason(nameless.error), "company_required");
+  }
   const none = pilotApplicationInputSchema.safeParse({ ...base, name: "Lee" });
   assert.equal(none.success, false);
   if (!none.success) assert.equal(publicValidationReason(none.error), "contact_required");
@@ -253,7 +258,7 @@ test("试点申请输入：至少一种联系方式（只留微信也行），�
     assert.equal(wrong.success, false, field);
     if (!wrong.success) assert.equal(publicValidationReason(wrong.error), `${field}_invalid`);
   }
-  assert.equal(pilotApplicationInputSchema.safeParse({ email: "a@b.co" }).success, false, "consent is mandatory");
+  assert.equal(pilotApplicationInputSchema.safeParse({ company: "Kiln & Clay", email: "a@b.co" }).success, false, "consent is mandatory");
 });
 
 test("公开询盘：未开通的询盘页一律当不存在（D4）", async (t) => {
@@ -629,6 +634,7 @@ test("🔴 试点全局繁忙线：过了 200 次照收、不发邮件；过了 
     },
   });
   const input = pilotApplicationInputSchema.parse({
+    company: "Kiln & Clay",
     email: "owner@shop.test",
     consent: true,
     consentVersion: PILOT_CONSENT_VERSION,

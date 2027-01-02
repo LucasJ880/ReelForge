@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { DEFAULT_CREATE_OPTIONS, knownSpokenLanguage } from "../src/lib/create/create-draft";
-import { otherLanguageHref, otherOfficialLanguages } from "../src/lib/library/other-languages";
+import { makeAnotherHref } from "../src/components/library/make-another-form";
 import { SPOKEN_LANGUAGES, type SpokenLanguage } from "../src/lib/video-generation/spoken-language";
 import { PHOTO, renderCreatePage, textOf } from "./helpers/create-page";
 
@@ -19,16 +19,17 @@ test("地址里的语言：只认三种台词语言，界面语言和别的写�
 });
 
 test("成品页给出的链接，创作页都认得", () => {
-  for (const spoken of SPOKEN_LANGUAGES) {
-    const offered = otherOfficialLanguages(spoken);
-    assert.ok(!offered.includes(spoken as never), `${spoken} 的片子不再给同一种语言`);
-    for (const language of offered) {
-      const address = new URL(otherLanguageHref("order/1", language), "https://aivora.example");
-      assert.equal(address.pathname, "/app/create");
-      assert.equal(address.searchParams.get("retry"), "order/1");
-      assert.equal(knownSpokenLanguage(address.searchParams.get("lang")), language);
-    }
+  /// 2027-01-02：成片页「再做一条」是一张小表单，三种语言都能选（同一种语言换个开头也是一条新片）
+  for (const language of SPOKEN_LANGUAGES) {
+    const address = new URL(makeAnotherHref("order/1", { language, hook: "result", go: true }), "https://aivora.example");
+    assert.equal(address.pathname, "/app/create");
+    assert.equal(address.searchParams.get("retry"), "order/1");
+    assert.equal(knownSpokenLanguage(address.searchParams.get("lang")), language);
+    assert.equal(address.searchParams.get("hook"), "result");
+    assert.equal(address.searchParams.get("go"), "1", "一到就开始写脚本");
   }
+  /// 想先改照片或描述的：只带着这条片回去，不自己开始
+  assert.equal(makeAnotherHref("order/1"), "/app/create?retry=order%2F1");
 });
 
 const SAID: Record<Locale, Record<SpokenLanguage, string>> = {

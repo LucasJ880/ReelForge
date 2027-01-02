@@ -118,5 +118,5 @@ test("接线：脉搏两种结果都带、按账号区分；壳层听的是同�
   assert.match(hook, /window\.setTimeout\(\(\) => announce\.current\(\), 0\)/u);
   assert.match(readFileSync("src/components/platform/platform-shell.tsx", "utf8"), /useReadyAnnouncement\(\{/u);
   /// 守着这条片的页面先看到结果：马上让脉搏补读，趁人还在这页记成说过了，换页才不会再弹一次
-  assert.match(readFileSync("src/components/library/processing-refresher.tsx", "utf8"), /return \(\) => \{[\s\S]*?requestPulseRefresh\(\);\s*\};/u);
+  assert.match(readFileSync("src/components/library/page-follower.tsx", "utf8"), /return \(\) => \{[\s\S]*?if \(watching\) requestPulseRefresh\(\);\s*\};/u);
 });

@@ -222,14 +222,59 @@ test("Phase 2 contract: customer brief serializer strips every provider and ffmp
   assert.match(json, /生成失败，请重试/);
 });
 
+test("段原片的地址不给客户：正在合成的、取消了的片，答复里一个 http 地址都没有", () => {
+  const clip = {
+    id: "job-1",
+    segmentIndex: 0,
+    segmentDurationSec: 15,
+    outputVideoUrl: "https://supplier.example/outputs/vid_take.mp4",
+    outputThumbnailUrl: "https://supplier.example/outputs/vid_take.jpg",
+    submittedAt: new Date(),
+    lastCheckedAt: new Date(),
+    finishedAt: new Date(),
+    userSafeError: null,
+    error: null,
+    isStuck: false,
+    debug: { provider: VideoProvider.SEEDANCE_T2V, externalJobId: "ext-1", lastProviderStatus: "completed", adminError: null },
+  };
+  const film = (briefStatus: VideoBriefStatus, finalStatus: FinalVideoStatus, job: Pick<BriefRenderSummary["jobs"][number], "status" | "userStatusKey">): BriefRenderSummary => ({
+    briefId: "brief-1",
+    briefStatus,
+    totalJobs: 1,
+    succeeded: 1,
+    running: 0,
+    queued: 0,
+    failed: 0,
+    cancelled: 0,
+    finalVideoUrl: null,
+    finalThumbnailUrl: null,
+    hasStuckJob: false,
+    lastCheckedAt: new Date(),
+    finalVideo: { id: "final-1", status: finalStatus, targetDurationSec: 15, segmentCount: 1, segmentsCompleted: 1, stitchedVideoUrl: null, thumbnailUrl: null, ffmpegError: null },
+    jobs: [{ ...clip, ...job }],
+    redoCandidates: [],
+  });
+  for (const summary of [
+    film(VideoBriefStatus.RENDERING, FinalVideoStatus.STITCHING, { status: VideoJobStatus.SUCCEEDED, userStatusKey: "ready" }),
+    film(VideoBriefStatus.RENDER_FAILED, FinalVideoStatus.FAILED, { status: VideoJobStatus.CANCELLED, userStatusKey: "cancelled" }),
+  ]) {
+    assert.doesNotMatch(JSON.stringify(toCustomerBriefRenderSummary(summary)), /https?:/u);
+  }
+  /// 合成好的成片地址照常给
+  const ready = film(VideoBriefStatus.QA_PENDING, FinalVideoStatus.READY, { status: VideoJobStatus.SUCCEEDED, userStatusKey: "ready" });
+  ready.finalVideoUrl = ready.finalVideo!.stitchedVideoUrl = "https://blob.example.test/final/film.mp4";
+  const urls = JSON.stringify(toCustomerBriefRenderSummary(ready)).match(/https?:[^"]+/gu);
+  assert.deepEqual([...new Set(urls)], ["https://blob.example.test/final/film.mp4"]);
+});
+
 test("Phase 2 contract: initial and replay dispatch DTOs exhaustively allowlist VideoJob fields", () => {
   const rawJob = {
     id: "job-safe-id",
     status: VideoJobStatus.FAILED,
     segmentIndex: 0,
     segmentDurationSec: 15,
-    outputVideoUrl: null,
-    outputThumbUrl: null,
+    outputVideoUrl: "https://supplier.example/LEAK_DISPATCH_CLIP.mp4",
+    outputThumbUrl: "https://supplier.example/LEAK_DISPATCH_CLIP.jpg",
     lastProgress: 4,
     retryCount: 1,
     createdAt: new Date("2026-07-14T00:00:00.000Z"),
@@ -313,8 +358,6 @@ test("Phase 2 contract: initial and replay dispatch DTOs exhaustively allowlist 
     "finishedAt",
     "id",
     "lastProgress",
-    "outputThumbUrl",
-    "outputVideoUrl",
     "retryCount",
     "segmentDurationSec",
     "segmentIndex",
@@ -328,6 +371,7 @@ test("Phase 2 contract: initial and replay dispatch DTOs exhaustively allowlist 
   const replay = toCustomerVideoDispatchResponse(raw);
   assert.deepEqual(replay, initial);
   const json = JSON.stringify(initial);
+  assert.doesNotMatch(json, /supplier\.example/u, "段原片的地址不进答复");
   for (const value of Object.values(rawJob)) {
     if (typeof value === "string" && value.startsWith("LEAK_")) {
       assert.doesNotMatch(json, new RegExp(value));

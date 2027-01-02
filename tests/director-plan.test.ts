@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { cornerLogoGeometry } from "../src/lib/video-generation/corner-logo";
 import {
   buildFramePrompt,
   buildVideoPrompt,
   cornerLogoFilter,
-  cornerLogoGeometry,
   directorParts,
   directorRequestKey,
   directorSpokenLines,
@@ -645,6 +645,19 @@ test("别的品类不误报：表盘 / 洁面产品不是人脸，型号（model
   assert.match(shotLint('A hand turns the box so the words "CleanCube" face the lens.'), /镜头 1 的 action 里有引号/);
 });
 
+test("角标 Logo 不变形：什么比例的图、哪种画幅，画出来的宽高比都和图自己的差不到 3%，也不比方形的标高", () => {
+  for (const [width, height] of [[1080, 1920], [1920, 1080], [1080, 1080]] as const) {
+    const square = cornerLogoGeometry(width, height).logoHeight;
+    for (let step = 20; step <= 1000; step += 1) {
+      const aspect = step / 100;
+      const { logoWidth, logoHeight, x } = cornerLogoGeometry(width, height, "top-right", aspect);
+      const off = Math.abs(logoWidth / logoHeight / aspect - 1);
+      assert.ok(off < 0.03, `${width}×${height}，${aspect}:1 的图画成了 ${logoWidth}×${logoHeight}`);
+      assert.ok(logoHeight <= square && logoWidth % 2 === 0 && logoHeight % 2 === 0 && x > width / 2);
+    }
+  }
+});
+
 test("角标 Logo：默认右上角、透明、浅色；图形标小、带字的横排标宽，不贴边、不出画", () => {
   const withLogo = parseDirectorJob(fmcgJob({ post: { logo: "assets/mengxin/logo-icon.png" } }));
   assert.equal(withLogo.post?.logoPosition, "top-right");
@@ -657,6 +670,12 @@ test("角标 Logo：默认右上角、透明、浅色；图形标小、带字的
   /// 带字的横排标（3.3 : 1）
   assert.deepEqual(cornerLogoGeometry(1080, 1920, "top-right", 3.3), { logoWidth: 302, logoHeight: 92, x: 584, y: 288 });
   assert.deepEqual(cornerLogoGeometry(1920, 1080), { logoWidth: 146, logoHeight: 146, x: 1716, y: 54 });
+  /// 竖着的标不比方形的高（以前 1:2 的标在横片上高 292，顶部字幕被推到画面三分之一处），也不拉宽变形
+  assert.deepEqual(cornerLogoGeometry(1920, 1080, "top-right", 0.5), { logoWidth: 74, logoHeight: 146, x: 1788, y: 54 });
+  assert.deepEqual(cornerLogoGeometry(1080, 1080, "top-right", 0.5), { logoWidth: 40, logoHeight: 80, x: 1008, y: 54 });
+  assert.deepEqual(cornerLogoGeometry(1080, 1920, "top-right", 0.1), { logoWidth: 12, logoHeight: 120, x: 874, y: 288 });
+  /// 图标加一个短词的标（16:9 上下）最常见：以前高到顶了宽不跟着收，圆的画成了扁的（1.6:1 的宽了四成）
+  assert.deepEqual(cornerLogoGeometry(1080, 1920, "top-right", 16 / 9), { logoWidth: 236, logoHeight: 132, x: 650, y: 288 });
   assert.deepEqual(cornerLogoGeometry(1080, 1080), { logoWidth: 82, logoHeight: 82, x: 966, y: 54 });
   const wide = cornerLogoGeometry(1920, 1080);
   assert.ok(wide.x + wide.logoWidth < 1920 && wide.x > 1920 / 2 && wide.y > 0 && wide.logoWidth % 2 === 0);

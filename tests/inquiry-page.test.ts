@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import LeadPageGone from "../src/app/l/[slug]/not-found";
 import LeadPage, { generateMetadata } from "../src/app/l/[slug]/page";
-import { LOCALE_LABELS, LOCALES, PUBLISHED_LOCALES } from "../src/i18n/config";
+import { missingLeadFields } from "../src/components/leads/lead-capture-form";
+import { LOCALE_LABELS, LOCALES, PUBLISHED_LOCALES, type Locale } from "../src/i18n/config";
 import { getGrowthCopy, selfReportedSourcesFor } from "../src/i18n/growth-copy";
 import { db } from "../src/lib/db";
 
@@ -87,4 +90,34 @@ test("同意那一句写明资料交给谁、谁代为保存；带分机的电�
     assert.ok(html.includes(consent.replace("{business}", "Atelier Argile").replaceAll("'", "&#x27;")), locale);
     assert.match(html, /href="tel:5145550199,12"/, locale);
   }
+});
+
+/// 2027-01-02：以前一次只说一格不对，改完再冒出下一格；提示也只写在按钮上方，看不出是哪一格
+test("填错的几格一起标出来，照表单的顺序；每一格有自己的那句话，光标去第一格", async (t) => {
+  assert.deepEqual(missingLeadFields({ name: " ", phone: "12", consent: false }), ["name", "phone", "consent"]);
+  assert.deepEqual(missingLeadFields({ name: "Jeanne", phone: "514 555-0199", consent: false }), ["consent"]);
+  assert.deepEqual(missingLeadFields({ name: "Jeanne", phone: "514 555-0199, poste 12", consent: true }), []);
+  const html = await merchantPage(t, { businessName: "Atelier Argile" }).html();
+  /// 每一格的提示挂在那一格上（aria-describedby 指过去），没出错时不带
+  for (const id of ["lead-name", "lead-phone", "lead-email", "lead-consent"]) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.doesNotMatch(html, /aria-describedby|role="alert"/);
+  const form = readFileSync("src/components/leads/lead-capture-form.tsx", "utf8");
+  assert.match(form, /mark\(missing\);\s+if \(missing\.length\) return;/);
+  assert.match(form, /if \(fields\[0\]\) reveal\(`lead-\$\{fields\[0\]\}`, \{ focus: true/);
+});
+
+test("打不开的询盘页：对商家的客人说话，三种语言；不摆 Aivora 的标识，不叫人去做视频", async () => {
+  const words: Record<Locale, [string, string]> = {
+    "en-US": ["This page isn't available", "Please contact the business that gave you the link."],
+    "fr-CA": ["Cette page n'est pas disponible", "Communiquez avec l'entreprise qui vous a donné le lien."],
+    "zh-CN": ["这个页面打不开了", "请直接联系给你链接的商家。"],
+  };
+  for (const locale of LOCALES) assert.deepEqual(Object.values(getGrowthCopy(locale).leadPage.gone), words[locale], locale);
+  const html = renderToStaticMarkup(await LeadPageGone()).replaceAll("&#x27;", "'");
+  assert.match(html, /^<main lang="en-CA"/);
+  assert.ok(html.includes(`<h1 class="x-display">${words["en-US"][0]}</h1>`));
+  assert.ok(html.includes(words["en-US"][1]));
+  assert.doesNotMatch(html, /<a |<button|Aivora|video/i);
+  /// 地址不对时页面自己调 notFound()：落到的是这一页，不是全站那张「新建视频」的 404
+  assert.match(readFileSync("src/app/l/[slug]/page.tsx", "utf8"), /if \(!page\) notFound\(\);/);
 });

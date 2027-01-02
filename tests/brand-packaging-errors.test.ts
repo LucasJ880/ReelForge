@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test, { type TestContext } from "node:test";
 
-import { POST, PUT } from "../src/app/api/brand-packaging/route";
+import { DELETE, POST, PUT } from "../src/app/api/brand-packaging/route";
 import { DEFAULT_LOCALE } from "../src/i18n/config";
 import { CUSTOMER_ERROR_COPY, type CustomerErrorTextCode } from "../src/i18n/error-copy";
 import { __test__ as authTest } from "../src/lib/auth";
@@ -32,7 +32,7 @@ function signedIn(t: TestContext) {
 
 const request = (method: string, body: object) =>
   new Request("https://aivora.test/api/brand-packaging", { method, body: JSON.stringify(body) });
-const save = (extra: object = {}) => PUT(request("PUT", { name: "Shop", brandName: "Shop", logoAssetId: "logo-1", ...extra }));
+const save = (extra: object = {}) => PUT(request("PUT", { brandName: "Shop", logoAssetId: "logo-1", ...extra }));
 
 async function assertAnswer(response: Response, status: number, code: CustomerErrorTextCode) {
   assert.equal(response.status, status);
@@ -41,19 +41,30 @@ async function assertAnswer(response: Response, status: number, code: CustomerEr
 
 test("存品牌包：自己能处理的失败说清楚是什么，原始说法不出现", async (t) => {
   signedIn(t);
-  let stored: { workspaceId: string; isGlobal: boolean } | null = null;
-  let assets: Array<{ id: string; mimeType: string }> = [];
-  patch(t, db.workspace, { findUnique: async () => ({ id: "ws-1" }) });
-  patch(t, db.workspaceBrandPackage, { findUnique: async () => stored });
-  patch(t, db.mediaAsset, { findMany: async () => assets });
+  let stored: { workspaceId: string; isGlobal: boolean; isActive: boolean } | null = null;
+  patch(t, db.workspace, { findUnique: async () => ({ id: "ws-1", name: "Shop", businessProfile: null }) });
+  patch(t, db.workspaceBrandPackage, { findUnique: async () => stored, updateMany: async () => ({ count: 0 }) });
+  patch(t, db.mediaAsset, { findFirst: async () => null });
 
   await assertAnswer(await save(), 400, "ASSET_MISSING");
-  assets = [{ id: "logo-1", mimeType: "image/png" }];
-  await assertAnswer(await save({ endCardAssetId: "card-1" }), 400, "ASSET_MISSING");
   await assertAnswer(await save({ id: "someone-elses" }), 400, "NOT_FOUND");
-  stored = { workspaceId: "ws-global", isGlobal: true };
+  stored = { workspaceId: "ws-global", isGlobal: true, isActive: true };
   await assertAnswer(await save({ id: "shared" }), 400, "FORBIDDEN");
-  await assertAnswer(await save({ name: "" }), 400, "VALIDATION_FAILED");
+  await assertAnswer(await save({ brandName: "" }), 400, "VALIDATION_FAILED");
+  await assertAnswer(await save({ slogan: "表单里已经没有的一格" }), 400, "VALIDATION_FAILED");
+  /// 片尾落款放不下的字，绕过页面直接发也存不进去
+  await assertAnswer(await save({ logoAssetId: null, closingLine: "a".repeat(49) }), 400, "VALIDATION_FAILED");
+  await assertAnswer(await DELETE(request("DELETE", { id: "someone-elses" })), 400, "NOT_FOUND");
+});
+
+test("存品牌：Logo 读不了、会动，回的是说得清的码，外加 Logo 那一格认的 reason", async (t) => {
+  signedIn(t);
+  patch(t, db.workspace, { findUnique: async () => ({ id: "ws-1", name: "Shop", businessProfile: null }) });
+  patch(t, db.mediaAsset, { findFirst: async () => ({ id: "logo-1", url: "https://files.test/logo.png", mimeType: "image/png" }) });
+  t.mock.method(globalThis, "fetch", async () => new Response("not a picture"));
+  const response = await save();
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { code: "FILE_DAMAGED", reason: "LOGO_UNREADABLE", error: CUSTOMER_ERROR_COPY[DEFAULT_LOCALE].FILE_DAMAGED });
 });
 
 test("存品牌包：数据库报错只进日志", async (t) => {

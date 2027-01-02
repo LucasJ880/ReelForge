@@ -13,7 +13,7 @@ import { runFfmpeg } from "@/lib/media/ffmpeg-bin";
 import { composeTimeline, stitchKeyframeArgs, StitchCompositionError } from "@/lib/media/stitch-pipeline";
 import { ambientLoudnessFilter, buildAudioFilterPlan } from "@/lib/video-generation/audio-post-production";
 import { signoffGeometry, signoffLogoGeometry } from "@/lib/video-generation/brand-signoff";
-import { cornerLogoGeometry } from "@/lib/video-generation/director-plan";
+import { cornerLogoGeometry } from "@/lib/video-generation/corner-logo";
 import type { PostProductionPlan } from "@/types/video-generation";
 import { ffmpegHasLibass, ffmpegUsable, toneMeanVolumeDb, useBundledCjkFont } from "./helpers/synthetic-media";
 
@@ -287,7 +287,7 @@ test("字幕在顶上：排在「AI 生成」角标和右上 Logo 下面，落�
     [...QUIET_FFMPEG, "-f", "lavfi", "-i", "color=black:s=360x640:r=24:d=6", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", ...ENCODE, clip],
     { timeoutMs: 30_000 },
   );
-  /// 竖着的 Logo（宽是高的一半）：挂在角上占得更高
+  /// 竖着的 Logo（宽是高的一半）：挂在角上和方形的一样高，不再往下占
   const cornerLogoAspect = 0.5;
   const compose = async (position: "top" | "bottom") => {
     const workDir = path.join(dir, position);
@@ -320,7 +320,7 @@ test("字幕在顶上：排在「AI 生成」角标和右上 Logo 下面，落�
   const frame = { width: 1080, height: 1920 };
   const badge = aiBadgeGeometry({ ...frame, text: "AI-generated" });
   const logo = cornerLogoGeometry(frame.width, frame.height, "top-right", cornerLogoAspect);
-  assert.ok(logo.logoHeight > cornerLogoGeometry(frame.width, frame.height).logoHeight);
+  assert.equal(logo.logoHeight, cornerLogoGeometry(frame.width, frame.height).logoHeight);
   assert.ok(top.marginV > badge.y + badge.fontSize + badge.padding, `字幕从 ${top.marginV} 开始，角标到 ${badge.y + badge.fontSize + badge.padding}`);
   assert.ok(top.marginV > logo.y + logo.logoHeight, `字幕从 ${top.marginV} 开始，Logo 到 ${logo.y + logo.logoHeight}`);
   assert.ok(top.last.endMs >= 5_200, `最后一条字幕 ${top.last.endMs}ms 就没了`);

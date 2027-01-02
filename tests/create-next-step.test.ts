@@ -9,6 +9,7 @@ const FORM: NextStepInput = {
   photoCount: 2,
   uploading: false,
   description: "Muslin baby bibs, three in a pack.",
+  ownLines: "",
   signoff: { enabled: false, brandName: "", cta: "" },
   lineBlocked: false,
   round: null,
@@ -91,4 +92,11 @@ test("正在改的那句台词还不能用，就先回去改；确认之后不�
   assert.deepEqual(nextCreateStep({ ...FORM, lineBlocked: true, round: { ...picked, status: "APPROVED" } }), { kind: "submit" });
   assert.deepEqual(nextCreateStep({ ...FORM, photoCount: 0, busy: "storyboard" }), { kind: "wait", what: "storyboard" });
   assert.deepEqual(nextCreateStep({ ...FORM, busy: "dispatch", round: picked }), { kind: "wait", what: "dispatch" });
+});
+
+test("贴进来的太长：不截，也不交出去，先指到那一格", () => {
+  const filled = { ...FORM, photoCount: 1, description: "软软的盖毯，一条 199 元。" };
+  assert.deepEqual(nextCreateStep({ ...filled, description: "字".repeat(4001) }), { kind: "missing", item: "description_long" });
+  assert.deepEqual(nextCreateStep({ ...filled, ownLines: "字".repeat(2001) }), { kind: "missing", item: "own_lines_long" });
+  assert.deepEqual(nextCreateStep({ ...filled, description: "字".repeat(4000), ownLines: "字".repeat(2000) }), { kind: "write" });
 });

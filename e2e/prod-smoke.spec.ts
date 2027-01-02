@@ -51,9 +51,6 @@ const PREVIOUS_SESSION_PATH = process.env.PROD_SMOKE_PREVIOUS_SESSION?.trim() ||
 /// 直传卡住时等页面先报出「上传卡住了」，冒烟拿到的是一句明确的页面报错，而不是自己干等到超时。
 const UPLOAD_TIMEOUT_MS = 200_000;
 
-/// 新账号第一次进创作页会弹上手引导；冒烟按老用户进，免得弹层盖住页面、把读屏树藏起来
-const DISMISSED_CREATE_INTROS = ["aivora.create-onboarding.v1", "aivora.streamlined-video-guide.v1"];
-
 test.describe("未登录", () => {
   test("健康检查 200，且就是这次部署", async ({ request }) => {
     const response = await request.get("/api/health", { failOnStatusCode: false });
@@ -112,14 +109,6 @@ test.describe("已登录（专用 QA 账号）", () => {
   test.beforeAll(async ({ browser }, testInfo) => {
     origin = new URL(baseURLOf(testInfo)).origin;
     context = await newSmokeContext(browser, testInfo);
-    await context.addInitScript((keys) => {
-      try {
-        for (const key of keys) localStorage.setItem(key, "dismissed");
-      } catch {
-        // 存储不可用时引导会弹出来，用例仍按测试 id 定位
-      }
-    }, DISMISSED_CREATE_INTROS);
-
     const page = await context.newPage();
     await signIn(page);
     await page.close();
@@ -203,9 +192,9 @@ test.describe("已登录（专用 QA 账号）", () => {
     });
 
     await page.goto("/app/create");
-    const assets = page.getByTestId("streamlined-product-assets");
+    const assets = page.getByTestId("create-photos");
     const input = assets.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]');
-    await expect(input, "创作页上找不到「商品图」文件框").toHaveCount(1);
+    await expect(input, "创作页上找不到「商品照片」文件框").toHaveCount(1);
     await expect(input).toBeEnabled();
 
     const alerts = page.locator("main").getByRole("alert").filter({ hasText: /\S/ });
@@ -225,7 +214,7 @@ test.describe("已登录（专用 QA 账号）", () => {
         `ticket mode：${String(await ticketMode)}`,
         `页面报错：${(await newAlerts()).join(" / ") || "无"}`,
         `脚本错误 / 上传日志：${pageErrors.join(" / ") || "无"}`,
-        `商品图区域：${(await assets.innerText().catch(() => "读不到")).replace(/\s+/gu, " ").slice(0, 160) || "空"}`,
+        `商品照片区域：${(await assets.innerText().catch(() => "读不到")).replace(/\s+/gu, " ").slice(0, 160) || "空"}`,
       ].join("\n");
     try {
       await expect
@@ -256,13 +245,13 @@ test.describe("已登录（专用 QA 账号）", () => {
     await page.close();
   });
 
-  test("风格等原生下拉：每个选项底色不透明、字底对比度 ≥ 4.5:1", async () => {
+  test("口播语言等原生下拉：每个选项底色不透明、字底对比度 ≥ 4.5:1", async () => {
     const page = await context.newPage();
     await page.goto("/app/create");
-    /// 收在「更多设置」里，没展开也在页面上；计算样式不受收起影响
-    const template = page.getByLabel("风格", { exact: true });
-    await expect(template, "创作页上找不到「风格」下拉").toHaveCount(1);
-    expect((await readOptionColors(template)).length, "风格下拉没有可选项").toBeGreaterThan(1);
+    /// 2027-01-02：风格不再是下拉（是一行收着的单选）；创作页上的原生下拉是口播、时长、画幅这三个
+    const voice = page.getByLabel("口播", { exact: true });
+    await expect(voice, "创作页上找不到「口播」下拉").toHaveCount(1);
+    expect((await readOptionColors(voice)).length, "口播下拉没有可选项").toBeGreaterThan(1);
 
     /// 全站原生下拉共用一套颜色规则，页面上别的下拉一起查，零成本
     const problems: string[] = [];

@@ -105,7 +105,7 @@ test("register route 文件契约：POST + CUSTOMER/starter，拒绝公开提权
 /**
  * 跨文件契约（C1）：注册成功先进上手向导 /app/welcome，不再经过 B/C persona 选择。
  */
-test("register page 契约：成功后 router.push('/app/welcome')", async () => {
+test("register page 契约：注册好自动登录，直接进创作页", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
   const file = path.resolve(
@@ -113,16 +113,16 @@ test("register page 契约：成功后 router.push('/app/welcome')", async () =>
     "src/app/(auth)/register/page.tsx",
   );
   const content = fs.readFileSync(file, "utf8");
-  assert.match(content, /router\.push\("\/app\/welcome"\)/, "must enter the onboarding wizard post-signup");
-  assert.doesNotMatch(content, /router\.push\("\/(?:business|personal)"\)/);
+  assert.match(content, /router\.replace\("\/app\/create"\)/, "lands on the create page, no welcome page in between");
+  assert.doesNotMatch(content, /router\.(?:push|replace)\("\/(?:business|personal|app\/welcome)"\)/);
   assert.match(content, /signIn\(/, "must auto-login via next-auth signIn");
 });
 
-test("register route（C1）：店名、行业、条款同意必填；同意时间与条款版本入库；错误带稳定 code", async () => {
+test("register route：店名、条款同意必填，行业不问；同意时间与条款版本入库；错误带稳定 code", async () => {
   const fs = await import("node:fs");
   const content = fs.readFileSync("src/app/api/auth/register/route.ts", "utf8");
   assert.match(content, /businessName: z\.string\(\)\.trim\(\)\.min\(1/);
-  assert.match(content, /industry: z\.enum\(BUSINESS_INDUSTRIES/);
+  assert.match(content, /industry: z\.enum\(BUSINESS_INDUSTRIES\)\.optional\(\)/);
   assert.match(content, /acceptTerms: z\.literal\(true/);
   assert.match(content, /termsAcceptedAt: new Date\(\)/);
   assert.match(content, /termsVersion: TERMS_VERSION/);

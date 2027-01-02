@@ -76,6 +76,10 @@ test("价格、单位、缩写、门牌不拆开：不管一行多宽，也不�
     ["Ouvert sam. 10 janv. dès 9 h, au 4500 boul. Saint-Laurent.", ["sam. 10 janv.", "9 h", "boul. Saint-Laurent"]],
     ["Au coin de la rue Rachel et de l'av. du Parc, à Montréal.", ["av. du"]],
     ["Visit our shops in Mt. Pleasant and Ft. Langley this weekend.", ["Mt. Pleasant", "Ft. Langley"]],
+    /// 商品名和型号：以前「Works with iPhone / 16 Pro Max and Galaxy / S25 Ultra phones.」
+    ["Works with iPhone 16 Pro Max and Galaxy S25 Ultra phones.", ["iPhone 16", "Galaxy S25"]],
+    ["支持iPhone 16 Pro Max和Galaxy S25 Ultra两款手机。", ["iPhone 16", "Galaxy S25"]],
+    ["Fits the Pixel 9a and every PlayStation 5, in stock now.", ["Pixel 9a", "PlayStation 5"]],
   ];
   for (const [line, atoms] of cases) {
     for (let width = 8; width <= 24; width += 0.5) {
@@ -125,6 +129,8 @@ test("一条最多两行、不出界、一个字不丢；一个特别长的词�
 
 test("中文照旧断在标点和词之间；虚词不打头", () => {
   assert.deepEqual(captions("一拧即开，随时补水。点击下方链接立即预约。"), ["一拧即开，随时补水。", "点击下方链接立即预约。"]);
+  /// 很短的整句各占一条，不并成一条
+  assert.deepEqual(captions("第一句。第二句。"), ["第一句。", "第二句。"]);
   assert.deepEqual(layoutBurnedText("细绒面顺滑，怎么洗都不掉毛。", LINE_EM).lines, ["细绒面顺滑，", "怎么洗都不掉毛。"]);
   for (let width = 6; width <= 14; width++) {
     for (const caption of splitSpokenLine("这口锅我用了三年了，炒菜真的不粘锅，洗起来也很方便的。", width)) {

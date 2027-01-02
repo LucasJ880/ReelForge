@@ -108,13 +108,12 @@ test("入口开关随代码一起拿掉：要放回得取回代码，不是改�
   /// 最后一个开关（产品图工作台的切换）2026-11-16 第 3 批随工作台删除，entry-policy.ts 整个文件没了
   assert.equal(existsSync("src/lib/create/entry-policy.ts"), false);
 
-  const studio = read("src/components/video-generation/streamlined-video-studio.tsx");
+  const studio = read("src/components/video-generation/create-studio.tsx") + read("src/components/video-generation/step-form.tsx");
   assert.doesNotMatch(studio, /PRODUCT_LINK_ENTRY_ENABLED|BROLL_ROUTE_ENTRY_ENABLED|ProductLinkPrefill|BrollQuickCard/);
   assert.doesNotMatch(studio, /PRODUCT_IMAGE_STUDIO_ENTRY_ENABLED|CreateModeTabs|entry-policy/);
   const brands = read("src/app/(platform)/app/brands/page.tsx");
   assert.doesNotMatch(brands, /PRODUCT_ANCHOR_ENTRY_ENABLED|ProductAnchorManager|listProductAnchorsForUser/);
-  assert.match(brands, /<BrandPackageManager/, "品牌包管理照旧");
-  assert.match(brands, /<CustomerBrandWall/, "全局品牌墙照旧");
+  assert.match(brands, /<YourBrand/, "存品牌的那张表单照旧");
 });
 
 test("每分钟的 poll-videos 不再调抠图续跑，也不再轮询产品图 / 图文配图；出片、故事板、清扫都还在", () => {
@@ -309,8 +308,9 @@ test("没有活代码还链到那四页或请求它们的接口；旧网址由 n
 
 test("成品库里以前做好的图文帖照旧摆着，但不再链到已删的本周内容", () => {
   const library = read("src/app/(platform)/app/library/page.tsx");
-  assert.match(library, /readyPostRows\.map/);
-  assert.match(library, /row\.source !== "post" \|\| row\.status === "ready"/);
+  /// 2027-01-02：和视频摆在同一面墙上（做好的才摆，见 library-view 的 wallPlaces），点开是配图
+  assert.match(library, /fileUrl \?\? row\.imageUrls\[0\] \?\? "\/app\/library"/);
+  assert.doesNotMatch(library, /\/app\/plan/);
   assert.match(read("src/app/(platform)/app/library/[id]/page.tsx"), /if \(id\.startsWith\("post-"\)\) redirect\("\/app\/library"\);/);
 });
 

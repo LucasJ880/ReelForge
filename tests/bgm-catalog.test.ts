@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
+import { createPageSource } from "./helpers/create-page";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BgmPicker } from "../src/components/video-generation/bgm-picker";
@@ -82,15 +83,14 @@ test("合成器认得新曲目；音量上限不再只认最早那一首", () =>
 
 test("两处选曲界面共用同一个组件，曲目从目录列出", () => {
   /// 2026-11-17：创作页不再摆曲库（导演线路的配乐随片子出）；曲库只留在成片详情的「只重新合成」里
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.doesNotMatch(studio, /BgmPicker|BGM_CATALOG/);
+  assert.doesNotMatch(createPageSource().replace(readFileSync("src/components/video-generation/bgm-picker.tsx", "utf8"), ""), /BgmPicker|BGM_CATALOG/);
   /// 原来没配乐的成片音量是 0：选了曲子要给起始音量，否则「选了等于没选」
-  const restitch = readFileSync("src/components/library/restitch-form.tsx", "utf8");
+  const restitch = readFileSync("src/components/library/change-form.tsx", "utf8");
   assert.match(restitch, /if \(next !== "none" && bgmVolume === 0\) setBgmVolume\(DEFAULT_BGM_VOLUME\);/);
   const picker = readFileSync("src/components/video-generation/bgm-picker.tsx", "utf8");
   assert.match(picker, /BGM_CATALOG\.map\(\(track\) => \(\s*<option key=\{track\.id\} value=\{track\.id\}>/);
   assert.match(picker, /data-testid="bgm-preview"/);
-  for (const file of ["src/components/video-generation/audio-caption-controls.tsx", "src/components/library/restitch-form.tsx"]) {
+  for (const file of ["src/components/finishing/finishing.tsx", "src/components/library/change-form.tsx"]) {
     const source = readFileSync(file, "utf8");
     assert.doesNotMatch(source, /<option value="wholesome">/, `${file} 不再手写曲目`);
   }

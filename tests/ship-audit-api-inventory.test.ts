@@ -28,7 +28,8 @@ test("API inventory accounts for every route file", () => {
   /// 2026-11-30 机器开拍：加任务取消接口与定时任务 /api/cron/machine-video-auto与机器上传素材 /api/machine/assets（59 → 62）
   /// 2026-12-31 成片邮件：加定时任务 /api/cron/video-notifications（62 → 63）
   /// 2027-01-01 三种语言：加 /api/account/locale，记住登录的人选的界面语言，邮件用它写（63 → 64）
-  assert.equal(routeFiles.length, 64);
+  /// 2027-01-02 账号页：加换密码、改店名、成片邮件开关（64 → 67）
+  assert.equal(routeFiles.length, 67);
   assert.equal(new Set(endpoints).size, routeFiles.length);
   for (const endpoint of endpoints) {
     assert.ok(
@@ -36,7 +37,7 @@ test("API inventory accounts for every route file", () => {
       `${endpoint} is implemented but missing from qa/SHIP_AUDIT.md`,
     );
   }
-  assert.match(audit, /API endpoint inventory \(64\/64 route files/);
+  assert.match(audit, /API endpoint inventory \(67\/67 route files/);
   const inventory = audit.slice(
     audit.indexOf("## API endpoint inventory"),
     audit.indexOf("## Background task and queue inventory"),

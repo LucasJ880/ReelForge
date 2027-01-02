@@ -1,35 +1,32 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import React from "react";
-import { DescriptionField } from "../src/components/video-generation/description-field";
-import { optionsInUse } from "../src/components/video-generation/more-options";
-import { LibraryNote } from "../src/components/video-generation/resume-notes";
+import { usedUpText } from "../src/components/video-generation/create-notices";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "../src/i18n/error-copy";
 import { plural } from "../src/i18n/format";
 import { DEFAULT_CREATE_OPTIONS, type CreateOptions } from "../src/lib/create/create-draft";
 import { noticeFromError, noticeFromPayload } from "../src/lib/create/create-notice";
-import { HOOK_ANGLES } from "../src/lib/create/hook-angles";
 import { RequestRefused } from "../src/lib/create/round-request";
 import { spokenLineProblem, typedSpokenLine } from "../src/lib/create/spoken-line";
-import { DIRECTOR_STYLES, directorStyleText } from "../src/lib/video-generation/director-line-policy";
+import { DIRECTOR_STYLE_GROUPS, DIRECTOR_STYLES, directorStyleText } from "../src/lib/video-generation/director-line-policy";
 import {
   count,
   createPageSource,
   openingFrame,
   PHOTO,
-  renderActionBar,
-  renderApp,
   renderCreatePage,
-  renderStoryboardPanel,
+  renderMakeBar,
+  renderScriptStep,
+  renderWriteBar,
   SCRIPT,
   tagOf,
   textOf,
 } from "./helpers/create-page";
 
 /**
- * 2027-01-01 创作页整页的规矩：照着「手机上一只拇指、英文是第二语言」的店主来。
+ * 新建视频这一页的规矩（2027-01-02 重做）：照着「手机上一只拇指、第一次用」的店主来。
+ * 三步一直看得见；一屏一颗实心按钮，永远写着按下去真会发生的事；不让人走到一颗会拒绝他的按钮跟前。
  * 都看渲染出来的页面；点下去会发生什么，由 src/lib/create/ 的纯函数测试守。
  */
 
@@ -37,8 +34,8 @@ const DESCRIPTION = "Muslin baby bibs, three in a pack.";
 const filled = (options: Partial<CreateOptions> = {}, prompt = DESCRIPTION) => ({
   initial: { prompt, photos: [PHOTO], options: { ...DEFAULT_CREATE_OPTIONS, ...options } },
 });
-const READINGS = { generating: 1, filled24h: 2, quotaUsed: 1, quotaLimit: 3, filmingUsedUp: false, successRate7d: 90 };
-const SOURCE = { id: "order:1", href: "/app/create?retry=1", title: "Bibs", thumbnailUrl: PHOTO.url, imageCount: 1 };
+const PRODUCT = { id: "product:1", href: "/app/create?product=1", title: "Bibs", thumbnailUrl: PHOTO.url };
+const USED_UP = { kind: "videos", limit: 3, newOn: "2027-02-01T00:00:00.000Z" } as const;
 
 /** 按出现的先后排好，缺一个就报哪一个不在。 */
 function assertInOrder(html: string, marks: readonly string[], message: string) {
@@ -51,71 +48,83 @@ function assertInOrder(html: string, marks: readonly string[], message: string) 
   }
 }
 
-test("手机上的顺序：照片 → 描述 → 一行选择 → 大按钮 → 更多设置；介绍和读数都排在大按钮后面", () => {
+test("三步从第一次打开就在标题下面，名字和按钮对得上；标题就是菜单上那个词", () => {
+  const names: Record<Locale, string[]> = {
+    "en-US": ["New video", "Photos and description", "Script and opening frame", "Make the video", "Write the script"],
+    "fr-CA": ["Nouvelle vidéo", "Photos et description", "Scénario et image d'ouverture", "Créer la vidéo", "Écrire le scénario"],
+    "zh-CN": ["新建视频", "照片和描述", "脚本和开场画面", "生成视频", "写脚本"],
+  };
   for (const locale of LOCALES) {
-    const form = [
-      'data-testid="streamlined-product-assets"',
-      'id="create-description"',
-      'data-testid="streamlined-video-specs"',
-      'id="platform-primary-generate"',
-      'aria-controls="streamlined-more-settings"',
-    ];
-    assertInOrder(
-      renderCreatePage(locale, { recentSources: [SOURCE] }),
-      [...form, 'data-testid="recent-sources"', 'data-testid="streamlined-first-use-guide"'],
-      `${locale} 新人`,
-    );
-    assertInOrder(
-      renderCreatePage(locale, { recentSources: [SOURCE], returningUser: true, readings: READINGS }),
-      [...form, 'data-testid="recent-sources"', 'data-testid="create-readings"'],
-      `${locale} 出过片的`,
-    );
+    const html = renderCreatePage(locale);
+    assertInOrder(html, names[locale].map((name) => `>${name}<`), locale);
+    const steps = html.slice(html.indexOf('data-testid="create-steps"'), html.indexOf("</ol>"));
+    assert.equal(count(steps, "<li"), 3);
+    assert.equal(count(steps, 'aria-current="step"'), 1);
   }
+  /// 五步流程条、新手弹窗、提示条、页面底下那排读数（成片率！）都不在了
+  assert.doesNotMatch(createPageSource(), /flowSteps|FirstRunOnboarding|guide=open|successRate|CreateReadings|GuideStrip/);
 });
 
-test("一行选择：台词语言、时长、画幅、发到哪里都带着现成的值；发到哪里只在竖屏时问", () => {
-  const specs = (html: string) => {
-    const from = html.indexOf('data-testid="streamlined-video-specs"');
-    return html.slice(from, html.indexOf('id="platform-primary-generate"', from));
-  };
-  const english = specs(renderCreatePage("en-US"));
-  assert.deepEqual(
-    [...english.matchAll(/<label[^>]*>([^<]+)<\/label>/gu)].map((match) => match[1]),
-    ["Spoken language", "Length", "Shape", "Where you'll post it"],
+test("第一步的顺序：（回头客）从一件商品开始 → 照片 → 描述 → 一行三个选择 → 风格 → 按钮；没有第四个下拉", () => {
+  const html = renderCreatePage("en-US", { products: [PRODUCT] });
+  assertInOrder(
+    html,
+    ['data-testid="create-product-row"', 'data-testid="create-photos"', 'id="create-description"', 'data-testid="create-choices"', 'data-testid="create-style"', 'id="create-write-script"'],
+    "空表单",
   );
-  const chosen = (html: string) => [...specs(html).matchAll(/<option[^>]* selected="">([^<]+)</gu)].map((match) => match[1]);
-  assert.deepEqual(chosen(renderCreatePage("en-US")), ["English (Canada)", "15 seconds", "9:16 vertical", "TikTok, Reels or Shorts"]);
-  /// 没选过就按描述猜，猜的是哪种一直亮着；选过的不跟着描述变
-  /// 2027-01-01：这里选的是片子里说哪种话，用界面自己的语言写（以前写成 English / Français / 中文，看着像在换界面语言）
-  assert.equal(chosen(renderCreatePage("en-US", filled({}, "婴儿纱布口水巾，三条一包。")))[0], "Chinese (Mandarin)");
-  assert.equal(chosen(renderCreatePage("zh-CN", filled({}, "Bavoirs en mousseline de coton pour bébé, vendus par trois")))[0], "法语（魁北克）");
-  assert.equal(chosen(renderCreatePage("en-US", filled({ spokenLanguage: "fr-CA" }, "婴儿纱布口水巾，三条一包。")))[0], "French (Québec)");
-  assert.equal(count(specs(renderCreatePage("en-US", filled({ aspectRatio: "16:9" }))), 'data-testid="post-target"'), 0);
+  const choices = html.slice(html.indexOf('data-testid="create-choices"'), html.indexOf('data-testid="create-style"'));
+  assert.equal(count(choices, "<select"), 3, "口播语言、时长、画幅");
+  assert.doesNotMatch(html, /post-target|Douyin/, "「发到哪里」不在这一步问，英语界面里根本不问");
+  /// 表单里有东西了，商品那一行就让开
+  assert.doesNotMatch(renderCreatePage("en-US", { ...filled(), products: [PRODUCT] }), /create-product-row/);
+  assert.match(textOf(html), /Choose the language your customers speak\./);
+  assert.match(textOf(renderCreatePage("zh-CN")), /选你客人说的语言。描述用中文写就行，片子照样能说英语或法语。/);
 });
 
-test("「AI 生成」标注：默认不带、说明为什么有用；发抖音的恒带，开关亮着但关不掉", () => {
-  const label = (html: string) => {
-    const from = html.indexOf('data-testid="ai-label"');
-    return html.slice(from, html.indexOf('data-testid="streamlined-signoff"', from));
-  };
-  const off = label(renderCreatePage("en-US"));
-  assert.doesNotMatch(off, / checked=""| disabled=""/);
-  assert.match(textOf(off), /TikTok, Instagram and YouTube want AI videos labelled/);
-  const douyin = label(renderCreatePage("en-US", filled({ platform: "douyin" })));
-  assert.match(douyin, / checked=""/);
-  assert.match(douyin, / disabled=""/);
-  assert.match(textOf(douyin), /Douyin requires this label/);
+test("放照片的地方：空着时是一整块能点的纸，写着最多 6 张；下面一句照片拿去做什么，带隐私政策的链接", () => {
+  const html = renderCreatePage("en-US");
+  const add = tagOf(html, 'id="create-add-photos"');
+  assert.match(add, /min-h-44/);
+  assert.match(textOf(html), /Up to 6\. Front, side and a close-up work best\. One product per video\./);
+  assert.match(html, /Your photos are only used to make your videos\.[^<]*<a[^>]*href="\/privacy"/);
+  assert.match(tagOf(html, 'type="file"'), /accept="image\/png,image\/jpeg,image\/webp"/);
+  /// 旧草稿、存了更多图的商品照样带进来，如实说只用前 6 张
+  const many = renderCreatePage("en-US", { initial: { prompt: DESCRIPTION, photos: Array.from({ length: 8 }, (_, index) => ({ ...PHOTO, id: `p${index}` })), options: DEFAULT_CREATE_OPTIONS } });
+  assert.equal(count(many, /alt="Product photo \d of 8"/), 8);
+  assert.match(textOf(many), /The first 6 photos are used\./);
+  assert.doesNotMatch(many, /id="create-add-photos"/, "满了就不摆「再加几张」");
 });
 
-/// 实心主按钮的底色只有 Button 的 default 样式用
-const PRIMARY = "border-primary bg-primary";
+test("风格：平时是收着的一行，写着现在用的是哪种；里面五组风格各带一句话，再加怎么开头", () => {
+  for (const locale of LOCALES) {
+    const html = renderCreatePage(locale, filled({ styleTemplateId: DIRECTOR_STYLES[0]!.id, openingAngle: "contrast" }));
+    const row = html.slice(html.indexOf('data-testid="create-style"'));
+    assert.match(row, new RegExp(`data-testid="create-style-chosen">${directorStyleText(DIRECTOR_STYLES[0]!, locale).name} · `));
+    assert.match(tagOf(row, "aria-expanded"), /aria-expanded="false"/);
+    for (const group of DIRECTOR_STYLE_GROUPS) assert.ok(row.includes(`>${group.name[locale]}</legend>`), `${locale} ${group.id}`);
+    assert.equal(count(row, 'type="radio"'), DIRECTOR_STYLES.length + 1 + 5, "每种风格、自动，再加四种开头和自动");
+    for (const style of DIRECTOR_STYLES) assert.ok(textOf(row).includes(textOf(directorStyleText(style, locale).hint)), `${locale} ${style.id}`);
+  }
+  /// 「先看前后对比」在页面上多说一句不比什么；交给写手的那句不动（旧描述靠它认）
+  assert.match(textOf(renderCreatePage("en-US")), /For beauty and health products we never compare a face or body before and after\./);
+  assert.match(textOf(renderCreatePage("zh-CN")), /美妆、健康类商品不拿脸和身体做用前用后的对比。/);
+});
 
-test("一屏只有一枚实心主按钮：空表单、填好的、有故事板的都一样", () => {
-  assert.equal(count(renderCreatePage("zh-CN"), PRIMARY), 1);
-  assert.equal(count(renderCreatePage("zh-CN", filled({ signoffEnabled: true })), PRIMARY), 1);
-  const edit = { shot: 1, line: 0, text: "摸一下就回不去！" };
-  assert.equal(count(renderStoryboardPanel({}, { lineEdit: edit }), PRIMARY), 0, "面板里的都是次要按钮，主按钮在贴底那一条");
-  assert.equal(count(renderActionBar(), PRIMARY), 1);
+test("一屏只有一颗实心按钮：空表单、填好的、脚本打开的都一样", () => {
+  const solid = (html: string) => count(html, /<button[^>]*class="[^"]*bg-primary text-primary-foreground/);
+  for (const locale of LOCALES) {
+    assert.equal(solid(renderCreatePage(locale, { products: [PRODUCT] })), 1, locale);
+    assert.equal(solid(renderCreatePage(locale, filled({ signoffEnabled: true }))), 1, locale);
+    assert.equal(solid(renderScriptStep({}, { locale, children: null }) + renderMakeBar({ locale })), 1, locale);
+  }
+  /// 画面还在画：没有可按的，底下那条只有一句话；画好了，同一个位置上是「挑一张开场画面」，带她到那两张画面上
+  const drawing = renderMakeBar({ step: { kind: "look", what: "drawing" }, frames: { ready: 1, total: 2 }, chosenUrl: null });
+  assert.equal(count(drawing, "<button"), 0);
+  assert.match(textOf(drawing), /开场画面：画好了 1 \/ 2 张/);
+  const choose = renderMakeBar({ step: { kind: "look", what: "choose" }, frames: { ready: 2, total: 2 }, chosenUrl: null });
+  assert.equal(solid(choose), 1);
+  assert.match(choose, /id="create-make-video"[^>]*>挑一张开场画面</);
+  assert.match(readFileSync("src/components/video-generation/create-studio.tsx", "utf8"), /case "look":\s+return reveal\(framePickId\(run\?\.frames\.find\(frameDone\)\?\.ordinal \?\? 0\), \{ focus: true, block: "center" \}\);/);
 });
 
 /** 页面上没有名字的控件、指不到东西的标签和说明、重复的 id。 */
@@ -125,9 +134,11 @@ function accessibilityFaults(html: string): string[] {
   const ids = [...html.matchAll(/ id="([^"]+)"/gu)].map((match) => match[1]!);
   for (const id of new Set(ids)) if (ids.filter((entry) => entry === id).length > 1) faults.push(`重复的 id ${id}`);
   const labelled = new Set<string | undefined>([...html.matchAll(/<label[^>]* for="([^"]+)"/gu)].map((match) => match[1]));
+  /// 包在 <label> 里面的控件，名字就是那个 label 里的字
+  const wrapped = new Set([...html.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/gu)].flatMap(([, inner]) => (textOf(inner!) ? inner!.match(/<(?:input|select|textarea)\b[^>]*>/gu) ?? [] : [])));
   for (const [tag] of html.matchAll(/<(?:input|select|textarea)\b[^>]*>/gu)) {
     if (attribute(tag, "aria-hidden") === "true") continue;
-    if (!labelled.has(attribute(tag, "id")) && !attribute(tag, "aria-label")) faults.push(`没有名字 ${tag.slice(0, 120)}`);
+    if (!labelled.has(attribute(tag, "id")) && !wrapped.has(tag) && !attribute(tag, "aria-label")) faults.push(`没有名字 ${tag.slice(0, 120)}`);
   }
   for (const [button, attributes, inner] of html.matchAll(/<(?:button|a)\b([^>]*)>([\s\S]*?)<\/(?:button|a)>/gu)) {
     if (!textOf(inner!) && !attribute(attributes!, "aria-label")) faults.push(`没有名字 ${button.slice(0, 120)}`);
@@ -138,85 +149,53 @@ function accessibilityFaults(html: string): string[] {
   return faults;
 }
 
-test("读屏和键盘：每个控件都有名字，标签和说明都指得到东西，id 不重复", () => {
+test("读屏和键盘：每个控件都有名字，标签和说明都指得到东西，id 不重复；每一块都有标题", () => {
   assert.equal(accessibilityFaults('<label for="gone">x</label><input id="a" type="text"><button id="a"><svg></svg></button>').length, 4, "查得出毛病");
   for (const locale of LOCALES) {
     const pages = {
-      空表单: renderCreatePage(locale, { recentSources: [SOURCE], returningUser: true, readings: READINGS }),
-      填好的: renderCreatePage(locale, { ...filled({ signoffEnabled: true, signoffBrand: "N".repeat(60) }), logoUrl: PHOTO.url }),
-      挑画面: renderStoryboardPanel({}, { locale }),
-      改台词: renderStoryboardPanel({}, { locale, lineEdit: { shot: 1, line: 0, text: "" }, lineError: "没存上" }),
-      写脚本: renderActionBar({ locale, step: { kind: "wait", what: "storyboard" } }),
+      空表单: renderCreatePage(locale, { products: [PRODUCT], usedUp: USED_UP }),
+      填好的: renderCreatePage(locale, filled({ voiceoverScript: "x", signoffEnabled: true })),
+      脚本: renderScriptStep({}, { locale, children: null, round: { lines: { drafts: { "1-0": "" }, notes: { "1-0": { error: "没存上" } }, type: () => undefined, commit: async () => true, revert: () => undefined } } })
+        + renderMakeBar({ locale }),
+      写脚本: renderWriteBar({ locale, state: { kind: "writing", progress: "writing", since: 0, auto: false } }),
+      等照片: renderWriteBar({ locale, state: { kind: "photos", done: 1, total: 2 } }),
     };
     for (const [name, html] of Object.entries(pages)) assert.deepEqual(accessibilityFaults(html), [], `${locale} ${name}`);
   }
+  const script = renderScriptStep();
+  assert.equal(count(script, "<h2"), 3, "脚本、开场画面、画面上加什么");
+  assert.equal(count(renderCreatePage("en-US"), 'role="status"'), 1, "整页只有一处替读屏念进展");
 });
 
-/// 从首页的模板、「换个开头」点进来，收起来的那一行以前只写着「字幕」，看着像没选上；自己写的稿子藏着不提，会整篇带进下一条片
-test("收起来的那行设置：写出选了什么风格、哪种开头、用没用自己的口播稿；脚本写好之后这三样不再提", () => {
-  const [style, angle] = [DIRECTOR_STYLES[0]!, HOOK_ANGLES[0]!];
-  const chosen = { ...DEFAULT_CREATE_OPTIONS, styleTemplateId: style.id, openingAngle: angle.id, voiceoverScript: "Try it once.", cornerLogo: true };
-  for (const locale of LOCALES) {
-    const fixed = [directorStyleText(style, locale).name, angle[locale].label];
-    const before = optionsInUse(chosen, { hasLogo: true, scriptWritten: false }, locale);
-    const after = optionsInUse(chosen, { hasLogo: true, scriptWritten: true }, locale);
-    for (const name of fixed) assert.ok(before.includes(name) && !after.includes(name), `${locale} ${name}: ${before} / ${after}`);
-    assert.ok(before.endsWith(after) && after.length > 0, "开着的几样前后一样");
-    assert.ok(before.length > optionsInUse({ ...chosen, voiceoverScript: " " }, { hasLogo: true, scriptWritten: false }, locale).length, "自己写的稿子也写出来");
-    /// 品牌里没有 Logo：开关开着也不算
-    assert.ok(after.length > optionsInUse(chosen, { hasLogo: false, scriptWritten: true }, locale).length, locale);
-    const page = renderCreatePage(locale, filled(chosen));
-    for (const name of fixed) assert.ok(textOf(page).includes(name), `${locale} 页面上少了 ${name}`);
-  }
-  /// 一样都没开：不留一行空话
-  assert.equal(optionsInUse({ ...DEFAULT_CREATE_OPTIONS, captionsEnabled: false }, { hasLogo: false, scriptWritten: false }, "en-US"), "");
-});
-
-/// 2027-01-01 真浏览器里按键盘走出来的：取消写脚本、重新开始、去掉一张照片之后，焦点都掉回了页面最上面
-test("按完自己就没了的按钮：焦点交给接下来用得着的地方；正在润色的那枚点不动，但焦点还在它身上", () => {
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  const between = (from: string, to: string) => studio.slice(studio.indexOf(from), studio.indexOf(to, studio.indexOf(from)));
-  assert.match(between("function cancelWriting()", "async function makeFilm("), /reveal\(CREATE_BUTTON_ID, \{ focus: true/);
-  assert.match(between("function startOver()", "async function draftDescription()"), /reveal\(FORM_ID, \{ focus: true/);
-  assert.match(between("<ResumeOffer", "/>\n            ) : form.restored"), /reveal\(ROUND_ID, \{ focus: true[\s\S]*reveal\(FORM_ID, \{ focus: true/);
-  const photos = readFileSync("src/components/video-generation/product-photo-field.tsx", "utf8");
-  assert.match(photos, /reveal\(ADD_PHOTOS_ID, \{ focus: true/);
-  assert.equal(count(photos, "photos.remove("), 1, "每一枚「去掉」都走同一个出口");
-  assert.equal(count(photos, "photos.retry("), 1);
-
-  const nothing = () => undefined;
-  const field = { value: "Bibs", locale: "en-US" as const, locked: false, missing: false, onChange: nothing, onDraft: nothing };
-  const polishing = tagOf(renderApp("en-US", React.createElement(DescriptionField, { ...field, drafting: true })), 'data-testid="prompt-draft"');
-  assert.match(polishing, /aria-disabled="true"/);
-  assert.doesNotMatch(polishing, / disabled=""/);
-});
-
-test("能打字的格子都跟着全站的尺寸规矩走（手机上 16px、44px 高），键盘走到哪一格都看得见", () => {
-  const html = renderCreatePage("en-US", filled({ signoffEnabled: true }));
-  const fields = [...html.matchAll(/<(?:input type="text"|input id="[^"]*" type="text"|select|textarea)\b[^>]*>/gu)].map(([tag]) => tag);
+test("能打字的格子都跟着全站的尺寸规矩走（手机上 16px、44px 高），键盘走到哪一格都看得见（高对比模式也是）", () => {
+  const html = renderCreatePage("en-US", filled({ voiceoverScript: "x" })) + renderScriptStep({}, { content: { prompt: "x", photos: [], options: { ...DEFAULT_CREATE_OPTIONS, signoffEnabled: true }, spokenLanguage: "zh-CN" } });
+  const fields = [...html.matchAll(/<(?:input[^>]*type="text"|select|textarea)\b[^>]*>/gu)].map(([tag]) => tag);
   assert.ok(fields.length >= 9, `只找到 ${fields.length} 个`);
-  const panel = renderStoryboardPanel({}, { lineEdit: { shot: 1, line: 0, text: "x" } });
-  for (const field of [...fields, tagOf(panel, 'id="create-line-edit"')]) {
-    assert.match(field, /(?:^|[" ])text-body[" ]/, field.slice(0, 120));
-    /// 2027-01-01 真浏览器里量到描述框只换了 1px 边框色
+  for (const field of fields) {
+    /// 台词那一格是脚本上的大字，别的都是正文的字号
+    assert.match(field, /(?:^|[" ])text-(?:body|subhead)[" ]/, field.slice(0, 120));
+    /// 焦点用 outline 画：box-shadow 画的圈在 Windows 高对比模式下会消失
     assert.match(field, /focus-visible:outline-2 [^"]*focus-visible:outline-ring/, field.slice(0, 120));
+    assert.doesNotMatch(field, /outline-none/, field.slice(0, 120));
   }
 });
 
-test("英文界面里没有中文：只剩「中文」「抖音」这两个名字，和商家自己的内容", () => {
-  const names = (html: string) => html.replaceAll("中文", "").replaceAll("抖音", "");
+test("英文界面里没有中文：只剩商家自己的内容", () => {
   const english = { ...SCRIPT, spokenLanguage: "en-CA" as const, shots: SCRIPT.shots.map((shot) => ({ ...shot, note: shot.action, line: null, lines: shot.lines.map((line) => ({ ...line, text: "One touch and you're hooked!" })) })) };
+  const content = { prompt: DESCRIPTION, photos: [PHOTO], options: { ...DEFAULT_CREATE_OPTIONS, signoffEnabled: true }, spokenLanguage: "en-CA" as const };
   const screens = [
-    renderCreatePage("en-US", { recentSources: [SOURCE], returningUser: true, readings: READINGS }),
-    renderCreatePage("en-US", { ...filled({ signoffEnabled: true }), logoUrl: PHOTO.url, readings: { ...READINGS, quotaUsed: 3 } }),
+    renderCreatePage("en-US", { products: [PRODUCT], usedUp: USED_UP, waitingScripts: [{ id: "run-9", title: "Alder shelf" }] }),
+    renderCreatePage("en-US", filled({ signoffEnabled: true, voiceoverScript: "x" })),
     ...(["GENERATING", "FAILED", "AWAITING_APPROVAL", "APPROVED"] as const).map((status) =>
-      renderStoryboardPanel(
+      renderScriptStep(
         { status, director: english, frames: [openingFrame(), openingFrame({ id: "f1", ordinal: 1, status: "FAILED", imageUrl: null, errorCode: "FRAME_FAILED" })] },
-        { locale: "en-US", lineEdit: { shot: 1, line: 0, text: "One touch" } },
+        { locale: "en-US", content, round: { lines: { drafts: { "1-0": "One touch" }, notes: {}, type: () => undefined, commit: async () => true, revert: () => undefined } } },
       )),
-    ...(["filmed", "closed"] as const).map((kind) => renderApp("en-US", React.createElement(LibraryNote, { kind, locale: "en-US" }))),
+    renderMakeBar({ locale: "en-US", carries: "Captions" }),
+    renderMakeBar({ locale: "en-US", carries: "Captions", usedUp: usedUpText(USED_UP, "en-US") }),
+    renderWriteBar({ locale: "en-US", state: { kind: "writing", progress: "lost", since: 0, auto: true } }),
   ];
-  for (const html of screens) assert.deepEqual(names(html).match(/\p{Script=Han}+/gu), null);
+  for (const html of screens) assert.deepEqual(html.match(/\p{Script=Han}+/gu), null);
 });
 
 test("没成的事：一句人话加一个用得上的去处，绝不把接口里给人看的那句原样摆出来", () => {
@@ -227,6 +206,9 @@ test("没成的事：一句人话加一个用得上的去处，绝不把接口�
   });
   assert.equal(refused(401, { code: "AUTH_REQUIRED" }).help, "sign_in");
   assert.equal(refused(429, { code: "STORYBOARD_LIMIT_REACHED" }).help, "plan");
+  /// 试用账号合起来的当日上限和这家店用了多少无关：只给「联系我们」
+  assert.equal(refused(429, { code: "TRIAL_DAILY_LIMIT" }).help, "contact");
+  assert.equal(refused(429, { code: "TRIAL_ACCOUNT_DAILY_LIMIT" }).help, "contact");
   assert.equal(refused(409, { code: "INVALID_STATE", reason: "STORYBOARD_ALREADY_USED" }).help, "library");
   assert.equal(refused(500, { code: "INTERNAL_ERROR" }).help, "contact");
   /// 提交出片的失败还带着服务端给的下一步
@@ -238,57 +220,106 @@ test("没成的事：一句人话加一个用得上的去处，绝不把接口�
   assert.doesNotMatch(createPageSource(), /(?:payload|body|data|json)\??\.(?:error|message)\b/);
 });
 
-test("改台词：打字时就说这一镜里说不说得完；换行和直双引号当场换掉；定了画面就不能再改", () => {
-  assert.equal(typedSpokenLine('One touch\n and "you\'re" hooked'), "One touch and 'you're' hooked");
-  assert.equal(spokenLineProblem("。！", "zh-CN", 3), "empty");
-  assert.equal(spokenLineProblem("One touch and you're hooked", "en-CA", 3), null);
-  assert.equal(spokenLineProblem("One touch and you will never want to let go of this blanket again", "en-CA", 2), "too_long");
+test("台词就是输入框：每一句一直能改，先写明放得下多少；换行和直双引号当场换掉；定了画面就不能再改", () => {
+  const html = renderScriptStep();
+  const line = tagOf(html, 'data-testid="script-line"');
+  assert.match(line, /<textarea/);
+  assert.match(line, /id="create-line-1-0"/);
+  assert.match(html, /<label for="create-line-1-0"[^>]*>第 1 个镜头的台词<\/label>/);
+  assert.match(textOf(html), /最多 \d+ 个字/, "没打字之前就看得到这一镜放得下多少");
+  assert.doesNotMatch(html, /改台词<\/button>|data-testid="line-editor"/, "没有一句一颗的「改台词」");
+  assert.match(textOf(html), /把毯子抖开/, "每个镜头拍什么用小字写着");
+  assert.match(textOf(html), /这个镜头没有台词。/);
 
-  const script = { ...SCRIPT, spokenLanguage: "en-CA" as const };
-  const editor = (text: string) =>
-    renderStoryboardPanel({ director: script }, { locale: "en-US", lineEdit: { shot: 1, line: 0, text } });
-  const hint = (html: string) => {
-    const from = html.indexOf('data-testid="line-fit-hint"');
-    return textOf(html.slice(html.lastIndexOf("<", from), html.indexOf("</p>", from)));
-  };
-  const save = (html: string) => html.match(/<button[^>]*type="submit"[^>]*>/u)![0];
-  assert.equal(hint(editor("Just touch it")), "This fits.");
-  assert.doesNotMatch(save(editor("Just touch it")), / disabled=""/);
-  assert.match(hint(editor("One touch and you will never want to let go of this blanket again")), /^Too long for this shot: 14 words\. Keep it to about \d+ words\.$/);
-  assert.equal(hint(editor(" ")), "A line can't be empty.");
-  for (const bad of ["One touch and you will never want to let go of this blanket again", " "]) assert.match(save(editor(bad)), / disabled=""/);
-  /// 提示是边打边变的：读屏等人停下来再念，不抢话
-  assert.match(tagOf(editor("x"), 'data-testid="line-fit-hint"'), /aria-live="polite"/);
+  /// 打着字：说不说得完当场说，字数写在旁边；只在结论变了的时候念
+  const typing = (draft: string) => renderScriptStep({}, { round: { lines: { drafts: { "1-0": draft }, notes: {}, type: () => undefined, commit: async () => true, revert: () => undefined } } });
+  assert.match(typing("摸一下"), /data-testid="line-verdict" data-fit="ok"/);
+  const long = typing("字".repeat(40));
+  assert.match(long, /data-testid="line-verdict" data-fit="too_long"[^>]*>这个镜头里说不完，还没存。</);
+  assert.match(tagOf(long, 'data-testid="script-line"'), /aria-invalid="true"/);
+  assert.match(long, /<p aria-live="polite" class="sr-only">这个镜头里说不完，还没存。<\/p>/);
+  assert.doesNotMatch(long.slice(long.indexOf('aria-live="polite"')).slice(0, 120), /\d/, "念出来的那句不带一直在变的字数");
+  assert.match(typing(""), /data-fit="empty"/);
+  assert.match(textOf(typing("只要 199 元，今天下单再减 20 元，明天恢复 219 元")), /价钱按念出来的字数算。/);
+  assert.match(renderScriptStep({}, { round: { lines: { drafts: {}, notes: { "1-0": "saved" }, type: () => undefined, commit: async () => true, revert: () => undefined } } }), /data-testid="line-saved"/);
 
-  assert.match(renderStoryboardPanel({}, { locale: "en-US" }), /aria-label="Edit line in shot 1"/);
-  for (const locale of LOCALES) {
-    assert.doesNotMatch(renderStoryboardPanel({ status: "APPROVED", canEditLines: false }, { locale }), /create-line-edit-1-0/, locale);
-  }
+  assert.equal(typedSpokenLine('第一行\n第二行 "引号"'), "第一行 第二行 '引号'");
+  assert.equal(spokenLineProblem("。！", "zh-CN", 2), "empty");
+  assert.equal(spokenLineProblem("字".repeat(40), "zh-CN", 2), "too_long");
+  assert.equal(spokenLineProblem("摸一下", "zh-CN", 2), null);
+
+  const approved = renderScriptStep({ status: "APPROVED", canEditLines: false, openingCandidates: 1, frames: [openingFrame()] });
+  assert.doesNotMatch(approved, /data-testid="script-line"/);
+  assert.match(textOf(approved), /摸一下就回不去！/);
+  /// 法语的台词按魁北克的习惯排标点，和成片字幕上一样
+  const french = { ...SCRIPT, spokenLanguage: "fr-CA" as const, shots: [{ ...SCRIPT.shots[0]!, lines: [{ line: 0, text: "Le prix: 9 $", seconds: 2 }] }] };
+  assert.match(renderScriptStep({ director: french }), />Le prix\u00a0: 9\u00a0\$<\/textarea>/);
 });
 
-test("大按钮和它旁边那句话：每一步写的都是按下去真会发生的事", () => {
-  const bar = (over: Parameters<typeof renderActionBar>[0]) => textOf(renderActionBar({ locale: "en-US", ...over }));
-  assert.match(bar({ step: { kind: "missing", item: "photos" } }), /Write the script$/);
-  assert.match(bar({ step: { kind: "film", frameId: "f0" }, round: "open" }), /Use this frame and make the video$/);
-  /// 画面选定之后提交没成：按钮只剩提交这一步
-  assert.match(bar({ step: { kind: "submit" }, round: "approved" }), /Make the video$/);
-  assert.equal(bar({ step: { kind: "redraw", frameId: "f0" }, round: "open" }), "Redrawing doesn't use up a video. Redraw this frame");
-  assert.equal(bar({ step: { kind: "restart" }, round: "open" }), "Starting again doesn't use up a video. Your photos and description stay. Start a new script");
-  /// 正在写：写明要多久、别关页面、能取消；断线了换一句，不叫人再点
-  const writing = bar({ step: { kind: "wait", what: "storyboard" } });
-  assert.match(writing, /usually takes 1 to 3 minutes\. Please keep this page open\. Cancel$/);
-  assert.match(bar({ step: { kind: "wait", what: "storyboard" }, writing: "lost" }), /The connection dropped\. .*No need to tap again\./);
-  /// 提交出片时网断了：页面自己会接着交，说清楚只做一条；别的时候不说
+test("按钮和它旁边那句话：每一步写的都是按下去真会发生的事，最后那颗在哪条路上都叫同一个名字", () => {
+  assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn't use up a video\. It takes one to three minutes\.$/);
+  /// 照片还在传时按了：记着，传完自己开始；旁边有「取消」
+  const waiting = renderWriteBar({ locale: "en-US", state: { kind: "photos", done: 1, total: 2 } });
+  assert.match(textOf(waiting), /Starts when your photos are in \(1 of 2\) Cancel/);
+  /// 写脚本时：一行进度、走着的钟、可以离开、取消。不再说「请别关这一页」
   for (const locale of LOCALES) {
-    const waiting = renderActionBar({ locale, step: { kind: "wait", what: "dispatch" }, orderLost: true });
-    assert.ok(waiting.includes('data-testid="order-lost"') && !waiting.includes('data-testid="cost-line"'), locale);
-    assert.ok(!renderActionBar({ locale, step: { kind: "submit" }, round: "approved", orderLost: true }).includes("order-lost"), locale);
+    const writing = renderWriteBar({ locale, state: { kind: "writing", progress: "writing", since: 0, auto: false } });
+    assert.match(writing, /data-testid="cancel-writing"/);
+    assert.match(writing, /\d+:\d\d/);
   }
-  assert.match(bar({ step: { kind: "wait", what: "dispatch" }, orderLost: true }), /The connection dropped\. .*only one video will be made\. No need to tap again\./);
-  /// 忙的时候点不动，但焦点还留在它身上，读屏听得到正在做什么
-  const busy = tagOf(renderActionBar({ step: { kind: "wait", what: "dispatch" } }), 'id="platform-primary-generate"');
-  assert.match(busy, /aria-disabled="true"/);
-  assert.doesNotMatch(busy, / disabled=""/);
+  assert.match(textOf(renderWriteBar({ locale: "en-US", state: { kind: "writing", progress: "writing", since: 0, auto: false } })), /You can leave\. The script will be here and in your library\./);
+  assert.doesNotMatch(createPageSource(), /keep this page open|Gardez cette page ouverte|别关这一页/i);
+
+  const make: Record<Locale, string> = { "en-US": "Make the video", "fr-CA": "Créer la vidéo", "zh-CN": "用这一张，生成视频" };
+  for (const locale of LOCALES) {
+    for (const step of [{ kind: "film", frameId: "f0" }, { kind: "submit" }, { kind: "missing", item: "signoff_brand" }] as const) {
+      assert.match(renderMakeBar({ locale, step }), new RegExp(`id="create-make-video"[^>]*>${make[locale]}<`), `${locale} ${step.kind}`);
+    }
+  }
+  const bar = textOf(renderMakeBar({ locale: "en-US", carries: "Captions · end card: Kiln & Clay", usage: { used: 1, limit: 3 } }));
+  assert.match(bar, /Captions · end card: Kiln & Clay Uses 1 of your 3 videos this month; 1 left after this\. A failed or cancelled one doesn't count\./);
+  assert.match(tagOf(renderMakeBar(), 'data-testid="make-bar"'), /data-page-bar/, "壳层靠这个记号让出手机底部那排导航");
+});
+
+test("这个月的条数用完了：一进来就在最上面说哪天有新的、脚本还能备着；最后那颗按钮的位置上是同一句话，不是一颗会拒绝人的按钮", () => {
+  const texts: Record<Locale, RegExp> = {
+    "en-US": /You've used your 3 videos for this month\. On February 1 you get 3 more\. Your finished videos stay in your library\./,
+    "fr-CA": /Vous avez utilisé vos 3\u00a0vidéos du mois\. Le 1 février, vous en aurez 3 de plus\./,
+    "zh-CN": /这个月的 3 条用完了，2月1日 会有新的 3 条。/,
+  };
+  for (const locale of LOCALES) {
+    const sentence = usedUpText(USED_UP, locale);
+    assert.match(sentence, texts[locale], locale);
+    const page = renderCreatePage(locale, { ...filled(), usedUp: USED_UP });
+    assertInOrder(page, ['data-testid="used-up-notice"', 'data-testid="create-photos"'], locale);
+    assert.ok(textOf(page).includes(textOf(sentence)), locale);
+    /// 写脚本照样能点：旁边那句话改成「现在可以先备好」
+    assert.match(page, /id="create-write-script"/);
+    const bar = renderMakeBar({ locale, usedUp: sentence });
+    assert.doesNotMatch(bar, /id="create-make-video"/, locale);
+    assert.ok(textOf(bar).includes(textOf(sentence)), locale);
+    assert.doesNotMatch(bar, /data-testid="cost-line"/, "不再说「用掉 1 条」");
+  }
+  assert.match(textOf(renderCreatePage("en-US", { usedUp: USED_UP })), /You can get a script ready now\. It is kept for 14 days\./);
+});
+
+test("空白页上提一句有几份脚本在等，叫得出名字，点了接着做；带着照片进来的说一声带来了什么", () => {
+  const page = renderCreatePage("en-US", { waitingScripts: [{ id: "run-9", title: "Alder shelf" }, { id: "run-8", title: "Zinnia planter" }] });
+  assert.match(textOf(page), /2 scripts are waiting: Alder shelf · Zinnia planter/);
+  assert.match(page, /href="\/app\/create\?resume=run-9"[^>]*aria-label="Continue · Alder shelf"|aria-label="Continue · Alder shelf"[^>]*href="\/app\/create\?resume=run-9"/);
+  const loaded = renderCreatePage("en-US", { ...filled(), loadedFrom: { kind: "film", newLanguage: true }, initial: { prompt: DESCRIPTION, photos: [PHOTO], options: { ...DEFAULT_CREATE_OPTIONS, spokenLanguage: "fr-CA" } } });
+  assert.match(textOf(loaded), /1 photo, the description and the settings of that video are here\. Change what you like\. The new video will be spoken in French\./);
+  /// 点名接着做一份脚本：先说正在打开，不闪一下空表单
+  assert.match(textOf(renderCreatePage("en-US", { resumeRunId: "run-9", origin: "resume:run-9" })), /Opening your script…/);
+});
+
+test("贴进来的描述太长：一个字不截，说多了多少，快写满之前不摆字数", () => {
+  const long = renderCreatePage("en-US", filled({}, "a".repeat(4012)));
+  assert.equal(count(long, "a".repeat(4012)), 1);
+  assert.doesNotMatch(tagOf(long, 'id="create-description"'), /maxlength/i);
+  assert.match(textOf(long), /That's 12 characters too many: 4,000 characters at most\. Nothing was cut\./);
+  assert.doesNotMatch(textOf(renderCreatePage("en-US", filled())), /\/ 4,000/);
+  assert.match(textOf(renderCreatePage("en-US", filled({}, "a".repeat(3500)))), /3,500 \/ 4,000/);
 });
 
 test("带数量的话按语言分单复数", () => {

@@ -120,7 +120,12 @@ test("🔴 新询盘：只发给商家，不密送、不抄送；纯文本正文
   assert.doesNotMatch(String(calls[0].init.body), /founder@aivora\.test/);
   assert.equal(body.from, "Aivora <leads@aivora.test>");
   assert.doesNotMatch(String(body.subject), /[\r\n]/);
-  assert.equal("html" in body, false, "plain text only");
+  /// 2027-01-02：带版式的那一份和纯文本说同一回事，也是商家自己的语言
+  const html = String(body.html);
+  assert.match(html, /<html lang="zh-Hans">/);
+  for (const part of ["+1 416 555 0100", "IG 主页链接", "客人只留了电话，回复这封邮件他收不到", 'href="https://aivora.test/app/leads"']) {
+    assert.ok(html.includes(part), part);
+  }
   assert.match(String(body.text), /\+1 416 555 0100/);
   assert.match(String(body.text), /IG 主页链接/);
   assert.match(String(body.text), /https:\/\/aivora\.test\/app\/leads/);
@@ -233,8 +238,11 @@ test("试点申请：只发给创始人；没配 AIVORA_FOUNDER_EMAIL 时回落�
   assert.deepEqual(await notifyPilotApplication("pilot-1", { env: CONFIGURED, fetchImpl, now: NOW }), { sent: true });
   const body = JSON.parse(String(calls[1].init.body)) as Record<string, unknown>;
   assert.deepEqual(body.to, ["founder@aivora.test"]);
-  assert.match(String(body.subject), /Sunny Shutter/);
+  /// 内部信只用一种语言（英文）；以前的申请里填过的广告花费照样带上
+  assert.equal(body.subject, "Call request: Sunny Shutter");
   assert.match(String(body.text), /Under CA\$300/);
+  assert.doesNotMatch(`${String(body.subject)}${String(body.text)}${String(body.html)}`, /[㐀-鿿]/);
+  assert.match(String(body.html), /Under CA\$300/);
   assert.deepEqual(stamps, [{ id: "pilot-1", notifiedAt: null }, { id: "pilot-1", notifiedAt: null }]);
 });
 
@@ -268,7 +276,7 @@ test("🔴 owner 账号已停用：不发给 owner；创始人只收到一条不
   const raw = String(calls[0].init.body);
   const body = JSON.parse(raw) as Record<string, unknown>;
   assert.deepEqual(body.to, ["founder@aivora.test"]);
-  assert.match(String(body.subject), /Inquiry waiting: Sunny Shutter/);
+  assert.equal(body.subject, "Inquiry waiting: Sunny Shutter");
   assert.match(String(body.text), /lead-1/, "the team can find it by id");
   for (const personal of ["王女士", "555", "shopper@example.test", "3 扇窗", "电动卷帘", "owner@sunnyshutter.test"]) {
     assert.equal(raw.includes(personal), false, `the notice must not contain ${personal}`);

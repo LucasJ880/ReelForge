@@ -22,9 +22,8 @@ test("会话时长与登录页文案一致", () => {
   const idleHours = String(SESSION_IDLE_MAX_AGE_SECONDS / 3_600);
   const absoluteDays = String(SESSION_ABSOLUTE_MAX_AGE_SECONDS / 86_400);
   for (const locale of LOCALES) {
-    const { sessionHint, sessionExpired } = getAuthCopy(locale);
-    assert.ok(sessionHint.includes(idleHours), `${locale} 登录提示必须写明真实的闲置超时小时数`);
-    assert.ok(sessionHint.includes(absoluteDays), `${locale} 登录提示必须写明真实的绝对上限天数`);
+    /// 登录页平时不再解释为什么会退出；过期了被送回来时才说（问题出现的地方）
+    const { sessionExpired } = getAuthCopy(locale);
     assert.ok(sessionExpired.includes(idleHours), `${locale} 过期说明必须与闲置超时一致`);
     assert.ok(sessionExpired.includes(absoluteDays), `${locale} 过期说明必须与绝对上限一致`);
   }
@@ -39,9 +38,9 @@ test("滚动续期：updateAge 必须短于 maxAge，活跃用户不会被中途
   );
 });
 
-test("过期后有可见出口：watcher 挂载在根布局，登录页解释原因", () => {
-  const rootLayout = readFileSync(resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
-  assert.match(rootLayout, /<SessionExpiryWatcher \/>/);
+test("过期后有可见出口：开着的页面在原地请人重新登录，换页时被送回登录页、登录页解释原因", () => {
+  const shell = readFileSync(resolve(process.cwd(), "src/components/platform/platform-shell.tsx"), "utf8");
+  assert.match(shell, /<SessionEndedDialog email=\{email\} \/>/);
   const loginPage = readFileSync(
     resolve(process.cwd(), "src/app/(auth)/login/page.tsx"),
     "utf8",

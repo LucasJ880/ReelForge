@@ -10,6 +10,7 @@ import {
 import { db } from "../src/lib/db";
 import { currentUsagePeriodKey } from "../src/lib/services/quota-service";
 import { dailyWindowKey } from "../src/lib/services/rate-limit-service";
+import { readStoredDirectorScript } from "../src/lib/video-generation/director-line";
 import { takeStoryboardSlots } from "../src/lib/video-generation/storyboard-limits";
 import {
   __test__ as storyboardTest,
@@ -17,6 +18,8 @@ import {
   createStoryboardRun,
   regenerateStoryboardFrame,
 } from "../src/lib/video-generation/storyboard-service";
+
+import { approvedStoryboard } from "./helpers/film-dispatch";
 
 /**
  * 写脚本、出开场画面的上限（2026-12-31）：以前只按小时限流，一个免费账号一晚上就能把大家共用的出图余额用完。
@@ -253,7 +256,7 @@ test("建故事板：名额用完时不叫写手；写手没写成，名额还�
   t.after(() => storyboardTest.__setRuntimeDependenciesForTests(null));
   patch(t, db.mediaAsset, { findMany: async () => [{ id: "asset-1", url: "https://blob.example/a.jpg", mimeType: "image/jpeg", userId: "trial-1" }] });
   patch(t, db.storyboardRun, { findUnique: async () => null });
-  patch(t, db.workspaceBrandPackage, { findFirst: async () => null });
+  patch(t, db.workspaceBrandPackage, { findMany: async () => [] });
 
   for (const idempotencyKey of ["first", "second"]) {
     await assert.rejects(createStoryboardRun({ ...ROUND, idempotencyKey }), (error: unknown) => (error as StoryboardRequestError).code === "DIRECTOR_SCRIPT_FAILED");
@@ -267,6 +270,25 @@ test("建故事板：名额用完时不叫写手；写手没写成，名额还�
   /// 内部账号不受这一道管
   await assert.rejects(createStoryboardRun({ ...ROUND, idempotencyKey: "staff", quotaExempt: true }), (error: unknown) => (error as StoryboardRequestError).code === "DIRECTOR_SCRIPT_FAILED");
   assert.equal(written, 3);
+});
+
+test("脚本写好了、这一轮却没存下来（数据库出错）：这一次占的名额全还，一张都不会去画", async (t) => {
+  const meter = counters(t);
+  const stored = approvedStoryboard().visualReference;
+  storyboardTest.__setRuntimeDependenciesForTests({
+    writeDirectorScript: async () => ({ ok: true, script: readStoredDirectorScript(stored)!, stored }),
+  });
+  t.after(() => storyboardTest.__setRuntimeDependenciesForTests(null));
+  patch(t, db.mediaAsset, { findMany: async () => [{ id: "asset-1", url: "https://blob.example/a.jpg", mimeType: "image/jpeg", userId: "trial-1" }] });
+  patch(t, db.workspaceBrandPackage, { findMany: async () => [] });
+  patch(t, db.storyboardRun, {
+    findUnique: async () => null,
+    create: async () => { throw new Error("connection terminated unexpectedly"); },
+  });
+  patch(t, console, { log: () => undefined });
+
+  await assert.rejects(createStoryboardRun({ ...ROUND, idempotencyKey: "lost" }), /connection terminated/u);
+  assert.deepEqual([meter.month("trial-1"), meter.framesToday("trial-1"), meter.trialToday(), meter.hour("trial-1")], [0, 0, 0, 0]);
 });
 
 test("重画被拒（这一轮已取消）：试用合计的名额还回去，一个账号反复点不会把大家当天的名额占光", async (t) => {

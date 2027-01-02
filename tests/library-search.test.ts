@@ -32,9 +32,11 @@ test("几个词都在就算找到，不用挨着，也可以分在标题和商�
 
 test("成品库：卡片上看得见的都搜得到，搜完说在看哪个词的结果、给回到全部的路", () => {
   const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(page, /matchesSearch\(query, \[row\.title, row\.product\?\.name, row\.hook, row\.id\]\)/u);
+  /// 2027-01-02：搜得到什么在 library-view 的 matchesLibraryFilters（逐样的判定见 library-wall.test.ts）；搜的词写在搜索框里
+  assert.match(page, /const rows = wall\.rows\.filter\(\(row\) => matchesLibraryFilters\(row, filters\)\);/u);
   const shown = /data-testid="library-search">[\s\S]*?<\/p>/u.exec(page)?.[0] ?? "";
-  assert.ok(shown.includes("copy.searchResults") && shown.includes('href="/app/library"') && shown.includes("copy.searchClear"));
-  /// 商家打的词原样放进句子里：词里带 $& 这类写法也不变样
-  assert.doesNotMatch(page, /\.replace\("\{query\}", query\)/u);
+  assert.ok(shown.includes("copy.nothingFound") && shown.includes("copy.found") && shown.includes('href="/app/library"') && shown.includes("copy.showAll"));
+  /// 商家打的词不再拼进句子里（词里带 $& 这类写法不会变样）：它就在搜索框里
+  assert.doesNotMatch(page, /\.replace\("\{query\}"/u);
+  assert.match(readFileSync("src/components/library/library-toolbar.tsx", "utf8"), /defaultValue=\{filters\.q\}/u);
 });

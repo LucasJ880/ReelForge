@@ -8,7 +8,7 @@ import { VIDEO_ROUTE_REGISTRY } from "../src/lib/video-generation/video-route-re
 import { READINGS } from "../src/lib/exchange/readings-registry";
 import { templateDisplayName, toBatchLibraryRow } from "../src/lib/services/unified-library-service";
 import { leadMilestone } from "../src/components/leads/lead-milestone";
-import { renderActionBar, tagOf, textOf } from "./helpers/create-page";
+import { renderMakeBar, renderWriteBar, tagOf, textOf } from "./helpers/create-page";
 
 /**
  * 1025 · UI 复核修复（LENS-1 … LENS-10）的回归测试。DB 一律打桩，不连数据库、不调供应商。
@@ -66,26 +66,12 @@ test("LENS-2 询盘与试点申请的联系方式：写清用途与保存多久�
   assert.match(en.information.body, /inquiry page or our pilot application form/);
   assert.match(en.information.body, /kept until you ask us to delete them/);
   /// 2026-11-17 转正式版（CEO 定）：不再标「草案」，标签改成生效日期；保存期限、责任限制、管辖法律写明。
-  /// 2027-01-01 两份文字按实际情况重写、加上法文，生效日期跟着改（日期的写法见 public-pages-i18n）
-  assert.equal(zh.versionLabel, "2027年1月1日起生效");
-  assert.equal(en.versionLabel, "Effective January 1, 2027");
+  /// 2027-01-01 两份文字按实际情况重写、加上法文；01-02 改成短句、开头加「简单说」，生效日期跟着改（日期的写法见 public-pages-i18n）
+  assert.equal(zh.versionLabel, "2027年1月2日起生效");
+  assert.equal(en.versionLabel, "Effective January 2, 2027");
 });
 
 /* ── LENS-1 读数墙：名字与口径在窄屏折行，不截断 ─────────────────────── */
-
-test("LENS-1 QuoteHeader：读数名与口径不再 truncate，只有大数字保留单行", () => {
-  const header = read("src/components/exchange/quote-header.tsx");
-  const wall = header.slice(header.indexOf("<dl"), header.indexOf("</dl>"));
-  const truncated = [...wall.matchAll(/className=(?:"([^"]*)"|\{cn\("([^"]*)")/g)]
-    .map((match) => match[1] ?? match[2])
-    .filter((className) => /\btruncate\b/.test(className));
-  /// 2026-10-28 读数墙改成一排小数据卡（学 LibTV）：仍然只有数字可以截断
-  assert.deepEqual(truncated, ["truncate text-subhead font-semibold tabular-nums"], "只有读数数字可以截断");
-  assert.match(wall, /<span className="min-w-0 break-words text-pretty">\{stat\.label\}<\/span>/);
-  /// 2026-10-28：口径说明收进悬停提示与读屏文本，不再撑大数据卡
-  assert.match(wall, /<dd className="sr-only">\{stat\.caption\}<\/dd>/);
-  assert.match(wall, /title=\{typeof stat\.caption === "string" \? stat\.caption : undefined\}/);
-});
 
 /* ── LENS-4 英文界面不挂中文模板名 ──────────────────────────────────── */
 
@@ -155,22 +141,21 @@ test("LENS-7 手工登记表单用商家口吻的字段名，不借访客表单�
 /* ── LENS-3 客户看额度（成片条数），供应商积分只给内部角色 ─────────── */
 
 test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不再写死 900 积分", () => {
-  /// 2027-01-01：大按钮那一条是 create-action-bar.tsx，直接看渲染出来的字
+  /// 两条按钮旁边的那句话直接看渲染出来的字：写脚本不算条数；生成视频说用掉几条、之后还剩几条
   const usage = { used: 12, limit: 30 };
-  const film = { kind: "film", frameId: "f0" } as const;
-  /// 1028 闭环轮：快速模式不再单独「核对规格」，主按钮直接「生成脚本」（方案在里面一并出）
-  assert.match(textOf(renderActionBar({ usage })), /不算条数.*本月已用 12 \/ 30 条。 生成脚本$/);
-  assert.match(textOf(renderActionBar({ usage, locale: "en-US" })), /doesn't use up a video.*You've used 12 of 30 videos this month\. Write the script$/);
-  assert.match(textOf(renderActionBar({ usage, step: film, round: "open" })), /^这一步会用掉 1 条，本月已用 12 \/ 30 条。没做成，或者你取消了，就退给你。 用这一张，生成视频$/);
+  assert.match(textOf(renderWriteBar()), /^写脚本 这一步不算条数，一般一到三分钟。$/);
+  assert.match(textOf(renderWriteBar({ locale: "en-US" })), /^Write the script This step doesn't use up a video\./);
+  assert.match(textOf(renderMakeBar({ usage })), /用掉 1 条，本月共 30 条，之后还剩 17 条。没做成或者你取消了，不算条数。 用这一张，生成视频$/);
   assert.match(
-    textOf(renderActionBar({ usage, step: film, round: "open", locale: "en-US" })),
-    /^This uses 1 of your 30 videos this month \(12 used so far\)\. You get it back if it fails or you cancel\. Use this frame and make the video$/,
+    textOf(renderMakeBar({ usage, locale: "en-US" })),
+    /Uses 1 of your 30 videos this month; 17 left after this\. A failed or cancelled one doesn't count\. Make the video$/,
   );
-  const bar = read("src/components/video-generation/create-action-bar.tsx");
-  assert.doesNotMatch(bar, /reviewSpecs|shuyuEstimate|900|积分|credits?/);
+  for (const bar of [read("src/components/video-generation/write-bar.tsx"), read("src/components/video-generation/make-bar.tsx")]) {
+    assert.doesNotMatch(bar, /reviewSpecs|shuyuEstimate|900|积分|credits?/);
+  }
   /// 条数来自真实读数；那句话放得下（可以折行），以前在手机上被截掉后半句
-  assert.match(read("src/components/video-generation/streamlined-video-studio.tsx"), /\{ used: readings\.quotaUsed, limit: readings\.quotaLimit \}/);
-  assert.doesNotMatch(tagOf(renderActionBar({ usage }), 'data-testid="cost-line"'), /truncate|line-clamp|whitespace-nowrap/);
+  assert.match(read("src/app/(platform)/app/create/page.tsx"), /usage=\{quota\.limit > 0 \? \{ used: quota\.used, limit: quota\.limit \} : null\}/);
+  assert.doesNotMatch(tagOf(renderMakeBar({ usage }), 'data-testid="cost-line"'), /truncate|line-clamp|whitespace-nowrap/);
   /// 读数注册表：三种语言的口径一致——正在做的也算，没做成和取消的都不算。
   /// 2027-01-01：英文从一行算式（÷、UTC month、refunded）改成两句人话，这里跟着改成核对意思
   const counted = {
@@ -185,14 +170,16 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
 
 /* ── LENS-10 首页一页一枚实心主钮 ───────────────────────────────────── */
 
-test("LENS-10 首页：全页唯一实心主行动是「免费试做」墨色胶囊 → 注册；看样片是白色胶囊；表单提交描边", () => {
+test("LENS-10 首页：实心主行动只有一种，「免费试做」墨色胶囊 → 注册；看样片是白色胶囊；表单提交描边", () => {
   const landing = read("src/components/landing/showroom-landing.tsx");
   const form = read("src/components/leads/pilot-application-form.tsx");
+  /// 2027-01-02：同一颗按钮在首屏、样片后面、例子后面和滚动时的顶条里各出现一次（七屏长的页面中间要有路），写法只有一处
   const primaries = [...landing.matchAll(/<(?:Link|a)\b[^>]*data-primary="true"[^>]*>/g)].map((match) => match[0]);
   assert.equal(primaries.length, 1, `实心主行动：${primaries.join(" | ")}`);
   assert.match(primaries[0]!, /href="\/register"/);
-  /// 2027-01-02：首屏只留两颗按钮，30 天试点从顶栏进，页尾也有表单
-  assert.equal((landing.match(/className="show-button"/g) ?? []).length, 2);
+  assert.equal((landing.match(/\{trial\}/g) ?? []).length, 3, "首屏、顶条、再次出现的那一处");
+  assert.equal((landing.match(/\{trialAgain\}/g) ?? []).length, 2, "样片后面、例子后面");
+  assert.doesNotMatch(read("src/components/landing/pilot-invite.tsx"), /data-primary/, "约电话不是第二颗实心钮");
   assert.match(landing, /<Link href="#samples" className="show-button">/);
   assert.match(landing, /<Link href="#pilot-apply" className="show-nav-link">/);
   /// 页内跳转用普通的 <a href="#…">，去了登录页再按返回会停在原地

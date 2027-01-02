@@ -215,12 +215,14 @@ test("英文、法文里没有中文", () => {
  */
 const KNOWN_SWITCHES: Record<string, readonly [number, string]> = {
   "src/app/(platform)/app/library/[id]/douyin/page.tsx": [1, "抖音发布包只在中文界面有"],
-  "src/app/(platform)/app/library/[id]/page.tsx": [3, "同上：抖音发布包的入口摆不摆"],
-  "src/app/(platform)/app/library/page.tsx": [1, "「已登记发布」的读数只在中文界面有"],
+  "src/app/(platform)/app/library/[id]/page.tsx": [4, "同上：抖音发布包的入口摆不摆；法语台词的标点空格"],
+  "src/app/(public)/legal-sections.tsx": [1, "指到法文版的那一行，法文页自己不用"],
+  "src/components/finishing/finishing.tsx": [2, "「发到哪里」只在中文界面或普通话的片子里问"],
   "src/components/leads/pilot-application-form.tsx": [1, "微信号那一栏只在中文界面有"],
+  "src/components/video-generation/script-sheet.tsx": [1, "法语台词的标点空格，和成片字幕上一样"],
   "src/lib/services/unified-library-service.ts": [1, "旧的批量模板只存了中英两个名字"],
   "src/lib/contracts/product-profile.ts": [1, "尺寸那一行按台词语言写，法语冒号前有空格"],
-  "src/lib/library/post-text.ts": [5, "发布文案按台词语言断句、拼话题"],
+  "src/lib/library/post-text.ts": [6, "发布文案按台词语言断句、排标点、拼话题"],
   "src/lib/providers/openai-transcription.ts": [1, "给语音识别的提示，只有普通话要"],
   "src/lib/video-generation/audio-post-production.ts": [1, "法语字幕的标点空格"],
   "src/lib/video-generation/consistency-bible.ts": [1, "旧方案里品牌段按语言拼"],

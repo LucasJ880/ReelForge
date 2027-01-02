@@ -272,6 +272,11 @@ test("很久以前卡住、上线后才被收尾退额度的片：不突然来�
   assert.equal(reason({ createdAt: at(-9 * DAY) }), "too_old");
   assert.equal(reason({ createdAt: at(-90) }), null, "上线前一个半小时交的片，人还在等");
   assert.equal(reason({ createdAt: at(-9 * DAY), availableAt: at(-90) }), null, "重试沿用原来那一行，看的是这一轮从什么时候开始");
+  /// 片子是九天前拍的，今天改字幕重新合成没成：人在等，照常发
+  const recomposed = failed("a", 5, { job: { status: "SUCCEEDED", createdAt: at(-9 * DAY) }, film: { finalVideo: { status: "FAILED", startedAt: at(-30) } } as never });
+  assert.equal(filmEmailSkipReason("FAILED", recomposed, at(60), START), null);
+  const longAgo = failed("a", 5, { job: { status: "SUCCEEDED", createdAt: at(-9 * DAY) }, film: { finalVideo: { status: "FAILED", startedAt: at(-8 * DAY) } } as never });
+  assert.equal(filmEmailSkipReason("FAILED", longAgo, at(60), START), "too_old");
 });
 
 test("不该发的：机器任务、演示 / 测试 / 停用账号、没有主人的单、自己取消的、整单取消的、已下架的", () => {
@@ -327,7 +332,7 @@ test("在退订页关掉这类邮件：排进了队也不发；再打开就照�
   await setFilmEmailsOff("owner-1", false);
   films.push(ready("film-e", 25));
   await tick(26, fetchImpl);
-  assert.deepEqual(mails.map((mail) => /lang="([^"]+)"/.exec(mail.html)?.[1]), ["zh-CN"]);
+  assert.deepEqual(mails.map((mail) => /lang="([^"]+)"/.exec(mail.html)?.[1]), ["zh-Hans"]);
 });
 
 test("语言：先看账号设置，再看这条片提交时的界面语言，都没有用英文", async (t) => {
@@ -343,25 +348,40 @@ test("语言：先看账号设置，再看这条片提交时的界面语言，�
   await tick(25, fetchImpl);
   assert.deepEqual(
     mails.map((mail) => [/lang="([^"]+)"/.exec(mail.html)?.[1], mail.subject.split(/[:：]/)[0].trim()]),
-    [["zh-CN", "视频做好了"], ["fr-CA", "Votre vidéo est prête"], ["en-CA", "Your video is ready"]],
+    [["zh-Hans", "视频做好了"], ["fr-CA", "Votre vidéo est prête"], ["en-CA", "Your video is ready"]],
   );
 });
 
-test("邮件商不收：1、5、30 分钟后各再试一次，四次都不行才放弃；每次都用同一个去重键", async (t) => {
+test("邮件商不收：隔得越来越久地再试，前后约 16 小时；都不行才放弃，并告诉团队一次；每次都用同一个去重键", async (t) => {
   const films: Film[] = [];
   const store = fakeDb(t, films);
-  const { mails, fetchImpl } = mailbox([500, 500, 500, 500]);
+  const { mails, fetchImpl } = mailbox(Array.from({ length: 20 }, () => 500));
+  const alerts: string[] = [];
+  t.mock.method(console, "error", (line: unknown) => void (String(line).startsWith("[ops-alert]") && alerts.push(String(line))));
   await firstRun(fetchImpl);
   films.push(ready("film-e", 22));
   const sentAtMinutes: number[] = [];
-  for (let minute = 23; minute < 23 + 60; minute += 1) {
+  for (let minute = 23; minute < 23 + 17 * 60; minute += 1) {
     const before = mails.length;
     await tick(minute, fetchImpl);
     if (mails.length > before) sentAtMinutes.push(minute - 23);
   }
-  assert.deepEqual(sentAtMinutes, [0, 1, 6, 36]);
+  assert.deepEqual(sentAtMinutes, [0, 1, 6, 36, 96, 216, 456, 936]);
   assert.equal(new Set(mails.map((mail) => mail.key)).size, 1);
   assert.deepEqual([store.emails()[0].state, store.emails()[0].lastError], ["FAILED", "provider_refused"]);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /film_email_given_up[^]*provider_refused/u);
+});
+
+test("邮件商过了两个小时恢复：那时做好的片照样收到信（以前 36 分钟就放弃了）", async (t) => {
+  const films: Film[] = [];
+  const store = fakeDb(t, films);
+  const { mails, fetchImpl } = mailbox([500, 500, 500, 500, 500]);
+  await firstRun(fetchImpl);
+  films.push(ready("film-late", 22));
+  for (let minute = 23; minute < 23 + 4 * 60; minute += 1) await tick(minute, fetchImpl);
+  assert.equal(store.emails()[0].state, "SENT");
+  assert.equal(mails.length, 6);
 });
 
 test("发到一半实例没了：十分钟后放回队里重发，去重键不变；等待期间片子下架了就不再发", async (t) => {
@@ -447,7 +467,7 @@ test("关闭邮件的链接：签死在账号上；改一个字、换个账号�
   for (const junk of ["", ".", "user-1", "user-1."]) assert.equal(readFilmEmailToken(junk, ENV), null, junk);
 });
 
-test("正文：纯文本和 HTML 说的是同一件事；片名里的尖括号转义；三种语言都不带占位符、颜色和供应商名", () => {
+test("正文：纯文本和 HTML 说的是同一件事；片名里的尖括号转义；三种语言都不带占位符和供应商名", () => {
   for (const locale of EMAIL_LOCALES) {
     for (const kind of ["READY", "FAILED"] as const) {
       const message = filmEmailMessage({
@@ -460,11 +480,13 @@ test("正文：纯文本和 HTML 说的是同一件事；片名里的尖括号�
         contact: "help@aivora.test",
       });
       const html = message.html ?? "";
-      const all = `${message.subject}\n${message.text}\n${html}`;
-      assert.match(html, new RegExp(`<html lang="${locale}">`));
+      /// 2027-01-02：邮件换成全站共用的版式，有了颜色（都从 tokens.css 来，email-template.test.ts 查）。这里只看写给人读的字
+      const all = `${message.subject}\n${message.text}\n${html.replace(/<style>[\s\S]*?<\/style>/, "").replace(/ (?:style|class)="[^"]*"/g, "")}`;
+      /// 语言标记和网站、别的邮件是同一套（中文是 zh-Hans）
+      assert.match(html, new RegExp(`<html lang="${locale === "zh-CN" ? "zh-Hans" : locale}">`));
       assert.doesNotMatch(html, /<b>/);
       assert.match(html, /Tea &amp; &lt;b&gt;&quot;honey&quot;&lt;\/b&gt;/);
-      assert.doesNotMatch(all, /[{}]|undefined|Shuyu|Seedance|#[0-9a-f]{3,6}\b|rgb\(/i);
+      assert.doesNotMatch(all, /[{}]|undefined|Shuyu|Seedance/i);
       assert.doesNotMatch(message.subject, /\n/);
       for (const part of [message.text, html.replace(/&amp;/g, "&")]) {
         assert.ok(part.includes("https://aivora.test/app/library/order-1"));

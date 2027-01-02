@@ -60,29 +60,21 @@ test("询盘归档 / 追踪链接停用：标题带上是哪一条，正文说�
   assert.match(links, /onClick=\{\(\) => \{\s+setDisabling\(link\);\s+setDisableOpen\(true\);\s+\}\}/);
 });
 
-/// 2027-01-01：「修改创作方向」和「退出故事板」本来就是同一件事，合成一颗「放弃这份脚本」
-test("放弃这份脚本：先问，确认后才放弃这一轮；取消被拒时故事板还在", () => {
-  const studio = readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /onDiscard=\{\(\) => setDiscard\("asking"\)\}/);
+/// 2027-01-02：这颗按钮现在叫它真做的事，「改描述，重写脚本」；丢掉脚本之前照样先问
+test("改描述、重写脚本：先问，确认后才丢掉这份脚本；取消被拒时脚本还在", () => {
+  const studio = readFileSync("src/components/video-generation/create-studio.tsx", "utf8");
+  assert.match(studio, /onChangeDescription=\{\(\) => setDiscard\("asking"\)\}/);
   /// 画面没画成、也重画不了时，大按钮走的也是这同一问
   assert.match(studio, /case "restart":\s+return setDiscard\("asking"\);/);
-  const dialog = studio.slice(studio.indexOf("<ConfirmDialog"), studio.indexOf("storyboard-sticky-bar"));
+  const dialog = studio.slice(studio.indexOf("<ConfirmDialog"), studio.indexOf("</StepScript>"));
   assert.match(dialog, /open=\{discard !== "closed"\}/);
   assert.match(dialog, /busy=\{discard === "working"\}/);
   assert.match(dialog, /onConfirm=\{\(\) => void discardRound\(\)\}/);
   assert.equal(studio.match(/discardRound\(\)/g)!.length, 2, "只有确认框能放弃这一轮（加上函数本身）");
   /// 服务端真停下了才清掉页面上的这一轮；没停成就说一声，脚本和画面都还在
-  const discard = studio.slice(studio.indexOf("async function discardRound()"), studio.indexOf("function setRoundAside"));
-  assert.match(discard, /await cancelRound\(run\.id\);\s+forgetRound\(run\.id\);\s+round\.clear\(\);/);
+  const discard = studio.slice(studio.indexOf("async function discardRound()"), studio.indexOf("function leaveRound"));
+  assert.match(discard, /await cancelRound\(run\.id\);\s+closeRound\(run\.id\);\s+round\.clear\(\);\s+form\.continueAsBlank\(\);/);
   assert.match(discard, /\} catch \(error\) \{\s+setNotice\(noticeFromError\(error, locale, copy\.discardFailed\)\);/);
-});
-
-test("侧栏：创作页的入口只有顶部那颗「新建视频」，移动端 tab 条不变", () => {
-  const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
-  assert.match(shell, /group\.items\.filter\(\(id\) => id !== "create"\)\.map\(\(id\) => link\(id\)\)/);
-  assert.match(shell, /group\.id === "make" \? null : <span/);
-  assert.match(shell, /data-testid="sidebar-new-video"[\s\S]{0,200}aria-current=\{activePath\(pathname, "\/app\/create"\) \? "page" : undefined\}[\s\S]{0,600}aria-\[current=page\]:/);
-  assert.match(shell, /PLATFORM_PRIMARY_NAV\.map\(\(item\) => link\(item\.id\)\)/, "移动端仍然列出全部入口");
 });
 
 test("字号只有一份五档：说明 13、正文 15、小标题 17、区块标题 21、页面标题 30", () => {

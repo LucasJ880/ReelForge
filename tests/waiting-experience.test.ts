@@ -92,14 +92,16 @@ test("等待页与列表：合成阶段也自动刷新，列表有在途条目�
   /// 2026-12-31：等待这一块搬进 film-waiting.tsx，排队、生成、合成三个阶段都用它（画出来的样子见 film-page-states.test.ts）
   const detail = await readFile("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
   assert.match(detail, /item\.status === "planning" \|\| item\.status === "generating" \|\| item\.status === "assembling" \? item\.status : null/);
-  assert.match(detail, /\) : making \? \(\s*<FilmWaiting/);
+  assert.match(detail, /\) : waiting \? \(\s*<FilmWaiting/);
+  /// 2027-01-02：跟上变化的是页面上的 PageFollower（在做、在换字幕、在重拍都守着；别的标签页里的变化靠壳层的脉搏）
+  assert.match(detail, /<PageFollower watching=\{making !== null \|\| item\.restitchInFlight \|\| item\.redoInFlight\}/);
   const waiting = await readFile("src/components/library/film-waiting.tsx", "utf8");
-  assert.match(waiting, /<ProcessingRefresher \/>/);
   assert.match(waiting, /copy\.waitingAssembling : copy\.waitingGenerating/);
   assert.match(waiting, /data-testid="library-waiting-elapsed"/);
   const list = await readFile("src/app/(platform)/app/library/page.tsx", "utf8");
-  /// 2026-12-31：没开拍的几轮全摆出来了（library-unfinished-rounds.test.ts），哪一轮在画都要自己更新
-  assert.match(list, /makingRows\.length > 0 \|\| waitingRows\.length > 0 \|\| rounds\.some\(\(round\) => round\.status === "GENERATING"\) \? \(\s*<ProcessingRefresher intervalMs=\{20_000\} \/>/);
+  /// 2026-12-31：没开拍的脚本全摆出来了（library-unfinished-rounds.test.ts），哪一份在画都要自己更新
+  assert.match(list, /const inFlight = making\.length > 0 \|\| waiting\.some\(\(script\) => script\.status === "GENERATING"\);/);
+  assert.match(list, /<PageFollower watching=\{inFlight\} intervalMs=\{20_000\}/);
 });
 
 test("壳层：脉搏带回最近做好的成片，有视频在途时标签页在后台也继续读", async () => {
@@ -115,58 +117,55 @@ test("壳层：脉搏带回最近做好的成片，有视频在途时标签页�
 
 /// 2027-01-01：写脚本那一到三分钟里点「取消」，表单当场放开（原来要等提交返回才放开）；它后来写出来了，照样去服务端停掉
 test("提交故事板那一分钟也能取消：表单当场放开，提交一返回就让服务端真取消", async () => {
-  const bar = await readFile("src/components/video-generation/create-action-bar.tsx", "utf8");
-  assert.match(bar, /\{step\.kind === "wait" && step\.what === "storyboard" \? \([\s\S]*?data-testid="cancel-storyboard-create"/);
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  const cancel = studio.slice(studio.indexOf("function cancelWriting() {"), studio.indexOf("/** 存好正在改的台词"));
-  assert.match(cancel, /if \(scriptWait\.current\) scriptWait\.current\.cancelled = true;/);
-  assert.match(cancel, /setBusy\(null\);/);
+  const bar = await readFile("src/components/video-generation/write-bar.tsx", "utf8");
+  assert.match(bar, /if \(state\.kind === "writing"\) \{[\s\S]*?data-testid="cancel-writing"/);
+  const writing = await readFile("src/components/video-generation/use-script-writing.ts", "utf8");
+  const cancel = writing.slice(writing.indexOf("    cancel() {"));
+  assert.match(cancel, /if \(wait\.current\) wait\.current\.cancelled = true;/);
+  assert.match(cancel, /setWriting\(null\);/);
   /// 当场就告诉服务端（拿那把提交键），马上关掉页面也算取消；键要先读出来再清
-  const order = ["loadStoredAttempt(", "cancelSubmission(attempt.key)", "keepAttempt(SCRIPT_ATTEMPT, null)"].map((part) => cancel.indexOf(part));
+  const order = ["loadStoredAttempt(", "cancelSubmission(attempt.key)", "keep(null)"].map((part) => cancel.indexOf(part));
   assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), cancel);
   assert.match(
-    studio,
-    /if \(wait\.cancelled\) \{\s+if \(written\) \{\s+markStoryboardRunDismissed\(deviceStorage\(\), written\.id\);\s+await cancelRound\(written\.id\);\s+\}\s+return;/,
+    writing,
+    /if \(mine\.cancelled\) \{\s+if \(written\) \{\s+markStoryboardRunDismissed\(deviceStorage\(\), written\.id\);\s+await cancelRound\(written\.id\);\s+\}\s+return;/,
   );
   /// 断线之后取消的：不再提交第二次（create-round-recovery.test.ts 用真的调用守着）
-  assert.match(studio, /cancelled: \(\) => wait\.cancelled,/);
+  assert.match(writing, /cancelled: \(\) => mine\.cancelled,/);
 });
 
-/// 2027-01-01：那个全屏的欢迎弹窗不再自己跳出来（在 iPhone SE 上比屏幕还高，按钮点不到，新人第一眼就卡住）。
-/// 新人看到的是表单下面的五步提示；想看弹窗的从指南里重开
-test("新手弹窗谁都不自动弹；出过成片的账号连五步提示也不摆；指南里的重开入口照旧", async () => {
-  const welcome = (over: Parameters<typeof renderCreatePage>[1]) => renderCreatePage("zh-CN", over);
-  assert.match(welcome({ returningUser: false }), /data-testid="streamlined-first-use-guide"/);
-  assert.doesNotMatch(welcome({ returningUser: true }), /data-testid="streamlined-first-use-guide"/);
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
-  assert.match(studio, /useState\(forceOnboarding\)/);
-  assert.equal(studio.split("setOnboardingOpen(true)").length, 1, "没有别的地方会把它打开");
+/// 2027-01-02：欢迎弹窗和表单下面的五步提示都不在了：标题下面那三步从第一次打开就在，谁来都一样
+test("没有会自己弹出来的新手弹窗，也没有要人关掉的提示条：三步一直在标题下面", async () => {
+  for (const finished of [false, true]) {
+    const page = renderCreatePage("zh-CN", finished ? { waitingScripts: [{ id: "r", title: "x" }] } : {});
+    assert.match(page, /data-testid="create-steps"/);
+    assert.doesNotMatch(page, /role="dialog"|first-use-guide/);
+  }
   const page = await readFile("src/app/(platform)/app/create/page.tsx", "utf8");
-  assert.match(page, /forceOnboarding=\{guide === "open"\}/);
-  assert.match(page, /returningUser=\{finishedCount > 0\}/);
+  assert.doesNotMatch(page, /guide\b|forceOnboarding|returningUser/);
 });
 
-test("故事板出帧：写明一般多久，排队的帧不说「正在绘制」", async () => {
-  const panel = await readFile("src/components/video-generation/storyboard-workflow-panel.tsx", "utf8");
-  assert.match(panel, /一般两三分钟画齐/);
-  assert.match(panel, /frame\?\.status === "QUEUED" && !regenerating/);
-  assert.match(panel, /排队中，马上开始/);
+test("开场画面：写明一般多久，排队的不说「正在画」", async () => {
+  const frames = await readFile("src/components/video-generation/opening-frames.tsx", "utf8");
+  assert.match(frames, /两张正在画，一般一两分钟。/);
+  assert.match(frames, /frame\?\.status === "QUEUED" && !regenerating/);
+  assert.match(frames, /排队中，马上开始/);
 });
 
 test("出图比平时慢：按等得最久的那一帧算分钟，四分钟起如实提示；等待时间由服务端算，不看客户端的钟", async () => {
-  const { slowestPendingFrameMinutes, STORYBOARD_SLOW_AFTER_SEC } = await import("../src/components/video-generation/storyboard-workflow-panel");
+  const { slowestPendingFrameMinutes, FRAMES_SLOW_AFTER_SEC } = await import("../src/components/video-generation/round-view");
   const frame = (status: string, waitedSec: number | null | undefined) => ({
-    id: status, ordinal: 0, attempt: 1, beat: "", prompt: "", status, imageUrl: null, errorCode: null, errorMessage: null, waitedSec,
+    id: status, ordinal: 0, attempt: 1, prompt: "", status, imageUrl: null, errorCode: null, errorMessage: null, waitedSec,
   });
-  assert.equal(STORYBOARD_SLOW_AFTER_SEC, 240);
+  assert.equal(FRAMES_SLOW_AFTER_SEC, 240);
   assert.equal(slowestPendingFrameMinutes([frame("PROCESSING", 18 * 60 + 20)]), 18);
   assert.equal(slowestPendingFrameMinutes([frame("PROCESSING", 30), frame("QUEUED", 5 * 60)]), 5);
   assert.equal(slowestPendingFrameMinutes([frame("SUCCEEDED", null), frame("FAILED", null)]), null);
   assert.equal(slowestPendingFrameMinutes([frame("PROCESSING", undefined)]), null, "旧响应没带等待时间：不提示，不瞎猜");
-  const panel = await readFile("src/components/video-generation/storyboard-workflow-panel.tsx", "utf8");
-  assert.match(panel, /data-testid="storyboard-slow-notice"/);
-  assert.match(panel, /怎么选都不算条数/);
-  assert.doesNotMatch(panel, /Date\.now\(\)|setInterval/, "面板不拿客户端的钟算等待时间");
+  const panel = await readFile("src/components/video-generation/opening-frames.tsx", "utf8");
+  assert.match(panel, /data-testid="frames-slow"/);
+  assert.match(panel, /这次比平时慢，已经等了 \{n\} 分钟。/);
+  assert.doesNotMatch(panel, /Date\.now\(\)|setInterval/, "画面这一块不拿客户端的钟算等待时间");
   const service = await readFile("src/lib/video-generation/storyboard-service.ts", "utf8");
   assert.match(service, /waitedSec: frameWaitedSec\(frame, viewedAt\),/);
   assert.match(service, /const since = frame\.submittedAt \?\? frame\.createdAt;/);

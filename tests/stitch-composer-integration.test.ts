@@ -249,7 +249,17 @@ test("integration · 视频模型交回来的片子比订的短：成片照交�
     t.after(() => { console[level] = original; });
   }
   const clip = await makeClip(path.join(dir, "clip.mp4"), { durationSec: 4, audio: { kind: "tone", hz: 440, speechSec: 4 } });
-  const film = (id: string, orderedSec: number) => {
+  /// 现在做的片子都带着方案（一个 AI 段）；没有方案的是旧片
+  const planFor = (orderedSec: number) => ({
+    assemblyPlan: {
+      targetResolution: "1080x1920", aspectRatio: "9:16", fps: 30, outputCodec: "h264_aac_mp4", transitions: [],
+      finalDurationSeconds: orderedSec, normalizationPlan: "",
+      clips: [{ segmentOrder: 0, sourceType: "ai_generated_clip", uploadedAssetId: null, sourceVideoJobId: null, fromSec: 0, toSec: orderedSec, normalize: true }],
+    },
+    brandPackagingPlan: { mode: "none", logoAssetId: null, endCardDurationSeconds: 0, brandName: null, slogan: null, cta: null, contactLines: [], website: null, renderStrategy: "no_end_card", warnings: [] },
+    classifiedAssets: [],
+  });
+  const film = (id: string, orderedSec: number, withPlan: boolean) => {
     installFakeDb(t, {
       id,
       status: FinalVideoStatus.STITCHING,
@@ -259,20 +269,25 @@ test("integration · 视频模型交回来的片子比订的短：成片照交�
       targetDurationSec: orderedSec,
       thumbnailUrl: null,
       postProduction: BGM_ONLY,
-      brief: { id: `brief_${id}`, aspectRatio: "9:16", videoGenerationPlan: null, contentAngle: null },
+      brief: { id: `brief_${id}`, aspectRatio: "9:16", videoGenerationPlan: withPlan ? planFor(orderedSec) : null, contentAngle: null },
       segments: [segment(0, fileUrl(clip), { segmentDurationSec: orderedSec })],
     });
     return composeFinalVideoForStitch({ finalVideoId: id });
   };
-  assert.ok((await film("fv_whole", 4.5)).stitchedVideoUrl);
-  assert.deepEqual(alerts, [], "4 秒对 4.5 秒：不吵人");
+  for (const withPlan of [false, true]) {
+    const name = withPlan ? "plan" : "legacy";
+    alerts.length = 0;
+    assert.ok((await film(`fv_whole_${name}`, 4.5, withPlan)).stitchedVideoUrl);
+    assert.deepEqual(alerts, [], "4 秒对 4.5 秒：不吵人");
 
-  const short = await film("fv_short", 15);
-  assert.ok(short.stitchedVideoUrl, "成片照交");
-  assert.equal(alerts.length, 1);
-  assert.match(alerts[0], /clip_too_short/);
-  assert.match(alerts[0], /fv_short/);
-  assert.match(alerts[0], /订的 15 秒，交回来 4\.0 秒/);
+    const short = await film(`fv_short_${name}`, 15, withPlan);
+    assert.ok(short.stitchedVideoUrl, "成片照交");
+    assert.equal(short.branch, withPlan ? "assembly" : "legacy");
+    assert.equal(alerts.length, 1, name);
+    assert.match(alerts[0], /clip_too_short/);
+    assert.match(alerts[0], new RegExp(`fv_short_${name}`));
+    assert.match(alerts[0], /订的 15 秒，交回来 4\.0 秒/);
+  }
 });
 
 test("integration · assembly 分支：客户上传片段 + 客户选的品牌尾卡都进成片，尾卡不背字幕，缩略图写回", async (t) => {

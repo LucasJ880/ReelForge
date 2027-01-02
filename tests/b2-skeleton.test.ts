@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { workspaceNavTitle } from "../src/components/exchange/workspace-page";
+import { workspaceNavTitle } from "../src/components/exchange/page-header";
 import { getAuthCopy } from "../src/i18n/auth-copy";
+import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { LOCALES } from "../src/i18n/config";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
@@ -36,23 +37,18 @@ const CJK = /[㐀-鿿！-｠　-〿]/;
 
 /* ── B2.1 行情头 / WorkspacePage ───────────────────────────────────── */
 
-test("B2.1 行情头：主行动是必填插槽（可为 null）、读数与口径必填", () => {
-  const header = read("src/components/exchange/quote-header.tsx");
+test("B2.1 页头：标题、一句话、行动；主行动是必填插槽（可为 null），数字格撤掉了", () => {
+  const header = read("src/components/exchange/page-header.tsx");
   assert.match(header, /primaryAction: React\.ReactNode \| null;/);
-  assert.match(header, /readings: QuoteStat\[\];/);
-  assert.match(header, /readingsLabel: string;/);
-  assert.match(header, /scope: React\.ReactNode;/);
-  // 旧的自由插槽不复存在
-  assert.doesNotMatch(header, /\bactions\?:|\bstats\?:|statsLabel/);
-  // 口径必填：有读数时悬停可见、读屏读到（2026-11-10 起不再单占一行）；副标题不留孤字
-  assert.match(header, /data-slot="scope">\{scope\}/);
-  assert.match(header, /title=\{typeof scope === "string" \? scope : undefined\}/);
-  assert.match(header, /text-pretty/);
+  assert.match(header, /<h1 className="x-display">\{title\}<\/h1>/);
+  assert.match(header, /max-w-\[64ch\] text-pretty/, "副标题限宽、不留孤字");
+  // 没有数字格，也没有旧的自由插槽
+  assert.doesNotMatch(header, /readings|scope|<dl|\bactions\?:|\bstats\?:|statsLabel/);
 });
 
 test("B2.1 WorkspacePage：标题只能是导航名（从字典取），不接收自由文本标题", () => {
-  const page = read("src/components/exchange/workspace-page.tsx");
-  assert.match(page, /Omit<QuoteHeaderProps, "title">/);
+  const page = read("src/components/exchange/page-header.tsx");
+  assert.match(page, /Omit<PageHeaderProps, "title">/);
   assert.match(page, /getDictionary\(locale\)\.shell\.platformNav\[nav\]/);
   assert.equal(workspaceNavTitle("library", "zh-CN"), "成品库");
   assert.equal(workspaceNavTitle("brands", "zh-CN"), "品牌");
@@ -62,50 +58,41 @@ test("B2.1 WorkspacePage：标题只能是导航名（从字典取），不接�
   assert.equal(workspaceNavTitle("brands", "en-US"), "Brand");
   assert.equal(workspaceNavTitle("library", "fr-CA"), "Bibliothèque");
   assert.equal(workspaceNavTitle("brands", "fr-CA"), "Marque");
+  /// 法语里这一页以前在菜单上叫「Créer」，正文却让人去找「Nouvelle vidéo」
+  assert.equal(workspaceNavTitle("create", "fr-CA"), "Nouvelle vidéo");
   /// 2026-11-16 删掉的两页不再是导航 id（字典里也没有它们的名字）
   assert.doesNotMatch(page, /"plan"|"wins"/);
 });
 
 test("B2.1 一级区页面都用 WorkspacePage 开场，口号进副标题", () => {
   const pages: Array<[string, string]> = [
-    ["src/app/(platform)/app/brands/page.tsx", "brands"],
     ["src/app/(platform)/app/library/page.tsx", "library"],
     ["src/app/(platform)/app/leads/page.tsx", "leads"],
+    ["src/app/(platform)/app/brands/page.tsx", "brands"],
   ];
   for (const [file, nav] of pages) {
     const source = read(file);
     assert.match(source, new RegExp(`<WorkspacePage\\s+nav="${nav}"`), file);
     assert.doesNotMatch(source, /<QuoteHeader\b/, `${file} 不再手写行情头`);
   }
-  // 口号挪进副标题：「可复用品牌包」不再是标题
-  const zh = getPlatformCopy("zh-CN");
-  assert.match(zh.brands.subtitle, /^存一次你的 Logo/);
-  /// 创作页 2026-10-28 晚改成对话框优先（上线审核 §4，学 Runway 首页）：不再用行情头，
-  /// 标题是一句轻问句，读数退成一行；「生成视频 / 产品图片」切换随产品图工作台 2026-11-16 删除
-  const create = renderCreatePage("zh-CN", { returningUser: true });
+  /// 创作页的页头是标题加三步（照片和描述 → 脚本和画面 → 做成片）。2027-01-02 起标题就是菜单上那个词，页上不再摆数字
+  const create = renderCreatePage("zh-CN");
   assert.equal(count(create, "<h1"), 1);
-  assert.match(create, /<h1 id="create-title" class="x-display[^"]*">今天想拍什么？<\/h1>/);
-  /// 2027-01-01：那一行读数挪到表单下面，只给出过成片的商家看；口径照旧写在悬停提示里
-  assert.match(tagOf(create, 'data-testid="create-readings"'), /^<dl aria-label="创作读数" title="只算你自己的视频/);
-  assert.ok(create.indexOf('data-testid="create-readings"') > create.indexOf('data-testid="streamlined-generate-bar"'));
-  assert.ok(!renderCreatePage("zh-CN").includes('data-testid="create-readings"'));
+  assert.match(create, /<h1 id="create-title" class="x-display[^"]*">新建视频<\/h1>/);
+  assert.match(tagOf(create, 'data-testid="create-steps"'), /^<ol aria-label="步骤"/);
+  assert.ok(!create.includes('data-testid="create-readings"'));
   assert.doesNotMatch(createPageSource(), /<QuoteHeader\b|CreateModeTabs|PRODUCT_IMAGE_STUDIO_ENTRY_ENABLED/);
 });
 
-test("B2.1 每个行情头都显式写出主行动与统计口径（新建批次、批次详情、成品库补齐口径）", () => {
-  // 类型已经把这几个插槽设成必填；这里再按文件数一遍，防止有人用展开 props 绕过去
+test("B2.1 每个页头都显式写出主行动（没有就写 null）", () => {
+  // 类型已经把这个插槽设成必填；这里再按文件数一遍，防止有人用展开 props 绕过去
   const offenders: string[] = [];
-  for (const file of walk("src").filter((candidate) => !candidate.endsWith("quote-header.tsx") && !candidate.endsWith("workspace-page.tsx"))) {
+  for (const file of walk("src").filter((candidate) => !candidate.includes("src/components/exchange/"))) {
     const source = read(file);
-    const headers = (source.match(/<(?:QuoteHeader|WorkspacePage)\b/g) ?? []).length;
-    if (headers === 0) continue;
-    for (const prop of ["primaryAction", "readings", "readingsLabel", "scope"]) {
-      const count = (source.match(new RegExp(`\\b${prop}=`, "g")) ?? []).length;
-      if (count < headers) offenders.push(`${file}: ${prop}`);
-    }
+    const headers = (source.match(/<(?:PageHeader|QuoteHeader|WorkspacePage)\b/g) ?? []).length;
+    if (headers > (source.match(/\bprimaryAction=/g) ?? []).length) offenders.push(file);
   }
   assert.deepEqual(offenders, []);
-  for (const locale of LOCALES) assert.ok(getPlatformCopy(locale).library.scope.length > 0, locale);
 });
 
 /* ── B2.2 选中态与空态 ─────────────────────────────────────────────── */
@@ -133,37 +120,26 @@ test("B2.2 统一 EmptyState：按钮描边、无角标、无虚线；批量 / �
 
 /* ── B2.4 品牌 ─────────────────────────────────────────────────────── */
 
-test("B2.4 品牌页：一枚实心主钮在页头、预览底色走 token、去掉 TRUSTED BY 眉题、两块同一种抬头与空态（商品主体那一块 2026-11-16 删除）", () => {
+test("B2.4 品牌页：这一页就是表单，一枚实心主钮是「保存」；Logo 底下那一小块跟着 Logo 的深浅走", () => {
   const page = read("src/app/(platform)/app/brands/page.tsx");
-  assert.match(page, /primaryAction=\{<NewBrandPackageButton label=\{copy\.newPackage\} \/>\}/);
-  assert.match(page, /<BrandPackageDraftProvider>/);
-  const manager = read("src/components/brand/brand-package-manager.tsx");
-  assert.match(manager, /variant=\{channel\?\.draftOpen \? "outline" : "default"\}/);
-  assert.match(manager, /<SectionHead/);
-  assert.match(manager, /<EmptyState\s+compact/);
-  assert.doesNotMatch(page, /ProductAnchorManager|product-anchor/);
-  const wall = read("src/components/brand/customer-brand-wall.tsx");
-  assert.doesNotMatch(stripComments(wall), /TRUSTED BY|已服务客户|x-label/);
-  assert.match(wall, /<SectionHead/);
-  for (const file of [manager, wall]) {
-    assert.doesNotMatch(file, /bg-white|border-dashed border-border px-5|text-title font-medium">\{props\.title/);
-  }
-  /// Logo 底下那一小块跟着 Logo 的深浅走，别处不各写各的
-  assert.match(manager, /useLogoTile\(/);
+  assert.doesNotMatch(page, /ProductAnchorManager|product-anchor|CustomerBrandWall|LogoGeneratorDialog/);
+  const form = read("src/components/brand/your-brand.tsx");
+  assert.equal(form.match(/<Button type="submit"/g)?.length, 1);
+  assert.doesNotMatch(form, /bg-white|border-dashed|<EmptyState|<SectionHead/);
+  assert.match(form, /useLogoTile\(/);
   assert.match(read("src/components/brand/use-logo-plate.ts"), /\? "bg-surface" : "bg-\(--brand-tile\)"/);
   assert.match(read("src/styles/tokens.css"), /--brand-tile: var\(--stage\);/);
-  // AI Logo 提示不再说旧的「项目」
-  assert.doesNotMatch(manager, /创建第一个项目|first project/);
 });
 
 /* ── B2.1 成片详情：成片是舞台 ─────────────────────────────────────── */
 
 test("B2.1 成片详情：行情头 + 状态记号，成片在制作过程之前，配乐署名紧挨下载按钮", () => {
   const page = read("src/app/(platform)/app/library/[id]/page.tsx");
-  assert.match(page, /<QuoteHeader/);
+  /// 2027-01-02：这一页自己写页头（标题要能接住焦点、写完整的第一句不截），样子还是同一种 x-display
+  assert.match(page, /<h1 id=\{FILM_TITLE_ID\} tabIndex=\{-1\} className="x-display /);
   assert.match(page, /<StatusTick entity="item" state=\{libraryRowState\(item\.status\)\}/);
   assert.doesNotMatch(page, /<Badge\b/);
-  const video = page.indexOf("<video");
+  const video = page.indexOf("<FilmPlayer");
   const timeline = page.indexOf("<MakingProcessTimeline");
   assert.ok(video > 0 && timeline > video, "成片在上，制作过程在下");
   const download = page.indexOf("<VideoDownloadLink");
@@ -177,33 +153,22 @@ test("B2.1 成片详情：行情头 + 状态记号，成片在制作过程之前
 
 /* ── B2.6 登录与法务 ───────────────────────────────────────────────── */
 
-test("B2.6 登录门：口号与首页同一定位（不再「赛出赢家」）；C1 起实心钮是登录 / 创建账号，「申请试点」描边", () => {
-  const zh = getAuthCopy("zh-CN");
-  const en = getAuthCopy("en-US");
-  const fr = getAuthCopy("fr-CA");
-  assert.doesNotMatch(`${zh.titleLead}${zh.titleAccent.join("")}${zh.subtitle}`, /赛出赢家|加仓|赢家/);
-  assert.doesNotMatch(`${en.titleLead}${en.titleAccent.join(" ")}`, /Race|winner/i);
-  assert.equal(`${en.titleLead} ${en.titleAccent.join(" ")}`, "Turn product photos into a video ad");
-  assert.equal(`${fr.titleLead} ${fr.titleAccent.join(" ")}`, "De vos photos à la pub vidéo.");
-  /// 2027-01-01：只承诺约个电话。以前写「我们陪你把第一周跑起来」，没有人做这件事
-  for (const copy of [zh, en, fr]) assert.doesNotMatch(copy.pilotHint, /第一周|first week|première semaine/i);
-  /// 2026-10-28 询盘入口下线：登录门口号与首页同一句定位
-  assert.equal(`${zh.titleLead}${zh.titleAccent.join("")}`, "把你的商品照片，做成视频广告。");
-  // 宣言后半句按意群分段、各段不折行
-  assert.match(read("src/app/(auth)/layout.tsx"), /copy\.titleAccent\.map\(\(part, index\) => \([\s\S]*?<span className="inline-block">\{part\}<\/span>/);
-  assert.equal(zh.pilotCta, "一起试 30 天");
+test("B2.6 登录门：墙上那一句就是首页的标题（不另写一句口号）；实心钮是登录 / 创建账号", () => {
+  /// 以前登录门有自己的一套口号，和首页各改各的；现在直接取首页那一句，想写岔也写不岔
   const layout = read("src/app/(auth)/layout.tsx");
-  assert.match(layout, /<PilotCta label=\{copy\.pilotCta\} hint=\{copy\.pilotHint\} \/>/);
-  const cta = read("src/components/auth/pilot-cta.tsx");
-  assert.match(cta, /href="\/#pilot-apply"/);
-  /// C1：登录页的主行动就是登录（旅程审计：实心钮是「申请试点」让登录难找），申请试点一律描边
-  assert.match(cta, /variant="outline"/);
-  assert.doesNotMatch(cta, /variant=\{/);
+  assert.match(layout, /<p className="show-gate-line">\{landing\.showroom\.heroTitle\}<\/p>/);
+  for (const locale of ["zh-CN", "en-US", "fr-CA"] as const) {
+    assert.doesNotMatch(getGrowthCopy(locale).landing.showroom.heroTitle, /赛出赢家|加仓|赢家|Race|winner/i, locale);
+    assert.doesNotMatch(JSON.stringify(getAuthCopy(locale)), /ready to post|prêtes? à publier|直接能发/i, locale);
+  }
+  /// 登录、注册这几页只有一件事：不再摆「申请试点」（首页和账号页有）
+  assert.doesNotMatch(layout, /PilotCta|pilot-apply/);
+  assert.match(read("src/app/(platform)/app/account/page.tsx"), /href="\/#pilot-apply"/);
   assert.ok(read("src/components/landing/showroom-landing.tsx").includes('id="pilot-apply"'), "首页确有试点申请锚点");
   const login = read("src/app/(auth)/login/page.tsx");
-  assert.match(login, /<Button type="submit" busy=\{loading\} className="w-full">/);
+  assert.match(login, /<Button type="submit" busy=\{busy\} className="w-full">/);
   assert.match(login, /href="\/register"/);
-  /// 登录后默认直达创作页（RF-009：不多一跳重定向）；新注册的人由注册页直接进 /app/welcome。
+  /// 登录后默认直达创作页（RF-009：不多一跳重定向）；新注册的人也由注册页直接进创作页。
   /// 2027-01：去处改由 safeReturnPath 统一决定（地址栏的 from 只放行站内工作台），缺省仍是创作页
   assert.match(login, /const from = safeReturnPath\(searchParams\.get\("from"\)\);/);
   assert.equal(safeReturnPath(null), "/app/create");
@@ -221,8 +186,9 @@ test("B2.6 隐私 / 条款：正文没有运营待办与环境变量名，保留
   for (const file of ["src/app/(public)/privacy/page.tsx", "src/app/(public)/terms/page.tsx"]) {
     const source = read(file);
     assert.doesNotMatch(source, /assumption/);
-    assert.match(source, /copy\.versionLabel/);
+    assert.match(source, /<LegalPage\b/);
   }
+  assert.match(read("src/app/(public)/legal-sections.tsx"), /\{copy\.versionLabel\}/);
 });
 
 /* ── B2.7 404 ──────────────────────────────────────────────────────── */

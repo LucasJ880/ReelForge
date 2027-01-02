@@ -6,7 +6,7 @@
 process.env.LLM_FORCE_MOCK = "true";
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { LOCALES } from "../src/i18n/config";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
@@ -148,7 +148,7 @@ function stored(durationSec: 15 | 30 = 15) {
 // 什么时候走导演线路
 // ---------------------------------------------------------------------------
 
-test("导演线路做得了的：有实拍图的 15 / 30 秒片，风格是自动匹配或风格卡里的一种", () => {
+test("导演线路做得了的：有实拍图的 15 / 30 秒片，风格由写手定或是风格卡里的一种", () => {
   const base = { durationSec: 15, productImageCount: 2, styleTemplateId: null };
   assert.equal(directorLineBlocker(base), null);
   assert.equal(directorLineBlocker({ ...base, durationSec: 30 }), null);
@@ -216,7 +216,7 @@ test("风格卡：二十来种分五组，id 不重复，每种界面语言都�
   assert.equal(directorStyleBrief(null), null);
   const policySource = readFileSync("src/lib/video-generation/director-line-policy.ts", "utf8");
   assert.doesNotMatch(policySource, /brief:\s*\n?\s*"/);
-  assert.doesNotMatch(readFileSync("src/components/video-generation/streamlined-video-studio.tsx", "utf8"), /director-style-briefs/);
+  assert.doesNotMatch(readdirSync("src/components/video-generation").map((file) => readFileSync(`src/components/video-generation/${file}`, "utf8")).join("\n"), /director-style-briefs/);
 });
 
 // ---------------------------------------------------------------------------
@@ -312,8 +312,8 @@ test("给商家看的每镜一句话随脚本存、随摘要出；旧脚本没�
   assert.deepEqual(old?.shotNotes, [null, null, null, null, null, null]);
   const short = readStoredDirectorScript({ ...JSON.parse(JSON.stringify(record)), shotNotes: ["只有一条", "  "] });
   assert.deepEqual(short?.shotNotes, ["只有一条", null, null, null, null, null]);
-  /// 镜头卡（2026-12-31 从故事板面板拆出来的那张）：有说明显示说明，没有才显示英文原文
-  const card = readFileSync("src/components/video-generation/script-card.tsx", "utf8");
+  /// 脚本那张纸：有说明显示说明，没有才显示英文原文
+  const card = readFileSync("src/components/video-generation/script-sheet.tsx", "utf8");
   assert.match(card, /\{shot\.note \?\? shot\.action\}/);
 });
 
@@ -325,8 +325,10 @@ test("导演线路的配乐随片子出：曲库不再混进去，创作页也�
   );
   assert.deepEqual(plan.postProduction?.audio.bgm, { trackId: "none", volume: 0 });
   assert.equal(plan.postProduction?.audio.voiceover.enabled, true);
-  const controls = readFileSync("src/components/video-generation/audio-caption-controls.tsx", "utf8");
-  assert.match(controls, /data-testid="director-script-input"/);
+  const controls = ["description-field", "create-studio", "step-form", "step-script"]
+    .map((file) => readFileSync(`src/components/video-generation/${file}.tsx`, "utf8"))
+    .join("\n");
+  assert.match(controls, /data-testid="own-lines"/);
   assert.doesNotMatch(controls, /BgmPicker|Music2|VOICE_OPTIONS|生成口播稿/, "创作页不摆曲库、声音风格和「生成口播稿」");
   /// 只有商家自己写的口播稿才交给 AI 照着排；没写就不带，AI 按商品自己写台词（2026-12-31 请求体从页面搬进 creation-request）
   const body = (voiceoverScript: string) =>
@@ -541,7 +543,8 @@ function captureRunCreate(t: TestContext): Array<Record<string, unknown>> {
       { id: "asset-2", url: PHOTO_B, mimeType: "image/jpeg", userId: "owner-1" },
     ],
   });
-  patch(t, db.workspaceBrandPackage as unknown as Record<string, unknown>, { findFirst: async () => null });
+  patch(t, db.workspaceBrandPackage as unknown as Record<string, unknown>, { findMany: async () => [] });
+  patch(t, db.workspace as unknown as Record<string, unknown>, { findUnique: async () => ({ id: "ws-1", name: "Shop", businessProfile: null }) });
   return created;
 }
 
@@ -600,7 +603,7 @@ test("建故事板（导演线路）：只建开场画面（两张候选），�
   assert.equal(expectedStoryboardFrameCount({ durationSec: 15 }), 4);
   assert.equal(directorOpeningCandidateCount(created[0]!.visualReference), 2);
   assert.equal(directorScriptStyleId(created[0]!.visualReference), DIRECTOR_LINE_TEMPLATE_ID);
-  assert.equal(directorScriptStyleId(record), null, "旧记录没有风格 = 自动匹配");
+  assert.equal(directorScriptStyleId(record), null, "旧记录没有风格 = 由写手定");
   assert.equal(directorScriptStyleId({ ...record, styleTemplateId: "commerce-food-sizzle" }), null, "下线的模板不带回去");
 
   /// 没人挑的轮次（接口建的、自动批准）只出一张
@@ -649,18 +652,23 @@ test("请求里没带品牌名：写手拿到商家自己默认品牌包里的�
     },
   });
   captureRunCreate(t);
-  const lookups: Array<{ where: Record<string, unknown> }> = [];
-  const answers = [async () => ({ brandName: "Hive Home" }), async () => null, async () => Promise.reject(new Error("connection reset"))];
+  /// 这家店新视频用的那个品牌（没有 Logo 的品牌只记在生意档案里，也算）；查不到就当没有
+  const profile = { brands: [{ id: "profile-1", name: "Hive Home", brandName: "Hive Home", closingLine: null, isDefault: true }] };
+  const shops = [async () => ({ id: "ws-1", name: "Hive", businessProfile: profile }), async () => ({ id: "ws-1", name: "Hive", businessProfile: null }), async () => Promise.reject(new Error("connection reset"))];
+  let lookups = 0;
+  const packageQueries: Array<{ where: Record<string, unknown> }> = [];
+  patch(t, db.workspace as unknown as Record<string, unknown>, { findUnique: async () => shops[lookups++]!() });
   patch(t, db.workspaceBrandPackage as unknown as Record<string, unknown>, {
-    findFirst: async (args: { where: Record<string, unknown> }) => answers[lookups.push(args) - 1]!(),
+    findMany: async (args: { where: Record<string, unknown> }) => (packageQueries.push(args), []),
   });
+  t.mock.method(console, "warn", () => undefined);
   for (const extra of [{}, {}, {}, { brandName: "Atelier Rive" }]) {
     await assert.rejects(createStoryboardRun({ ...RUN_INPUT, ...extra, idempotencyKey: `brand-${names.length}` }));
   }
   assert.deepEqual(names, ["Hive Home", null, null, "Atelier Rive"]);
-  assert.equal(lookups.length, 3, "请求里带了就不查");
+  assert.equal(lookups, 3, "请求里带了就不查");
   /// 全局包是别家客户的品牌，不能算成这位商家的
-  assert.deepEqual([lookups[0]!.where.isGlobal, lookups[0]!.where.OR], [false, [{ workspace: { ownerId: "owner-1" } }]]);
+  assert.deepEqual([packageQueries[0]!.where.isGlobal, packageQueries[0]!.where.workspaceId], [false, "ws-1"]);
 });
 
 test("脚本里一句台词都没有（静物、沉浸声音这类风格）：音轨仍是模型原生的——曲库不混进去、标上 nativeMusic，口播关着", async () => {

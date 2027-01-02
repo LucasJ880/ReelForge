@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import test, { before } from "node:test";
 import { NextRequest } from "next/server";
+import { encode } from "next-auth/jwt";
 import { LOCALES, LOCALE_COOKIE, PUBLISHED_LOCALES } from "../src/i18n/config";
 import {
   PUBLIC_ADDRESS_HEADER,
@@ -12,7 +14,7 @@ import {
   publicHref,
   readPublicAddress,
 } from "../src/i18n/public-address";
-import { middleware } from "../src/middleware";
+import { config, middleware } from "../src/middleware";
 
 /**
  * 公开页的语言地址，和「打错的地址看到 404 页」这条新规矩的边界：
@@ -234,4 +236,61 @@ test("编码、连写斜杠、大小写和框架后缀都打不开登录区", as
     assert.ok(response.status === 307 || response.status === 401, `${path} → ${response.status}`);
     assert.notEqual(response.headers.get("x-middleware-next"), "1", path);
   }
+});
+
+test("去登录的路上带着查询参数：登录完回到原来那一步，不是空白的创作页", async () => {
+  for (const path of ["/app/create?retry=order123", "/app/create?resume=sb1&lang=fr-CA", "/app/library?x=1"]) {
+    const response = await visit(path);
+    assert.equal(new URL(response.headers.get("location") ?? "").searchParams.get("from"), path);
+  }
+});
+
+test("哪些地址进 middleware（用 Next 自己编译 matcher 的那个函数判）：登录区里长得像文件的也进，public/ 下的静态文件不进", async () => {
+  const { getMiddlewareMatchers } = createRequire(import.meta.url)("next/dist/build/analysis/get-page-static-info") as {
+    getMiddlewareMatchers: (matcher: unknown, config: { basePath: string }) => Array<{ regexp: string }>;
+  };
+  const [{ regexp }] = getMiddlewareMatchers(config.matcher, { basePath: "" });
+  const runs = (path: string) => new RegExp(regexp).test(path);
+
+  for (const path of ["/api/x.png/y", "/api/products/x.png", "/api/library/a.mp4/cancel", "/app/library/x.png", "/app/x.mp4"]) {
+    assert.ok(runs(path), `${path} 没进 middleware`);
+    const response = await visit(path);
+    assert.ok(response.status === 307 || response.status === 401, `${path} → ${response.status}`);
+  }
+  for (const path of ["/", "/fr", "/privacy", "/login", "/app/create", "/api/products", "/l/maple-shop"]) assert.ok(runs(path), path);
+  /// 首页的图、片子、字体：middleware 跑在 CDN 缓存之前，它们不该每次都多等一次函数调用
+  for (const path of [
+    "/landing/desk-en.mp4", "/og/en-CA-winter.jpg", "/icon.svg", "/audio/bgm/upbeat-pop.mp3", "/fonts/a.woff2",
+    "/_next/static/chunks/main.js", "/_next/image", "/favicon.ico",
+  ]) {
+    assert.equal(runs(path), false, path);
+  }
+});
+
+test("换了设备：这台设备还没有自己的语言时，登录后的页面用账号上记着的那一种，并记进 cookie", async () => {
+  const session = async (locale?: string) =>
+    `__Secure-next-auth.session-token=${await encode({
+      secret: "middleware-public-addresses-secret",
+      token: { sub: "user-1", email: "owner@example.test", loginAt: Math.floor(Date.now() / 1000), ...(locale ? { locale } : {}) },
+    })}`;
+  const french = await session("fr-CA");
+
+  const first = await visit("/app/library", { headers: { cookie: french, "accept-language": "en-CA" } });
+  assert.equal(first.headers.get("x-middleware-next"), "1");
+  assert.match(first.headers.get("set-cookie") ?? "", new RegExp(`${LOCALE_COOKIE}=fr-CA;.*Max-Age=31536000`, "i"));
+  assert.match(first.headers.get("x-middleware-request-cookie") ?? "", new RegExp(`${LOCALE_COOKIE}=fr-CA$`), "这一次渲染就是法文，不用等下一次");
+
+  /// 这台设备自己选过语言：不动它
+  const chosen = await visit("/app/library", { headers: { cookie: `${french}; ${LOCALE_COOKIE}=zh-CN` } });
+  assert.equal(chosen.headers.get("set-cookie"), null);
+  assert.equal(chosen.headers.get("x-middleware-request-cookie"), null);
+  /// 账号上没记过、或者记的不是一种语言：照浏览器的来
+  for (const cookie of [await session(), await session("de-DE")]) {
+    assert.equal((await visit("/app/library", { headers: { cookie } })).headers.get("set-cookie"), null);
+  }
+  /// 接口和预取不算打开页面；登录后的接口答复一律不许缓存
+  const api = await visit("/api/products", { headers: { cookie: french } });
+  assert.equal(api.headers.get("set-cookie"), null);
+  assert.equal(api.headers.get("cache-control"), "private, no-store");
+  assert.equal((await visit("/app/library", { headers: { cookie: french, "sec-purpose": "prefetch" } })).headers.get("set-cookie"), null);
 });

@@ -7,6 +7,10 @@ import { LOCALES } from "../src/i18n/config";
 import { ERROR_PAGE_COPY } from "../src/i18n/error-page-copy";
 import { TERMS_VERSION } from "../src/i18n/onboarding-copy";
 import { LEGAL_EFFECTIVE_DATE, PUBLIC_PAGE_COPY, legalDate } from "../src/i18n/public-copy";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LegalPage } from "../src/app/(public)/legal-sections";
+import { DEFAULT_CONTACT_EMAIL, contactAffiliateNote } from "../src/lib/config/contact";
 
 /**
  * 隐私政策、服务条款与出错页：三种语言说的是同一件事，写出来的每一节都真的显示在页面上，
@@ -46,14 +50,18 @@ test("清单的条数、邮箱占位和外部链接，每种语言都一样多",
 });
 
 test("两页都用访客的语言写标题和正文，写好的每一节都摆在页面上", () => {
+  /// 2027-01-02：两页共用一张版（legal-sections.tsx 的 LegalPage）。每页自己列出各节，标题、日期、摘要这些在共用的那张版里
+  const shared = read("src/app/(public)/legal-sections.tsx");
   for (const page of LEGAL_PAGES) {
     const source = pageSource(page);
     assert.match(source, /getServerLocale\(\)/);
     assert.match(source, /getPublicPageCopy\(locale\)/);
     assert.match(source, /export async function generateMetadata/);
     for (const [key, value] of Object.entries(PUBLIC_PAGE_COPY["en-US"][page])) {
-      if (key !== "metadata") assert.ok(source.includes(`copy.${key}`), `${page}: copy.${key} is never shown`);
-      if (typeof value === "object" && "body" in value) assert.ok(source.includes(`          copy.${key},`), `${page}: ${key}`);
+      if (key === "metadata") continue;
+      const section = typeof value === "object" && "body" in value;
+      assert.ok((section ? source : source + shared).includes(`copy.${key}`), `${page}: copy.${key} is never shown`);
+      if (section) assert.match(source, new RegExp(`\\n {8}copy\\.${key},`), `${page}: ${key}`);
     }
   }
   /// 换语言的菜单 2027-01-01 从两页正文挪到顶上那一条，404 页也跟着有了
@@ -62,9 +70,9 @@ test("两页都用访客的语言写标题和正文，写好的每一节都摆�
 });
 
 test("生效日期：页面上写的、注册时记下的条款版本，是同一天", () => {
-  assert.equal(legalDate("en-US"), "January 1, 2027");
-  assert.equal(legalDate("fr-CA"), "1er janvier 2027");
-  assert.equal(legalDate("zh-CN"), "2027年1月1日");
+  assert.equal(legalDate("en-US"), "January 2, 2027");
+  assert.equal(legalDate("fr-CA"), "2 janvier 2027");
+  assert.equal(legalDate("zh-CN"), "2027年1月2日");
   for (const locale of LOCALES) {
     for (const page of LEGAL_PAGES) {
       assert.ok(PUBLIC_PAGE_COPY[locale][page].versionLabel.includes(legalDate(locale)), `${locale} ${page}`);
@@ -87,6 +95,63 @@ test("该说的都说了：30 天答复、两个可以投诉的机构、不卖�
     for (const section of [rights, complaints, contact]) assert.ok(section.body.includes("{contact}"), `${locale} ${section.title}`);
     for (const office of ["https://www.priv.gc.ca", "https://www.cai.gouv.qc.ca"]) assert.ok(complaints.body.includes(office), locale);
   }
+});
+
+test("页首的摘要：几句话，标题排在正文各节前面；英文和中文页顶上指到法文版，法文页不用", () => {
+  for (const locale of LOCALES) {
+    for (const page of LEGAL_PAGES) {
+      const copy = PUBLIC_PAGE_COPY[locale][page];
+      assert.ok(copy.summary.length >= 3 && copy.summary.length <= 6, `${locale} ${page}`);
+      const html = renderToStaticMarkup(
+        createElement(LegalPage, {
+          locale,
+          address: null,
+          copy,
+          sections: [copy.contact],
+          contact: "help@aivora.test",
+          contactNote: null,
+          other: { page: "/terms", label: "x" },
+        }),
+      );
+      const order = ["<h1", `<h2 id="legal-summary"`, `>${copy.contact.title}</h2>`].map((mark) => html.indexOf(mark));
+      assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], `${locale} ${page}: ${order}`);
+      assert.equal(html.match(/<h1/g)?.length, 1);
+      const french = html.includes('<p lang="fr-CA"') && html.includes('href="/fr/terms"') && html.includes('href="/fr/privacy"');
+      assert.equal(french, locale !== "fr-CA", `${locale} ${page}`);
+    }
+  }
+  /// 摘要不许比正文多说一件事：[摘要里的说法, 正文里的原话]
+  const all = texts(PUBLIC_PAGE_COPY["en-US"]);
+  const summary = all.filter(([path]) => path.includes("summary")).map(([, text]) => text).join("\n");
+  const body = all.filter(([path]) => !path.includes("summary")).map(([, text]) => text).join("\n");
+  const facts = [
+    ["do not sell", "do not sell"],
+    ["within 30 days", "within 30 days"],
+    ["kept until you ask us to delete it", "kept until you ask us to delete them"],
+    ["in the United States", "in the United States"],
+    ["does not count", "does not count"],
+    ["no online payment today", "no online payment today"],
+    ["provided as is", "provided as is"],
+    ["close the account at any time", "close the account at any time"],
+  ];
+  for (const [short, full] of facts) {
+    assert.ok(summary.includes(short), `summary: ${short}`);
+    assert.ok(body.includes(full), `text: ${full}`);
+  }
+});
+
+test("联系邮箱还挂在关联公司的域名上：旁边写明这层关系；换成自己的域名就不写了", () => {
+  for (const locale of LOCALES) {
+    assert.match(contactAffiliateNote(DEFAULT_CONTACT_EMAIL, locale) ?? "", /SunnyShutter/, locale);
+    assert.equal(contactAffiliateNote("hello@aivora.ca", locale), null);
+  }
+  assert.equal(contactAffiliateNote("Lucas@SunnyShutter.CA", "en-US"), contactAffiliateNote(DEFAULT_CONTACT_EMAIL, "en-US"));
+  const copy = PUBLIC_PAGE_COPY["en-US"].privacy;
+  const page = (contactNote: string | null) =>
+    renderToStaticMarkup(createElement(LegalPage, { locale: "en-US", address: null, copy, sections: [copy.contact], contact: "x@y.test", contactNote, other: { page: "/terms", label: "x" } }));
+  assert.ok(page("Our affiliate.").includes("Our affiliate.</p></section>"), "写在「联系」那一节的最后");
+  assert.ok(!page(null).includes("affiliate"));
+  for (const file of ["privacy", "terms"]) assert.match(pageSource(file), /contactNote=\{contactAffiliateNote\(contact, locale\)\}/);
 });
 
 test("没有根据的话不写：合同保障、数据留在加拿大、合规、加拿大制造、包效果、出错已记录", () => {

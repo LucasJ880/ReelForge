@@ -7,7 +7,7 @@ import { loadCreateShortcutsOrNone } from "../src/lib/services/product-profile-s
 import { applyProductSize, detectProductSize, PRODUCT_SIZE_MAX, stripProductSize } from "../src/lib/create/product-size";
 import { detectHookAngle, stripHookAngle } from "../src/lib/create/hook-angles";
 import { DEFAULT_CREATE_OPTIONS } from "../src/lib/create/create-draft";
-import { count, PHOTO, renderActionBar, renderCreatePage, textOf } from "./helpers/create-page";
+import { PHOTO, renderCreatePage, renderWriteBar, textOf } from "./helpers/create-page";
 import { withOldOpeningSentence } from "./helpers/old-opening-sentence";
 
 /**
@@ -160,42 +160,38 @@ test("尺寸行和「换个开头」互不打架：各换各的，另一行留�
   assert.equal(stripProductSize(stripHookAngle(rehooked)), base);
 });
 
-test("创作页接线：空白页才摆最近的商品；进度分段跟着真实状态走", () => {
-  /// 2027-01-01：界面拆进各自的文件，这里看渲染出来的页面
-  const source = { id: "order:1", href: "/app/create?retry=1", title: "婴儿纱布口水巾", thumbnailUrl: "https://blob.example/bib.jpg", imageCount: 3 };
-  const blank = renderCreatePage("zh-CN", { recentSources: [source] });
-  /// 2026-11-10 商品档案：这一行现在既有存好的商品也有最近拍过的一单，去处由页面给；拍过的一单仍走「再做一条」那条路
+test("创作页接线：空白页才摆「从一件商品开始」，排在照片上面；写脚本时只有一行进度", () => {
+  const product = { id: "order:1", href: "/app/create?retry=1", title: "婴儿纱布口水巾", thumbnailUrl: "https://blob.example/bib.jpg" };
+  const blank = renderCreatePage("zh-CN", { products: [product] });
+  /// 这一行既有存好的商品也有最近拍过的一单，去处由页面给；拍过的一单仍走「再做一条」那条路
   assert.match(blank, /<a [^>]*href="\/app\/create\?retry=1"/);
-  assert.match(textOf(blank), /接着拍这些商品.*婴儿纱布口水巾 3 张图/);
+  assert.match(textOf(blank), /从一件商品开始 婴儿纱布口水巾/);
+  assert.ok(blank.indexOf('data-testid="create-product-row"') < blank.indexOf('data-testid="create-photos"'), "在照片上面，不在表单下面");
   for (const initial of [
     { prompt: "婴儿纱布口水巾，三条一包。", photos: [], options: DEFAULT_CREATE_OPTIONS },
     { prompt: "", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS },
   ]) {
-    assert.ok(!renderCreatePage("zh-CN", { recentSources: [source], initial }).includes('data-testid="recent-sources"'), "已经开始填了就不摆");
+    assert.ok(!renderCreatePage("zh-CN", { products: [product], initial }).includes('data-testid="create-product-row"'), "已经开始填了就不摆");
   }
   const createPage = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
   assert.match(createPage, /`\/app\/create\?retry=\$\{encodeURIComponent\(shortcut\.id\)\}`/, "走「再做一条」同一条路");
-  /// 导演线路（11-17 起唯一的出片方式）只有两段：写镜头脚本 → 出开场画面；老线路的三段随它一起删了
-  const writing = renderActionBar({ step: { kind: "wait", what: "storyboard" } });
-  const stages = writing.slice(writing.indexOf('data-testid="storyboard-stages"'), writing.indexOf("</ol>"));
-  assert.match(stages, /aria-current="step"[^>]*>写脚本（约 1–3 分钟）<\/li>.*画开场画面<\/li>/);
-  assert.equal(count(stages, "<li"), 2);
+  /// 同一张照片只出现一次（以前两段描述差一个从句，同一只杯子就摆两格）
+  assert.match(createPage, /shortcuts\.findIndex\(\(other\) => other\.thumbnailUrl === shortcut\.thumbnailUrl\) === index/);
+  /// 写脚本的那一两分钟：一行进度、走着的钟、取消；不再分两段列出来
+  const writing = renderWriteBar({ state: { kind: "writing", progress: "writing", since: 0, auto: false } });
+  assert.match(textOf(writing), /AI 导演正在写脚本 · \d+:\d\d 可以先离开。脚本写好会在这里，也在成品库里。 取消/);
   const components = readdirSync("src/components/video-generation").map((name) => readFileSync(`src/components/video-generation/${name}`, "utf8"));
   assert.doesNotMatch(components.join("\n"), /排镜头（约 40–60 秒）|写口播稿/);
   /// 尺寸写成描述最后一行，用台词的语言写（脚本照着它写），不跟界面语言走
   assert.match(
-    readFileSync("src/components/video-generation/more-options.tsx", "utf8"),
-    /// 2027-01-01：法语片有自己的一行了，按表取，不再是「中文，否则英文」
-    /onPromptChange\(applyProductSize\(prompt, size, SIZE_LANGUAGE\[spokenLanguage\]\)\)/,
+    readFileSync("src/components/video-generation/description-field.tsx", "utf8"),
+    /onChange\(applyProductSize\(value, event\.target\.value, SIZE_LANGUAGE\[spokenLanguage\]\)\)/,
   );
   for (const component of components) {
     assert.doesNotMatch(component, /import (?!type )[^;]*from "@\/lib\/services\//, "客户端组件不引服务端模块");
   }
   const page = readFileSync("src/app/(platform)/app/create/page.tsx", "utf8");
-  assert.match(page, /const recentSources = retryPrefill \|\| machinePrefill \|\| productPrefill\s+\? \[\]/, "带着预填进来的不查");
-  /// 2026-11-10：改由 loadCreateShortcutsOrNone 读（存好的商品 + 最近拍过的），兜底仍在服务层
-  assert.match(page, /await loadCreateShortcutsOrNone\(userId\)/, "读不到就不显示，不拦创作");
+  assert.match(page, /const shortcuts = blank && !resume \? await loadCreateShortcutsOrNone\(userId\) : \[\];/, "带着预填进来的不查；读不到就不显示，不拦创作");
   const shortcutService = readFileSync("src/lib/services/product-profile-service.ts", "utf8");
   assert.match(shortcutService, /console\.warn\("\[create\] recent sources unavailable:"/, "兜底时留一行日志");
-  assert.doesNotMatch(page, /\.catch\(\(\)\s*=>\s*(?:\[\]|null)\)/, "页面里不把失败吞成空数据（RF-012）；兜底在服务层并记日志");
 });

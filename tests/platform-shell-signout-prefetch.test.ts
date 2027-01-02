@@ -7,20 +7,13 @@ test("RF-036: protected platform navigation cannot prefetch after sign-out clear
     "src/components/platform/platform-shell.tsx",
     "utf8",
   );
-  /// 2026-10-28 侧栏分组（学 LibTV）：桌面分组与移动底栏共用 Nav 里同一个 link 构造器。
-  const navStart = source.indexOf("function Nav(");
-  const navEnd = source.indexOf("function AccountMenu", navStart);
-
-  assert.ok(navStart >= 0 && navEnd > navStart, "platform nav must exist");
-  const navSource = source.slice(navStart, navEnd);
-  assert.match(navSource, /<Link[\s\S]*?href=\{item\.href\}[\s\S]*?prefetch=\{false\}/);
-  assert.match(navSource, /PLATFORM_PRIMARY_NAV\.map\(\(item\) => link\(item\.id\)\)/);
-  /// 2026-11-10：桌面分组不再重复列「创作」（入口是顶部的「新建视频」，它同样 prefetch={false}），其余仍走同一个 link 构造器。
-  assert.match(navSource, /group\.items\.filter\(\(id\) => id !== "create"\)\.map\(\(id\) => link\(id\)\)/);
+  /// 侧栏和手机底部那一排共用同一个 link 构造器；壳层和账号菜单里每一个 <Link> 都不预取
+  assert.match(source, /<Link\s+key=\{id\}\s+href=\{item\.href\}[\s\S]{0,160}prefetch=\{false\}/);
   assert.match(source, /href="\/app\/create"\s+prefetch=\{false\}\s+data-testid="sidebar-new-video"/);
-  assert.doesNotMatch(
-    navSource,
-    /prefetch=\{(?:true|signingOut\s*\?\s*true)/,
-    "protected links must never restart prefetch after auth is cleared",
-  );
+  const menu = await readFile("src/components/platform/account-menu.tsx", "utf8");
+  for (const [name, file] of [["shell", source], ["account menu", menu]] as const) {
+    const links = file.match(/<Link\b[^>]*>/g) ?? [];
+    assert.ok(links.length > 0, name);
+    for (const link of links) assert.match(link, /prefetch=\{false\}/, `${name}: protected links must never prefetch (${link.slice(0, 60)})`);
+  }
 });

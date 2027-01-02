@@ -15,7 +15,8 @@ const CUSTOMER_FILES = [
   "src/components/library/share-video-button.tsx",
   "src/i18n/film-page-copy.ts",
   "src/components/platform/platform-shell.tsx",
-  "src/components/video-generation/streamlined-video-studio.tsx",
+  "src/components/video-generation/create-studio.tsx",
+  "src/components/video-generation/create-copy.ts",
 ];
 
 function customerLiterals(source: string): string[] {
@@ -53,11 +54,12 @@ test("统一成品服务做 owner 隔离、安全状态映射与 URL 过滤", as
 test("统一成品页包含失败重试、支持提示与可行动空状态", async () => {
   const source = await readFile(path.join(ROOT, "src/app/(platform)/app/library/page.tsx"), "utf8");
   const copy = await readFile(path.join(ROOT, "src/i18n/platform-copy.ts"), "utf8");
-  assert.match(source, /row\.status === "failed"/);
+  assert.match(source, /const failed = rows\.filter\(\(row\) => wallPlaces\(row\)\.failed\)/);
   /// 2026-12-31：失败的行用成片页同一组说法和按钮（film-page-copy.ts），不再另有一套「重新生成 / 联系支持」
-  assert.match(source, /<RetryVideoButton/);
-  assert.match(source, /filmContactHref\(locale, supportEmail, item\.rowId\)/);
-  assert.match(source, /copy\.empty/);
+  /// 2027-01-02：成品库里一条只留一颗按钮；「联系我们」和编号在那条片自己的页面上
+  assert.match(await readFile(path.join(ROOT, "src/components/library/failed-list.tsx"), "utf8"), /<RetryVideoButton/);
+  assert.match(await readFile(path.join(ROOT, "src/components/library/film-problem.tsx"), "utf8"), /filmContactHref\(locale, contactEmail, videoId\)/);
+  assert.match(source, /platform\.empty/);
   assert.match(copy, /还没有成片/);
   assert.doesNotMatch(source, /\{\s*row\.status\s*\}/);
 });

@@ -150,36 +150,35 @@ test("成品库每来源 300 条，超出时页面写明截断", () => {
   assert.match(service, /const take = LIBRARY_ROWS_PER_SOURCE \+ 1;/);
   assert.doesNotMatch(service, /take:\s*100\b/);
   const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(page, /library\.truncated \?/);
-  assert.match(page, /copy\.truncated\.replace\("\{n\}", String\(library\.perSourceLimit\)\)/);
+  assert.match(page, /wall\.truncated \?/);
+  assert.match(page, /platform\.truncated\.replace\("\{n\}", String\(wall\.perSourceLimit\)\)/);
 });
 
-test("成品库页面：「正在做」只放真在生成的行；排队与暂停不挂光束、不写百分比", () => {
+test("成品库页面：「正在做」放真在做的行；排队与暂停不挂光束、不写百分比", () => {
+  /// 2027-01-02：哪一行落在哪一栏、到哪一步是纯函数（library-view），这里只看页面照它排、卡片照它画；逐个状态的判定在 library-wall.test.ts
   const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(page, /const makingRows = rows\.filter\(\(row\) => !isPost\(row\) && \(row\.status === "generating" \|\| row\.status === "assembling"\)\)/);
-  assert.match(page, /const waitingRows = rows\.filter\(\(row\) => !isPost\(row\) && \(row\.status === "planning" \|\| row\.status === "paused"\)\)/);
-  const waiting = page.slice(page.indexOf("{waitingRows.length > 0"), page.indexOf("{actionRows.length > 0"));
-  assert.doesNotMatch(waiting, /data-beam|x-live|row\.progress|<Progress/);
-  assert.match(waiting, /<StatusTick entity="item" state=\{libraryRowState\(row\.status\)\}/);
-  const making = page.slice(page.indexOf("{makingRows.length > 0"), page.indexOf("{waitingRows.length > 0"));
-  assert.match(making, /data-beam="row"/);
+  assert.match(page, /const making = rows\.filter\(\(row\) => wallPlaces\(row\)\.making\);/);
+  assert.match(page, /state: makingState\(row\),/);
+  const cards = readFileSync("src/components/library/in-progress.tsx", "utf8");
+  assert.match(cards, /const moving = item\.state !== "queued";/);
+  assert.match(cards, /className=\{cn\(CARD, moving && "x-beam"\)\}/);
+  assert.match(cards, /\{item\.state === "filming" \|\| item\.state === "finishing" \? \(\s*<Progress/);
 });
 
-test("需要处理：列出失败（原因 + 重试 / 联系支持），「看过了」清零，与徽标同一个查询", () => {
+test("没做成：列出失败（原因 + 一颗按钮），「看过了」只是挪开，和壳层的提醒同一个起点", () => {
   const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(page, /loadNeedsAttention\(userId\)/);
-  assert.match(page, /count=\{attention\.total\}/);
-  assert.match(page, /<FailuresAckButton/);
-  /// 2026-12-31：原因和额度按界面语言各说一句；能再试的直接给按钮，服务端会拒绝的不摆那个按钮、改给「再做一条」和「联系我们」
-  assert.match(page, /const \{ happened, credit, startOver, contactUs \} = filmProblemText\(locale, item\);/);
-  assert.match(page, /\{contactUs \? \(\s*<Button render=\{<a href=\{filmContactHref\(locale, supportEmail, item\.rowId\)\}/);
-  assert.match(page, /item\.retryBlocked \? null : <RetryVideoButton briefId=\{item\.briefId\}/);
+  assert.match(page, /<FailedList rows=\{failedRows\}/);
+  /// 原因和条数按界面语言各说一句；照原脚本再试管用的给再试，要先改东西、或者服务端会拒绝的，去改
+  assert.match(page, /const problem = filmProblemText\(locale, failure\);/);
+  assert.match(page, /credit: row\.creditReturned \? null : problem\.credit,/);
+  assert.match(page, /contactHref: problem\.contactUs \? filmContactHref\(locale, supportEmail, row\.id\) : null,/);
+  assert.match(page, /changeHref: needsChangeFirst\(failure\.cause\) \|\| row\.retryBlocked \|\| !row\.briefId \? `\/app\/create\?retry=\$\{encodeURIComponent\(row\.id\)\}` : null,/);
   /// 批量生产 2026-11-17 下线：失败只有单条的，不再有「去批次重试」
   assert.doesNotMatch(page, /retryInBatch|\/app\/batches/);
-  const button = readFileSync("src/components/library/failures-ack-button.tsx", "utf8");
-  assert.match(button, /fetch\("\/api\/exchange\/failures-ack", \{ method: "POST" \}\)/);
+  const list = readFileSync("src/components/library/failed-list.tsx", "utf8");
+  assert.match(list, /fetch\("\/api\/exchange\/failures-ack", \{ method: "POST" \}\)/);
   /// 2027-01-01：重读这一页改用 usePageRefresh（refreshing 一直等到新的样子画出来）
-  assert.match(button, /requestPulseRefresh\(\);\s*refreshPage\(\);/);
+  assert.match(list, /requestPulseRefresh\(\);\s*refreshPage\(\);/);
 
   const readings = readFileSync("src/lib/services/exchange-readings.ts", "utf8");
   const pulseCount = readings.slice(readings.indexOf("async function countNeedsAttention"), readings.indexOf("export type ProductionCounts"));
@@ -194,9 +193,11 @@ test("需要处理：列出失败（原因 + 重试 / 联系支持），「看�
 
 test("?highlight=<id>：派发返回的那一行被描边并滚到视野里", () => {
   const page = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.match(page, /searchParams: Promise<\{ q\?: string; highlight\?: string \}>/);
+  assert.match(page, /const highlight = typeof params\.highlight === "string" && params\.highlight \? params\.highlight : null;/);
   assert.match(page, /\{highlight \? <LibraryHighlight rowId=\{highlight\} \/> : null\}/);
-  assert.match(page, /data-highlighted=\{isHighlighted\(row\.id\)\}/);
+  /// 刚提交的那一条在「正在做」里
+  assert.match(page, /<MakingList\s+locale=\{locale\}\s+highlight=\{highlight\}/);
+  assert.match(readFileSync("src/components/library/in-progress.tsx", "utf8"), /data-highlighted=\{item\.id === highlight \? "true" : undefined\}/);
   const scroller = readFileSync("src/components/library/library-highlight.tsx", "utf8");
   assert.match(scroller, /\[data-library-row="\$\{CSS\.escape\(rowId\)\}"\]/);
   assert.match(scroller, /scrollIntoView/);

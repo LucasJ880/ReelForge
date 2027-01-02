@@ -1,16 +1,20 @@
-/** 创作页的草稿：刷新、后退、关掉标签页、登录过期之后，写的字、传好的照片和选项都要回来；只回给同一个人。 */
+/**
+ * 创作页留在这台设备上的东西：刷新、后退、关掉标签页、登录过期之后，写的字、传好的照片和选项都要回来；只回给同一个人。
+ * 草稿每个入口一份（几个标签页各写各的）；挑的开场画面和「画面上加什么」跟着脚本存；上一条片的选择是下一条的起点。
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CREATE_DRAFT_MAX_AGE_MS,
-  CREATE_DRAFT_STORAGE_PREFIX,
   DEFAULT_CREATE_OPTIONS,
   clearCreateDraft,
-  draftBelongsToPage,
+  finishingOf,
   loadCreateDraft,
-  loadSpokenLanguageChoice,
+  loadLastChoices,
+  loadScriptChoices,
   saveCreateDraft,
-  saveSpokenLanguageChoice,
+  saveLastChoices,
+  saveScriptChoices,
   type CreateDraftContent,
   type CreateOptions,
 } from "../src/lib/create/create-draft";
@@ -27,8 +31,6 @@ function memoryStorage() {
 }
 
 const CONTENT: CreateDraftContent = {
-  origin: "blank",
-  roundId: "run-1",
   prompt: "Muslin baby bibs, three in a pack.",
   photos: [{ id: "asset-1", url: "https://blob.example.com/bib.jpg", mimeType: "image/jpeg", width: 1200, height: 1600 }],
   unfinishedPhotos: 2,
@@ -54,65 +56,114 @@ const CONTENT: CreateDraftContent = {
   },
 };
 const NOW = 1_800_000_000_000;
+/** 存着草稿的那一格（每个账号一格） */
+const draftsKey = (storage: ReturnType<typeof memoryStorage>) => [...storage.map.keys()].find((key) => key.includes("create-drafts"))!;
 
-test("存下来的每一项原样回来，只回给同一个账号", () => {
+test("存下来的每一项原样回来，只回给同一个账号、同一个入口", () => {
   for (const [name, value] of Object.entries(CONTENT.options)) {
     assert.notEqual(value, DEFAULT_CREATE_OPTIONS[name as keyof CreateOptions], `${name}：要用和缺省值不同的值来测`);
   }
   const storage = memoryStorage();
-  saveCreateDraft(storage, "user-1", CONTENT, NOW);
-  assert.deepEqual(loadCreateDraft(storage, "user-1", NOW + 60_000), { ...CONTENT, savedAt: NOW });
-  assert.equal(loadCreateDraft(storage, "user-2", NOW), null);
+  saveCreateDraft(storage, "user-1", "blank", CONTENT, NOW);
+  assert.deepEqual(loadCreateDraft(storage, "user-1", "blank", NOW + 60_000), { ...CONTENT, savedAt: NOW });
+  assert.equal(loadCreateDraft(storage, "user-2", "blank", NOW), null);
+  assert.equal(loadCreateDraft(storage, "user-1", "product:cup", NOW), null, "空白页的草稿不跑到商品页去");
+});
+
+test("两个标签页各做各的：一件商品的草稿不盖掉另一件的，空白页也不把它们拉过来", () => {
+  const storage = memoryStorage();
+  saveCreateDraft(storage, "user-1", "product:planter", { ...CONTENT, prompt: "Zinnia planter" }, NOW);
+  saveCreateDraft(storage, "user-1", "product:shelf", { ...CONTENT, prompt: "Alder shelf" }, NOW + 1);
+  assert.equal(loadCreateDraft(storage, "user-1", "product:planter", NOW + 2)?.prompt, "Zinnia planter");
+  assert.equal(loadCreateDraft(storage, "user-1", "product:shelf", NOW + 2)?.prompt, "Alder shelf");
+  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW + 2), null);
+  clearCreateDraft(storage, "user-1", "product:shelf", NOW + 2);
+  assert.equal(loadCreateDraft(storage, "user-1", "product:planter", NOW + 2)?.prompt, "Zinnia planter", "清掉一份，别的还在");
 });
 
 test("一个字没写、一张图没传就不留草稿；清空之后原来那份也去掉", () => {
   const storage = memoryStorage();
-  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "", photos: [], unfinishedPhotos: 0 }, NOW);
+  saveCreateDraft(storage, "user-1", "blank", { ...CONTENT, prompt: "", photos: [], unfinishedPhotos: 0 }, NOW);
   assert.equal(storage.map.size, 0);
-  saveCreateDraft(storage, "user-1", CONTENT, NOW);
-  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "   ", photos: [], unfinishedPhotos: 0 }, NOW);
+  saveCreateDraft(storage, "user-1", "blank", CONTENT, NOW);
+  saveCreateDraft(storage, "user-1", "blank", { ...CONTENT, prompt: "   ", photos: [], unfinishedPhotos: 0 }, NOW);
   assert.equal(storage.map.size, 0);
-  saveCreateDraft(storage, "user-1", CONTENT, NOW);
-  clearCreateDraft(storage, "user-1");
-  assert.equal(loadCreateDraft(storage, "user-1", NOW), null);
+  saveCreateDraft(storage, "user-1", "blank", CONTENT, NOW);
+  clearCreateDraft(storage, "user-1", "blank", NOW);
+  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW), null);
 });
 
-test("照片还没传完页面就关了：文件带不回来，草稿里记着差几张；以前存的草稿没有这一项，当作没有", () => {
+test("贴进来的字再长也不截：草稿里一个字不少", () => {
   const storage = memoryStorage();
-  saveCreateDraft(storage, "user-1", { ...CONTENT, prompt: "", photos: [], unfinishedPhotos: 3 }, NOW);
-  assert.equal(loadCreateDraft(storage, "user-1", NOW)?.unfinishedPhotos, 3, "只加了照片、还没写字也留着");
-  storage.setItem(CREATE_DRAFT_STORAGE_PREFIX + "user-1", JSON.stringify({ origin: "blank", savedAt: NOW, prompt: CONTENT.prompt, photos: [] }));
-  assert.equal(loadCreateDraft(storage, "user-1", NOW)?.unfinishedPhotos, 0);
+  const pasted = "字".repeat(9000);
+  saveCreateDraft(storage, "user-1", "blank", { ...CONTENT, prompt: pasted, options: { ...CONTENT.options, voiceoverScript: pasted } }, NOW);
+  const draft = loadCreateDraft(storage, "user-1", "blank", NOW);
+  assert.equal(draft?.prompt.length, 9000);
+  assert.equal(draft?.options.voiceoverScript.length, 9000);
 });
 
-test("放了两周以上的草稿不再接回来", () => {
+test("照片还没传完页面就关了：文件带不回来，草稿里记着差几张；存的东西没有这一项，当作没有", () => {
   const storage = memoryStorage();
-  saveCreateDraft(storage, "user-1", CONTENT, NOW);
-  assert.ok(loadCreateDraft(storage, "user-1", NOW + CREATE_DRAFT_MAX_AGE_MS));
-  assert.equal(loadCreateDraft(storage, "user-1", NOW + CREATE_DRAFT_MAX_AGE_MS + 1), null);
-  assert.equal(storage.map.size, 0);
+  saveCreateDraft(storage, "user-1", "blank", { ...CONTENT, prompt: "", photos: [], unfinishedPhotos: 3 }, NOW);
+  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW)?.unfinishedPhotos, 3, "只加了照片、还没写字也留着");
+  storage.setItem(draftsKey(storage), JSON.stringify({ blank: { savedAt: NOW, prompt: CONTENT.prompt, photos: [] } }));
+  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW)?.unfinishedPhotos, 0);
+});
+
+test("放了两周以上的草稿不再接回来，下一次存的时候顺手清掉", () => {
+  const storage = memoryStorage();
+  saveCreateDraft(storage, "user-1", "blank", CONTENT, NOW);
+  assert.ok(loadCreateDraft(storage, "user-1", "blank", NOW + CREATE_DRAFT_MAX_AGE_MS));
+  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW + CREATE_DRAFT_MAX_AGE_MS + 1), null);
+  saveCreateDraft(storage, "user-1", "product:cup", CONTENT, NOW + CREATE_DRAFT_MAX_AGE_MS + 1);
+  assert.deepEqual(Object.keys(JSON.parse(storage.map.get(draftsKey(storage))!)), ["product:cup"]);
 });
 
 test("某一项坏了只丢那一项，写的字还在；整份读不懂才当作没有", () => {
   const storage = memoryStorage();
-  const key = CREATE_DRAFT_STORAGE_PREFIX + "user-1";
+  saveCreateDraft(storage, "user-1", "blank", CONTENT, NOW);
+  const key = draftsKey(storage);
   storage.setItem(key, JSON.stringify({
-    origin: "blank",
-    savedAt: NOW,
-    roundId: 7,
-    prompt: CONTENT.prompt,
-    photos: [{ id: 7 }],
-    options: { ...CONTENT.options, durationSec: 60, captionStyle: "neon", spokenLanguage: "klingon" },
+    blank: {
+      savedAt: NOW,
+      prompt: CONTENT.prompt,
+      photos: [{ id: 7 }],
+      options: { ...CONTENT.options, durationSec: 60, captionStyle: "neon", spokenLanguage: "klingon", signoffBrand: 7 },
+    },
   }));
-  const draft = loadCreateDraft(storage, "user-1", NOW);
+  const draft = loadCreateDraft(storage, "user-1", "blank", NOW);
   assert.equal(draft?.prompt, CONTENT.prompt);
-  assert.equal(draft?.roundId, null);
   assert.deepEqual(draft?.photos, []);
-  assert.deepEqual(draft?.options, { ...CONTENT.options, durationSec: 15, captionStyle: "word_by_word", spokenLanguage: null });
-  storage.setItem(key, JSON.stringify({ origin: "blank", savedAt: NOW, prompt: CONTENT.prompt, photos: [] }));
-  assert.deepEqual(loadCreateDraft(storage, "user-1", NOW)?.options, DEFAULT_CREATE_OPTIONS, "选项整块没有：用缺省值，字还在");
+  assert.deepEqual(draft?.options, { ...CONTENT.options, durationSec: 15, captionStyle: "word_by_word", spokenLanguage: null, signoffBrand: "" });
+  storage.setItem(key, JSON.stringify({ blank: { savedAt: NOW, prompt: CONTENT.prompt, photos: [] } }));
+  assert.deepEqual(loadCreateDraft(storage, "user-1", "blank", NOW)?.options, DEFAULT_CREATE_OPTIONS, "选项整块没有：用缺省值，字还在");
   storage.setItem(key, "{not json");
-  assert.equal(loadCreateDraft(storage, "user-1", NOW), null);
+  assert.equal(loadCreateDraft(storage, "user-1", "blank", NOW), null);
+});
+
+test("挑的开场画面和画面上加什么跟着那份脚本存：离开再回来还在，别的脚本不受影响，用完就清", () => {
+  const storage = memoryStorage();
+  const finishing = finishingOf(CONTENT.options);
+  saveScriptChoices(storage, "user-1", "run-1", { pickedOrdinal: 1, finishing }, NOW);
+  saveScriptChoices(storage, "user-1", "run-2", { pickedOrdinal: null, finishing: finishingOf(DEFAULT_CREATE_OPTIONS) }, NOW);
+  assert.deepEqual(loadScriptChoices(storage, "user-1", "run-1", NOW + 1), { pickedOrdinal: 1, finishing, savedAt: NOW });
+  assert.equal(loadScriptChoices(storage, "user-1", "run-2", NOW + 1)?.finishing.cornerLogo, false);
+  assert.equal(loadScriptChoices(storage, "user-2", "run-1", NOW + 1), null);
+  assert.equal(loadScriptChoices(storage, "user-1", "run-1", NOW + CREATE_DRAFT_MAX_AGE_MS + 1), null, "和脚本一样只留两周");
+  saveScriptChoices(storage, "user-1", "run-1", null, NOW + 1);
+  assert.equal(loadScriptChoices(storage, "user-1", "run-1", NOW + 1), null);
+  assert.ok(loadScriptChoices(storage, "user-1", "run-2", NOW + 1));
+});
+
+test("上一条片定下的语言、时长、画幅和画面上加什么记在这台设备上，按账号分开；读不懂的当作没有", () => {
+  const storage = memoryStorage();
+  assert.equal(loadLastChoices(storage, "user-1"), null);
+  const last = { spokenLanguage: "fr-CA", durationSec: 30, aspectRatio: "1:1", finishing: finishingOf(CONTENT.options) } as const;
+  saveLastChoices(storage, "user-1", last);
+  assert.deepEqual(loadLastChoices(storage, "user-1"), last);
+  assert.equal(loadLastChoices(storage, "user-2"), null);
+  storage.setItem([...storage.map.keys()][0]!, JSON.stringify({ ...last, spokenLanguage: "klingon" }));
+  assert.equal(loadLastChoices(storage, "user-1"), null);
 });
 
 test("存储用不了（无痕模式、写满了）时不抛错", () => {
@@ -127,31 +178,13 @@ test("存储用不了（无痕模式、写满了）时不抛错", () => {
       throw new Error("denied");
     },
   };
-  assert.doesNotThrow(() => saveCreateDraft(broken, "user-1", CONTENT, NOW));
-  assert.doesNotThrow(() => clearCreateDraft(broken, "user-1"));
-  assert.doesNotThrow(() => saveSpokenLanguageChoice(broken, "user-1", "fr-CA"));
-  assert.equal(loadCreateDraft(broken, "user-1", NOW), null);
-  assert.equal(loadSpokenLanguageChoice(broken, "user-1"), null);
-});
-
-test("接回哪一份：空白页接最近的一份；带着素材进来的页面只接自己那一份；机器任务的不外流", () => {
-  const draft = (origin: string) => ({ ...CONTENT, origin, savedAt: NOW });
-  assert.equal(draftBelongsToPage(draft("blank"), "blank"), true);
-  assert.equal(draftBelongsToPage(draft("product:cup"), "blank"), true);
-  assert.equal(draftBelongsToPage(draft("machine:job-1"), "blank"), false);
-  assert.equal(draftBelongsToPage(draft("product:cup"), "product:cup"), true);
-  assert.equal(draftBelongsToPage(draft("product:cup"), "product:bib"), false);
-  assert.equal(draftBelongsToPage(draft("blank"), "retry:order-1:"), false);
-});
-
-test("上次亲手选的台词语言记在这台设备上，按账号分开；认不出的当作没选过", () => {
-  const storage = memoryStorage();
-  assert.equal(loadSpokenLanguageChoice(storage, "user-1"), null);
-  saveSpokenLanguageChoice(storage, "user-1", "fr-CA");
-  assert.equal(loadSpokenLanguageChoice(storage, "user-1"), "fr-CA");
-  assert.equal(loadSpokenLanguageChoice(storage, "user-2"), null);
-  storage.setItem([...storage.map.keys()][0]!, "klingon");
-  assert.equal(loadSpokenLanguageChoice(storage, "user-1"), null);
+  assert.doesNotThrow(() => saveCreateDraft(broken, "user-1", "blank", CONTENT, NOW));
+  assert.doesNotThrow(() => clearCreateDraft(broken, "user-1", "blank"));
+  assert.doesNotThrow(() => saveScriptChoices(broken, "user-1", "run-1", { pickedOrdinal: 0, finishing: finishingOf(CONTENT.options) }));
+  assert.doesNotThrow(() => saveLastChoices(broken, "user-1", { spokenLanguage: "fr-CA", durationSec: 15, aspectRatio: "9:16", finishing: finishingOf(CONTENT.options) }));
+  assert.equal(loadCreateDraft(broken, "user-1", "blank", NOW), null);
+  assert.equal(loadScriptChoices(broken, "user-1", "run-1"), null);
+  assert.equal(loadLastChoices(broken, "user-1"), null);
 });
 
 test("这台设备不给存：一取就抛错、或者给的是 null，都换成只管这一次的替身，页面照常读写", (t) => {
@@ -165,9 +198,9 @@ test("这台设备不给存：一取就抛错、或者给的是 null，都换成
   assert.equal(deviceStorage(), real);
   for (const get of [() => null, () => { throw new DOMException("denied", "SecurityError"); }]) {
     withStorage(get);
-    saveCreateDraft(deviceStorage(), "owner", CONTENT, NOW);
-    assert.equal(loadCreateDraft(deviceStorage(), "owner", NOW)?.prompt, CONTENT.prompt);
-    clearCreateDraft(deviceStorage(), "owner");
-    assert.equal(loadCreateDraft(deviceStorage(), "owner", NOW), null);
+    saveCreateDraft(deviceStorage(), "owner", "blank", CONTENT, NOW);
+    assert.equal(loadCreateDraft(deviceStorage(), "owner", "blank", NOW)?.prompt, CONTENT.prompt);
+    clearCreateDraft(deviceStorage(), "owner", "blank");
+    assert.equal(loadCreateDraft(deviceStorage(), "owner", "blank", NOW), null);
   }
 });

@@ -239,7 +239,7 @@ test("Shuyu status mapping waits through refund states and only fails after refu
   assert.equal(completeResult.normalizedStatus, "succeeded");
   assert.equal(completeResult.providerJobId, "compat-id-456");
   assert.equal(completeResult.videoUrl, "https://cdn.example.com/video.mp4");
-  assert.doesNotMatch(JSON.stringify(completeResult.rawProviderResponse), /secret/);
+  assert.doesNotMatch(JSON.stringify(completeResult), /secret/);
 
   const mismatched = new ShuyuVideoProvider("studio-video", {
     env: { SHUYU_API_KEY: "canonical-key" },

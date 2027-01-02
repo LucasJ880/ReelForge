@@ -8,10 +8,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import sharp, { type Sharp } from "sharp";
-import { fetchBrandLogo, readBrandLogo } from "@/lib/media/brand-logo";
+import { brandLogoProblem, fetchBrandLogo, readBrandLogo } from "@/lib/media/brand-logo";
 import { runFfmpeg } from "@/lib/media/ffmpeg-bin";
 import { composeAndPersistTimeline } from "@/lib/services/stitch-service";
-import { cornerLogoGeometry } from "@/lib/video-generation/director-plan";
+import { cornerLogoGeometry } from "@/lib/video-generation/corner-logo";
 import { installFilmDb } from "./helpers/film-db";
 import { ffmpegUsable, fileUrl, installMemoryStorage, makeClip } from "./helpers/synthetic-media";
 
@@ -54,6 +54,22 @@ test("Logo 整理成一张扶正的小图，并看像素定右上角怎么画", 
   /// 手机横着拍的：文件里存的是躺着的 200×600，方向写在 EXIF 里
   const sideways = drawing(600, 200, `<rect width="600" height="200" fill="#fff"/>${letters(60, 60, 80, "#222")}`).rotate(-90).withMetadata({ orientation: 6 });
   assert.equal(await prepared("sideways", sideways, "jpeg"), "600x200 luma");
+  /// PNG 和 WebP 带着同一个标记也转正（以前只有 JPEG 转，另外两种躺着上片）
+  assert.equal(await prepared("sideways png", sideways, "png"), "600x200 luma");
+  assert.equal(await prepared("sideways webp", sideways, "webp"), "600x200 luma");
+});
+
+test("存品牌包之前就能问：坏的、会动的图当不了 Logo，和合成时的答案一样", async () => {
+  const still = await drawing(400, 400, BADGE).png().toBuffer();
+  assert.equal(await brandLogoProblem(still), null);
+  assert.equal(await brandLogoProblem(await drawing(400, 400, BADGE).webp().toBuffer()), null);
+  assert.equal(await brandLogoProblem(still.subarray(0, 200)), "unreadable");
+  assert.equal(await brandLogoProblem(Buffer.from("<!doctype html><title>Not found</title>")), "unreadable");
+  assert.equal(await brandLogoProblem(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>`)), "unreadable", "SVG 不开");
+  const frames = Buffer.concat([Buffer.alloc(40 * 40 * 4, 0x20), Buffer.alloc(40 * 40 * 4, 0xd0)]);
+  const moving = await sharp(frames, { raw: { width: 40, height: 80, channels: 4, pageHeight: 40 } }).webp({ loop: 0, delay: [200, 200] }).toBuffer();
+  assert.equal((await sharp(moving, { pages: -1 }).metadata()).pages, 2);
+  assert.equal(await brandLogoProblem(moving), "animated");
 });
 
 test("读不了的 Logo：不带它，不抛错；日志里说清是哪一条片", async (t) => {

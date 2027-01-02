@@ -32,7 +32,7 @@ test("配色：窗边的木桌（2027-01-02 起整站一个基调）。每种字
   assert.match(tokens, /color-scheme: light;/);
   assert.equal(color("bg"), "#f5f3ee", "页面底色就是首屏照片里那面墙的颜色，换了要连照片一起看");
 
-  const papers = ["bg-deep", "bg", "bg-light", "surface", "surface-sunken", "surface-raised"];
+  const papers = ["bg-deep", "bg", "surface", "surface-sunken", "surface-raised"];
   for (const paper of papers) {
     assert.ok(contrast(color("text-primary"), color(paper)) >= 12, `正文 on ${paper}`);
     assert.ok(contrast(color("text-secondary"), color(paper)) >= 6, `次要文字 on ${paper}`);
@@ -58,24 +58,23 @@ test("全站一套字体：没有等宽字体、没有全大写、没有拉开�
   assert.deepEqual(offenders.map((file) => file.path), []);
 });
 
-test("工作区壳层：240px 侧栏 + 细顶栏；没有行情条、时钟与编号键帽", async () => {
+test("工作区壳层：240px 侧栏，没有顶栏；没有行情条、时钟与编号键帽", async () => {
   const [shell, globals] = await Promise.all([read("src/components/platform/platform-shell.tsx"), read("src/app/globals.css")]);
   assert.match(shell, /className="workspace/);
   assert.match(shell, /<aside className="sticky top-0 z-20 hidden h-dvh w-60 [^"]*overflow-y-auto/);
-  assert.match(shell, /<header className="sticky top-0 z-30 flex h-16 /);
+  assert.doesNotMatch(shell, /<header className="sticky/);
   assert.match(shell, /data-testid="sidebar-new-video"/);
-  assert.match(shell, /shell\.navGroups\[group\.id\]/);
-  assert.match(shell, /className="x-page x-enter min-h-full"/);
-  // 实时点只给「正在发生」：真在生成的视频条数决定状态（排队、暂停不算）
-  assert.match(shell, /const live = pulse\.generating > 0/);
+  assert.match(shell, /className="x-page x-enter"/);
+  // 实时点只给「正在发生」：成品库旁边有片子在做时才亮
+  assert.match(shell, /\{making \? <span className="x-live" aria-hidden \/> :/);
   assert.doesNotMatch(shell, /<Tape |ExchangeTape|function Clock|<kbd/);
-  // 触控板回弹会把顶栏拉下来、侧栏留在原地
-  assert.match(globals, /:root:has\(\.workspace\) \{\s*overscroll-behavior-y: none;/);
+  // 触控板回弹时侧栏留在原地、正文下坠
+  assert.match(globals, /:root:has\(\.workspace\) \{[^}]*overscroll-behavior-y: none;/);
   // 不发光，也没有毛玻璃
   assert.doesNotMatch(globals, /radial-gradient|backdrop-filter/);
 });
 
-test("工作区：导航计数与生产带都来自 owner-scoped 脉搏，顶栏结构保持精简", async () => {
+test("工作区：导航上的记号来自 owner-scoped 脉搏；账号那一行打开菜单，不是一点就退出", async () => {
   const [layout, shell, readings] = await Promise.all([
     read("src/app/(platform)/app/layout.tsx"),
     read("src/components/platform/platform-shell.tsx"),
@@ -87,23 +86,19 @@ test("工作区：导航计数与生产带都来自 owner-scoped 脉搏，顶栏
   assert.doesNotMatch(layout, /failedJobs|status:\s*\{\s*in:\s*\["EXPANDING", "RUNNING", "PAUSED"\]/);
   // 生产带与批次读数随批量生产 2026-11-17 下线：脉搏不再查批次
   assert.doesNotMatch(readings, /db\.batchJob\./);
-  // 工作区芯片只有一个工作区：不是按钮、不画假下拉箭头
-  assert.doesNotMatch(shell, /ChevronsUpDown|shell\.platformShell\.switchWorkspace/);
-  assert.match(shell, /data-testid="workspace-chip"/);
-  assert.match(shell, /type="search"/);
-  // 头像打开账户菜单，不再一点就退出
-  assert.match(shell, /shell\.platformShell\.accountSignOut/);
-  assert.match(shell, /<DropdownMenuTrigger[\s\S]*?data-testid="account-menu-trigger"/);
-  const trigger = shell.slice(shell.indexOf("<DropdownMenuTrigger"), shell.indexOf("</DropdownMenuTrigger>"));
+  // 只有一个工作区：没有「切换工作区」；写着店名的那一行打开的是账号菜单
+  assert.doesNotMatch(shell, /shell\.platformShell\.switchWorkspace/);
+  const menu = await read("src/components/platform/account-menu.tsx");
+  assert.match(menu, /shell\.platformShell\.accountSignOut/);
+  assert.match(menu, /<DropdownMenuTrigger[\s\S]*?data-testid=\{inSidebar \? "account-menu-trigger" : "account-menu-trigger-phone"\}/);
+  const trigger = menu.slice(menu.indexOf("<DropdownMenuTrigger"), menu.indexOf("</DropdownMenuTrigger>"));
   assert.doesNotMatch(trigger, /signOut/);
 });
 
 test("工作区移动端：媒体网格与响应式表格均避免内容撑破 390px", async () => {
-  const [ ...mediaGrids] = await Promise.all([
-    read("src/app/(platform)/app/library/page.tsx"),
-  ]);
-  for (const source of mediaGrids) {
-    assert.match(source, /grid-cols-1/);
-    assert.match(source, /min-w-0/);
-  }
+  /// 成品库那面墙：手机上两列，格子和名字都能缩（min-w-0 + truncate），不把页面顶出横向滚动
+  const wall = await read("src/components/library/finished-wall.tsx");
+  assert.match(wall, /<ul className="grid min-w-0 grid-cols-2 /);
+  assert.match(wall, /<li className="group\/tile min-w-0"/);
+  assert.match(wall, /<p className="line-clamp-2 min-h-\[2lh\] text-pretty text-body font-medium"/);
 });

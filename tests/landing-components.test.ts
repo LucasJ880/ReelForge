@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AiGeneratedLabel } from "../src/components/compliance/ai-generated-label";
 import { HeroDesk } from "../src/components/landing/hero-desk";
 import { ShowFilm } from "../src/components/landing/show-film";
-import { PilotApplicationForm } from "../src/components/leads/pilot-application-form";
+import { PilotApplicationForm, pilotDraftExists } from "../src/components/leads/pilot-application-form";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { I18nProvider } from "../src/i18n/I18nProvider";
@@ -61,12 +62,14 @@ test("窗外的季节照多伦多的月份走：12 月到 3 月有雪", () => {
   assert.equal(season("2027-04-01T05:00:00Z"), "summer");
 });
 
-test("样片：有播放条、有封面、先不下载；每种语言放自己的那一份", () => {
+test("样片：点了才放。打开时只有封面和一颗叫得出名字的按钮，先不下载；每种语言放自己的那一份", () => {
   for (const locale of LOCALES) {
     const film = LANDING_SCRIPT_SAMPLE.film[locale];
-    const html = render(locale, createElement(ShowFilm, { film, label: "x" }));
-    for (const part of ["controls", "playsInline", 'preload="none"', film.video, film.poster]) assert.ok(html.includes(part), `${locale} ${part}`);
-    assert.doesNotMatch(html, /autoplay/i);
+    const html = render(locale, createElement(ShowFilm, { film, label: "Blanket ad", play: "Play" }));
+    for (const part of ["playsInline", 'preload="none"', film.video, film.poster]) assert.ok(html.includes(part), `${locale} ${part}`);
+    assert.doesNotMatch(html, /autoplay|controls/i, "没点之前不放，也不摆播放条");
+    assert.match(html, /<button type="button" aria-label="Play · Blanket ad"/, "三条样片的按钮各有各的名字");
+    assert.match(html, /aspect-ratio:\s*720\s*\/\s*1280/, "封面没到之前也按片子的长宽比占位");
   }
   assert.equal(new Set(LOCALES.map((locale) => LANDING_SCRIPT_SAMPLE.film[locale].video)).size, LOCALES.length);
 });
@@ -98,10 +101,70 @@ test("英文、法文样片的字幕烧在画面里：脚本上写的台词要�
 
 test("试点申请表：只有中文页问微信，缺联系方式时的提示也跟着", () => {
   for (const locale of LOCALES) {
-    const html = render(locale, createElement(PilotApplicationForm, { locale, fallbackEmail: null }));
+    const html = render(locale, createElement(PilotApplicationForm, { locale, fallbackEmail: null, privacyHref: "/privacy" }));
     const chinese = locale === "zh-CN";
     assert.equal(html.includes('id="pilot-wechat"'), chinese, locale);
     assert.equal(/微信|WeChat/.test(getGrowthCopy(locale).pilotForm.contactRequired), chinese, locale);
     for (const id of ["pilot-email", "pilot-phone", "pilot-whatsapp"]) assert.ok(html.includes(`id="${id}"`), `${locale} ${id}`);
   }
+});
+
+test("试点申请表：看得出哪几格要填。店名和一种联系方式必填，其余都写着选填；不再问城市、网站和广告花费", () => {
+  const optional: Record<Locale, string> = { "en-US": "(optional)", "fr-CA": "(facultatif)", "zh-CN": "（选填）" };
+  for (const locale of LOCALES) {
+    const copy = getGrowthCopy(locale).pilotForm;
+    const html = render(locale, createElement(PilotApplicationForm, { locale, fallbackEmail: null, privacyHref: "/fr/privacy" }));
+    assert.match(html, /<input[^>]*id="pilot-company"[^>]*required/, locale);
+    for (const label of [copy.name, copy.industry, copy.message]) assert.ok(label.endsWith(optional[locale]), `${locale} ${label}`);
+    for (const label of [copy.company, copy.contactGroup]) assert.ok(!label.includes(optional[locale]), `${locale} ${label}`);
+    for (const gone of ["pilot-city", "pilot-website", "pilot-spend"]) assert.ok(!html.includes(gone), `${locale} ${gone}`);
+    /// 同意那一句里写明存在哪里，旁边是隐私政策的链接（当前语言的地址）
+    assert.match(copy.consent, /United States|États-Unis|美国/, locale);
+    assert.ok(html.includes(`<a class="text-accent underline underline-offset-4" href="/fr/privacy">${copy.privacy}</a>`), locale);
+  }
+});
+
+/// 2027-01-02：换语言会整页重开，申请表里打过的字全没了。现在记在这个标签页里，重开之后还在
+test("试点申请表：填到一半换语言，打过的字还在；别的键和不是字的值不认", () => {
+  const stored = new Map<string, string>();
+  const browser = globalThis as { window?: unknown };
+  browser.window = { sessionStorage: { getItem: (key: string) => stored.get(key) ?? null } };
+  try {
+    const form = () => render("fr-CA", createElement(PilotApplicationForm, { locale: "fr-CA", fallbackEmail: null, privacyHref: "/fr/privacy", accountEmail: "moi@exemple.ca" }));
+    assert.equal(pilotDraftExists(), false);
+    assert.match(form(), /id="pilot-email"[^>]*value="moi@exemple.ca"/, "没有草稿：只有登录账号的邮箱");
+    stored.set("aivora:pilot-draft", JSON.stringify({ company: "Savonnerie du Cap", phone: "819 555-0142", email: "", password: "x", message: 7 }));
+    assert.equal(pilotDraftExists(), true);
+    const html = form();
+    assert.match(html, /id="pilot-company"[^>]*value="Savonnerie du Cap"/);
+    assert.match(html, /id="pilot-phone"[^>]*value="819 555-0142"/);
+    assert.match(html, /id="pilot-email"[^>]*value=""/, "他自己清空的邮箱不再填回去");
+    assert.doesNotMatch(html, /password|value="7"/);
+    stored.set("aivora:pilot-draft", "not json");
+    assert.match(form(), /id="pilot-company"[^>]*value=""/, "读不出来就当没有");
+  } finally {
+    delete browser.window;
+  }
+});
+
+test("首页第一屏以下：看片 → 一个例子 → 多少钱 → 该知道的事 → 联系；每月免费几条从额度表里取，不写死在句子里", () => {
+  const landing = readFileSync("src/components/landing/showroom-landing.tsx", "utf8");
+  const order = ['id="samples"', 'id="how"', 'id="cost-title"', 'id="trust-title"', 'id="pilot-apply"', '<footer className="show-foot">'].map((mark) => landing.indexOf(mark));
+  assert.ok(order.every((at, index) => at > 0 && (index === 0 || at > order[index - 1])), String(order));
+  assert.match(landing, /const free = \{ n: QUOTA_LIMITS\.trial\.VIDEO_DISPATCH \};/);
+  for (const locale of LOCALES) {
+    const show = getGrowthCopy(locale).landing.showroom;
+    for (const text of [show.trialNote, show.cost.free.name, show.cost.team.body]) assert.ok(text.includes("{n}"), `${locale}: ${text}`);
+    /// 这几句里剩下的数字只有「30 天」和「每月 1 日」
+    for (const text of [show.trialNote, ...Object.values(show.cost).flatMap((row) => [row.name, row.body])]) {
+      assert.doesNotMatch(text.replaceAll("{n}", "").replace(/30|1er|1st|1 日/g, ""), /\d/, `${locale}: ${text}`);
+    }
+    /// 没有定价：价目那一栏写的是字，不是数字
+    for (const row of Object.values(show.cost)) assert.doesNotMatch(row.price, /\d|\$/, `${locale}: ${row.price}`);
+    assert.equal(show.trust.length, 5, locale);
+    assert.ok(show.scriptSample.allShots.includes("{n}"), locale);
+  }
+  /// 关联公司那一句跟着联系邮箱走，不写死在页面里
+  assert.match(landing, /contactAffiliateNote\(fallbackEmail, locale\)/);
+  assert.doesNotMatch(JSON.stringify(LOCALES.map((locale) => getGrowthCopy(locale).landing.showroom.contactBody)), /SunnyShutter/);
 });

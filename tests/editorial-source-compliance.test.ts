@@ -17,7 +17,6 @@ const FOUNDATION_FILES = [
   "src/app/(platform)/app/library/page.tsx",
   "src/components/ui/checkbox.tsx",
   "src/components/ui/button.tsx",
-  "src/components/ui/card.tsx",
   "src/components/ui/dialog.tsx",
   "src/components/ui/dropdown-menu.tsx",
   "src/components/ui/input.tsx",

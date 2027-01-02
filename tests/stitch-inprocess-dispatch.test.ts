@@ -92,7 +92,12 @@ function readyRow(id: string, targetDurationSec = 15): Row {
 function installFakeTable(t: TestContext, rows: Row[]) {
   const casCalls: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = [];
   patchModel(t, db.finalVideo as unknown as Record<string, unknown>, {
-    findMany: async () => rows.filter((row) => row.status === FinalVideoStatus.PENDING),
+    /// 认领找的是 PENDING；认领之后排队看的是 STITCHING，按 startedAt、id 排
+    findMany: async (args: { where: { status: FinalVideoStatus }; take?: number }) =>
+      rows
+        .filter((row) => row.status === args.where.status)
+        .sort((a, b) => (a.startedAt?.getTime() ?? 0) - (b.startedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .slice(0, args.where.status === FinalVideoStatus.STITCHING ? args.take : undefined),
     /// 并发上限查询：其它调用正在合成的条数（本测试里合成器替身会立刻把行推到 READY）
     count: async (args: { where: { status?: FinalVideoStatus; startedAt?: { gt: Date } } }) =>
       rows.filter(
@@ -295,6 +300,35 @@ test("inprocess tick：全局同时合成数达上限 → 本次不认领（stop
     1_000_000 - STITCH_DISPATCH_MAX_DURATION_SEC * 1000 - 60_000,
     "被平台杀掉的旧 STITCHING 行（超过一个函数寿命）不占名额",
   );
+});
+
+test("inprocess tick：两个调用同一刻起来、各数到还有空位：认领之后再排一次队，排在上限之外的放回去，不算一次尝试", async (t) => {
+  /// 已经有一条在合成；两个调用都数到 1（上限 2），各认领了一条
+  const rows = [readyRow("fv_running"), readyRow("fv_b"), readyRow("fv_c")];
+  Object.assign(rows[0], { status: FinalVideoStatus.STITCHING, stitchAttemptToken: "tok_running", startedAt: new Date(Date.now() - 60_000) });
+  const casCalls = installFakeTable(t, rows);
+  const composing: string[] = [];
+  let finishOthers: () => void = () => undefined;
+  const othersDone = new Promise<void>((resolve) => { finishOthers = resolve; });
+  const tick = () =>
+    runInprocessStitchTick({
+      maxTasks: 1,
+      countInflight: async () => 1,
+      runAttempt: async ({ finalVideoId }) => {
+        composing.push(finalVideoId);
+        await othersDone;
+        return succeeded(finalVideoId);
+      },
+    });
+  const both = [tick(), tick()];
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(composing.length, 1, "同时在合成的不超过两条（原来那条 + 一条）");
+  finishOthers();
+  const results = await Promise.all(both);
+  assert.deepEqual(results.map((result) => result.stoppedBecause).sort(), ["concurrency", "max_tasks"]);
+  const back = rows.find((row) => row.id !== "fv_running" && row.id !== composing[0])!;
+  assert.deepEqual([back.status, back.stitchAttemptToken, back.stitchAttempts], [FinalVideoStatus.PENDING, null, 0]);
+  assert.ok(casCalls.some((call) => call.where.id === back.id && call.where.stitchAttemptToken && call.data.status === FinalVideoStatus.PENDING));
 });
 
 test("inprocess tick：缺省同时最多两条（内存放不下第三条），STITCH_INPROCESS_MAX_CONCURRENT 可改", async () => {

@@ -7,7 +7,7 @@ import { currentUsagePeriodKey } from "../src/lib/services/quota-service";
 import { cancelUnifiedOrderForUser } from "../src/lib/services/single-video-cancel-service";
 import { sweepStuckTasks } from "../src/lib/services/sweep-service";
 import { executeVideoDispatch } from "../src/lib/services/video-dispatch-runner";
-import { pollRunningJobs, __test__ as videoTest } from "../src/lib/services/video-service";
+import { pollRunningJobs, retryFailedVideoJob, __test__ as videoTest } from "../src/lib/services/video-service";
 import { buildMachineDispatchRequest } from "../src/lib/video-generation/machine-dispatch-request";
 import { ProviderSubmissionError } from "../src/lib/video-generation/providers/submission-error";
 import { chargedAmount, type FilmDb, type Row } from "./helpers/film-db";
@@ -373,6 +373,27 @@ test("cancelled while it is being submitted: not reported as an error, stays can
   assert.equal(film.store.videoJob[0].status, "CANCELLED");
   assert.equal(film.store.videoBrief[0].status, "RENDER_FAILED");
   assert.equal(chargedAmount(film.store), 0);
+});
+
+test("cancelled right after \"try again\": the video is back at once, not when the sweep next runs", async (t) => {
+  const film = installDispatch(t);
+  assert.equal((await film.press("press-1")).status, 200);
+  videoTest.__setStatusFetcherForTests(async (jobId) => ({ jobId, status: "failed", rawProviderStatus: "refunded" }));
+  t.after(() => videoTest.__setStatusFetcherForTests(null));
+  await pollRunningJobs(30);
+  await reconcileUndeliveredQuotaRefunds(later(20));
+  assert.equal(chargedAmount(film.store), 0);
+
+  /// 「再试一次」：先补扣，再重新交给供应商
+  const brief = film.store.videoBrief[0];
+  await retryFailedVideoJob(film.store.videoJob[0].id, { charge: () => rechargeRefundedBriefForSession(OWNER, brief.id) });
+  assert.equal(chargedAmount(film.store), ONE_FILM);
+
+  const cancelled = await cancelUnifiedOrderForUser("owner-1", film.store.deliveryOrder[0].id);
+  assert.deepEqual([cancelled.ok, cancelled.ok && cancelled.refundedBriefs], [true, 1]);
+  assert.equal(chargedAmount(film.store), 0, "以前要等补扣满五分钟、清扫跑到才还");
+  await reconcileUndeliveredQuotaRefunds(later(20));
+  assert.equal(chargedAmount(film.store), 0, "只还一次");
 });
 
 test("the supplier says no: the credit comes back once and the answer points to the film, not to a new one", async (t) => {

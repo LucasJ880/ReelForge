@@ -117,6 +117,25 @@ test("dry-run：OpenAI 图像生成视为不可用 → 走占位 mock", async (t
   assert.equal(result.fromMock, true, "dry-run 下图像生成必须来自 mock");
 });
 
+test("dry-run：字幕的语音识别不外呼，字幕照脚本的时间", async (t) => {
+  withEnv(t, { AIVORA_DRY_RUN: "1" });
+  const { transcribeSpeechWithOpenAi } = await import("../src/lib/providers/openai-transcription");
+  let calls = 0;
+  const words = await transcribeSpeechWithOpenAi(
+    { audioPath: "speech.wav", language: "en-CA" },
+    {
+      env: { OPENAI_API_KEY: "sk-test" },
+      readAudio: async () => new Uint8Array(4),
+      fetchImpl: async () => {
+        calls += 1;
+        return Response.json({ words: [{ word: "hi", start: 0, end: 0.4 }] });
+      },
+    },
+  );
+  assert.equal(words, null);
+  assert.equal(calls, 0);
+});
+
 test("dry-run：Shuyu Image 2 提交、轮询与输出下载全程走本地 mock", async (t) => {
   withEnv(t, {
     AIVORA_DRY_RUN: "1",

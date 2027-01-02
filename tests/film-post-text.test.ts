@@ -29,6 +29,15 @@ test("三种语言：开头那句单独一行，中间连成一段，收尾和�
   assert.equal(post("zh-CN")?.caption, "辅食一漏，又换衣？\n\n多层棉纱，柔软吸水。\n\n三条一包，今天就换上！");
 });
 
+test("法语文案的标点照魁北克的排法，和片子上的字幕一样；英语、中文原样", () => {
+  const lines = ["Prête pour l'hiver ?", "Notre promesse : 25 % de rabais.", "À 1 500 mètres, « rien ne bouge » !"];
+  assert.equal(
+    buildFilmPost({ ...NOTHING, language: "fr-CA", lines })?.caption,
+    "Prête pour l'hiver?\n\nNotre promesse\u00a0: 25\u00a0% de rabais.\n\nÀ 1\u00a0500 mètres, «\u00a0rien ne bouge\u00a0»!",
+  );
+  assert.equal(buildFilmPost({ ...NOTHING, language: "en-CA", lines: ["Ready for winter ?"] })?.caption, "Ready for winter ?");
+});
+
 test("文案里的每一句都来自片子或商家填的名字，一个字不多", () => {
   for (const language of ["en-CA", "fr-CA", "zh-CN"] as const) {
     const { caption } = post(language, { brandName: "Maison 梅", cta: "En ligne" })!;
@@ -40,6 +49,8 @@ test("文案里的每一句都来自片子或商家填的名字，一个字不�
 test("话题：品牌名、商品全名、它属于哪一类；存好的商品名最准", () => {
   assert.deepEqual(post("en-CA", { productName: "Lavender soy candle" })?.hashtags, ["#LavenderSoyCandle", "#SoyCandle"]);
   assert.deepEqual(post("en-CA", { brandName: "Maple & Clay Studio", productName: "Mug" })?.hashtags, ["#MapleClayStudio", "#Mug"]);
+  /// 商家自己写的大小写不改：以前是 #IPhone16Case
+  assert.deepEqual(post("en-CA", { productName: "iPhone 16 case" })?.hashtags, ["#iPhone16Case", "#Case"]);
   assert.deepEqual(post("fr-CA", { productName: "Bougie de soja artisanale" })?.hashtags, ["#BougieDeSojaArtisanale", "#BougieDeSoja"]);
   assert.deepEqual(post("zh-CN", { brandName: "梦馨家纺", productName: "婴儿纱布口水巾" })?.hashtags, ["#梦馨家纺", "#婴儿纱布口水巾"]);
 });

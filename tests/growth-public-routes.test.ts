@@ -60,12 +60,15 @@ test("蜜罐命中：回成功，但一行都不写", async (t) => {
   assert.equal(lead.status, 201);
 });
 
-test("试点申请校验：没有联系方式 / 没勾同意 → 400 + 可本地化 reason，不查库", async (t) => {
+test("试点申请校验：没写店名 / 没有联系方式 / 没勾同意 → 400 + 可本地化 reason，不查库", async (t) => {
   forbidDb(t);
   const noContact = await postPilot(jsonRequest(PILOT_URL, { company: "X", consent: true, consentVersion: PILOT_CONSENT_VERSION }));
   assert.equal(noContact.status, 400);
   assert.equal((await noContact.json()).reason, "contact_required");
-  const noConsent = await postPilot(jsonRequest(PILOT_URL, { email: "a@b.co" }));
+  const noCompany = await postPilot(jsonRequest(PILOT_URL, { ...pilotBody, company: " " }));
+  assert.equal(noCompany.status, 400);
+  assert.equal((await noCompany.json()).reason, "company_required");
+  const noConsent = await postPilot(jsonRequest(PILOT_URL, { company: "X", email: "a@b.co" }));
   assert.equal(noConsent.status, 400);
   assert.equal((await noConsent.json()).reason, "consent_required");
   const garbage = await postPilot(jsonRequest(PILOT_URL, "{not json"));
@@ -213,7 +216,7 @@ test("首页：未登录渲染公开首页、已登录仍按身份直达工作�
   const page = readFileSync("src/app/page.tsx", "utf8");
   /// 2026-10-28 起首屏只有画面、一句标题、一段说明和按钮，
   /// 不再读模板库计数（Taste DNA：The hero speaks once, at the bottom），也就不再查库。
-  assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} accountEmail=\{session\?\.user\.email \?\? null\} \/>/);
+  assert.match(page, /<ShowroomLanding locale=\{locale\} fallbackEmail=\{contactEmail\(\)\} accountEmail=\{session\?\.user\.email \?\? null\} pilotOpen=\{pilot\} \/>/);
   assert.doesNotMatch(page, /listActiveStyleTemplates|PilotLanding/);
   for (const target of ['redirect("/business")', 'redirect("/personal")', 'redirect("/app")']) {
     assert.ok(page.includes(target), target);

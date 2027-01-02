@@ -9,7 +9,8 @@ test("library and batch cards do not preload historical video URLs", async () =>
 
   assert.match(libraryPreview, /preload="none"/);
   assert.doesNotMatch(libraryPreview, /preload="metadata"/);
-  assert.match(libraryPreview, /aria-label=\{ariaLabel\}/);
-  assert.match(libraryPreview, /onFocus=\{play\}/);
-  assert.match(libraryPreview, /onBlur=\{reset\}/);
+  /// 2027-01-02：名字和链接在外面那一格上；片子只是给看的，不进读屏、不占一次 Tab
+  assert.match(libraryPreview, /tabIndex=\{-1\}\s*aria-hidden/);
+  assert.match(libraryPreview, /onPointerEnter=\{play\}\s*onPointerLeave=\{reset\}/);
+  assert.match(libraryPreview, /\bmuted\b/);
 });

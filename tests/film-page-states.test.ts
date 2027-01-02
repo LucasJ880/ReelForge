@@ -12,12 +12,15 @@ import { I18nProvider } from "@/i18n/I18nProvider";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
 import { filmContactHref, filmCreditText, filmProblemText, getFilmPageCopy } from "@/i18n/film-page-copy";
+import { getLibraryCopy } from "@/i18n/library-copy";
 import { getPlatformCopy } from "@/i18n/platform-copy";
+import { FINISHING_COPY } from "@/components/finishing/finishing-copy";
 import { FilmCancelled, FilmProblem } from "@/components/library/film-problem";
 import { FilmWaiting } from "@/components/library/film-waiting";
 import { MakingProcessTimeline } from "@/components/library/making-process-timeline";
-import { PostVideoPanel } from "@/components/library/post-video-panel";
-import { RestitchForm } from "@/components/library/restitch-form";
+import { MakeAnotherForm } from "@/components/library/make-another-form";
+import { AiLabelNote, PostVideoPanel } from "@/components/library/post-video-panel";
+import { ChangeForm } from "@/components/library/change-form";
 import { SegmentRedoPanel } from "@/components/library/segment-redo-panel";
 import { ShareVideoButton } from "@/components/library/share-video-button";
 import { FILM_FAILURE_CAUSES, FILM_RETRY_BLOCKS } from "@/lib/library/film-failure";
@@ -62,6 +65,11 @@ const waiting = (locale: Locale, over: Partial<React.ComponentProps<typeof FilmW
     React.createElement(FilmWaiting, {
       stage: "generating",
       title: "Soy candle",
+      frameUrl: "https://blob.example/opening.jpg",
+      aspectRatio: "9:16",
+      lines: ["Long day?", "Light this."],
+      linesLanguage: "en-CA",
+      actions: React.createElement("button", { "data-testid": "cancel-slot" }, "cancel"),
       progress: 42,
       elapsedMinutes: 6,
       waitingMinutes: null,
@@ -99,10 +107,11 @@ test("再试一次要算额度：没做成那一页写在按钮底下，成品�
   const counts = { "zh-CN": /算 1 条.*没做成就不算/u, "en-US": /counts (?:as one of|toward) your videos/u, "fr-CA": /compte dans vos vidéos du mois/u };
   for (const locale of LOCALES) {
     assert.match(getFilmPageCopy(locale).problem.retryCost, counts[locale]);
-    assert.match(getPlatformCopy(locale).library.sectionFailedHint, counts[locale]);
   }
+  /// 2027-01-02：成品库那一栏说的就是这同一句（传进去，不另写一份），一栏只说一遍（画出来的样子见 library-wall.test.ts）
   const library = readFileSync("src/app/(platform)/app/library/page.tsx", "utf8");
-  assert.doesNotMatch(library, /retryCost/u);
+  assert.equal(library.split("retryCost").length, 3, "只在交给那一栏的那一处");
+  assert.match(library, /<FailedList [^>]*retryCost=\{film\.retryCost\}/u);
 });
 
 test("没过安全检查、照片读不出来：原样再试多半还是一样，主按钮换成改描述重来", () => {
@@ -121,7 +130,7 @@ test("服务端会拒绝再试的：不摆「再试一次」，改成用同样�
       const html = problem(locale, { retryBlocked });
       assert.equal(buttonOf(html, "film-retry"), null, `${locale} ${retryBlocked}`);
       assert.ok(!html.includes(getFilmPageCopy(locale).problem.retryCost), "没有那颗按钮，就不说它算不算额度");
-      assert.ok(html.includes(getPlatformCopy(locale).library.makeAnother));
+      assert.ok(html.includes(getFilmPageCopy(locale).cancelled.restart), "按钮叫「用同样的照片重新开始」");
       assert.ok(isPrimary(buttonOf(html, "film-start-over")));
       assert.ok(html.includes(getFilmPageCopy(locale).problem.contact), "还能联系我们");
     }
@@ -169,7 +178,7 @@ test("从头再来的按钮说清要改什么：照片读不出来是换照片�
     assert.equal(label({}), copy.change);
     assert.equal(label({ cause: "photo_missing" }), copy.changePhotos);
     assert.equal(label({ cause: "photo_missing", retryBlocked: "retired_route" }), copy.changePhotos, "照片的问题，再做一条也得先换");
-    assert.equal(label({ retryBlocked: "retired_route" }), getPlatformCopy(locale).library.makeAnother);
+    assert.equal(label({ retryBlocked: "retired_route" }), getFilmPageCopy(locale).cancelled.restart);
   }
 });
 
@@ -209,7 +218,17 @@ test("在做：现在哪一步、已等多久和一般多久、能不能离开�
 
     /// 还在排队：没有进度可言，不画一根假的进度条
     const queued = waiting(locale, { stage: "planning", progress: 0, elapsedMinutes: null });
-    assert.ok(queued.includes(copy.queued) && !queued.includes("0%"));
+    assert.ok(queued.includes(copy.queued) && !queued.includes('role="progressbar"') && !/>0\s?%</u.test(queued));
+
+    /// 2027-01-02：选好的那张开场画面摆在片子将来的位置；片里会说的话折着；唯一的描边按钮是「趁这会儿再做一条」；没有举报
+    const more = getLibraryCopy(locale).video.waiting;
+    assert.match(html, /data-testid="waiting-frame"[^>]*>\s*<img [^>]*opening\.jpg/u);
+    assert.doesNotMatch(waiting(locale, { frameUrl: null }), /waiting-frame|<img /u, "老片没有画面：不摆一块空底");
+    assert.match(html, new RegExp(`<details[^>]*data-testid="waiting-lines"[^>]*><summary[\\s\\S]*?${more.lines}[\\s\\S]*?<svg`, "u"), "折着的那一行有箭头");
+    assert.ok(html.includes("<li class=\"text-pretty\">Long day?</li>"));
+    assert.match(html, new RegExp(`<a[^>]*href="/app/create"[^>]*>${more.meanwhile}</a>`, "u"));
+    assert.ok(html.indexOf(more.meanwhile) < html.indexOf('data-testid="cancel-slot"'), "取消排在后面");
+    assert.ok(html.indexOf(copy.leave) < html.indexOf(copy.steps.script), "「这页可以关掉」紧跟着进度");
   }
 });
 
@@ -235,20 +254,25 @@ test("发布这条片：文案和话题可整段复制，各平台的 AI 标识�
     productName: "Lavender soy candle",
     description: "",
   });
+  const text = [post!.caption, post!.hashtags.join(" ")].join("\n\n");
   for (const locale of LOCALES) {
     const copy = getFilmPageCopy(locale).post;
-    const html = render(locale, React.createElement(PostVideoPanel, { post, language: "en-CA", copy }));
+    const title = getLibraryCopy(locale).video.postTitle;
+    const html = render(locale, React.createElement(PostVideoPanel, { text, language: "en-CA", title, copy }));
     assert.match(html, /<p lang="en-CA"[^>]*data-testid="post-text"/u, "文案标着自己的语言，读屏和输入法才对");
+    assert.match(html, new RegExp(`<h2[^>]*>${title}</h2>`, "u"), "这一块有自己的标题");
     assert.ok(html.includes("Maple & Clay · Shop online"));
     assert.ok(html.includes("#MapleClay"));
     assert.ok(html.includes(copy.copy));
     assert.deepEqual(copy.labels.map((label) => label.platform.replace(/、| and | et /u, "+")), ["TikTok", "Instagram+Facebook", "YouTube Shorts"]);
     for (const label of copy.labels) assert.match(label.source, /^https:\/\/(?:ads\.tiktok|transparency\.meta|support\.google)\.com\//u);
 
-    const empty = render(locale, React.createElement(PostVideoPanel, { post: null, language: "en-CA", copy }));
-    assert.doesNotMatch(empty, /data-testid="post-text"/u);
-    assert.ok(!empty.includes(copy.copy));
-    assert.ok(empty.includes(copy.labelTitle));
+    /// 2027-01-02：AI 标签收成一行，各平台怎么开折在里面；官方页面的链接一直有下划线（不只靠颜色）
+    const note = render(locale, React.createElement(AiLabelNote, { copy, how: getLibraryCopy(locale).video.labelHow }));
+    assert.match(note, /^<details(?![^>]* open)/u);
+    assert.ok(note.includes(copy.labelTitle));
+    assert.equal(note.match(/<a [^>]*class="[^"]*\bunderline\b[^"]*"/gu)?.length, copy.labels.length);
+    assert.doesNotMatch(note, /hover:underline/u);
   }
 });
 
@@ -258,33 +282,39 @@ test("英文、法文页面上没有中文；哪种语言都不提供应商的�
     ...FILM_FAILURE_CAUSES.flatMap((cause) => [null, ...FILM_RETRY_BLOCKS].map((retryBlocked) => problem(locale, { cause, retryBlocked }))),
     ...(["planning", "generating", "assembling"] as const).flatMap((stage) => [waiting(locale, { stage, concurrent: 3 }), waiting(locale, { stage, emailed: true, waitingMinutes: 50 })]),
     render(locale, React.createElement(FilmCancelled, { videoId: ID, creditReturned: false, at: new Date(), contactEmail: EMAIL, locale })),
-    render(locale, React.createElement(PostVideoPanel, { post, language: "en-CA", copy: getFilmPageCopy(locale).post })),
+    render(locale, React.createElement(PostVideoPanel, { text: post!.caption, language: "en-CA", title: getLibraryCopy(locale).video.postTitle, copy: getFilmPageCopy(locale).post })),
+    render(locale, React.createElement(AiLabelNote, { copy: getFilmPageCopy(locale).post, how: getLibraryCopy(locale).video.labelHow })),
   ];
   const western = LOCALES.filter((locale) => locale !== "zh-CN");
   for (const locale of western) for (const html of pages(locale)) assert.doesNotMatch(html, /\p{Script=Han}/u);
   for (const locale of LOCALES) for (const html of pages(locale)) assert.doesNotMatch(html, /shuyu|runway|byteplus|volcengine|resend/iu);
   /// 整本文案也过一遍：组件里没画出来的那几句同样不许
   for (const locale of western) assert.doesNotMatch(JSON.stringify(getFilmPageCopy(locale)), /\p{Script=Han}/u);
+  /// 成品库和成片页新添的那一份：只有语言的名字可以是中文（「中文」这两个字本身）
+  for (const locale of western) assert.doesNotMatch(JSON.stringify({ ...getLibraryCopy(locale), languages: null }), /\p{Script=Han}/u);
+  for (const locale of LOCALES) assert.doesNotMatch(JSON.stringify(getLibraryCopy(locale)), /shuyu|storyboard|dispatch|pipeline|provider|故事板|派发|额度/iu);
 });
 
-test("换成另一种官方语言再做一条：每种界面语言都写明再做哪一种、多算一条；台词重新写，不说成翻译", () => {
-  const counted = { "en-US": /uses one more of your videos this month/u, "fr-CA": /compte comme une vidéo de plus ce mois-ci/u, "zh-CN": /多用掉本月的 1 条/u };
-  const named = {
-    "en-US": { "en-CA": /English/u, "fr-CA": /French/u },
-    "fr-CA": { "en-CA": /anglaise/u, "fr-CA": /française/u },
-    "zh-CN": { "en-CA": /英语/u, "fr-CA": /法语/u },
-  };
+test("再做一条：换语言、换开头并成一张小表单；写明这是新的一条、先看新脚本；台词重新写，不说成翻译", () => {
+  const counted = { "en-US": /makes a new video.*new script first.*uses one of your videos this month/u, "fr-CA": /crée une nouvelle vidéo.*nouveau scénario.*compte ensuite dans vos vidéos du mois/u, "zh-CN": /新做一条.*先给你看新脚本.*算 1 条/u };
   for (const locale of LOCALES) {
-    const copy = getPlatformCopy(locale).library;
-    assert.match(copy.otherLanguageHint, counted[locale], locale);
-    assert.doesNotMatch(copy.otherLanguageHint, /translat|tradui|traduc|翻译/iu, locale);
-    for (const language of ["en-CA", "fr-CA"] as const) assert.match(copy.otherLanguage[language], named[locale][language]);
+    const copy = getLibraryCopy(locale);
+    assert.match(copy.video.ways.anotherIntro, counted[locale], locale);
+    assert.doesNotMatch(JSON.stringify(copy.video.ways), /translat|tradui|traduc|翻译/iu, locale);
+    const html = render(locale, React.createElement(MakeAnotherForm, { videoId: "order 1", language: "fr-CA", locale, copy: copy.video.ways, languages: copy.languages }));
+    /// 三种语言都能选，先照这条片自己的语言；开头先是「AI 导演来定」
+    const [language, opening] = [...html.matchAll(/<select[\s\S]*?<\/select>/gu)].map((match) => match[0]);
+    assert.equal(language.match(/<option/gu)?.length, 3);
+    assert.match(language, /<option value="fr-CA" selected="">/u);
+    assert.match(opening, new RegExp(`<option value="" selected="">${copy.video.ways.openingAny}</option>`, "u"));
+    assert.equal(opening.match(/<option/gu)?.length, 5);
+    assert.match(html, new RegExp(`<a[^>]*href="/app/create\\?retry=order\\+1&lang=fr-CA&go=1"[^>]*>${copy.video.ways.write}</a>`, "u"), "一到就开始写脚本");
+    const second = html.match(new RegExp(`<a[^>]*>${copy.video.ways.changeFirst}</a>`, "u"))?.[0] ?? "";
+    assert.ok(second.includes('href="/app/create?retry=order+1"') && /class="[^"]*\bunderline\b/u.test(second), "想先改东西的那条路：不自己开始；字里的链接有下划线");
   }
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  /// 能再做一条的片才有（样片、别人的片没有）；两种都给还是只给一种，由片子自己的台词语言定，和界面语言无关
-  assert.match(page, /\{canMakeAnother \? \([\s\S]{0,1200}data-testid="other-language"/u);
-  assert.match(page, /otherOfficialLanguages\(item\.speech\.language\)\.map/u);
-  assert.match(page, /href=\{otherLanguageHref\(item\.id, language\)\}/u);
+  /// 能再做一条的片才有（样片、别人的片没有）
+  assert.match(page, /\{canMakeAnother \? \(\s*<FilmFold id="another" title=\{text\.ways\.another\} note=\{text\.ways\.anotherCost\}>\s*<MakeAnotherForm videoId=\{item\.id\} language=\{item\.speech\.language\}/u);
 });
 
 test("制作过程：系统记得下的每一种情况，三种语言都有话说，不把内部代号露出来", () => {
@@ -310,7 +340,7 @@ test("制作过程：系统记得下的每一种情况，三种语言都有话�
             for (const step of steps) seen.add(step.summary);
             for (const locale of LOCALES) {
               const html = render(locale, React.createElement(MakingProcessTimeline, { steps, locale }));
-              const said = [...html.matchAll(/<p class="text-meta leading-relaxed text-muted-foreground">([^<]*)<\/p>/gu)].map((match) => match[1]!);
+              const said = [...html.matchAll(/<p class="text-meta text-muted-foreground">([^<]*)/gu)].map((match) => match[1]!.replace(/ · $/u, ""));
               assert.equal(said.length, steps.length);
               for (const [index, text] of said.entries()) {
                 assert.ok(text.trim(), `${locale} 没有「${steps[index]!.summary}」的说法`);
@@ -333,23 +363,26 @@ test("进度条：百分号跟着界面语言写，读屏听到的和页面上�
     assert.ok(html.includes(`aria-valuetext="${shown[locale]}"`), locale);
     assert.ok(html.replace(/aria-valuetext="[^"]*"/gu, "").includes(shown[locale]), locale);
   }
-  assert.match(readFileSync("src/app/(platform)/app/library/page.tsx", "utf8"), /<Progress value=\{row\.progress\} locale=\{locale\}/u);
+  assert.match(readFileSync("src/components/library/in-progress.tsx", "utf8"), /<Progress value=\{item\.progress\} locale=\{locale\}/u);
 });
 
 test("接线：成片页按状态分块、动作按 retryBlocked / 语言来；手机上就地播放，分享和下载跟在成片后面", () => {
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(page, /retryBlocked=\{item\.retryBlocked\}/u);
-  assert.match(page, /await filmEmailsEnabledFor\(/u, "邮件开没开由发邮件的那一份说了算");
-  assert.match(page, /<video[\s\S]{0,120}playsInline/u);
+  assert.match(page, /\{ cause: item\.failureCause, retryBlocked: item\.retryBlocked, creditReturned: item\.creditReturned, at: item\.endedAt \}/u);
+  assert.match(page, /making !== null && filmEmailsEnabledFor\(/u, "邮件开没开由发邮件的那一份说了算");
+  assert.match(readFileSync("src/components/library/film-player.tsx", "utf8"), /<video[\s\S]{0,160}playsInline/u);
   assert.ok(page.indexOf('data-testid="library-player"') < page.indexOf("<ShareVideoButton"));
-  /// 重拍在途和重新合成一样：说明放在播放器外面，页面自己刷新，做好了自己换片
-  assert.match(page, /\) : canAct && item\.redoInFlight \? \(\s*<div className="w-full max-w-sm" data-testid="refilming-notice">\s*<ProcessingRefresher \/>/u);
-  assert.ok(page.indexOf('data-testid="refilming-notice"') < page.indexOf('data-testid="library-player"'));
+  /// 重拍在途和重新合成一样：说明在标题下面那一处（播放器外面），页面自己跟上，做好了自己换片
+  assert.match(page, /<PageFollower watching=\{making !== null \|\| item\.restitchInFlight \|\| item\.redoInFlight\}/u);
+  for (const notice of ["reassembling-notice", "refilming-notice", "change-failed-notice", "redo-failed-notice"]) {
+    assert.ok(page.indexOf(`data-testid="${notice}"`) > 0 && page.indexOf(`data-testid="${notice}"`) < page.indexOf('data-testid="library-player"'), notice);
+  }
   /// 抖音发布包只给中文片、或者当初就是给抖音做的片。
   /// 2027-01-01：而且只在中文界面里出现——抖音在加拿大用不上，英法界面一律给「发布这条片」（以前给抖音做的片那里什么都没有）
   assert.match(page, /const madeForDouyin = locale === "zh-CN" && item\.targetPlatform === "douyin";/u);
   assert.match(page, /canPost && locale === "zh-CN" && \(madeForDouyin \|\| item\.speech\.language === "zh-CN"\)/u);
-  assert.match(page, /canPost && !madeForDouyin \? <PostVideoPanel/u);
+  assert.match(page, /const post = canPost && !madeForDouyin\s*\? buildFilmPost\(/u);
+  assert.match(page, /\{post \? <PostVideoPanel /u);
   /// 收藏过发布包的地址、换成英法界面再打开：回到这条片，不留在一页中文里
   assert.match(
     readFileSync("src/app/(platform)/app/library/[id]/douyin/page.tsx", "utf8"),
@@ -369,12 +402,12 @@ test("换了一条成片，分享按钮手里的旧文件就作废（手机上�
   assert.notEqual(button("https://blob.example/old.mp4").key, button("https://blob.example/new.mp4").key);
 });
 
-test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，勾没勾照这条片的来；落款里上不了画面的字先说出来", () => {
-  const form = (locale: Locale, over: { cornerLogo?: boolean; logoUrl?: string | null; brandName?: string; updating?: boolean; changeFailed?: boolean } = {}) => {
+test("换字幕、Logo、落款的表单：和创作页同一套开关；有 Logo 才摆右上角那一格，没有就说去哪儿存；做的时候锁住、说正在做", () => {
+  const form = (locale: Locale, over: { cornerLogo?: boolean; logoUrl?: string; brandName?: string; updating?: boolean; changeFailed?: boolean; aiLabelInFile?: boolean } = {}) => {
     const copy = getPlatformCopy(locale).library;
     return render(
       locale,
-      React.createElement(RestitchForm, {
+      React.createElement(ChangeForm, {
         briefId: "brief-1",
         locale,
         defaults: {
@@ -384,14 +417,17 @@ test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，�
           signoff: { enabled: true, brandName: over.brandName ?? "Maple & Clay", cta: "Shop online 🎁" },
           cornerLogo: over.cornerLogo,
         },
-        signoffSuggestion: { brandName: "Maple & Clay", cta: null, logoUrl: over.logoUrl === undefined ? "https://blob.example/logo.png" : over.logoUrl },
-        signoffCopy: copy.signoff,
+        spokenLanguage: "en-CA",
+        brands: [{ id: "b1", name: "Maple & Clay", brandName: "Maple & Clay", cta: "", logoUrl: over.logoUrl ?? "https://blob.example/logo.png", isDefault: true }],
+        shopName: "Maple & Clay Studio",
+        aiLabelInFile: over.aiLabelInFile ?? false,
+        picture: "https://blob.example/opening.jpg",
+        aspectRatio: "9:16",
+        firstLine: "Long day?",
         videoUrl: "https://blob.example/old.mp4",
         updating: over.updating ?? false,
         changeFailed: over.changeFailed ?? false,
         copy: {
-          title: copy.restitchTitle,
-          hint: copy.restitchHint,
           submit: copy.restitchSubmit,
           submitting: copy.restitchSubmitting,
           updating: copy.restitchUpdating,
@@ -400,31 +436,32 @@ test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，�
           watch: copy.restitchWatch,
           failed: copy.restitchFailed,
           changeFailed: copy.changeFailed,
-          repackageHint: copy.restitchRepackageHint,
+          nothingChanged: getLibraryCopy(locale).video.ways.nothingChanged,
         },
       }),
     );
   };
-  const corner = (html: string) => /data-testid="restitch-corner-logo"[\s\S]*?<\/label>/u.exec(html)?.[0] ?? "";
-  for (const [locale, toggle, left] of [
-    ["en-US", "Logo in the top-right corner", "Can't be shown in the video, so it is left out:"],
-    ["fr-CA", "Logo dans le coin supérieur droit", "Ne peut pas s'afficher dans la vidéo et sera retiré\u00a0:"],
-    ["zh-CN", "右上角挂 Logo", "片子里显示不出来，会去掉："],
-  ] as const) {
+  /// 右上角 Logo 的那颗开关
+  const corner = (html: string) => /<input\b[^>]*data-testid="finishing-corner-logo"[^>]*>/u.exec(html)?.[0] ?? "";
+  for (const locale of LOCALES) {
+    const finishing = FINISHING_COPY[locale];
     const html = form(locale);
-    assert.ok(corner(html).includes(toggle), locale);
-    assert.ok(html.includes(left) && html.includes(">🎁</bdi>"), locale);
-    assert.equal(html.split(left).length, 2, "品牌名没有问题，只提醒一次");
+    assert.ok(corner(html) && html.includes(finishing.cornerLogo.name), locale);
+    assert.ok(html.includes(">🎁</bdi>"), `${locale}：落款里上不了画面的字先说出来`);
+    /// 没存过 Logo：不摆那一格，说去「品牌」页存（标题里写着 Logo，不能让人找不到）
+    const bare = form(locale, { logoUrl: "" });
+    assert.equal(corner(bare), "");
+    assert.match(bare, /data-testid="finishing-no-logo"[\s\S]*?href="\/app\/brands"/u);
+    /// 文件里带没带「AI 生成」小字：做好之后改不了，只说带没带
+    const plain = (markup: string) => markup.replaceAll("&quot;", '"');
+    assert.ok(plain(html).includes(finishing.aiLabel.absent) && plain(form(locale, { aiLabelInFile: true })).includes(finishing.aiLabel.carried), locale);
+    assert.doesNotMatch(html, /data-testid="post-target"/u, "「发到哪里」是开拍前定的");
   }
   assert.doesNotMatch(corner(form("en-US")), /checked/u);
   assert.match(corner(form("en-US", { cornerLogo: true })), /checked/u);
-  assert.equal(corner(form("en-US", { logoUrl: null })), "", "没有 Logo 图，挂不了");
-  /// 一个字都画不出来的品牌名：提醒去掉了什么，并且要求填一个
-  const korean = form("en-US", { brandName: "서울마트" });
-  assert.ok(korean.includes(">서울마트</bdi>") && korean.includes(getPlatformCopy("en-US").library.signoff.brandRequired));
 
   /// 2027-01-01：按下「更新」之后表单整块消失，页面往上跳，商家不知道交出去没有。现在留在原处、锁住，说正在做
-  for (const locale of ["en-US", "fr-CA", "zh-CN"] as const) {
+  for (const locale of LOCALES) {
     const { restitchUpdating, restitchStarted, restitchSubmit, changeFailed } = getPlatformCopy(locale).library;
     const working = form(locale, { updating: true });
     const controls = working.match(/<(?:input|select)\b[^>]*>/gu) ?? [];
@@ -432,13 +469,16 @@ test("只重新合成的表单：品牌里有 Logo 才摆右上角那一格，�
     const button = /<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/u.exec(working)?.[0] ?? "";
     assert.ok(button.includes(restitchUpdating) && button.includes('aria-disabled="true"') && !button.includes(' disabled=""'), `${locale}：焦点留在按钮上`);
     assert.ok(working.includes(restitchStarted), locale);
-    /// 打开页面时就没在做：不说「已开始」，也不在这里重复舞台上那句「没改成」
+    /// 打开页面时就没在做：不说「已开始」，也不在这里重复标题下面那句「没改成」
     const idle = form(locale, { changeFailed: true });
+    const idleButton = /<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/u.exec(idle)?.[0] ?? "";
     assert.ok(idle.includes(restitchSubmit) && !idle.includes(restitchStarted) && !idle.includes(changeFailed), locale);
+    /// 2027-01-02：什么都没改时按钮也不发灰（以前一直灰着、不说为什么）：按下去说差什么
+    assert.ok(idleButton && !/\s(?:aria-)?disabled=/u.test(idleButton), `${locale}：「更新成片」不发灰`);
   }
 });
 
-test("重拍之前说清还能做几条：剩得不多时写在说明下面，宽裕时不摆数字；内部账号不说", () => {
+test("重拍之前说清还能做几条：写在说明下面；内部账号不说", () => {
   const panel = (locale: Locale, left: string | null) =>
     render(
       locale,
@@ -466,7 +506,8 @@ test("重拍之前说清还能做几条：剩得不多时写在说明下面，�
     assert.ok(!panel(locale, null).includes("redo-left"), locale);
   }
   const page = readFileSync("src/app/(platform)/app/library/[id]/page.tsx", "utf8");
-  assert.match(page, /canRedoSegment && !isQuotaExemptSession\(session\)\s*\? await loadTightFilmingAllowance\(session\.user\.id\)\.catch\(\(\) => null\)/u);
+  /// 2027-01-02：数字一直写（以前只在剩得不多时写）：按下去之前就知道还能做几条
+  assert.match(page, /showsRedo && !isQuotaExemptSession\(session\) \? loadFilmingLeft\(userId\)\.catch\(\(\) => null\) : null,/u);
   assert.match(page, /CUSTOMER_ERROR_COPY\[locale\]\.FILMING_LIMIT_REACHED/u, "一条都做不了时说用完了，不说「还能做 0 条」");
   assert.match(page, /left=\{redoLeft\}/u);
 });
@@ -477,11 +518,12 @@ test("取消、重拍、更新、重试之后页面一定跟上：都走同一�
   assert.match(nudge, /const EVERY_MS = 1_000;/u);
   assert.match(nudge, /if \(!document\.hidden\) nudge\(\);/u, "页面没在看就不推");
   assert.match(nudge, /return \(\) => window\.clearInterval\(timer\);/u);
-  /// 成品库和询盘页的动作都走这一份；只有定时刷新的那个组件自己调
+  /// 成品库和询盘页的动作都走这一份
   const users = ["src/components/library", "src/components/leads"].flatMap((dir) =>
     readdirSync(dir).filter((name) => readFileSync(`${dir}/${name}`, "utf8").includes("router.refresh(")),
   );
-  assert.deepEqual(users, ["processing-refresher.tsx"]);
+  assert.deepEqual(users, [], "连定时跟上的那个组件（page-follower）也走同一份");
+  assert.match(readFileSync("src/components/library/page-follower.tsx", "utf8"), /const \{ refreshPage \} = usePageRefresh\(\);/u);
 });
 
 test("成品库的组件不把接口原文直接显示出来：那是中文的，也可能带内部说法", () => {

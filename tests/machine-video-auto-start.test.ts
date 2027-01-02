@@ -811,7 +811,7 @@ test("投影：机器开拍各阶段；合成好的成片就是可交付，封�
       storyboard: { status: "APPROVED" },
       brief: { ...brief, status },
       finalVideo: { status: "FAILED", stitchedVideoUrl: null },
-      jobs: [{ status: "SUCCEEDED", outputVideoUrl: "https://provider.example/raw.mp4" }],
+      jobs: [{ status: "SUCCEEDED" }],
       automation: { state: "DISPATCHED" },
     });
     assert.deepEqual([uncut.status, uncut.failure?.retryable, uncut.failure?.action], ["failed", false, "contact_support"], status);
@@ -822,7 +822,7 @@ test("投影：机器开拍各阶段；合成好的成片就是可交付，封�
     storyboard: { status: "APPROVED" },
     brief,
     finalVideo: { status: "READY", stitchedVideoUrl: "https://cdn.example/final.mp4" },
-    jobs: [{ status: "SUCCEEDED", outputVideoUrl: "https://provider.example/raw.mp4" }],
+    jobs: [{ status: "SUCCEEDED" }],
     automation: { state: "DISPATCHED" },
   });
   assert.deepEqual([ready.status, ready.deliverableUrl, ready.autoStart, ready.started], [

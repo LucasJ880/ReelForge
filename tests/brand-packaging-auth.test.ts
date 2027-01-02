@@ -69,6 +69,12 @@ test("🔴 停用账号：别的实例几秒前刚把它缓存成「正常」，
   };
   patch(t, db.adminUser, { findUnique: async () => row });
   const touched: string[] = [];
+  patch(t, db.workspace, {
+    findUnique: async () => {
+      touched.push("workspace");
+      return { id: "ws-1", name: "Shop", businessProfile: null };
+    },
+  });
   patch(t, db.workspaceBrandPackage, {
     findMany: async () => {
       touched.push("findMany");
@@ -87,8 +93,8 @@ test("🔴 停用账号：别的实例几秒前刚把它缓存成「正常」，
   /// 正常账号：守卫放行，照常列出品牌包
   const ok = await GET();
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { packages: [] });
-  assert.deepEqual(touched, ["findMany"]);
+  assert.deepEqual(await ok.json(), { brands: [] });
+  assert.deepEqual(touched, ["workspace", "findMany"]);
   touched.length = 0;
 
   /// jwt 回调按 5 分钟 TTL 刚查过「正常」；随后账号在别的实例被停用

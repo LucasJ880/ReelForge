@@ -170,10 +170,8 @@ test("注册表：同名必同值——每种语言里名字唯一，零不上�
 });
 
 test("各页读数都从注册表与 exchange-readings 取，不再各算各的", () => {
-  /// 2027-01-01：创作页的读数搬进 create-extras.tsx（表单下面那几格）
-  const extras = readFileSync("src/components/video-generation/create-extras.tsx", "utf8");
-  assert.match(extras, /readingStat\("generating", readings\.generating, locale\)/);
-  assert.match(extras, /quotaStat\(readings\.quotaUsed, readings\.quotaLimit, locale\)/);
+  /// 2027-01-02：创作页不再摆读数（「近 7 天成片率」摆在要花掉一条的地方只会吓人）；本月用了几条在最后那颗按钮旁边说一次
+  assert.doesNotMatch(readFileSync("src/app/(platform)/app/create/page.tsx", "utf8"), /loadExchangeReadings|successRate/);
   for (const file of readdirSync("src/components/video-generation")) {
     const source = readFileSync(`src/components/video-generation/${file}`, "utf8");
     assert.doesNotMatch(source, /import (?!type )[^;]*from "@\/lib\/services\//, `${file}：客户端只拿纯数字（服务端模块只能 import type）`);
@@ -183,14 +181,15 @@ test("各页读数都从注册表与 exchange-readings 取，不再各算各的"
   assert.match(create, /loadVideoQuota\(userId\)/);
   assert.doesNotMatch(create, /monthlyVideoLimit/);
 
+  /// 侧栏那一句「这个月还剩几条」也只看脉搏里的用量和上限（tests/shell-frame.test.ts 守它的写法）
   const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
-  assert.match(shell, /readingName\("monthlyQuota", locale\)/);
-  assert.match(shell, /\{pulse\.quota\.used\} \/ \{pulse\.quota\.limit\}/);
+  assert.match(shell, /const \{ used, limit \} = pulse\.quota;/);
 });
 
-test("读数不扫成品库：exchange-readings 不再 import loadUnifiedLibrary", () => {
+test("读数不扫成品库：exchange-readings 不引成品库那面墙的读法", () => {
   const source = readFileSync("src/lib/services/exchange-readings.ts", "utf8");
-  assert.doesNotMatch(source, /loadUnifiedLibrary/);
+  /// 2027-01-02 改名叫 loadLibraryWall；成品库反过来引这里的 needsAttentionSince，这里再引回去就成了环
+  assert.doesNotMatch(source, /loadUnifiedLibrary|loadLibraryWall|unified-library-service/);
   assert.doesNotMatch(source, /take:\s*100\b/);
 });
 
@@ -202,13 +201,12 @@ test("壳层是 30 秒自刷新的客户端小岛；提交 / 取消 / 派发后�
   assert.match(hook, /window\.addEventListener\(PULSE_REFRESH_EVENT/);
   const shell = readFileSync("src/components/platform/platform-shell.tsx", "utf8");
   assert.match(shell, /const pulse = usePulse\(initialPulse, pathname\)/);
-  assert.match(shell, /library: \{ count: pulse\.needsAttention, label: readingName\("needsAttention", locale\) \}/);
-  assert.match(shell, /min-w-6 [^"]*bg-danger-soft [^"]*text-danger"/);
-  /// 询盘入口 2026-10-28 下线：新询盘徽标随导航撤掉（脉搏里的 newLeads 仍在，放回导航时接回）
-  assert.doesNotMatch(shell, /leads: \{ count: pulse\.newLeads/);
+  /// 成品库旁边的记号也来自这一份脉搏：在做的条数、新做好的一个点；没做成的和新询盘不挂在导航上
+  assert.match(shell, /const mark = useLibraryMark\(pulse, activePath\(pathname, "\/app\/library"\)\);/);
+  assert.doesNotMatch(shell, /pulse\.needsAttention|pulse\.newLeads/);
   assert.doesNotMatch(shell, /activeBatches|batches:/);
   for (const file of [
-    "src/components/video-generation/streamlined-video-studio.tsx",
+    "src/components/video-generation/create-studio.tsx",
   ]) {
     const source = readFileSync(file, "utf8");
     assert.match(source, /import \{ requestPulseRefresh \} from "@\/lib\/exchange\/pulse";/, file);

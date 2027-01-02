@@ -109,22 +109,19 @@ test("AC-2 集成：完整生成的前端可见状态序列合法，无回退，
     videoSvcTest.__setStatusFetcherForTests(null);
   });
 
-  /// ---- Provider 响应序列（updated_at 推进 → 不触发僵死判定） ----
-  const createdSec = Math.floor(NOW / 1000);
+  /// ---- Provider 响应序列 ----
   const providerSequence: ProviderStatus[] = [
     {
       jobId: "ext_seq",
       status: "processing",
       rawProviderStatus: "running",
       progress: 20,
-      rawProviderResponse: { created_at: createdSec, updated_at: createdSec + 30 },
     },
     {
       jobId: "ext_seq",
       status: "processing",
       rawProviderStatus: "running",
       progress: 70,
-      rawProviderResponse: { created_at: createdSec, updated_at: createdSec + 90 },
     },
     {
       jobId: "ext_seq",

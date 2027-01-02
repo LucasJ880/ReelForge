@@ -113,14 +113,14 @@ test("StatusTick 只接收「实体 × 状态」，全站没有自由文本 labe
   assert.deepEqual(offenders, []);
 });
 
-test("不是状态的标签（样例 / 草案 / 攒样本 / 样片待补）用中性的 Tag，不借状态记号", () => {
-  const checks: Array<[string, RegExp]> = [
-    ["src/app/(public)/privacy/page.tsx", /<Tag[^>]*>\{copy\.versionLabel\}<\/Tag>/],
-    ["src/app/(public)/terms/page.tsx", /<Tag[^>]*>\{copy\.versionLabel\}<\/Tag>/],
-  ];
-  for (const [file, pattern] of checks) {
+test("不是状态的标签（生效日期 / 样例 / 样片待补）是一行普通的字，不借状态记号", () => {
+  /// 2027-01-02：隐私政策和条款共用一个版式，生效日期是标题下面的一行小字，不再是标签
+  const legal = readFileSync("src/app/(public)/legal-sections.tsx", "utf8");
+  assert.match(legal, /<p className="text-meta text-muted-foreground">\{copy\.versionLabel\}<\/p>/);
+  assert.doesNotMatch(legal, /StatusTick/);
+  for (const file of ["src/app/(public)/privacy/page.tsx", "src/app/(public)/terms/page.tsx"]) {
     const source = readFileSync(file, "utf8");
-    assert.match(source, pattern, file);
+    assert.match(source, /<LegalPage\b/, file);
     assert.doesNotMatch(source, /StatusTick/, `${file} 不该再用状态记号`);
   }
   /// C1：登录门上墙的画面是 AI 生成的，写明白（不是模板样片，也不借状态记号）。

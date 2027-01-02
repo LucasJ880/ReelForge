@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { aiBadgeBottom, aiBadgeGeometry } from "../src/lib/compliance/ai-generated-badge";
 import sharp from "sharp";
 import {
   AIVORA_MATRIX_END_CARD,
@@ -26,7 +27,7 @@ import { DouyinCopyError, generateDouyinCopy } from "../src/lib/services/douyin-
 import { runFfmpeg } from "../src/lib/media/ffmpeg-bin";
 import {
   aivoraMatrixEndCardPlan,
-  hasDouyinAiLabel,
+  filmAiLabel,
   renderDouyinKitAssets,
   type DouyinKitContext,
 } from "../src/lib/services/douyin-publish-kit-service";
@@ -224,17 +225,27 @@ test("[douyin-kit] 尾卡入口：对商家保持关闭，只有矩阵账号名�
   assert.equal(decideDouyinMatrixAccount({ userId: "u_2", email: "merchant@example.com", allowed: ["u_1", "ops@aivora.app"] }), false);
 });
 
-test("[douyin-kit] 片子自己带没带「AI生成」：做片时勾了、写的又是中文才算", () => {
-  const film = (language: string | null, aiLabel = true) => ({ aiLabel, captions: { enabled: true, language } });
-  assert.equal(hasDouyinAiLabel(film("zh-CN"), null), true);
-  assert.equal(hasDouyinAiLabel(film("zh-CN"), "douyin"), true);
+test("[douyin-kit] 片子自己带没带角标：写的是中文才算带了「AI生成」；别的语言的交给导出让开，字幕在顶上时不让", () => {
+  const film = (language: string | null, aiLabel = true, position = "bottom") => ({ aiLabel, captions: { enabled: true, language, position } });
+  const labelled = (...args: Parameters<typeof filmAiLabel>) => filmAiLabel(...args).labelled;
+  assert.equal(labelled(film("zh-CN"), null), true);
+  assert.equal(labelled(film("zh-CN"), "douyin"), true);
   /// 英语、法语片写的是 AI-generated / Généré par IA：抖音要的中文还得补
-  assert.equal(hasDouyinAiLabel(film("en-CA"), null), false);
-  assert.equal(hasDouyinAiLabel(film("fr-CA"), null), false);
+  assert.equal(labelled(film("en-CA"), null), false);
+  assert.equal(labelled(film("fr-CA"), null), false);
   /// 给抖音做的片固定写中文
-  assert.equal(hasDouyinAiLabel(film("en-CA"), "douyin"), true);
-  assert.equal(hasDouyinAiLabel(film("zh-CN", false), "douyin"), false, "没勾就不能当成有");
-  for (const nothing of [null, "x", {}, { captions: null }]) assert.equal(hasDouyinAiLabel(nothing, null), false);
+  assert.equal(labelled(film("en-CA"), "douyin"), true);
+  assert.equal(labelled(film("zh-CN", false), "douyin"), false, "没勾就不能当成有");
+  for (const nothing of [null, "x", {}, { captions: null }]) assert.deepEqual(filmAiLabel(nothing, null), { labelled: false, ownLabel: null });
+
+  /// 导出拿到的是片子自己那一行：补的「AI生成」排到它下面
+  assert.deepEqual(filmAiLabel(film("en-CA"), null).ownLabel, { platform: null, text: "AI-generated" });
+  assert.equal(filmAiLabel(film("fr-CA"), "tiktok").ownLabel?.platform, "tiktok");
+  assert.equal(filmAiLabel(film("zh-CN"), null).ownLabel, null, "已经是「AI生成」，不补");
+  assert.equal(filmAiLabel(film("en-CA", false), null).ownLabel, null, "没勾角标，没有要让开的");
+  /// 字幕在顶上：字幕从那个角标下面排起，补的再往下放会盖住字幕，所以不让开（盖在原来的角标上）
+  assert.equal(filmAiLabel(film("en-CA", true, "top"), null).ownLabel, null);
+  assert.ok(filmAiLabel({ aiLabel: true, captions: { enabled: false, language: "en-CA", position: "top" } }, null).ownLabel, "字幕关着就没有字幕可盖");
 });
 
 test("[douyin-kit] 导出：片子里没有「AI生成」就补上；已经有的，片子和封面都不叠第二个", { timeout: 120_000 }, async (t) => {
@@ -276,6 +287,22 @@ test("[douyin-kit] 导出：片子里没有「AI生成」就补上；已经有�
   assert.equal(uploads.length, before + 1, "只多传了一张封面");
   assert.ok((await brightest(fileURLToPath(labelled.coverUrl))) < 120, "封面上又叠了一个标识");
 
+  /// 英语片自己带着「AI-generated」：补的「AI生成」排在它下面，那一行原来的地方不再有字压上去
+  const ownLabel = { platform: null, text: "AI-generated" };
+  const own = aiBadgeGeometry({ width: 1080, height: 1920, ...ownLabel });
+  const added = aiBadgeGeometry({ width: 1080, height: 1920, platform: "douyin", clearOf: ownLabel });
+  assert.ok(added.y - added.padding > aiBadgeBottom(own), "补的角标压在片子自己的角标上");
+  assert.ok(aiBadgeGeometry({ width: 1080, height: 1920, platform: "douyin" }).y < aiBadgeBottom(own), "不让开的话两个是叠着的");
+  const foreign = await renderDouyinKitAssets({ context: { ...context(false), ownLabel }, copy, includeVideo: true, matrixAccount: false });
+  const rows = async (image: string, top: number, bottom: number) => {
+    const strip = await sharp(image).extract({ left: 40, top, width: 500, height: bottom - top }).greyscale().raw().toBuffer();
+    return strip.reduce((max, value) => Math.max(max, value), 0);
+  };
+  for (const image of [await frameOf(fileURLToPath(foreign.videoUrl!)), fileURLToPath(foreign.coverUrl)]) {
+    assert.ok((await rows(image, own.y, aiBadgeBottom(own) - own.padding)) < 120, "片子自己那一行上被叠了字");
+    assert.ok((await rows(image, aiBadgeBottom(own), aiBadgeBottom(own) + 260)) > 220, "下面没有补上「AI生成」");
+  }
+
   const matrix = await renderDouyinKitAssets({ context: context(true), copy, includeVideo: true, matrixAccount: true });
   assert.equal(matrix.endCard, true);
   assert.notEqual(matrix.videoUrl, filmUrl, "矩阵账号要接尾卡，得重新编码");
@@ -293,6 +320,8 @@ test("[douyin-kit] 接线：导出素材挂在已打包 ffmpeg 的 /api/brand-pa
   /// 极限词检查在产出任何素材之前
   assert.ok(service.indexOf("checkAdLawCopy(copy)") < service.indexOf("mkdtemp("));
   assert.match(service, /aiBadge: !context\.labelled/);
+  /// 读出来的片子走的就是上面测过的那个函数
+  assert.match(service, /\.\.\.filmAiLabel\(brief\.finalVideo\?\.postProduction \?\? null, order\.targetPlatform\),/);
   assert.match(service, /platform: DOUYIN_PLATFORM/);
   assert.match(service, /if \(args\.matrixAccount\) \{/);
 

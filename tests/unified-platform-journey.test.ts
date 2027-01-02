@@ -38,9 +38,9 @@ test("Phase1 unified journey：各一级区页面与批次/成品详情均存在
 
 test("Phase1 unified journey：创作使用 account-neutral platform 请求并回统一成品库", async () => {
   const page = await readFile("src/app/(platform)/app/create/page.tsx", "utf8");
-  const studio = await readFile("src/components/video-generation/streamlined-video-studio.tsx", "utf8");
+  const studio = await readFile("src/components/video-generation/create-studio.tsx", "utf8");
   const dispatch = await readFile("src/lib/services/video-dispatch-runner.ts", "utf8");
-  assert.match(page, /StreamlinedVideoStudio/);
+  assert.match(page, /<CreateStudio/);
   const film = filmRequest(
     { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" },
     { hasLogo: false, endCardPackage: null },
@@ -48,7 +48,7 @@ test("Phase1 unified journey：创作使用 account-neutral platform 请求并�
   assert.equal(film.userType, "platform");
   assert.match(studio, /router\.push\(payload\.nextUrl \?\? "\/app\/library"\)/);
   /// 紧跟着 push 就 refresh，「打开成片页」会变成「换掉创作页」，按后退就离开了（2027-01-01 真浏览器里撞到，登录页也守着同一条）
-  const submit = studio.slice(studio.indexOf("async function submitFilm("), studio.indexOf("async function discardRound()"));
+  const submit = studio.slice(studio.indexOf("async function makeFilm("), studio.indexOf("async function discardRound()"));
   assert.doesNotMatch(submit, /router\.refresh\(\)/);
   assert.match(studio, /\(\) => \(\) => \{\s+if \(filmSubmitted\.current\) router\.refresh\(\);/, "等成片页真打开了，再让旧的条数和列表作废");
   assert.match(dispatch, /request\.userType === "platform"[\s\S]*?\/app\/library/);

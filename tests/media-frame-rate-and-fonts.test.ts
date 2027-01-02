@@ -12,7 +12,7 @@ import {
   pickStitchFrameRate,
 } from "../src/lib/media/frame-rate";
 import {
-  BUNDLED_CJK_FONT_CANDIDATES,
+  BUNDLED_CJK_FONT_FILE,
   CJK_FONT_FAMILY,
   __test__ as fontsTest,
   buildFontconfigXml,
@@ -46,9 +46,9 @@ test("[frame-rate] 拼接帧率取第一段（主片）的源帧率，不再强�
   assert.equal(pickStitchFrameRate([null, undefined]), "30");
 });
 
-test("[media-fonts] 字体查找：MEDIA_CJK_FONT_FILE 优先，其次仓库内置，再其次 npm 包", () => {
+test("[media-fonts] 字体查找：MEDIA_CJK_FONT_FILE 优先，其次随包带的那一份", () => {
   const cwd = "/var/task";
-  const npmFont = path.join(cwd, BUNDLED_CJK_FONT_CANDIDATES[2]);
+  const bundledFont = path.join(cwd, BUNDLED_CJK_FONT_FILE);
   assert.deepEqual(
     resolveCjkFontFile({
       env: { MEDIA_CJK_FONT_FILE: "/fonts/custom.otf" },
@@ -58,13 +58,13 @@ test("[media-fonts] 字体查找：MEDIA_CJK_FONT_FILE 优先，其次仓库内�
     { file: "/fonts/custom.otf", source: "env" },
   );
   assert.deepEqual(
-    resolveCjkFontFile({ env: {}, cwd, exists: (p) => p === npmFont }),
-    { file: npmFont, source: "bundled" },
+    resolveCjkFontFile({ env: {}, cwd, exists: (p) => p === bundledFont }),
+    { file: bundledFont, source: "bundled" },
   );
   assert.equal(resolveCjkFontFile({ env: {}, cwd, exists: () => false }), null);
   /// 打包路径必须与 next.config.ts 的 outputFileTracingIncludes 一致
   assert.equal(
-    BUNDLED_CJK_FONT_CANDIDATES[2],
+    BUNDLED_CJK_FONT_FILE,
     "node_modules/@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf",
   );
 });

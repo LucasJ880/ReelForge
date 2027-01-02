@@ -15,7 +15,7 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { NextRequest } from "next/server";
 import nextConfig, { imageRuntimeTracingIncludes, mediaRuntimeTracingIncludes } from "../next.config";
-import { BUNDLED_CJK_FONT_CANDIDATES } from "../src/lib/media/media-fonts";
+import { BUNDLED_CJK_FONT_FILE } from "../src/lib/media/media-fonts";
 import { BGM_TRACKS } from "../src/lib/video-generation/audio-post-production";
 import { renderBrandEndCard } from "../src/lib/video-generation/brand-end-card-renderer";
 import * as pollVideosRoute from "../src/app/api/cron/poll-videos/route";
@@ -170,7 +170,7 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
 
   const binary = "./node_modules/ffmpeg-static/ffmpeg";
   /// 字幕、落款、角标都是粗体：函数里只有 Regular 的话，线上会拿它描粗，字发虚（2026-12-31）
-  const boldFont = BUNDLED_CJK_FONT_CANDIDATES[2].replaceAll("400Regular", "700Bold");
+  const boldFont = BUNDLED_CJK_FONT_FILE.replaceAll("400Regular", "700Bold");
   assert.ok(existsSync(path.join(ROOT, boldFont)), boldFont);
   /// cron 两个函数只带二进制，不背字体与配乐（帧质检删除后先原样保留，见 next.config.ts 的说明）
   assert.deepEqual(mediaRuntimeTracingIncludes["/api/cron/poll-videos"], [binary]);
@@ -184,7 +184,7 @@ test("[media-runtime] tracing：二进制 / 字体 / BGM 只进 5 个函数，�
   for (const route of ["/api/brand-packaging", "/api/health/media", "/api/cron/stitch-dispatch"]) {
     const includes = mediaRuntimeTracingIncludes[route];
     assert.ok(includes.includes(binary), route);
-    assert.ok(includes.includes(`./${BUNDLED_CJK_FONT_CANDIDATES[2]}`), `${route} 字体`);
+    assert.ok(includes.includes(`./${BUNDLED_CJK_FONT_FILE}`), `${route} 字体`);
     assert.ok(includes.includes(`./${boldFont}`), `${route} 粗体`);
     for (const bgmPath of bgmPaths) assert.ok(bgmCovered(includes, bgmPath), `${route} BGM ${bgmPath}`);
     /// 不允许整包通配（ffmpeg-static 整包或整个字体包都会把函数撑大）

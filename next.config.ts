@@ -67,7 +67,6 @@ const CJK_FONT_FILES = [
   "./node_modules/@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf",
   "./node_modules/@expo-google-fonts/noto-sans-sc/700Bold/NotoSansSC_700Bold.ttf",
   "./node_modules/@expo-google-fonts/noto-sans-sc/LICENSE_FONT",
-  "./assets/fonts/NotoSansSC-Regular.*",
 ];
 /// 曲库文件（目录在 src/lib/video-generation/bgm-catalog.ts）。这里不 import 源码模块——构建配置出错会让整次部署失败，
 /// 所以写成固定的两条：最早那一首 + public/audio/bgm 下的整套；tests/bgm-catalog.test.ts 守着「目录里的每个文件都被这两条盖住」。
@@ -95,8 +94,8 @@ export const imageRuntimeTracingIncludes: Record<string, string[]> = {
  * 函数包里永远用不到的仓库目录（C3 上线时 /api/brand-packaging 299.6MB 超过 Vercel 250MB 上限）。
  *
  * 媒体代码里有 `process.cwd()` 拼路径，文件追踪会保守地把整个仓库带进去；这里显式排除：
- * public/ 走 CDN、运行时从不读盘；文档 / 代码索引 / 测试 / 本地产物都不在运行时。
- * 运行时真正读的仓库文件（assets/fonts、assets/sunnyshutter、scripts/assets 的 BGM）不在排除之列。
+ * public/ 走 CDN、运行时从不读盘；源码（已编译进包）/ 文档 / 代码索引 / 测试 / 本地产物都不在运行时。
+ * 运行时真正读的仓库文件（assets/sunnyshutter、scripts/assets 的 BGM）不在排除之列。
  *
  * 依赖里也有一批别的环境才用的文件（2027-01-01 量过，上限 250 MiB：加粗体字之后，合成函数连同 Next 自带部分
  * 244 MiB，只剩 6；排掉下面这几组之后，最大的函数是 183）：Vercel 的函数是 glibc 的 linux-x64，用不到 musl 和 WASM 版的 sharp；
@@ -122,6 +121,13 @@ export const runtimeTracingExcludes: Record<string, string[]> = {
     "./playwright-report/**",
     "./prisma/migrations/**",
     "./.github/**",
+    "./.claude/**",
+    "./.cursor/**",
+    "./.impeccable/**",
+    "./src/**",
+    "./package-lock.json",
+    "./tsconfig.tsbuildinfo",
+    "./*.md",
   ],
 };
 

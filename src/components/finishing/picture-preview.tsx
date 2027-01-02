@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useLogoPlate } from "@/components/brand/use-logo-plate";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { aiBadgeText, renderAiBadgeAss } from "@/lib/compliance/ai-generated-badge";
 import { planCaptionCues, renderAssCaptions } from "@/lib/video-generation/audio-post-production";
@@ -256,10 +257,7 @@ function Frame({
         className={cn("relative overflow-hidden rounded-(--radius-lg) ring-1 ring-border", picture ? "bg-active" : "bg-stage", FRAME_SHAPE[shape].ratio)}
         style={{ containerType: "inline-size", fontFamily: BURNED_FONT }}
       >
-        {picture ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
-        ) : null}
+        {picture ? <StoredPicture src={picture} alt="" fill sizes="20rem" className="object-cover" /> : null}
         {children}
       </div>
       <figcaption className="text-meta text-muted-foreground">{caption}</figcaption>

@@ -3,9 +3,14 @@
 import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import type { NextStep } from "@/lib/create/next-step";
+import { cn } from "@/lib/utils";
+
+/// 挑中的那张小图，照成片的比例摆：图还没到的时候位置也已经留好
+const CHOSEN_SHAPE: Record<string, string> = { "9:16": "h-12 aspect-[9/16]", "16:9": "h-9 aspect-video", "1:1": "size-12" };
 
 /** 最后那颗会算条数的按钮 */
 export const MAKE_BUTTON_ID = "create-make-video";
@@ -83,6 +88,7 @@ export function MakeBar({
   step,
   frames,
   chosenUrl,
+  shape,
   carries,
   usage,
   usedUp,
@@ -95,6 +101,8 @@ export function MakeBar({
   frames: { ready: number; total: number };
   /** 挑中的那张开场画面 */
   chosenUrl: string | null;
+  /** 成片的比例：那一小张照着它摆 */
+  shape: string;
   /** 「字幕 · 片尾落款：Kiln & Clay」 */
   carries: string;
   usage: { used: number; limit: number } | null;
@@ -142,8 +150,9 @@ export function MakeBar({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               {chosenUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={chosenUrl} alt={copy.chosen} className="h-12 w-auto max-w-16 shrink-0 rounded-(--radius-sm) bg-stage object-contain" />
+                <span className={cn("relative shrink-0 overflow-hidden rounded-(--radius-sm) bg-stage", CHOSEN_SHAPE[shape] ?? "size-12")}>
+                  <StoredPicture src={chosenUrl} alt={copy.chosen} fill sizes="64px" className="object-cover" />
+                </span>
               ) : null}
               <p className="min-w-0 text-pretty text-meta text-muted-foreground">
                 <span className="block truncate text-body text-foreground" data-testid="make-bar-carries">{carries}</span>

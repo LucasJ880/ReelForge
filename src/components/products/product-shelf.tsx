@@ -10,6 +10,7 @@ import { PRODUCTS_COPY } from "@/components/products/products-copy";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
 import { interpolate } from "@/i18n/translate";
@@ -23,6 +24,8 @@ export type UnsavedProduct = { orderId: string; title: string; thumbnailUrl: str
 const FILTER_FROM = 12;
 
 const TILE = "size-24 shrink-0 bg-raised object-contain max-sm:rounded-(--radius-lg) sm:aspect-square sm:size-auto sm:w-full";
+/// 照片摆多宽，对着下面那排的列数；手机上是左边一小张
+const TILE_SIZES = "(min-width: 1024px) 19rem, (min-width: 640px) 45vw, 96px";
 const CARD = "x-panel relative flex min-w-0 gap-4 overflow-hidden p-3 sm:flex-col sm:gap-0 sm:p-0";
 const CARD_BODY = "flex min-w-0 flex-1 flex-col sm:p-5";
 
@@ -108,13 +111,12 @@ export function ProductShelf({
           )
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-            {shownProducts.map((product) => {
+            {shownProducts.map((product, index) => {
               const videos = plural(locale, product.videoCount, copy.videos);
               return (
                 <li key={product.id} className={CARD} data-testid="product-card">
                   {product.images[0] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={product.images[0].url} alt="" loading="lazy" className={TILE} />
+                    <StoredPicture src={product.images[0].url} alt="" width={320} height={320} sizes={TILE_SIZES} loading={index < 5 ? "eager" : "lazy"} className={TILE} />
                   ) : (
                     <span className={TILE} aria-hidden />
                   )}
@@ -169,8 +171,7 @@ export function ProductShelf({
             })}
             {shownUnsaved.map((item) => (
               <li key={item.orderId} className={CARD} data-testid="product-unsaved-card">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.thumbnailUrl} alt="" loading="lazy" className={TILE} />
+                <StoredPicture src={item.thumbnailUrl} alt="" width={320} height={320} sizes={TILE_SIZES} className={TILE} />
                 <div className={CARD_BODY}>
                   <h2 className="line-clamp-2 text-subhead font-semibold">{item.title}</h2>
                   <p className="mt-1 text-meta text-muted-foreground">{copy.notSaved}</p>
@@ -211,8 +212,7 @@ export function ProductShelf({
               {shelf.archived.map((item) => (
                 <li key={item.id} className="flex min-w-0 items-center gap-3 py-2">
                   {item.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.imageUrl} alt="" loading="lazy" className="size-11 shrink-0 rounded-(--radius-md) bg-raised object-contain" />
+                    <StoredPicture src={item.imageUrl} alt="" width={44} height={44} className="size-11 shrink-0 rounded-(--radius-md) bg-raised object-contain" />
                   ) : (
                     <span className="size-11 shrink-0 rounded-(--radius-md) bg-raised" aria-hidden />
                   )}

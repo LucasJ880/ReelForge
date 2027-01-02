@@ -5,6 +5,7 @@ import { useRef, useSyncExternalStore } from "react";
 import { ImagePlus, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reveal } from "@/components/ui/reveal";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import { photoCanRetry, photoRoom, type PhotoNews, type PhotoSlot, type ProductPhotos } from "@/components/video-generation/use-product-photos";
 import type { Locale } from "@/i18n/config";
 import { CUSTOMER_ERROR_COPY } from "@/i18n/error-copy";
@@ -377,15 +378,18 @@ function PhotoTile({
   onRemove: () => void;
 }) {
   const uploading = slot.asset === null;
+  const picture = slot.previewUrl ?? slot.asset?.url;
   return (
     <li className="relative aspect-square overflow-hidden rounded-(--radius-lg) border border-border bg-sunken">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={slot.previewUrl ?? slot.asset?.url}
-        alt={label}
-        loading="lazy"
-        className={cn("size-full object-cover", (uploading || unused) && "opacity-50")}
-      />
+      {picture ? (
+        <StoredPicture
+          src={picture}
+          alt={label}
+          fill
+          sizes="(min-width: 1180px) 12rem, (min-width: 640px) 16vw, 33vw"
+          className={cn("object-cover", (uploading || unused) && "opacity-50")}
+        />
+      ) : null}
       {uploading ? (
         <span
           role="progressbar"

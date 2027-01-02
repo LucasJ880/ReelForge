@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 
 const TITLE: Record<Locale, string> = {
@@ -27,11 +28,12 @@ export function ProductRow({ products, locale }: { products: readonly ProductSho
               href={product.href}
               className="group block rounded-(--radius-lg) p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <StoredPicture
                 src={product.thumbnailUrl}
                 alt=""
-                loading="lazy"
+                width={96}
+                height={96}
+                loading="eager"
                 className="aspect-square w-full rounded-(--radius-md) border border-border bg-sunken object-cover transition-opacity duration-fast group-hover:opacity-90 motion-reduce:transition-none"
               />
               <span className="mt-1.5 line-clamp-2 text-pretty text-meta text-foreground">{product.title}</span>

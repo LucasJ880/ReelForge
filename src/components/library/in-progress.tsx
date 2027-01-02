@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
 import { getLibraryCopy } from "@/i18n/library-copy";
@@ -18,7 +18,7 @@ const CARD =
 function Picture({ url }: { url: string | null }) {
   return (
     <span className="relative block aspect-[9/16] w-[4.5rem] shrink-0 overflow-hidden rounded-(--radius-md) bg-raised">
-      {url ? <Image src={url} alt="" fill unoptimized sizes="72px" className="object-cover" /> : null}
+      {url ? <StoredPicture src={url} alt="" fill sizes="72px" loading="eager" className="object-cover" /> : null}
     </span>
   );
 }

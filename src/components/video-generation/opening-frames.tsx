@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { Check, ImageOff, Loader2, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { bringIntoView, reveal } from "@/components/ui/reveal";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import {
   choosingOpeningFrame,
   expectedFrames,
@@ -271,7 +271,7 @@ export function OpeningFrames({
                       id={framePickId(ordinal)}
                       data-testid={choosing ? "opening-candidate-pick" : "opening-frame-look"}
                     >
-                      <Image src={frame.imageUrl} alt={label(ordinal)} fill sizes="(max-width: 768px) 50vw, 22rem" className="object-contain" unoptimized />
+                      <StoredPicture src={frame.imageUrl} alt={label(ordinal)} fill sizes="(max-width: 768px) 50vw, 22rem" loading="eager" className="object-contain" />
                     </button>
                     {choosing ? (
                       <button
@@ -378,7 +378,7 @@ export function OpeningFrames({
               return (
                 <li key={frame!.id} className="flex min-w-0 shrink-0 basis-full snap-center flex-col gap-2 sm:shrink sm:basis-0 sm:grow">
                   <div className="relative min-h-0 flex-1 rounded-(--radius-lg) bg-stage">
-                    <Image src={frame!.imageUrl!} alt={label(ordinal)} fill sizes="100vw" className="object-contain" unoptimized />
+                    <StoredPicture src={frame!.imageUrl!} alt={label(ordinal)} fill sizes="(min-width: 640px) 50vw, 100vw" className="object-contain" />
                   </div>
                   {choosing ? (
                     <Button

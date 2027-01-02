@@ -6,7 +6,7 @@
 
 | 服务 | 用来做什么 | 缺了会怎样 |
 |---|---|---|
-| Vercel | 网站、定时任务、文件存储（Blob） | 全站不可用 |
+| Vercel | 网站、定时任务、文件存储（Blob）、把页面上的小图缩小 | 全站不可用；只是缩图不成，页面会放原图 |
 | Neon Postgres | 数据库 | 全站不可用 |
 | 出图 / 出片供应商（`SHUYU_API_KEY`） | 开场画面 GPT Image 2、出片 Seedance 2.5 | 创作页能打开，不能出片 |
 | OpenAI（`OPENAI_API_KEY`） | AI 导演写脚本、看商品图 | 写不了脚本，也就不能出片 |
@@ -103,6 +103,9 @@ npm run build && node scripts/check-function-packages.mjs
   `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`（测试版功能，上限提到 5 GB）。
 - **图片库的原生文件**：`sharp` 0.35 起接口文件名带版本号，Next 16.2 认不出来、漏带配套的原生库，靠 `imageRuntimeTracingIncludes` 写明。
   漏了的话，传照片、片尾落款、右上角 Logo、封面都打不开，而单测和构建一个都不会红。
+
+页面上的小图（商家的照片、开场画面、成片封面）由 Vercel 的图片服务按摆出来的宽度现缩，按缩了几张计费（[价目](https://vercel.com/docs/image-optimization/limits-and-pricing)，
+每 1,000 张几美分），缩好的留 31 天。它只收自己存储里的图：主机名在构建时从 `BLOB_READ_WRITE_TOKEN` 算出来，换了存储要重新部署。
 
 发布之后再看一次 `/api/health/media`：它在线上真画一张片尾、真合成一小段，`ok` 是 `true` 才算图片和合成都能用。
 

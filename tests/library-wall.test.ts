@@ -165,7 +165,7 @@ test("正在做：开场画面、到哪一步、做了多久；排着队的不�
         ],
       }),
     );
-    const [first, second, third] = html.split("<li").slice(1);
+    const [first, second, third] = html.split(/<li(?=[ >])/).slice(1);
     assert.ok(first.includes('href="/app/library/film-a"') && first.includes(`${copy.open} · Stoneware mug`), "整张点进去，按钮的名字带着是哪一条");
     assert.ok(first.includes(copy.filming) && first.includes(copy.usual) && first.includes("x-beam") && first.includes('role="progressbar"'));
     assert.match(first, /<img [^>]*frame\.jpg/);
@@ -245,12 +245,12 @@ test("做好了：一张网格按月分；每一格是片子、名字、哪天 �
     );
     assert.equal(html.match(/<h3/g)?.length, 2, "两个月，两行月份");
     assert.match(html, /<h3[^>]*>[^<]*2027/);
-    const [first, second, third] = html.split("<li").slice(1);
+    const [first, second, third] = html.split(/<li(?=[ >])/).slice(1);
     assert.ok(first.includes('href="/app/library/order-1"') && first.includes(`aria-label="${copy.open} · Stoneware mug"`));
     assert.ok(first.includes("15 s") && first.includes("FR") && first.includes(`aria-label="${copy.likedMark}"`));
     assert.ok(first.includes(`aria-label="${copy.menu} · Stoneware mug"`), "下载和复制文案在名字旁边的菜单里，菜单的名字带着是哪一条");
-    assert.match(first, /<video[^>]*muted=""[^>]*preload="none"/, "静音、不预先下载");
-    assert.doesNotMatch(first, /autoplay|controls/i);
+    assert.match(first, /<img alt=""[^>]* src="[^"]+"/, "平时是一张封面");
+    assert.doesNotMatch(html, /<video/, "片子等鼠标移上来才去取：打开成品库不下载任何一条");
     assert.ok(second.includes(copy.newVersion) && !second.includes(`aria-label="${copy.likedMark}"`));
     /// 以前的批量成片没有自己的页面：点开就是文件，开新标签页；没有可下载、可复制的就不摆菜单
     assert.match(third, /<a target="_blank"[^>]*href="https:\/\/blob\.example\/old\.mp4"/);

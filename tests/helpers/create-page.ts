@@ -182,6 +182,7 @@ export function renderMakeBar(over: Partial<MakeBarProps> = {}): string {
     step: { kind: "film", frameId: "f0" },
     frames: { ready: 2, total: 2 },
     chosenUrl: "https://blob.example/opening-0.png",
+    shape: "9:16",
     carries: "字幕",
     usage: { used: 1, limit: 3 },
     usedUp: null,

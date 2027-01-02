@@ -132,6 +132,31 @@ export const runtimeTracingExcludes: Record<string, string[]> = {
 };
 
 /**
+ * 自己的存储对外的主机名：`vercel_blob_rw_<storeId>_<secret>` → `<storeid>.public.blob.vercel-storage.com`。
+ * 和 src/lib/providers/openai-vision-inline.ts 的 ownBlobPublicHost 是同一条规则（这里不 import 源码，
+ * 有测试比对）。没配存储就是空的。
+ */
+export function storeHost(token: string | undefined): string {
+  const storeId = /^vercel_blob_rw_([a-z0-9]+)_/i.exec(token?.trim() ?? "")?.[1];
+  return storeId ? `${storeId.toLowerCase()}.public.blob.vercel-storage.com` : "";
+}
+
+/**
+ * 小图按摆出来的宽度现缩（src/components/ui/stored-picture.tsx）。只收自己存储里的图：放开主机名，谁都能拿我们的
+ * 额度缩他的图。缩好的留 31 天：图片的地址从不重复使用（重画、重新合成都换新地址），不会一直放着旧图。
+ */
+export function pictureSettings(host: string): NonNullable<NextConfig["images"]> {
+  return {
+    remotePatterns: host ? [{ protocol: "https", hostname: host, port: "", pathname: "/**", search: "" }] : [],
+    imageSizes: [96, 160, 256, 384],
+    deviceSizes: [640, 828, 1200, 2048],
+    minimumCacheTTL: 31 * 24 * 60 * 60,
+  };
+}
+
+const STORE_HOST = storeHost(process.env.BLOB_READ_WRITE_TOKEN);
+
+/**
  * 全站的浏览器安全响应头。
  *
  * 脚本只认自己站上的；图片、视频、上传目标只要求 https，不写死主机名：成片在对象存储，更早的成片
@@ -179,7 +204,10 @@ const nextConfig: NextConfig = {
     AIVORA_SESSION_RELEASE: process.env.VERCEL_GIT_COMMIT_SHA ?? "",
     /// 这次构建带的迁移名清单（逗号分隔），/api/health 的 schema 字段用它核对生产库
     AIVORA_EXPECTED_MIGRATIONS: readMigrationNames(),
+    /// 哪些图可以取小的：存储的主机名本来就写在每张图的地址里，不是秘密
+    AIVORA_STORE_HOST: STORE_HOST,
   },
+  images: pictureSettings(STORE_HOST),
   /// 运行时 require 的包不进打包产物（ffmpeg-static 的入口按 __dirname 定位二进制）
   serverExternalPackages: ["ffmpeg-static"],
   outputFileTracingIncludes: { ...imageRuntimeTracingIncludes, ...mediaRuntimeTracingIncludes },

@@ -172,6 +172,6 @@ test("没有画面时是一块空的深色底；读屏只听一句开着哪几�
   assert.match(html, /<\/p><div[^>]*aria-hidden="true"/u);
   assert.match(html, />While it plays<\/figcaption>/u);
   assert.match(html, />The last two seconds<\/figcaption>/u);
-  assert.match(render({ aspectRatio: "9:16", spokenLanguage: "en-CA", value }), /<img src="https:\/\/example\.test\/opening\.jpg" alt=""/u);
+  assert.match(render({ aspectRatio: "9:16", spokenLanguage: "en-CA", value }), /<img alt=""[^>]* src="https:\/\/example\.test\/opening\.jpg"/u);
   assert.equal(pictureMarks({ aspectRatio: "9:16", line: "  ", spokenLanguage: "en-CA", value, cornerLogoAspect: null }).caption, null, "还没有台词就不画字幕");
 });

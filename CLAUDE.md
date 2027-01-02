@@ -139,6 +139,7 @@ npm run scan:secrets   # 查有没有把密钥写进仓库（CI 也跑；仓库�
 | 发布这条视频（文案、话题、提醒打开平台的 AI 标签、系统分享） | `src/components/library/post-video-panel.tsx`、`src/lib/library/post-text.ts`（只从脚本里取字，不现编） |
 | 登录试密码限速（刚重置过密码的那个网络不受别处乱试的影响）、换密码后别的设备一分钟内退出、找回密码每个邮箱和网络一天 6 次（先前发出的链接不作废） | `sign-in-throttle-service.ts`、`session-cutoff-service.ts`、`password-reset-service.ts` |
 | 登录后的接口答案不进任何缓存（`Cache-Control: private, no-store`） | `src/middleware.ts`；哪些地址过中间件有测试用 Next 自己的编译器核对 |
+| 页面上的小图（商家的照片、开场画面、成片封面按摆出来的宽度现缩，原图常有好几 MB；只收自己存储里的，缩不成就放原图；墙上的片子等鼠标移上来才取） | `src/components/ui/stored-picture.tsx`（摆这几类图一律用它，不直接写 `<img>`）、`next.config.ts` 的 `pictureSettings`、`hover-preview-video.tsx` |
 | 上传的照片去掉拍摄地点等信息；手机横着存、靠方向标记摆正的照片转成正的再存，别的不重新压缩 | `src/lib/upload/strip-image-metadata.ts` |
 | 每天清理一次（没传完的上传、31 天没动的限流计数） | `daily-cleanup-service.ts`，跟着 `/api/cron/capability-probe` 跑 |
 | 客户要自己的数据 / 要删除账号 | `docs/ops/privacy-requests.md`，`npm run ops:export-account`、`npm run ops:erase-account` |

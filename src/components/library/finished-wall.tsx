@@ -1,13 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Copy, Download, MoreHorizontal, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { rememberWall } from "@/components/library/back-to-library";
 import { HoverPreviewVideo } from "@/components/library/hover-preview-video";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import { LOCALE_TAG, type Locale } from "@/i18n/config";
 import type { LibraryCopy } from "@/i18n/library-copy";
 import { groupByMonth } from "@/lib/library/library-view";
@@ -35,6 +35,11 @@ export interface WallTile {
   branded: { href: string; filename: string } | null;
   postText: string | null;
 }
+
+/// 一格有多宽，对着下面那面墙的列数
+const TILE_SIZES = "(min-width: 1024px) 14rem, (min-width: 640px) 32vw, 48vw";
+/// 一打开就看得见的那几格，封面不等滚到才取
+const FIRST_TILES = 6;
 
 const noChanges = () => () => {};
 
@@ -68,12 +73,12 @@ export function FinishedWall({ tiles, locale, copy }: { tiles: readonly WallTile
 
   return (
     <div className="flex flex-col gap-8">
-      {months.map(({ month, items }) => (
+      {months.map(({ month, items }, group) => (
         <section key={month} aria-label={monthName(month, locale)} className="flex flex-col gap-4">
           <h3 className="text-body font-medium text-muted-foreground">{monthName(month, locale)}</h3>
           <ul className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-            {items.map((tile) => (
-              <Tile key={tile.id} tile={tile} locale={locale} zone={zone} copy={copy} onCopy={copyPost} />
+            {items.map((tile, index) => (
+              <Tile key={tile.id} tile={tile} first={group === 0 && index < FIRST_TILES} locale={locale} zone={zone} copy={copy} onCopy={copyPost} />
             ))}
           </ul>
         </section>
@@ -84,18 +89,23 @@ export function FinishedWall({ tiles, locale, copy }: { tiles: readonly WallTile
 
 function Tile({
   tile,
+  first,
   locale,
   zone,
   copy,
   onCopy,
 }: {
   tile: WallTile;
+  first: boolean;
   locale: Locale;
   zone: "local" | "utc";
   copy: LibraryCopy["finished"];
   onCopy: (text: string) => void;
 }) {
   const hasMenu = tile.download !== null || tile.branded !== null || tile.postText !== null;
+  const cover = tile.pictureUrl ? (
+    <StoredPicture src={tile.pictureUrl} alt="" fill sizes={TILE_SIZES} loading={first ? "eager" : "lazy"} className="object-cover" />
+  ) : null;
   return (
     <li className="group/tile min-w-0" data-library-row={tile.id}>
       <Link
@@ -113,11 +123,7 @@ function Tile({
               tile.aspectRatio === "16:9" ? "aspect-video" : tile.aspectRatio === "1:1" ? "aspect-square" : tile.aspectRatio === "3:2" ? "aspect-[3/2]" : "h-full",
             )}
           >
-            {tile.videoUrl ? (
-              <HoverPreviewVideo src={tile.videoUrl} poster={tile.pictureUrl ?? undefined} />
-            ) : tile.pictureUrl ? (
-              <Image src={tile.pictureUrl} alt="" fill unoptimized sizes="(min-width: 1536px) 16vw, (min-width: 1024px) 22vw, 48vw" className="object-cover" />
-            ) : null}
+            {tile.videoUrl ? <HoverPreviewVideo src={tile.videoUrl}>{cover}</HoverPreviewVideo> : cover}
           </span>
         </span>
       </Link>

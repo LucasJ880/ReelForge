@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredPicture } from "@/components/ui/stored-picture";
 import { choicesSummary } from "@/components/video-generation/create-choices";
 import type { Locale } from "@/i18n/config";
 import type { CreateOptions } from "@/lib/create/create-draft";
@@ -45,8 +46,7 @@ export function RoundSource({
         <ul aria-label={copy.label} className="flex shrink-0 -space-x-2">
           {photos.slice(0, 3).map((photo) => (
             <li key={photo.id}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.url} alt="" loading="lazy" className="size-10 rounded-(--radius-md) border-2 border-background bg-sunken object-cover" />
+              <StoredPicture src={photo.url} alt="" width={40} height={40} className="size-10 rounded-(--radius-md) border-2 border-background bg-sunken object-cover" />
             </li>
           ))}
         </ul>

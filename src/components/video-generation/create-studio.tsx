@@ -521,6 +521,7 @@ export function CreateStudio({
             step={step}
             frames={{ ready: run.frames.filter(frameDone).length, total: expectedFrames(run) }}
             chosenUrl={step.kind === "look" ? null : (chosen?.imageUrl ?? null)}
+            shape={run.aspectRatio}
             carries={finishingSummary(options, { hasLogo, vertical }, locale)}
             usage={usage}
             usedUp={usedUp ? usedUpText(usedUp, locale) : null}

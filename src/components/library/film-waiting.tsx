@@ -1,9 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Check, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Foldout } from "@/components/ui/foldout";
 import { Progress } from "@/components/ui/progress";
+import { StoredPicture } from "@/components/ui/stored-picture";
 import type { Locale } from "@/i18n/config";
 import { getFilmPageCopy } from "@/i18n/film-page-copy";
 import { formatNumber } from "@/i18n/format";
@@ -77,7 +77,7 @@ export function FilmWaiting({
           )}
           data-testid="waiting-frame"
         >
-          <Image src={frameUrl} alt="" fill unoptimized priority sizes="(min-width: 640px) 360px, 60vw" className="rounded-(--radius-lg) object-cover" />
+          <StoredPicture src={frameUrl} alt="" fill preload sizes="(min-width: 640px) 360px, 60vw" className="rounded-(--radius-lg) object-cover" />
         </div>
       ) : null}
 

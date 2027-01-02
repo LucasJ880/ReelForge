@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pause, Play } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/config";
-import { LANDING_HERO, type ShopSeason } from "@/lib/config/landing-media";
+import { LANDING_HERO, type Season } from "@/lib/config/landing-media";
 
 const TOGGLE: Record<Locale, { pause: string; play: string }> = {
   "en-US": { pause: "Pause the background video", play: "Play the background video" },
@@ -21,13 +21,13 @@ function onMotionPreferenceChange(notify: () => void) {
 }
 
 /**
- * 首页第一幕和登录页左半屏：傍晚的一家小店，门口是雪还是香草跟着季节走。橱窗玻璃上贴着两张商品照片，旁边的屏幕上放着用 Aivora 给它做的广告，
- * 手写的「你的照片 → 你的广告」跟着访客的语言。店和街景是 AI 画的，广告也是 AI 出的，两件事都写在画面边上。
+ * 首页第一屏和登录页左半屏：窗边的一张木桌，窗外是雪还是绿树跟着季节走。桌上叠着一条毛毯，旁边的手机里放着用 Aivora 给它做的广告。
+ * 照片是 AI 画的，广告也是 AI 出的，两件事都写在画面边上。
+ *  - 手机的边框是页面自己画的，压在照片里那台手机上，放多大都不糊；位置写在 globals.css 的 .show-phone，换了照片要重新量。
  *  - 系统要求减少动态时不自动播放，屏幕上摆一张带字幕的定格；谁都可以随时按那颗按钮停掉。
  *  - 滚出屏幕就停；没露过面（窄屏的登录页把整块藏掉）连片子都不下载。
- * 屏幕在图里的位置写在 globals.css 的 .show-window-screen：换了图要重新量。
  */
-export function HeroWindow({ alt, note, season }: { /** 画面里有什么，给读屏用 */ alt: string; note: string; season: ShopSeason }) {
+export function HeroDesk({ alt, note, season }: { /** 画面里有什么，给读屏用 */ alt: string; note: string; season: Season }) {
   const { locale } = useI18n();
   const toggle = TOGGLE[locale];
   const film = LANDING_HERO.film[locale];
@@ -60,14 +60,14 @@ export function HeroWindow({ alt, note, season }: { /** 画面里有什么，给
 
   return (
     <>
-      <div ref={stage} className="show-window" data-playing={playing}>
-        <div className="show-window-scene">
+      <div ref={stage} className="show-desk" data-playing={playing}>
+        <div className="show-desk-scene">
           <picture>
             <source type="image/avif" srcSet={picture.avif} />
             {/* 首屏最大的一张图，已经压好，不再过图片服务 */}
             <img src={picture.jpg} alt={alt} fetchPriority="high" />
           </picture>
-          <div className="show-window-screen">
+          <div className="show-phone">
             <video
               ref={video}
               src={film.video}
@@ -79,17 +79,13 @@ export function HeroWindow({ alt, note, season }: { /** 画面里有什么，给
               aria-hidden
             />
           </div>
-          {/* 玻璃上手写的两句话，画面说明（alt）里已经讲到 */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={LANDING_HERO.words[locale]} alt="" className="show-window-words" />
         </div>
       </div>
-      <div className="show-hero-scrim" aria-hidden />
       <div className="show-reel-bar">
         <span>{note}</span>
         <button
           type="button"
-          className="show-glass"
+          className="show-button"
           data-shape="icon"
           aria-label={wanted ? toggle.pause : toggle.play}
           onClick={() => setChoice(!wanted)}

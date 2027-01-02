@@ -316,11 +316,9 @@
 }
 
 /*
- * 公开首页「展厅」（原型是 2026-10-28 学的 Seedance 2.5 官网，2027-01-01 按三种语言重排）。
- * 第一幕：傍晚的一家小店（12 月到 3 月有雪，其余月份是香草），橱窗里的屏幕放着 Aivora 做的广告；砖墙那一边放一句话标题、一段说明和三个胶囊。
- * 首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
- * 第二幕：浅灰画廊，片子和字分开放，字不压在片子上。
- * 毛玻璃只允许出现在 .on-media 作用域内（视频之上），门禁测试守着。
+ * 公开首页。第一屏：窗边的一张木桌（12 月到 3 月窗外有雪，其余月份是绿树），桌上的手机放着 Aivora 做的广告；
+ * 旁边那面白墙上放一句话标题、一段说明和两颗按钮。首屏跟着文字长高：英文、法文长一截也不盖住顶栏。
+ * 往下是浅色画廊，片子和字分开放，字不压在片子上；最后的申请表和页脚是深色。
  */
 .showroom {
   /* 左右留白；--edge 让顶栏、首屏文字、各节和页脚对齐同一条左边线（内容最宽 1216px） */
@@ -328,7 +326,7 @@
   --edge: max(var(--gutter), (100% - 1216px) / 2);
   position: relative;
   background: var(--show-field);
-  color: var(--show-on-media);
+  color: var(--show-on-field);
   font-size: var(--show-text-body);
   line-height: 1.55;
 }
@@ -341,31 +339,33 @@
 
 /*
  * 不设 display：登录页在窄屏上用工具类把这一块整个藏掉。
- * --show-scene-height 是上下排时街景的高：登录页按左半屏的宽度撑满；首页竖着的窗口先给字留 --show-hero-text（法文长，多留一截），
- * 手机上按钮和底下那行小字不用滚就看得到，剩下的都给街景，最多放大到照片和屏幕刚好占满宽度。
+ * --show-scene-height 是上下排时照片的高：登录页按左半屏的宽度撑满；首页竖着的窗口先给字留 --show-hero-text（法文长，多留一截），
+ * 手机上主按钮不用滚就看得到，剩下的都给照片。
  */
 .show-hero {
+  --show-scene-top: 26px;
   --show-scene-height: max(66svh, 33vw);
   position: relative;
   isolation: isolate;
   min-height: 100svh;
   overflow: hidden;
-  background: var(--show-night);
+  background: var(--show-plaster);
+  color: var(--show-ink);
 }
 
 @media (max-aspect-ratio: 1/1) {
   .showroom .show-hero {
-    --show-hero-text: 380px;
-    --show-scene-height: clamp(min(92vw, 50svh), (100svh - var(--show-hero-text)) / 0.87, 125vw);
+    --show-hero-text: 402px;
+    --show-scene-height: clamp(min(88vw, 46svh), (100svh - var(--show-hero-text)) / 0.9, 118vw);
     --show-text-title: clamp(34px, 6vw, 60px);
   }
 
   .showroom:lang(fr) .show-hero {
-    --show-hero-text: 490px;
+    --show-hero-text: 494px;
   }
 }
 
-/* 大屏幕：字跟着橱窗一起放大，顶栏和首屏往两边展开 */
+/* 大屏幕：字跟着照片一起放大，顶栏和首屏往两边展开 */
 @media (min-aspect-ratio: 1/1) and (min-width: 1700px) {
   .showroom :is(.show-hero, .show-nav) {
     --edge: max(112px, (100% - 1600px) / 2);
@@ -376,103 +376,102 @@
 
 @media (min-aspect-ratio: 1/1) and (max-height: 560px) {
   .showroom .show-hero {
+    --show-scene-top: 0px;
     --show-scene-height: 55.83vw;
-    min-height: 55.83vw;
+    min-height: calc(55.83vw + 32px);
   }
 }
 
 /*
- * 首屏的橱窗：街景（1920×1072）靠右放，屏幕是真的 <video>，位置、大小和透视都按街景的百分比写，所以图放多大，
- * 片子都贴在屏幕框里。图里那块屏幕上已经印着片子的第一帧：片子没到之前画面也是完整的。
- * .show-window-screen 里的数就是一块 9:16 的屏幕，绕着镜头中轴转到和店面平行；换了图要重新量，第一帧也要重新印。
+ * 首屏的照片（1.791:1）靠右放，手机是真的 <video> 加一圈页面自己画的边框；位置按照片的百分比写，所以照片放多大，
+ * 两样都对得上。照片里那块屏幕上已经印着片子的第一帧：片子没到之前画面也是完整的。
+ * .show-phone 里的数是量出来的；换了照片要重新量，第一帧也要重新印。
  */
-.show-window {
+.show-desk {
   position: absolute;
   inset: 0;
   overflow: hidden;
   container-type: size;
 }
 
-/* 缺省上下排：街景占上面一截，往下化进夜色里，字排在它下面（手机、竖放的平板、登录页左半屏） */
-.show-window-scene {
+/* 缺省上下排：照片占上面一截，上沿让出顶栏，桌面往下化进墙的颜色里，字排在它下面（手机、竖放的平板、登录页左半屏）；手机摆在六成宽的地方 */
+.show-desk-scene {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: var(--show-scene-top);
+  left: max(60cqw - var(--show-scene-height) * 1.322, 100cqw - var(--show-scene-height) * 1.791);
   width: calc(var(--show-scene-height) * 1.791);
   height: var(--show-scene-height);
   container-type: size;
 }
 
-.show-window-scene picture img {
-  mask-image: linear-gradient(to bottom, black 66%, transparent);
+.show-desk-scene img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(to bottom, transparent, black 14%, black 78%, transparent);
 }
 
-/* 首页横着的窗口左右排：街景和窗口一样高，靠右；窗口没那么宽时再往右让一点，把砖墙留给字，最多让到屏幕的框贴边 */
+/* 首页横着的窗口左右排：照片和窗口一样高，靠右；窗口没那么宽时再往右让一点，把白墙留给字 */
 @media (min-aspect-ratio: 1/1) and (min-height: 561px) {
-  .showroom .show-window-scene {
-    right: calc(-1 * clamp(0px, 80cqh - 50cqw, 7cqh));
+  .showroom .show-desk-scene {
+    top: 0;
+    right: calc(-1 * clamp(0px, 155cqh - 100cqw, 16cqh));
+    left: auto;
     width: 179.1cqh;
     height: 100cqh;
   }
 
-  .showroom .show-window-scene picture img {
+  .showroom .show-desk-scene img {
     mask-image: none;
   }
 }
 
-/* 比街景还扁的窗口：砖墙往左渐渐隐进夜色，上下都不裁 */
+/* 比照片还扁的窗口：左边的墙渐渐接上底色，上下都不裁 */
 @media (min-aspect-ratio: 179/100) and (min-height: 561px) {
-  .showroom .show-window-scene picture img {
-    mask-image: linear-gradient(to right, transparent, black 30%);
+  .showroom .show-desk-scene img {
+    mask-image: linear-gradient(to right, transparent, black 18%);
   }
 }
 
-.show-window-scene picture img,
-.show-window-words {
+/* 和照片同一个镜头看过去：绕照片中心转 17 度。最下面 6% 插在木座的槽里，裁掉 */
+.show-phone {
   position: absolute;
-  inset: 0;
+  left: 63.86%;
+  top: 13.59%;
+  width: 17.28%;
+  height: 65.66%;
+  overflow: hidden;
+  border: 0.5cqw solid var(--show-phone);
+  border-radius: 2.5cqw;
+  box-shadow: 0.5cqw 0 0 -0.06cqw var(--show-phone-side);
+  clip-path: inset(-1% -6% 6% -1%);
+  transform-origin: -13.86cqw 36.41cqh;
+  transform: perspective(139cqw) rotateY(-17.18deg) rotateX(-2.27deg) rotateZ(0.47deg);
+}
+
+.show-phone video {
+  display: block;
   width: 100%;
   height: 100%;
+  border-radius: 2cqw;
+  object-fit: cover;
 }
 
-/* 手写的字落在浅色木头上也要看得清 */
-.show-window-words {
-  filter: var(--show-words-shadow);
-}
-
-.show-window-screen {
-  position: absolute;
-  left: 77.07%;
-  top: 19.46%;
-  width: 14.45%;
-  height: 46.01%;
-  transform-origin: -27.07cqw 17.08cqh;
-  transform: perspective(97.2cqw) rotateY(-36.28deg);
-}
-
-.show-window-screen video {
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
-}
-
-/* 玻璃上一道很淡的反光，屏幕才像在橱窗里 */
-.show-window-screen::after {
+/* 前置镜头 */
+.show-phone::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: var(--show-glass-glare);
+  top: 0.75cqw;
+  left: 50%;
+  width: 0.72cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--show-phone);
+  transform: translateX(-50%);
 }
 
-.show-hero-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: var(--show-scrim-top), var(--show-scrim-bottom);
-}
-
-/* 上下排：「AI 生成」那一行压在街景的下沿，字从它下面开始；字多就让首屏长高，不盖住片子 */
+/* 上下排：「AI 生成」那一行压在桌面的下沿，字从它下面开始；字多就让首屏长高，不盖住片子 */
 .show-hero-copy {
   position: relative;
   z-index: 2;
@@ -480,29 +479,37 @@
   min-height: 100svh;
   flex-direction: column;
   align-items: flex-start;
-  padding: calc(var(--show-scene-height) * 0.87 + 64px) var(--edge) 40px;
+  padding: calc(var(--show-scene-top) + var(--show-scene-height) * 0.9 + 52px) var(--edge) 40px;
 }
 
-/* 左右排：字在砖墙中间，底下的雪和石台露出来；最宽到窗框为止，不压到橱窗里亮的地方 */
+/* 左右排：字放在白墙上，毛毯和桌面露在它下面；最宽到手机左边为止 */
 @media (min-aspect-ratio: 1/1) {
-  .showroom .show-hero-scrim {
-    background: var(--show-scrim-top), var(--show-scrim-side), var(--show-scrim-bottom);
-  }
-
   .show-hero-copy {
     justify-content: center;
-    padding: 96px calc(86svh - clamp(0px, 80svh - 50vw, 7svh)) 104px var(--edge);
+    padding: 84px calc(66svh - clamp(0px, 155svh - 100vw, 16svh)) 37svh var(--edge);
   }
 }
 
-/* 横放的手机：街景按窗口的宽来放，字比窗口高，往下滚；字会压到台子上的雪，左边的遮罩叠两层 */
-@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
-  .showroom .show-hero-scrim {
-    background: var(--show-scrim-top), var(--show-scrim-side), var(--show-scrim-side), var(--show-scrim-bottom);
+/* 矮窗口（笔记本浏览器带着书签栏）：标题跟着高度收一档，一屏里放得下 */
+@media (min-aspect-ratio: 1/1) and (min-height: 561px) and (max-height: 700px) {
+  .showroom .show-hero {
+    --show-text-title: clamp(34px, min(4.4vw, 6.6svh), 68px);
   }
 
   .show-hero-copy {
-    padding: 80px 49vw 72px var(--edge);
+    padding-bottom: 32svh;
+  }
+}
+
+/* 横放的手机：照片按窗口的宽来放，左边大半和下沿化进墙的颜色里，字下面不垫毛毯；字比窗口高，往下滚 */
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  .showroom .show-desk-scene img {
+    mask-image: linear-gradient(to right, transparent 46%, black 66%), linear-gradient(to bottom, black 84%, transparent 98%);
+    mask-composite: intersect;
+  }
+
+  .show-hero-copy {
+    padding: 72px 42vw 72px var(--edge);
   }
 }
 
@@ -512,7 +519,7 @@
   font-size: var(--show-text-title);
   font-weight: 600;
   line-height: 1.04;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .show-lead {
@@ -521,11 +528,11 @@
   font-size: var(--show-text-lead);
   line-height: 1.5;
   text-wrap: pretty;
-  color: var(--show-on-media-2);
+  color: var(--show-ink-2);
 }
 
 .show-hero-note {
-  margin-top: 12px;
+  margin-top: 14px;
   font-size: var(--show-text-ui);
 }
 
@@ -533,56 +540,56 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: 28px;
 }
 
-.on-media .show-glass {
+.show-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 48px;
   padding: 12px 24px;
+  border: 1px solid var(--show-chip-line);
   border-radius: var(--radius-pill);
-  background: var(--show-glass);
-  box-shadow: var(--show-pill-shadow);
-  -webkit-backdrop-filter: var(--show-glass-blur);
-  backdrop-filter: var(--show-glass-blur);
-  color: var(--show-on-media);
+  background: var(--show-chip);
+  color: var(--show-ink);
   font-size: var(--show-text-body);
   font-weight: 500;
   white-space: nowrap;
   transition: background-color var(--motion-base) var(--ease-out);
 }
 
-.on-media .show-glass:hover {
-  background: var(--show-glass-hover);
+.show-button:hover {
+  background: var(--show-chip-hover);
 }
 
-.on-media .show-glass[data-shape="icon"] {
+.show-button[data-shape="icon"] {
   flex: none;
   width: 44px;
   min-height: 44px;
   padding: 0;
 }
 
-.show-glass[data-primary="true"] {
+.show-button[data-primary="true"] {
+  border-color: transparent;
   background: var(--show-primary);
+  box-shadow: var(--show-button-shadow);
   color: var(--show-primary-ink);
 }
 
-.show-glass[data-primary="true"]:hover {
+.show-button[data-primary="true"]:hover {
   background: var(--show-primary-hover);
 }
 
-.on-media .show-glass:focus-visible,
+.show-button:focus-visible,
 .show-home:focus-visible,
 .show-nav-pill:focus-visible {
-  outline: 2px solid var(--show-on-media);
+  outline: 2px solid var(--show-ink);
   outline-offset: 2px;
 }
 
-/* 哪些是 AI 生成的 + 停 / 放：缺省在首屏右下角；首页上下排时压在街景的下沿，字在它下面 */
+/* 哪些是 AI 生成的 + 停 / 放：缺省在首屏右下角；首页上下排时压在桌面的下沿，字在它下面 */
 .show-reel-bar {
   position: absolute;
   right: 20px;
@@ -591,7 +598,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--show-on-media-2);
+  color: var(--show-ink);
   font-size: var(--show-text-chip);
   line-height: 1.4;
   text-wrap: balance;
@@ -600,7 +607,7 @@
 @media (max-aspect-ratio: 1/1) {
   .showroom .show-reel-bar {
     inset-inline: var(--edge);
-    top: calc(var(--show-scene-height) * 0.87);
+    top: calc(var(--show-scene-top) + var(--show-scene-height) * 0.9 - 2px);
     bottom: auto;
     justify-content: space-between;
   }
@@ -616,6 +623,8 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px var(--edge);
+  background: var(--show-veil);
+  color: var(--show-ink);
 }
 
 .show-home {
@@ -638,15 +647,15 @@
   height: 36px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
-  background: var(--show-nav-pill);
-  color: var(--show-on-media);
+  background: var(--show-chip);
+  color: var(--show-ink);
   font-size: var(--show-text-ui);
   white-space: nowrap;
   transition: background-color var(--motion-base) var(--ease-out);
 }
 
 .show-nav-pill:hover {
-  background: var(--show-nav-pill-hover);
+  background: var(--show-chip-hover);
 }
 
 .show-section {
@@ -829,7 +838,7 @@
   display: grid;
   gap: 12px;
   margin-block: 24px;
-  color: var(--show-on-media-2);
+  color: var(--show-on-field-2);
 }
 
 .show-apply li {
@@ -838,7 +847,11 @@
 }
 
 .show-apply li > span {
-  color: var(--show-on-media);
+  color: var(--show-on-field);
+}
+
+.show-apply .show-lead {
+  color: var(--show-on-field-2);
 }
 
 .show-link {
@@ -847,14 +860,13 @@
   text-underline-offset: 4px;
 }
 
-/* 登录门：压在视频上的口号（比首页标题小一档，中文两行） */
+/* 登录页左半屏的口号（比首页标题小一档，中文两行） */
 .show-gate-title {
   font-family: var(--font-display-family);
   font-size: var(--show-text-gate-title);
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.02em;
-  color: var(--show-on-media);
 }
 
 .show-foot {
@@ -864,8 +876,8 @@
   gap: 8px 32px;
   margin-inline: var(--edge);
   padding-block: 20px 32px;
-  border-top: 1px solid var(--show-nav-pill-hover);
-  color: var(--show-on-media-2);
+  border-top: 1px solid var(--show-on-field-line);
+  color: var(--show-on-field-2);
   font-size: var(--show-text-chip);
   text-wrap: pretty;
 }
@@ -880,7 +892,7 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  color: var(--show-on-media);
+  color: var(--show-on-field);
 }
 
 .show-foot a:hover {
@@ -936,7 +948,7 @@
     margin-top: 20px;
   }
 
-  .show-cta-row > .show-glass {
+  .show-cta-row > .show-button {
     flex: 1 1 auto;
     padding-inline: 16px;
   }

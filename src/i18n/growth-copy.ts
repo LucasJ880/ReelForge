@@ -86,7 +86,7 @@ interface GrowthCopy {
       ctaSamples: string;
       /** 首屏画面里有什么（给读屏用） */
       heroAlt: string;
-      /** 压在画面边上的那一句：店铺、街景和广告都是 AI 生成的，广告是 Aivora 做的 */
+      /** 压在画面边上的那一句：照片和广告都是 AI 生成的，广告是 Aivora 做的 */
       sceneLabel: string;
       samplesTitle: string;
       /** SunnyShutter 是关联方：哪种语言都必须写明，不能当第三方客户讲。 */
@@ -337,7 +337,7 @@ const ZH: GrowthCopy = {
       heroLead: "放几张照片，脚本你点头，就能拿到一条 15 或 30 秒的广告，口播、配乐、字幕都带上，发小红书、Instagram、TikTok 都行。",
       heroNote: "在加拿大设计开发。不用绑信用卡。",
       ctaSamples: "看样片",
-      heroAlt: "傍晚的街边小店。亮着灯的橱窗里，木凳上叠着一条灰绿色绒毛毯；玻璃上贴着两张毛毯照片，写着「你的照片」，箭头指向一块竖屏，屏上放着这条毛毯的视频广告，下面写着「你的广告」。",
+      heroAlt: "大窗边的一张浅色木桌，自然光。桌上叠着一条灰绿色绒毛毯，旁边立着它的商品照片；手机立在橡木底座上，正放着这条毛毯的视频广告。",
       sceneLabel: "画面由 AI 生成，广告用 Aivora 制作。",
       samplesTitle: "用 Aivora 做的三条广告",
       samplesBody: "给关联方 SunnyShutter 做的窗帘广告，每条 15 秒，这里放的是静音版。它和我们有关联，不算第三方评价。",
@@ -649,7 +649,7 @@ const EN: GrowthCopy = {
         "Add a few photos and approve the script. You get a 15- or 30-second ad with voice, music and captions for Instagram, Facebook or TikTok.",
       heroNote: "Designed and developed in Canada. No credit card.",
       ctaSamples: "See samples",
-      heroAlt: "A small street-side shop at dusk. In the lit window, a folded grey-green blanket lies on a wooden stool. Two photos of it are taped to the glass with the words \"your photos\" and an arrow to a tall screen playing a video ad for the blanket, marked \"your ad\".",
+      heroAlt: "A pale wooden table by a large window, in natural light. A folded grey-green blanket lies next to a small print of its product photo and a phone in an oak stand, which is playing the blanket's video ad.",
       sceneLabel: "All AI-generated. The ad was made with Aivora.",
       samplesTitle: "Three ads made with Aivora",
       samplesBody:
@@ -987,7 +987,7 @@ const FR: Omit<GrowthCopy, "admin"> = {
         "Ajoutez quelques photos et approuvez le scénario. Vous recevez une pub de 15 ou 30\u00a0secondes, avec voix, musique et sous-titres, pour Instagram, Facebook ou TikTok.",
       heroNote: "Conçu et développé au Canada. Sans carte de crédit.",
       ctaSamples: "Voir des exemples",
-      heroAlt: "Une petite boutique sur rue, au crépuscule. Dans la vitrine éclairée, une couverture gris-vert pliée est posée sur un tabouret de bois. Deux photos de la couverture sont collées à la vitre avec les mots «\u00a0vos photos\u00a0» et une flèche vers un écran vertical qui diffuse sa publicité vidéo, avec les mots «\u00a0votre pub\u00a0».",
+      heroAlt: "Une table de bois clair près d'une grande fenêtre, en lumière naturelle. Une couverture gris-vert pliée est posée à côté d'une petite photo du produit et d'un téléphone, debout dans un socle en chêne, qui diffuse la publicité vidéo de la couverture.",
       sceneLabel: "Tout est généré par\u00a0IA. Pub faite avec Aivora.",
       samplesTitle: "Trois publicités réalisées avec Aivora",
       samplesBody:

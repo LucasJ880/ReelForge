@@ -8,19 +8,19 @@ import { quoted } from "@/i18n/format";
 import { getGrowthCopy } from "@/i18n/growth-copy";
 import { publicHref } from "@/i18n/public-address";
 import { getPublicAddress } from "@/i18n/server";
-import { LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE, shopSeason } from "@/lib/config/landing-media";
-import { HeroWindow } from "./hero-window";
+import { LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE, torontoSeason } from "@/lib/config/landing-media";
+import { HeroDesk } from "./hero-desk";
 import { ShowFilm } from "./show-film";
 
 /**
- * 公开首页「展厅」。一屏之内要说清三件事：这是做什么的、在加拿大设计开发、怎么试。
+ * 公开首页。一屏之内要说清三件事：这是做什么的、在加拿大设计开发、怎么试。
  *
- *  - 第一幕：冬天傍晚的小店橱窗（AI 画的，画面边上写明），玻璃上贴着商品照片，屏幕上放着用 Aivora 做的广告；
- *    旁边一句话标题、一段说明和两个胶囊（免费试做 → 注册 / 看样片）。
- *  - 第二幕（浅灰）：先看片（给关联方 SunnyShutter 做的三条），再讲四步怎么做、一个从商品图到成片的真实例子，
+ *  - 第一屏：窗边的一张木桌（AI 画的，画面边上写明），桌上的手机放着用 Aivora 做的广告；
+ *    旁边一句话标题、一段说明和两颗按钮（免费试做 → 注册 / 看样片）。
+ *  - 画廊（浅色）：先看片（给关联方 SunnyShutter 做的三条），再讲四步怎么做、一个从商品图到成片的真实例子，
  *    最后把该知道的说清楚（在哪里开发和处理、用了哪些模型、AI 会出错、东西归谁）。
- *  - 第三幕：申请 30 天试点的表单 + 页脚。
- * 界面是灰的，颜色只来自片子；毛玻璃只给压在视频上的控件（.on-media）。
+ *  - 最后（深色）：申请 30 天试点的表单 + 页脚。
+ * 界面只有墨色和白，颜色留给照片和片子。
  */
 export async function ShowroomLanding({
   locale,
@@ -67,24 +67,24 @@ export async function ShowroomLanding({
       </header>
 
       <main>
-        <section className="show-hero on-media" aria-labelledby="hero-title">
+        <section className="show-hero" aria-labelledby="hero-title">
           <div className="show-hero-copy">
             <h1 id="hero-title" className="show-title">
               {show.heroTitle}
             </h1>
             <p className="show-lead">{show.heroLead}</p>
             <div className="show-cta-row">
-              {/* 全页唯一实心主行动（LENS-10）：白色实心胶囊；另一个是压在画面上的玻璃胶囊 */}
-              <Link href="/register" className="show-glass" data-primary="true">
+              {/* 全页唯一的实心主行动（LENS-10） */}
+              <Link href="/register" className="show-button" data-primary="true">
                 {copy.trial}
               </Link>
-              <a href="#samples" className="show-glass">
+              <a href="#samples" className="show-button">
                 {show.ctaSamples}
               </a>
             </div>
             <p className="show-hero-note">{show.heroNote}</p>
           </div>
-          <HeroWindow alt={show.heroAlt} note={show.sceneLabel} season={shopSeason()} />
+          <HeroDesk alt={show.heroAlt} note={show.sceneLabel} season={torontoSeason()} />
         </section>
 
         <div className="show-canvas">

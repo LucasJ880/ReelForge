@@ -3,8 +3,8 @@ import type { Locale } from "@/i18n/config";
 /**
  * 公开首页的媒体。大文件在生产 Blob（renders/marketing/…），小文件随仓库带（public/landing/），不走 /brand/* 静态路径。
  *
- *  - 首屏（首页第一幕 + 登录页左半屏）：LANDING_HERO，AI 画的小店橱窗，冬天一张、其余三季一张，屏幕上放的是同一条毛毯广告的短剪。
- *    画面里不出现任何品牌和人；页面上写明店、街景和广告都是 AI 生成的，不冒充真店。
+ *  - 首屏（首页第一屏 + 登录页左半屏）：LANDING_HERO，AI 画的窗边木桌，冬天一张、其余三季一张，桌上的手机放着同一条毛毯广告的短剪。
+ *    照片里不出现任何品牌和人；页面上写明照片和广告都是 AI 生成的。
  *  - proof：给关联方 SunnyShutter 做的三条竖版窗帘广告，540×960、15 秒、静音版，画面里没有文字。
  *  - 「怎么做」的真实例子见文件末尾 LANDING_SCRIPT_SAMPLE。
  *
@@ -14,33 +14,30 @@ const BASE = "https://jke9jtodu89xlpcy.public.blob.vercel-storage.com/renders/ma
 
 export type LandingFilm = { video: string; poster: string; width: number; height: number };
 
-export type ShopSeason = "winter" | "summer";
+export type Season = "winter" | "summer";
 
-/** 橱窗外面是什么季节：多伦多 12 月到 3 月门口有雪，其余月份是一排香草和常春藤。在服务器上算，页面打开时画面不会换一下。 */
-export function shopSeason(now = new Date()): ShopSeason {
+/** 窗外是什么季节：多伦多 12 月到 3 月是雪，其余月份是绿树。在服务器上算，页面打开时画面不会换一下。 */
+export function torontoSeason(now = new Date()): Season {
   const month = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", month: "numeric" }).format(now));
   return month === 12 || month <= 3 ? "winter" : "summer";
 }
 
 /**
- * 首屏。picture 是 1.8:1 的街景，两张商品照片和屏幕的边框已经合在图里，两个季节位置一样；屏幕的位置写在 globals.css 的 .show-window-screen，换图要重新量。
- *  - words：写在玻璃上的「你的照片 → 你的广告」，和街景同一个坐标系的透明 SVG。
- *  - film：LANDING_SCRIPT_SAMPLE 那条片子里的四个镜头（9 秒，能接成一圈），字幕放大、放低：屏幕在画面里只有两三百像素高。
+ * 首屏。picture 是 1.791:1 的照片，两个季节里桌上的东西位置一样；手机的位置写在 globals.css 的 .show-phone，换照片要重新量。
+ * film 是 LANDING_SCRIPT_SAMPLE 那条片子里的四个镜头（9 秒，能接成一圈），裁成手机屏幕的比例，字幕放大。
  */
 export const LANDING_HERO: {
-  picture: Record<ShopSeason, { avif: string; jpg: string }>;
-  words: Record<Locale, string>;
+  picture: Record<Season, { avif: string; jpg: string }>;
   film: Record<Locale, LandingFilm>;
 } = {
   picture: {
-    winter: { avif: "/landing/window-winter.avif", jpg: "/landing/window-winter.jpg" },
-    summer: { avif: "/landing/window-summer.avif", jpg: "/landing/window-summer.jpg" },
+    winter: { avif: "/landing/desk-winter.avif", jpg: "/landing/desk-winter.jpg" },
+    summer: { avif: "/landing/desk-summer.avif", jpg: "/landing/desk-summer.jpg" },
   },
-  words: { "en-US": "/landing/words-en.svg", "fr-CA": "/landing/words-fr.svg", "zh-CN": "/landing/words-zh.svg" },
   film: {
-    "en-US": { video: "/landing/window-en.mp4", poster: "/landing/window-en.jpg", width: 540, height: 960 },
-    "fr-CA": { video: "/landing/window-fr.mp4", poster: "/landing/window-fr.jpg", width: 540, height: 960 },
-    "zh-CN": { video: "/landing/window-zh.mp4", poster: "/landing/window-zh.jpg", width: 540, height: 960 },
+    "en-US": { video: "/landing/desk-en.mp4", poster: "/landing/desk-en.jpg", width: 448, height: 960 },
+    "fr-CA": { video: "/landing/desk-fr.mp4", poster: "/landing/desk-fr.jpg", width: 448, height: 960 },
+    "zh-CN": { video: "/landing/desk-zh.mp4", poster: "/landing/desk-zh.jpg", width: 448, height: 960 },
   },
 };
 

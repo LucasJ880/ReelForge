@@ -192,7 +192,7 @@ test("B2.6 登录门：口号与首页同一定位（不再「赛出赢家」）
   assert.equal(`${fr.titleLead} ${fr.titleAccent.join(" ")}`, "Une photo de produit, une publicité prête à publier.");
   /// 2027-01-01：只承诺约个电话。以前写「我们陪你把第一周跑起来」，没有人做这件事
   for (const copy of [zh, en, fr]) assert.doesNotMatch(copy.pilotHint, /第一周|first week|première semaine/i);
-  /// 2026-10-28 询盘入口下线、首页改「展厅」：登录门口号与首页同一句定位
+  /// 2026-10-28 询盘入口下线：登录门口号与首页同一句定位
   assert.equal(`${zh.titleLead}${zh.titleAccent.join("")}`, "一张商品图，拍成一条能直接发的广告。");
   // 宣言后半句按意群分段、各段不折行
   assert.match(read("src/app/(auth)/layout.tsx"), /copy\.titleAccent\.map\(\(part, index\) => \([\s\S]*?<span className="inline-block">\{part\}<\/span>/);

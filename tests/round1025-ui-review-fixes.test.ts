@@ -185,17 +185,17 @@ test("LENS-3 创作台：主按钮不写积分，提示按本月额度写，不�
 
 /* ── LENS-10 首页一页一枚实心主钮 ───────────────────────────────────── */
 
-test("LENS-10 首页（2026-10-28 展厅）：全页唯一实心主行动是「免费试做」白色胶囊 → 注册；看样片是玻璃胶囊；表单提交描边", () => {
+test("LENS-10 首页：全页唯一实心主行动是「免费试做」墨色胶囊 → 注册；看样片是白色胶囊；表单提交描边", () => {
   const landing = read("src/components/landing/showroom-landing.tsx");
   const form = read("src/components/leads/pilot-application-form.tsx");
   const primaries = [...landing.matchAll(/<(?:Link|a)\b[^>]*data-primary="true"[^>]*>/g)].map((match) => match[0]);
   assert.equal(primaries.length, 1, `实心主行动：${primaries.join(" | ")}`);
   assert.match(primaries[0]!, /href="\/register"/);
   /// 2027-01-02：首屏只留两颗按钮，30 天试点从顶栏进，页尾也有表单
-  assert.equal((landing.match(/className="show-glass"/g) ?? []).length, 2);
-  assert.match(landing, /<a href="#samples" className="show-glass">/);
+  assert.equal((landing.match(/className="show-button"/g) ?? []).length, 2);
+  assert.match(landing, /<a href="#samples" className="show-button">/);
   assert.match(landing, /<a href="#pilot-apply" className="show-nav-pill">/);
-  /// 展厅里不再用 <Button> 实心钮；申请表的提交仍然描边
+  /// 首页不用 <Button> 实心钮；申请表的提交仍然描边
   assert.doesNotMatch(landing, /<Button\b/);
   assert.match(form, /<Button type="submit" variant="outline"/);
 });

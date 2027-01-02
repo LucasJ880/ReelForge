@@ -3,13 +3,13 @@ import test from "node:test";
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AiGeneratedLabel } from "../src/components/compliance/ai-generated-label";
-import { HeroWindow } from "../src/components/landing/hero-window";
+import { HeroDesk } from "../src/components/landing/hero-desk";
 import { ShowFilm } from "../src/components/landing/show-film";
 import { PilotApplicationForm } from "../src/components/leads/pilot-application-form";
 import { LOCALES, type Locale } from "../src/i18n/config";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
 import { I18nProvider } from "../src/i18n/I18nProvider";
-import { LANDING_HERO, LANDING_SCRIPT_SAMPLE, shopSeason } from "../src/lib/config/landing-media";
+import { LANDING_HERO, LANDING_SCRIPT_SAMPLE, torontoSeason } from "../src/lib/config/landing-media";
 
 /** 公开首页的几个零件：打开页面那一刻的 HTML（脚本还没跑，爬虫和慢手机看到的就是这一份）。 */
 const render = (locale: Locale, children: ReactNode) =>
@@ -31,14 +31,14 @@ test("AI 标签：眼睛看到两个字母，读屏听到全文，都是访客�
   }
 });
 
-test("首屏橱窗：打开那一刻就是一张完整的图；手写的字和屏幕上的广告都是访客的语言，片子没露面之前不下载；谁都能停", () => {
+test("首屏的木桌：打开那一刻就是一张完整的图；手机里的广告是访客的语言，片子没露面之前不下载；谁都能停", () => {
   const pause: Record<Locale, RegExp> = { "en-US": /aria-label="Pause /, "fr-CA": /aria-label="Mettre /, "zh-CN": /aria-label="暂停/ };
   for (const locale of LOCALES) for (const season of ["winter", "summer"] as const) {
     const { heroAlt, sceneLabel } = getGrowthCopy(locale).landing.showroom;
-    const html = render(locale, createElement(HeroWindow, { alt: heroAlt, note: sceneLabel, season })).replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
+    const html = render(locale, createElement(HeroDesk, { alt: heroAlt, note: sceneLabel, season })).replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
     assert.ok(html.includes(`alt="${heroAlt}"`), `${locale}：读屏听得到画面里有什么`);
     const picture = LANDING_HERO.picture[season];
-    for (const file of [picture.avif, picture.jpg, LANDING_HERO.words[locale], LANDING_HERO.film[locale].video]) assert.ok(html.includes(`"${file}"`), `${locale} ${file}`);
+    for (const file of [picture.avif, picture.jpg, LANDING_HERO.film[locale].video]) assert.ok(html.includes(`"${file}"`), `${locale} ${file}`);
     assert.equal(count(html, /<video/g), 1);
     for (const part of ["muted", "playsInline", 'preload="none"']) assert.ok(html.includes(part), `${locale} ${part}`);
     assert.doesNotMatch(html, /autoplay/i, "由脚本来放：系统要求减少动态时不放");
@@ -47,8 +47,8 @@ test("首屏橱窗：打开那一刻就是一张完整的图；手写的字和�
   }
 });
 
-test("橱窗外面的季节照多伦多的月份走：12 月到 3 月有雪", () => {
-  const season = (iso: string) => shopSeason(new Date(iso));
+test("窗外的季节照多伦多的月份走：12 月到 3 月有雪", () => {
+  const season = (iso: string) => torontoSeason(new Date(iso));
   assert.deepEqual(["2027-01-02T12:00:00Z", "2027-03-31T12:00:00Z", "2027-04-01T12:00:00Z", "2027-11-30T12:00:00Z", "2027-12-01T12:00:00Z"].map(season), ["winter", "winter", "summer", "summer", "winter"]);
   /// 月份按多伦多的日历算：UTC 已经是 4 月 1 日，那边还是 3 月 31 日晚上
   assert.equal(season("2027-04-01T03:00:00Z"), "winter");

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T00:57:27.877Z",
+  "generatedAt": "2027-01-02T02:46:40.735Z",
   "files": [
     {
       "path": ".claude/launch.json",
@@ -3468,19 +3468,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 23,
-      "sizeBytes": 566,
-      "notes": ""
-    },
-    {
-      "path": ".impeccable/design.json",
-      "type": "unknown",
-      "area": "unknown",
-      "exports": [],
-      "imports": [],
-      "importantSymbols": [],
-      "lineCount": 372,
-      "sizeBytes": 16398,
+      "lineCount": 21,
+      "sizeBytes": 515,
       "notes": ""
     },
     {
@@ -3502,7 +3491,7 @@
       "imports": [],
       "importantSymbols": [],
       "lineCount": 197,
-      "sizeBytes": 33624,
+      "sizeBytes": 33667,
       "notes": "Documentation"
     },
     {
@@ -3523,8 +3512,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 395,
-      "sizeBytes": 26966,
+      "lineCount": 397,
+      "sizeBytes": 27284,
       "notes": "Documentation"
     },
     {
@@ -5583,7 +5572,7 @@
       "imports": [],
       "importantSymbols": [],
       "lineCount": 64,
-      "sizeBytes": 3972,
+      "sizeBytes": 3999,
       "notes": "Documentation"
     },
     {
@@ -7264,9 +7253,9 @@
         "@/components/ui/card",
         "@/components/ui/logo",
         "@/components/layout/language-switcher",
-        "@/components/landing/hero-reel",
-        "@/components/auth/pilot-cta",
+        "@/components/landing/hero-desk",
         "@/lib/config/landing-media",
+        "@/components/auth/pilot-cta",
         "@/i18n/auth-copy",
         "@/i18n/growth-copy",
         "@/i18n/config",
@@ -7277,8 +7266,8 @@
         "AuthLayout",
         "default"
       ],
-      "lineCount": 81,
-      "sizeBytes": 3862,
+      "lineCount": 78,
+      "sizeBytes": 3736,
       "notes": "Next.js App Router layout; area=auth"
     },
     {
@@ -10061,8 +10050,8 @@
         "../styles/tokens.css"
       ],
       "importantSymbols": [],
-      "lineCount": 998,
-      "sizeBytes": 22768,
+      "lineCount": 1136,
+      "sizeBytes": 27517,
       "notes": "Stylesheet"
     },
     {
@@ -10196,7 +10185,7 @@
         "default"
       ],
       "lineCount": 42,
-      "sizeBytes": 1753,
+      "sizeBytes": 1741,
       "notes": "Next.js App Router page; NextAuth session check"
     },
     {
@@ -10854,25 +10843,24 @@
       "notes": "React component"
     },
     {
-      "path": "src/components/landing/hero-reel.tsx",
+      "path": "src/components/landing/hero-desk.tsx",
       "type": "component",
       "area": "shared",
       "exports": [
-        "HeroReelScene",
-        "HeroReel"
+        "HeroDesk"
       ],
       "imports": [
         "react",
         "lucide-react",
         "@/i18n/I18nProvider",
-        "@/i18n/config"
+        "@/i18n/config",
+        "@/lib/config/landing-media"
       ],
       "importantSymbols": [
-        "HeroReelScene",
-        "HeroReel"
+        "HeroDesk"
       ],
-      "lineCount": 102,
-      "sizeBytes": 4360,
+      "lineCount": 99,
+      "sizeBytes": 4291,
       "notes": "React component; client component"
     },
     {
@@ -10912,14 +10900,14 @@
         "@/i18n/public-address",
         "@/i18n/server",
         "@/lib/config/landing-media",
-        "./hero-reel",
+        "./hero-desk",
         "./show-film"
       ],
       "importantSymbols": [
         "ShowroomLanding"
       ],
-      "lineCount": 240,
-      "sizeBytes": 10073,
+      "lineCount": 233,
+      "sizeBytes": 9742,
       "notes": "React component"
     },
     {
@@ -13354,8 +13342,8 @@
         "TRACKED_LINK_CHANNELS",
         "TrackedLinkChannel"
       ],
-      "lineCount": 1319,
-      "sizeBytes": 59629,
+      "lineCount": 1300,
+      "sizeBytes": 59546,
       "notes": "i18n / localization; area=i18n"
     },
     {
@@ -13694,6 +13682,7 @@
       "type": "util",
       "area": "shared",
       "exports": [
+        "AiTier",
         "AiChatJsonByTierOptions",
         "AiChatJsonResult",
         "AiImageGenerationOptions",
@@ -13701,10 +13690,9 @@
         "AiVisionAnalyzeOptions",
         "AiProvider"
       ],
-      "imports": [
-        "@/lib/providers/openai"
-      ],
+      "imports": [],
       "importantSymbols": [
+        "AiTier",
         "AiChatJsonByTierOptions",
         "AiChatJsonResult",
         "AiImageGenerationOptions",
@@ -13712,8 +13700,8 @@
         "AiVisionAnalyzeOptions",
         "AiProvider"
       ],
-      "lineCount": 96,
-      "sizeBytes": 2907,
+      "lineCount": 97,
+      "sizeBytes": 2992,
       "notes": "Utility / helper module"
     },
     {
@@ -14263,9 +14251,10 @@
       "type": "util",
       "area": "shared",
       "exports": [
-        "LandingHeroScene",
-        "LANDING_HERO_SCENES",
         "LandingFilm",
+        "Season",
+        "torontoSeason",
+        "LANDING_HERO",
         "LandingProof",
         "LANDING_PROOF_VIDEOS",
         "LANDING_SCRIPT_SAMPLE"
@@ -14274,15 +14263,16 @@
         "@/i18n/config"
       ],
       "importantSymbols": [
-        "LandingHeroScene",
-        "LANDING_HERO_SCENES",
         "LandingFilm",
+        "Season",
+        "LANDING_HERO",
         "LandingProof",
         "LANDING_PROOF_VIDEOS",
-        "LANDING_SCRIPT_SAMPLE"
+        "LANDING_SCRIPT_SAMPLE",
+        "torontoSeason"
       ],
-      "lineCount": 63,
-      "sizeBytes": 3705,
+      "lineCount": 76,
+      "sizeBytes": 4242,
       "notes": "Utility / helper module"
     },
     {
@@ -16206,7 +16196,6 @@
       "area": "ai-providers",
       "exports": [
         "openai",
-        "OpenAITier",
         "resolveModelForTier",
         "resolveFallbackChain",
         "ChatJsonOptions",
@@ -16228,22 +16217,23 @@
       ],
       "imports": [
         "openai",
+        "@/lib/ai/types",
         "@/lib/config/dry-run",
         "@/lib/services/capability-status-service",
         "@/lib/providers/openai-vision-inline"
       ],
       "importantSymbols": [
-        "OpenAITier",
         "ChatJsonOptions",
         "ChatJsonResult",
         "ChatJsonByTierOptions",
         "REASONING_HEADROOM_TOKENS",
         "VisionAnalyzeOptions",
         "VISION_DEFAULT_DETAIL",
-        "VISION_DEFAULT_MAX_TOKENS"
+        "VISION_DEFAULT_MAX_TOKENS",
+        "openai"
       ],
-      "lineCount": 583,
-      "sizeBytes": 24066,
+      "lineCount": 582,
+      "sizeBytes": 24030,
       "notes": "External API provider wrapper; uses OpenAI SDK; area=ai-providers"
     },
     {
@@ -21527,8 +21517,8 @@
       "exports": [],
       "imports": [],
       "importantSymbols": [],
-      "lineCount": 285,
-      "sizeBytes": 11648,
+      "lineCount": 279,
+      "sizeBytes": 11030,
       "notes": "Stylesheet"
     },
     {
@@ -21996,7 +21986,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 132,
-      "sizeBytes": 6158,
+      "sizeBytes": 6153,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -22047,7 +22037,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 299,
-      "sizeBytes": 18405,
+      "sizeBytes": 18381,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23235,8 +23225,8 @@
       "importantSymbols": [
         "TickGlyph"
       ],
-      "lineCount": 145,
-      "sizeBytes": 8195,
+      "lineCount": 136,
+      "sizeBytes": 7568,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -23609,7 +23599,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 106,
-      "sizeBytes": 5289,
+      "sizeBytes": 5152,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24098,7 +24088,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 285,
-      "sizeBytes": 14278,
+      "sizeBytes": 14217,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24629,7 +24619,7 @@
         "react",
         "react-dom/server",
         "../src/components/compliance/ai-generated-label",
-        "../src/components/landing/hero-reel",
+        "../src/components/landing/hero-desk",
         "../src/components/landing/show-film",
         "../src/components/leads/pilot-application-form",
         "../src/i18n/config",
@@ -24638,8 +24628,8 @@
         "../src/lib/config/landing-media"
       ],
       "importantSymbols": [],
-      "lineCount": 97,
-      "sizeBytes": 5195,
+      "lineCount": 102,
+      "sizeBytes": 5902,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -24655,7 +24645,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 28,
-      "sizeBytes": 1105,
+      "sizeBytes": 1132,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25221,8 +25211,8 @@
       "importantSymbols": [
         "needsOnboarding"
       ],
-      "lineCount": 186,
-      "sizeBytes": 11238,
+      "lineCount": 182,
+      "sizeBytes": 10971,
       "notes": "Unit / integration test; area=tests"
     },
     {
@@ -25948,7 +25938,7 @@
       ],
       "importantSymbols": [],
       "lineCount": 143,
-      "sizeBytes": 8820,
+      "sizeBytes": 8830,
       "notes": "Unit / integration test; hits Prisma DB; area=tests"
     },
     {
@@ -26285,8 +26275,8 @@
         "./helpers/create-page"
       ],
       "importantSymbols": [],
-      "lineCount": 200,
-      "sizeBytes": 13211,
+      "lineCount": 202,
+      "sizeBytes": 13340,
       "notes": "Unit / integration test; area=tests"
     },
     {

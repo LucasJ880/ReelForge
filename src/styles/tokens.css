@@ -100,42 +100,36 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /*
-   * 公开首页「展厅」（原型 2026-10-28 学 Seedance 2.5 官网，docs/reference/taste/seed.bytedance.com.md）：
-   * 第一幕是傍晚的小店橱窗（--show-night 垫底），第二幕浅灰画廊（--show-canvas），镜头脚本是一张白纸（--show-paper）。
-   * 界面是灰的，颜色只来自成片；毛玻璃只给压在视频上的控件（.on-media）。
+   * 公开首页：第一屏是窗边的一张木桌（--show-plaster 是照片里那面白墙的颜色，字就写在墙上），
+   * 往下是浅色画廊（--show-canvas），镜头脚本是一张白纸（--show-paper），最后的申请表和页脚是深色（--show-field）。
+   * 界面只有墨色和白，颜色留给照片和片子。
    */
-  --show-field: #18191b;
-  /* 首屏街景四周的夜色：和图里的深蓝砖墙接得上 */
-  --show-night: #050b18;
-  --show-canvas: #f8f8f8;
+  --show-plaster: #f5f3ee;
+  --show-canvas: #faf9f6;
   --show-paper: #ffffff;
-  --show-ink: #212121;
-  --show-ink-2: rgb(33 33 33 / 0.8);
-  --show-hairline: rgb(33 33 33 / 0.12);
-  --show-on-media: #ffffff;
-  --show-on-media-2: rgb(255 255 255 / 0.84);
-  --show-glass: rgb(255 255 255 / 0.14);
-  --show-glass-hover: rgb(255 255 255 / 0.24);
-  --show-primary: #ffffff;
-  --show-primary-hover: #ececee;
-  --show-primary-ink: #18191b;
-  --show-glass-blur: blur(12px);
-  --show-pill-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.5),
-    inset 0 -1px 0 rgb(255 255 255 / 0.1),
-    0 8px 32px rgb(0 0 0 / 0.1);
-  --show-nav-pill: rgb(249 249 251 / 0.08);
-  --show-nav-pill-hover: rgb(249 249 251 / 0.16);
-  /* 街景上的遮罩：顶栏一道、左边文字一道、底下那句说明一道。砖墙本来就暗，只压到看得清为止，别把橱窗压灰 */
-  --show-scrim-top: linear-gradient(to bottom, rgb(5 11 24 / 0.82), rgb(5 11 24 / 0.68) 52px, rgb(5 11 24 / 0) 168px);
-  --show-scrim-side: linear-gradient(to right, rgb(5 11 24 / 0.54), rgb(5 11 24 / 0.42) 36%, rgb(5 11 24 / 0) 53%);
-  --show-scrim-bottom: linear-gradient(to top, rgb(5 11 24 / 0.82), rgb(5 11 24 / 0) 150px);
-  /* 橱窗玻璃上手写的字垫一点暗边；屏幕上一道很淡的反光 */
-  --show-words-shadow: drop-shadow(0 1px 2px rgb(40 20 4 / 0.55));
-  --show-glass-glare: linear-gradient(112deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03) 26%, transparent 42%);
+  --show-field: #18191b;
+  --show-ink: #16181d;
+  --show-ink-2: #3f444e;
+  --show-hairline: rgb(22 24 29 / 0.12);
+  --show-on-field: #ffffff;
+  --show-on-field-2: rgb(255 255 255 / 0.84);
+  --show-on-field-line: rgb(255 255 255 / 0.16);
+  /* 墨色实底是唯一的主行动；别的按钮和顶栏的链接是一片半透明的白 */
+  --show-primary: #16181d;
+  --show-primary-hover: #32363f;
+  --show-primary-ink: #ffffff;
+  --show-chip: rgb(255 255 255 / 0.72);
+  --show-chip-hover: #ffffff;
+  --show-chip-line: rgb(22 24 29 / 0.1);
+  --show-button-shadow: 0 1px 2px rgb(64 50 30 / 0.08), 0 8px 24px -12px rgb(64 50 30 / 0.28);
+  /* 顶栏底下的一道柔光，压在照片上才看得清 */
+  --show-veil: linear-gradient(to bottom, rgb(245 243 238 / 0.7), rgb(245 243 238 / 0));
+  /* 桌上那台手机：边框由页面画 */
+  --show-phone: #0e0f11;
+  --show-phone-side: #34373c;
   --radius-show-card: 20px;
   --radius-pill: 999px;
-  /* 展厅字阶：首屏一句话标题 / 节标题 / 小标题 / 首屏说明 / 正文 / 导航 / 角标 */
+  /* 首页字阶：首屏一句话标题 / 节标题 / 小标题 / 首屏说明 / 正文 / 导航 / 角标 */
   --show-text-title: clamp(34px, 4.4vw, 68px);
   --show-text-section: clamp(26px, 2.6vw, 32px);
   --show-text-item: 18px;
@@ -145,9 +139,6 @@
   --show-text-ui: 14px;
   --show-text-chip: 13px;
   --show-text-wordmark: 15px;
-  /* 展厅换镜：电影感慢曲线（只用于背景视频交叉淡入；prefers-reduced-motion 下关闭） */
-  --reveal-slow: 1200ms;
-  --ease-cinema: cubic-bezier(0.32, 0.94, 0.6, 1);
   --control-height: 40px;
   --control-padding-inline: 16px;
   --card-padding-x: 24px;

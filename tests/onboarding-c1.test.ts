@@ -143,15 +143,14 @@ test("首页媒体：首屏那张图和样片随仓库带、够小；证明片�
   }
   for (const locale of LOCALES) {
     const { showroom } = getGrowthCopy(locale).landing;
-    assert.ok(size(LANDING_HERO.words[locale]) < 24_000, LANDING_HERO.words[locale]);
     assert.ok(size(LANDING_HERO.film[locale].poster) < 60_000 && size(LANDING_HERO.film[locale].video) < 800_000, `${locale}：首屏的片子`);
     assert.doesNotMatch(showroom.heroTitle + showroom.heroLead, /上门服务|local service|service à domicile/i);
-    /// 店、街景、贴着的照片和广告全是 AI 生成的，广告是用 Aivora 做的：都写在画面上，暂停钮旁边；手机上要排得进一行
+    /// 桌子、窗外、桌上的东西和广告全是 AI 生成的，广告是用 Aivora 做的：都写在画面上，暂停钮旁边；手机上要排得进一行
     assert.match(showroom.sceneLabel, /^(?:All AI-generated\.|Tout est généré par\s+IA\.|画面由 AI 生成，)/, locale);
     assert.ok(showroom.sceneLabel.length <= 48, showroom.sceneLabel);
     assert.match(showroom.sceneLabel, /Aivora/, locale);
   }
-  assert.match(read("src/components/landing/hero-window.tsx"), /<span>\{note\}<\/span>/);
+  assert.match(read("src/components/landing/hero-desk.tsx"), /<span>\{note\}<\/span>/);
   const landing = read("src/components/landing/showroom-landing.tsx");
   assert.ok((landing.match(/<AiGeneratedLabel compact \/>/g) ?? []).length >= 4, "每张成片卡都有 AI 标注");
   /// 关联方写明关系，也写明不算第三方评价（原来分两处写，现在合成样片标题下面的一段）

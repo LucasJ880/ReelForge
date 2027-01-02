@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T00:57:27.892Z",
+  "generatedAt": "2027-01-02T02:46:40.748Z",
   "areas": {
     "unknown": [
       ".claude/launch.json",
@@ -149,7 +149,6 @@
       ".claude/skills/impeccable/scripts/serve-question.mjs",
       ".claude/skills/impeccable/scripts/surface-brief.mjs",
       ".impeccable/config.json",
-      ".impeccable/design.json",
       "CLAUDE.md",
       "DESIGN.md",
       "PRODUCT.md",
@@ -532,7 +531,7 @@
       "src/components/exchange/use-pulse.ts",
       "src/components/exchange/use-ready-announcement.ts",
       "src/components/exchange/workspace-page.tsx",
-      "src/components/landing/hero-reel.tsx",
+      "src/components/landing/hero-desk.tsx",
       "src/components/landing/show-film.tsx",
       "src/components/landing/showroom-landing.tsx",
       "src/components/layout/brand-bar.tsx",

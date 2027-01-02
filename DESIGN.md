@@ -199,7 +199,7 @@ components:
 >   状态用 `StatusTick`；状态词只从 `state-vocab` 取；读数口径只从读数注册表与 `exchange-readings` 取。
 > - **10-24 留下的几个类名（2026-11-10 对着 CSS 核过，此前这里写的「旧材质残留约 15 个组件」不准）**：
 >   `.x-wall` 名字是旧的，样子 10-28 就换了——现在是有间距的卡片网格（每格一张中性卡），是现行材质，可以用；
->   `.x-beam` 是「正在生成」那一格的边框光束，`.x-hatch` 是「已取消」的斜纹，都在用、都只表示状态，不当装饰；
+>   `.x-beam` 是「正在生成」那一格的边框光束，只表示状态，不当装饰；`.x-hatch` 是还没放 Logo 的占位格上的斜纹（欢迎页品牌那一步）；
 >   `.x-frame`（角标）10-28 起不画任何东西，2026-11-10 已从样式和三处用法里删掉。正文里关于「1px 接缝行情墙」「角标」的描述作废。
 
 > **2026-10-28 晚 工作区配色改学 Runway 工作台（CEO 点名喜欢；逆向分析 `docs/reference/taste/app.runwayml.com.md`）——与下文冲突处以本条为准。**
@@ -249,7 +249,7 @@ hull，以 1px 冷蓝接缝拼成行情墙。**颜色只来自数据与媒体**�
 **Key Characteristics:**
 - 冷蓝近黑大厅；不做毛玻璃、不铺光晕、不用颗粒
 - 不透明面板 + 1px 接缝的行情墙（`.x-wall`），只有外框一个圆角
-- 大而轻的标题与读数（Archivo 200–300），数字一律等宽 tabular-nums
+- 数字一律等宽 tabular-nums
 - 颜色只给数据：信号青 / 成交绿 / 赢家金 / 失败玫红 / AI 鸢尾紫
 - 每页以「行情头」开场：标题 + 真实读数墙，零就写零，不放示例数字
 
@@ -292,7 +292,6 @@ hull，以 1px 冷蓝接缝拼成行情墙。**颜色只来自数据与媒体**�
 
 **Display / UI Font:** Archivo（可变字宽 wdth 62–125，wght 100–900）+ Noto Sans SC（中文，标题与正文同一声音）
 **Mono Font:** Martian Mono（可变字宽 75–112.5）——一切代码、时间、计数、标签
-**Character:** 大而轻的标题（300）与更细的读数（200–250）配紧凑的等宽数据，舞台感来自尺寸而不是字重。
 
 ### Hierarchy
 - **Display** (600, 32px，desk 26px, lh 1.2, ls -0.01em): 页面标题 `.x-display` / `.studio-title`。
@@ -302,7 +301,6 @@ hull，以 1px 冷蓝接缝拼成行情墙。**颜色只来自数据与媒体**�
 - **Data** (Martian Mono 11px, `text-data`) / **Micro** (10px, `text-micro`): 表格、代码、计数。
 
 ### Named Rules
-**The Big-and-Light Rule（大而轻）.** 标题与读数靠尺寸承重，字重 200–300；只有小号的界面文字用 500–600。
 **The Tabular Ledger Rule（等宽台账）.** 一切数字 tabular-nums；代码、时间、ID 用 Martian Mono。
 **The Bilingual Parity Rule（双语等价）.** 中英文案同权重排版；中文永远吃到 Noto Sans SC。
 

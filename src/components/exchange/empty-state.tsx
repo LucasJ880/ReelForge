@@ -23,7 +23,7 @@ export function EmptyState({
   title?: React.ReactNode;
   body: React.ReactNode;
   action?: EmptyStateAction | null;
-  /** 嵌在区块里的小空态（品牌页三块、成品库分区）：更紧的内边距。 */
+  /** 嵌在区块里的小空态（品牌页）：更紧的内边距。 */
   compact?: boolean;
 } & Omit<React.ComponentProps<"section">, "title" | "children" | "className">) {
   return (

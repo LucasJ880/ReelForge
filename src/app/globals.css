@@ -229,7 +229,7 @@
     animation: x-scan 2.4s linear infinite;
   }
 
-  /* 斜纹：已取消 */
+  /* 斜纹：还没放 Logo 的占位格（欢迎页品牌那一步） */
   .x-hatch {
     background-image: repeating-linear-gradient(135deg, var(--border-bright) 0 1px, transparent 1px 4px);
   }

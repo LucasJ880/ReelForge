@@ -1,9 +1,24 @@
-import { STORYBOARD_BEATS_LONG, STORYBOARD_BEATS_SHORT } from "../../src/lib/video-generation/storyboard-beats";
 import {
   STORYBOARD_REGENERATION_LINE,
   composeStoryboardFrameInputImages,
 } from "../../src/lib/video-generation/storyboard-frame-inputs";
 import { buildRegeneratedStoryboardFramePrompt } from "../../src/lib/video-generation/storyboard-service";
+
+/// 老故事板每一帧上存着的节奏原句：15 秒四帧、30 秒五帧
+export const STORYBOARD_BEATS_SHORT = [
+  "0–3s · immediate problem or desire hook",
+  "3–7s · faithful product reveal",
+  "7–11s · simple product demonstration and proof",
+  "11–15s · resolved result with clean CTA-safe composition",
+] as const;
+
+export const STORYBOARD_BEATS_LONG = [
+  "opening hook",
+  "faithful product reveal",
+  "first demonstration beat",
+  "proof and resolved result",
+  "clean CTA-safe closing composition",
+] as const;
 
 /**
  * 老的分帧故事板（一轮 4 / 5 帧，2026-11-17 起不再新建）在库里存的样子：每一帧的节奏和出帧提示词。

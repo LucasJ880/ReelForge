@@ -6,9 +6,7 @@ import nextConfig from "../next.config";
 import { LOCALES } from "../src/i18n/config";
 import { getOnboardingCopy, TERMS_VERSION } from "../src/i18n/onboarding-copy";
 import { getGrowthCopy } from "../src/i18n/growth-copy";
-import { onboardingStyles } from "../src/lib/services/onboarding-service";
 import { LEGAL_EFFECTIVE_DATE, getPublicPageCopy, legalDate } from "../src/i18n/public-copy";
-import { stateTone, stateWord } from "../src/lib/exchange/state-vocab";
 import { LANDING_HERO, LANDING_PROOF_VIDEOS, LANDING_SCRIPT_SAMPLE } from "../src/lib/config/landing-media";
 
 /**
@@ -43,18 +41,6 @@ test("onboarding-copy：三种语言结构一致，英文、法文界面不出�
   assert.match(TERMS_VERSION, /^terms-\d{4}-\d{2}-\d{2}$/);
 });
 
-test("上手引导里给新人看的几种风格：名字和说明按界面语言来", () => {
-  const names = (locale: (typeof LOCALES)[number]) => onboardingStyles(locale).map((style) => style.name);
-  assert.ok(names("fr-CA").length > 3);
-  for (const locale of LOCALES) {
-    for (const style of onboardingStyles(locale)) {
-      assert.ok(style.name.trim() && style.hint.trim(), `${locale} ${style.slug}`);
-      if (locale !== "zh-CN") assert.doesNotMatch(style.name + style.hint, CJK, `${locale} ${style.slug}`);
-    }
-  }
-  assert.equal(names("fr-CA").some((name) => names("en-US").includes(name)), false, "法文界面上没有一个英文名字");
-});
-
 test("注册记下的条款版本就是页面上正在生效的那一版：两份文本、每种语言都是同一天", () => {
   assert.equal(TERMS_VERSION, `terms-${LEGAL_EFFECTIVE_DATE}`);
   for (const locale of LOCALES) {
@@ -63,14 +49,6 @@ test("注册记下的条款版本就是页面上正在生效的那一版：两�
       assert.ok(versionLabel.includes(legalDate(locale)), `${locale} ${page}: ${versionLabel} is not ${TERMS_VERSION}`);
     }
   }
-});
-
-test("每一步做没做完从真实数据推出来：档案、品牌包、成片、询盘页", () => {
-  const service = read("src/lib/services/onboarding-service.ts");
-  assert.match(service, /business: profile\.industry \? "done" : "todo"/);
-  assert.match(service, /brand: ownPackages\.length > 0 \? "done" : "todo"/);
-  assert.match(service, /recentVideos\.some\(\(row\) => row\.status === "ready"\)/);
-  assert.match(service, /workspace\.leadPageEnabled \|\| workspace\.leadPageRequestedAt/);
 });
 
 test("申请开通询盘页：条件更新只记第一次、重复点不重复提醒；开通仍归超管", () => {
@@ -90,14 +68,6 @@ test("上手页撤了：/app 和旧地址 /app/welcome 都直接进新建视频�
   }
   assert.equal(existsSync("src/components/onboarding"), false);
   for (const locale of LOCALES) assert.equal("welcome" in getOnboardingCopy(locale), false, locale);
-});
-
-test("状态词典：上手一步的三种状态（进行中是半圆金，等你接着做）", () => {
-  assert.equal(stateWord("setupStep", "todo", "zh-CN"), "待完成");
-  assert.equal(stateWord("setupStep", "started", "zh-CN"), "进行中");
-  assert.equal(stateWord("setupStep", "done", "en-US"), "Done");
-  assert.equal(stateTone("setupStep", "started"), "partial");
-  assert.equal(stateTone("setupStep", "done"), "filled");
 });
 
 test("首页「怎么做」的样例是导演线路的真实产物：商品图 + 一张开场画面 + 逐镜头脚本 + 成片，文件随仓库带、不走 /brand/*", () => {

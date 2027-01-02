@@ -180,17 +180,3 @@ export const postProductionPlanSchema = z.object({
   /// 「AI 生成」角标：可选；旧快照 / 没勾的成片没有这个键
   aiLabel: z.boolean().optional(),
 });
-
-/**
- * 单文件分类请求 schema（POST /api/video-generation/classify-asset）。
- * 比 UploadedAsset 简化，只需要够分类器推断的最小字段。
- */
-export const classifyAssetRequestSchema = z.object({
-  url: z.string().url(),
-  mimeType: z.string().min(1),
-  fileName: z.string().min(1),
-  width: z.number().int().positive().nullable().optional(),
-  height: z.number().int().positive().nullable().optional(),
-  durationSeconds: z.number().nonnegative().nullable().optional(),
-  fileSizeBytes: z.number().int().nonnegative().nullable().optional(),
-});

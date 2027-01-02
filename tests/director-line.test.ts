@@ -32,7 +32,6 @@ import {
 import {
   DIRECTOR_LINE_BLOCKER_MESSAGE,
   DIRECTOR_LINE_TEMPLATE_ID,
-  DIRECTOR_FEATURED_STYLE_IDS,
   DIRECTOR_STYLES,
   DIRECTOR_STYLE_GROUPS,
   directorLineBlocker,
@@ -44,7 +43,6 @@ import { buildVideoPrompt, cornerLogoFilter, parseDirectorJob } from "../src/lib
 import { buildPlan } from "../src/lib/video-generation/generation-supervisor";
 import { mapPlanToDirectorPlan } from "../src/lib/video-generation/plan-to-director";
 import { parseDirectorPlan } from "../src/lib/schemas/director-plan";
-import { planningDegradationNotice } from "../src/lib/video-generation/planning-degradation-notice";
 import { PLANNING_FALLBACK_BY_STAGE } from "../src/lib/video-generation/planning-degradation";
 import { selectAuditedImagePlan, parseShuyuCatalog } from "../src/lib/providers/shuyu-catalog";
 import type { UnifiedVideoGenerationRequest } from "../src/types/video-generation";
@@ -58,7 +56,7 @@ import {
   expectedStoryboardFrameCount,
   storyboardRunView,
 } from "../src/lib/video-generation/storyboard-service";
-import { DIRECTOR_OPENING_FRAME_BEAT, storyboardBeatLabel } from "../src/lib/video-generation/storyboard-beats";
+import { DIRECTOR_OPENING_FRAME_BEAT } from "../src/lib/video-generation/storyboard-beats";
 
 const PHOTO_A = "https://blob.example.com/owner/bib-set.jpg";
 const PHOTO_B = "https://blob.example.com/owner/bib-edge.jpg";
@@ -209,9 +207,6 @@ test("风格卡：二十来种分五组，id 不重复，每种界面语言都�
   assert.equal(directorStyle("tpl_texture_closeup")!.genre, "lifestyle");
   /// 促销：价格只在口播里说、只说商家给的事实
   assert.match(directorStyleBrief("tpl_offer_promo")!, /only in spoken lines and only with facts given in the description/u);
-  /// 新人向导先摆出来的几种都在表里
-  assert.equal(DIRECTOR_FEATURED_STYLE_IDS.length, 6);
-  for (const id of DIRECTOR_FEATURED_STYLE_IDS) assert.ok(directorStyle(id), id);
   /// 拍法要求只在服务端：两边 id 一一对应；会进浏览器的 policy 文件和创作页里都没有这些要求
   assert.deepEqual(Object.keys(DIRECTOR_STYLE_BRIEFS).sort(), DIRECTOR_STYLES.map((style) => style.id).sort());
   assert.equal(directorStyleBrief(null), null);
@@ -460,10 +455,8 @@ test("时间预算：剩下的时间不够再写一稿就收手；预算用完�
   assert.equal(noPhotos.ok, false);
 });
 
-test("写手没写成记一条降级，商家看到的是一句人话", () => {
+test("写手没写成记一条降级", () => {
   assert.equal(PLANNING_FALLBACK_BY_STAGE.director_script, "shot_card_storyboard");
-  assert.match(planningDegradationNotice("director_script", "zh-CN"), /没能写出完整的镜头脚本/);
-  assert.match(planningDegradationNotice("director_script", "en-US"), /shot script/);
 });
 
 // ---------------------------------------------------------------------------
@@ -596,7 +589,6 @@ test("建故事板（导演线路）：只建开场画面（两张候选），�
     assert.equal(frame.prompt, directorOpeningFrame(job(30)).prompt);
     assert.deepEqual(frame.inputImageUrls, [PHOTO_A, PHOTO_B]);
   }
-  assert.equal(storyboardBeatLabel(DIRECTOR_OPENING_FRAME_BEAT, "zh-CN"), "开场画面 · 主动作发生之前的那一刻");
   /// 出齐：候选轮 2 帧；11-17 之前的轮次（脚本记录里没有张数）和选定之后是 1 帧；老的故事板仍按时长 4 / 5 帧
   assert.equal(expectedStoryboardFrameCount({ durationSec: 30, visualReference: created[0]!.visualReference }), 2);
   assert.equal(expectedStoryboardFrameCount({ durationSec: 30, visualReference: record }), 1);

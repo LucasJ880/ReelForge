@@ -1,12 +1,5 @@
 import { spokenLength, spokenLineFit, type SpokenLanguage } from "@/lib/video-generation/spoken-language";
 
-/** 正在改的那句台词：第几个镜头（从 1 数）的第几句（从 0 数），现在写成了什么。 */
-export interface SpokenLineEdit {
-  shot: number;
-  line: number;
-  text: string;
-}
-
 /**
  * 边打边理：换行和直双引号会把脚本的格式撑坏，服务端不收，这里直接换成等价的写法。
  * 表情符号也拿掉：它会夹在台词里交给出片模型去「念」，字幕的字体也画不出来。

@@ -11,7 +11,7 @@ import {
   storyboardFrameCountForDuration,
   storyboardRunView,
 } from "../src/lib/video-generation/storyboard-service";
-import { oldStoryboardFrames } from "./helpers/old-storyboard-frames";
+import { STORYBOARD_BEATS_LONG, oldStoryboardFrames } from "./helpers/old-storyboard-frames";
 
 test("old storyboards of up to 15 seconds have four frames", () => {
   assert.equal(storyboardFrameCountForDuration(15), 4);
@@ -582,7 +582,6 @@ import {
   createStoryboardRun,
   StoryboardRequestError,
 } from "../src/lib/video-generation/storyboard-service";
-import { STORYBOARD_BEATS_LONG } from "../src/lib/video-generation/storyboard-beats";
 
 const CREATE_INPUT = {
   userId: "owner-1",

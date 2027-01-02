@@ -1,14 +1,7 @@
 import type { Prisma, VideoBriefStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { ExchangePulse, PulsePlan } from "@/lib/exchange/pulse";
-import {
-  FILM_FAILURE_JOB_SELECT,
-  describeFilmFailure,
-  filmFailedAt,
-  type FilmFailureCause,
-  type FilmRetryBlock,
-} from "@/lib/library/film-failure";
-import { isCurrentSegmentJob } from "@/lib/video-generation/segment-redo";
+import { filmFailedAt } from "@/lib/library/film-failure";
 import { countNewLeads } from "@/lib/services/lead-service";
 import { savedProductNameForPhoto } from "@/lib/services/product-by-photo";
 import { CANCELLABLE_JOB_STATUSES, COMPOSING_STATUSES } from "@/lib/video-generation/film-cancel";
@@ -17,7 +10,7 @@ import { CUSTOMER_CANCELLED_CLASS } from "@/lib/services/single-video-cancel-ser
 
 /**
  * 交易台读数的唯一口径（1025 · B1.1 / B1.2）：壳层、创作页、成品库共用。
- * 名字与口径写在 src/lib/exchange/readings-registry.ts，数值只从这里来。
+ * 数值只从这里来。
  *
  * 规则：
  *  - 一律 DB count / groupBy，不再扫成品库列表（之前每个来源只取 100 行，重度账号的
@@ -124,27 +117,14 @@ export function orderFailureWhere(userId: string, range: Range): Prisma.VideoBri
 /** 不看时间的单条失败判据（用来把失败排除在「成片 / 生成中 / 排队中」之外）。 */
 const ORDER_FAILED_ANY: Prisma.VideoBriefWhereInput = { OR: orderFailureClauses(), NOT: CUSTOMER_CANCELLED_ORDER };
 
-/** 批量成片：成片时刻取 finishedAt，旧数据没有就退回 updatedAt。 */
-export function batchReadyWhere(userId: string, range?: Range): Prisma.VideoJobWhereInput {
-  return {
-    status: "SUCCEEDED",
-    batchJob: { userId },
-    ...(range ? { OR: [{ finishedAt: range }, { finishedAt: null, updatedAt: range }] } : {}),
-  };
+/** 批量成片。 */
+function batchReadyWhere(userId: string): Prisma.VideoJobWhereInput {
+  return { status: "SUCCEEDED", batchJob: { userId } };
 }
 
-/** 单条成片；成片时刻取合成完成时间（旧的单段流程没有 FinalVideo，退回 brief 更新时间）。 */
-export function orderReadyWhere(userId: string, range?: Range): Prisma.VideoBriefWhereInput {
-  return {
-    ...ownedBriefWhere(userId),
-    NOT: ORDER_FAILED_ANY,
-    AND: [
-      ORDER_READY,
-      ...(range
-        ? [{ OR: [{ finalVideo: { is: { finishedAt: range } } }, { finalVideoId: null, updatedAt: range }] }]
-        : []),
-    ],
-  };
+/** 单条成片。 */
+function orderReadyWhere(userId: string): Prisma.VideoBriefWhereInput {
+  return { ...ownedBriefWhere(userId), NOT: ORDER_FAILED_ANY, AND: [ORDER_READY] };
 }
 
 const ORDER_GENERATING: Prisma.VideoBriefWhereInput = {
@@ -335,72 +315,6 @@ async function loadLatestFailed(userId: string, since: Date): Promise<ExchangePu
   return news.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
 }
 
-/* ── 需要处理：成品库列出的那一批，与徽标同一个 where ─────────────────── */
-
-export type NeedsAttentionItem = {
-  /** 成品库行 id（订单 id），?highlight= 用它。 */
-  rowId: string;
-  briefId: string;
-  title: string;
-  cause: FilmFailureCause;
-  /** 照原脚本再试为什么不行；能试是 null */
-  retryBlocked: FilmRetryBlock | null;
-  creditReturned: boolean;
-  /** 详情页；改描述重来走 retryHref（预填原素材）。 */
-  href: string;
-  retryHref: string;
-  at: Date;
-};
-
-export const NEEDS_ATTENTION_LIST_LIMIT = 50;
-
-export async function loadNeedsAttention(userId: string): Promise<{ items: NeedsAttentionItem[]; total: number }> {
-  const workspace = await db.workspace.findUnique({ where: { ownerId: userId }, select: { failuresAckedAt: true } });
-  const since = needsAttentionSince(new Date(), workspace?.failuresAckedAt);
-  const range = { gte: since };
-  const [briefs, total] = await Promise.all([
-    db.videoBrief.findMany({
-      where: orderFailureWhere(userId, range),
-      orderBy: { updatedAt: "desc" },
-      take: NEEDS_ATTENTION_LIST_LIMIT,
-      select: {
-        id: true,
-        updatedAt: true,
-        quotaRefundedAt: true,
-        finalVideo: { select: { status: true, ffmpegError: true, finishedAt: true, segmentCount: true } },
-        videoJobs: {
-          select: { ...FILM_FAILURE_JOB_SELECT, finishedAt: true, replacesJobId: true, finalVideoId: true, supersededAt: true },
-        },
-        contentAngle: { select: { round: { select: { deliveryOrder: { select: { id: true, title: true } } } } } },
-      },
-    }),
-    countNeedsAttention(userId, since),
-  ]);
-
-  const items = briefs
-    .map((brief): NeedsAttentionItem => {
-      const order = brief.contentAngle.round.deliveryOrder;
-      const jobs = brief.videoJobs.filter(isCurrentSegmentJob);
-      return {
-        rowId: order.id,
-        briefId: brief.id,
-        title: order.title,
-        ...describeFilmFailure({
-          jobs,
-          finalVideo: brief.finalVideo,
-          segmentCount: brief.finalVideo?.segmentCount ?? jobs.length,
-        }),
-        creditReturned: brief.quotaRefundedAt !== null,
-        href: `/app/library/${order.id}`,
-        retryHref: `/app/create?retry=${encodeURIComponent(order.id)}`,
-        at: filmFailedAt(brief) ?? brief.updatedAt,
-      };
-    })
-    .sort((a, b) => b.at.getTime() - a.at.getTime());
-
-  return { items, total };
-}
-
 /** 「看过了」：把这一刻之前的失败从徽标与「需要处理」里清掉（记录本身不动）。 */
 export async function acknowledgeFailures(userId: string): Promise<Date> {
   const now = new Date();
@@ -408,40 +322,14 @@ export async function acknowledgeFailures(userId: string): Promise<Date> {
   return now;
 }
 
-/* ── 成片 / 失败 / 成功率 ───────────────────────────────────────────── */
+/* ── 成片 ───────────────────────────────────────────────────────── */
 
-export type ExchangeReadings = {
-  filled24h: number;
-  /** 近 7 天成片率 = 成片 ÷ (成片 + 失败)，0–100；没有样本时为 null，界面写「—」。 */
-  successRate7d: number | null;
-};
-
-async function countReady(userId: string, range?: Range): Promise<number> {
+async function countReady(userId: string): Promise<number> {
   const [batch, orders] = await Promise.all([
-    db.videoJob.count({ where: batchReadyWhere(userId, range) }),
-    db.videoBrief.count({ where: orderReadyWhere(userId, range) }),
+    db.videoJob.count({ where: batchReadyWhere(userId) }),
+    db.videoBrief.count({ where: orderReadyWhere(userId) }),
   ]);
   return batch + orders;
-}
-
-async function countFailed(userId: string, range: Range): Promise<number> {
-  return db.videoBrief.count({ where: orderFailureWhere(userId, range) });
-}
-
-/**
- * 已登记发布（成品库第三格）：本人单条成片里，登记过发布且没撤销的条数（一条成片登记多个平台也只算一条）。
- * 状态集合与 publish-service 的 ACTIVE_PUBLISH_STATUSES 相同；这里不引那个模块（读数层不依赖发布服务）。
- */
-export async function countPublishRegistered(userId: string): Promise<number> {
-  const rows = await db.publishRecord.findMany({
-    where: {
-      status: { in: ["PENDING", "DOWNLOADED", "UPLOADED", "PUBLISHED"] },
-      videoBrief: ownedBriefWhere(userId),
-    },
-    distinct: ["videoBriefId"],
-    select: { videoBriefId: true },
-  });
-  return rows.length;
 }
 
 /** 成品（成品库 03 格）：全部已成片视频 + 已出图的单图 / 轮播 + 纯文案帖；短视频帖是「待生产」不算。 */
@@ -457,18 +345,4 @@ export async function countFinished(userId: string): Promise<number> {
     }),
   ]);
   return videos + posts;
-}
-
-export async function loadExchangeReadings(userId: string): Promise<ExchangeReadings> {
-  const at = Date.now();
-  const ago = (days: number) => new Date(at - days * DAY_MS);
-  const [filled24h, filled7d, failed7d] = await Promise.all([
-    countReady(userId, { gte: ago(1) }),
-    countReady(userId, { gte: ago(7) }),
-    countFailed(userId, { gte: ago(7) }),
-  ]);
-  return {
-    filled24h,
-    successRate7d: filled7d + failed7d > 0 ? Math.round((filled7d / (filled7d + failed7d)) * 100) : null,
-  };
 }

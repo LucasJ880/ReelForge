@@ -70,7 +70,7 @@ Phase 3 replacement evidence (2026-07-14): all 33 routes were rescanned against 
 | Unknown page | App not-found UI | `src/app/not-found.tsx` | STATIC VERIFIED |
 | Root/runtime error | App error boundary plus route-owned recovery surfaces | `src/app/error.tsx`, route-group and customer `error.tsx` files | DYNAMIC VERIFIED; RF-012 |
 
-## API endpoint inventory (67/67 route files; 2026-10-28 删除旧中台 / 数字人 / persona 等 32 个；10-29 加线路目录；10-30 加直传 ticket / complete；11-08 加机器视频任务 2 个；11-09 加抖音发布包；11-10 加成片评价、商品档案 2 个；11-16 瘦身删 26 个：Stripe webhook、创始人日报、b-roll / 链接抓取 / 商品主体 / publish / 旧 brief 接口 12 个，以及本周内容 3 个、投放赛马 4 个、产品图工作台 4 个、旧 demo 候补登记 1 个；11-17 锁定导演线路删 9 个：批量生产 6 个、批次定时任务、出方案预览、AI 起口播稿，以及客户线路卡的目录接口 1 个——下表已同步删行；11-30 机器开拍加取消接口与定时任务 2 个、机器上传素材 1 个；12-31 加成片邮件与流水线巡检的定时任务 1 个；2027-01-01 加记住账号语言的接口 1 个；2027-01-02 账号页加换密码、改店名、成片邮件开关 3 个)
+## API endpoint inventory (61/61 route files; 2026-10-28 删除旧中台 / 数字人 / persona 等 32 个；10-29 加线路目录；10-30 加直传 ticket / complete；11-08 加机器视频任务 2 个；11-09 加抖音发布包；11-10 加成片评价、商品档案 2 个；11-16 瘦身删 26 个：Stripe webhook、创始人日报、b-roll / 链接抓取 / 商品主体 / publish / 旧 brief 接口 12 个，以及本周内容 3 个、投放赛马 4 个、产品图工作台 4 个、旧 demo 候补登记 1 个；11-17 锁定导演线路删 9 个：批量生产 6 个、批次定时任务、出方案预览、AI 起口播稿，以及客户线路卡的目录接口 1 个——下表已同步删行；11-30 机器开拍加取消接口与定时任务 2 个、机器上传素材 1 个；12-31 加成片邮件与流水线巡检的定时任务 1 个；2027-01-01 加记住账号语言的接口 1 个；2027-01-02 账号页加换密码、改店名、成片邮件开关 3 个；2027-01-02 界面重做之后删够不着的 6 个：上手向导 2 个、AI 生成 Logo 2 个、素材分类、出片线路清单)
 
 Middleware provides public/session boundaries. Phase 0 statically reviewed the endpoint guard calls, ownership lookup patterns, validators, and machine authentication. Full request/response schema snapshots and hostile-input execution belong to Phase 2.
 
@@ -92,8 +92,6 @@ Contract evidence has two deliberate depths: **strict** first-tier runtime schem
 | POST | `/api/auth/register` | Public, rate-limited | VERIFIED H1 light: success wiring + dynamic public validation |
 | POST | `/api/auth/password-reset/request` | Public (`/api/auth` prefix), rate-limited per visitor network + per email (hashed buckets) | NEW 1025: identical `{ ok, delivery }` for registered / unknown / disabled emails; account lookup, token write and email run after the response; `delivery:"unavailable"` only when sending is not configured site-wide; codes `INVALID_EMAIL` / `INVALID_INPUT` / `RATE_LIMITED`; `tests/password-reset.test.ts` |
 | POST | `/api/auth/password-reset/confirm` | Public (`/api/auth` prefix), token-gated | NEW 1025: 32-byte token stored as sha256 only, 30-minute expiry, single use via CAS on `usedAt: null` in one transaction (bcrypt 12); codes `INVALID_OR_EXPIRED` / `WEAK_PASSWORD` / `INVALID_INPUT`; `tests/password-reset.test.ts` |
-| GET, PUT | `/api/onboarding` | Session, own workspace | C1: onboarding state derived from real data; PUT saves business name + profile |
-| POST | `/api/onboarding/complete` | Session, own workspace | C1: finish or skip the welcome wizard (first time only) |
 | PUT | `/api/account/locale` | Session, own account | ADDED 2027-01-01: remembers the interface language the signed-in person picked (`AccountSetting.locale`), so emails go out in that language; body `{ locale }` must be one of `LOCALES`, otherwise 400 `VALIDATION_FAILED`; still 200 when the table is not there yet; `tests/account-locale.test.ts` |
 | POST | `/api/account/password` | Session, own account | ADDED 2027-01-02: change the password while signed in; body `{ currentPassword, newPassword }`; the current password is checked under the sign-in throttle (same counters, 429 `SIGN_IN_THROTTLED`), the new one under the password policy; one transaction writes the hash, voids unused reset links and sets `AccountSetting.sessionsValidAfter` so other devices are signed out within a minute; `tests/account-page.test.ts` |
 | PUT | `/api/account/shop-name` | Session, own workspace | ADDED 2027-01-02: rename the shop (`Workspace.name` of the caller's own workspace); 1–80 characters after trimming, else 400 `INVALID_NAME`; 20 an hour per account, then 429 `RATE_LIMITED`; `tests/account-page.test.ts` |
@@ -120,8 +118,6 @@ Contract evidence has two deliberate depths: **strict** first-tier runtime schem
 |---|---|---|---|
 | POST | `/api/library/[id]/cancel` | Session + ownership (own unified_input order) | ADDED 1025: customer cancel for a dispatched single video; unfinished segments CAS→CANCELLED with customer_cancelled marker, brief RENDER_FAILED, quota refunded immediately, inputs preserved |
 | POST | `/api/library/[id]/douyin-kit` | Session + ownership (own unified_input order with a READY video) | ADDED 1109: Douyin publish kit actions that need no ffmpeg — `copy` drafts title/caption/hashtags via the fast LLM tier (explicit 502 on failure, no template fallback; hourly rate limit), `register` logs the posting account (one account per video, second account → 409 PUBLISH_ACCOUNT_CONFLICT), `unregister` sets the log to CANCELLED. Asset export (cover + AI-labelled video) runs on `/api/brand-packaging` with body `{ douyinKit }` |
-| POST | `/api/video-generation/classify-asset` | Session | VERIFIED H1 light: success wiring + dynamic shared 401 |
-| GET | `/api/video-generation/routes` | Session; read-only | VERIFIED strict: returns only sanitized direct/Shuyu availability; raw supplier balance and credentials are excluded |
 | POST | `/api/video-generation/dispatch` | Session; idempotency required | VERIFIED H1 strict: complete success DTO, closed error schema, replay/CAS and ambiguous-billing fail-closed tests |
 | GET, POST, DELETE | `/api/video-generation/storyboards` | Session; idempotency required to create and to cancel while the script is being written | VERIFIED: owner-scoped durable Shuyu Image 2 storyboard creation |
 | POST | `/api/video-generation/prompt-draft` | Session (generation persona) | 2026-10-28 evening: "帮我写 / 帮我润色" — vision LLM writes a 2-3 sentence video description from the owner's product photos (asset ids resolved by owner, never raw URLs) and any text already written; returns null → client keeps the owner's text; no quota, no generation |
@@ -147,8 +143,6 @@ Contract evidence has two deliberate depths: **strict** first-tier runtime schem
 | GET, POST | `/api/products` | Session + owner only | 2026-11-10 商品档案：静态顺序测试（鉴权 → 校验 → 服务）；服务层全部按 userId 读写，存图前核对是本人的图片。本地预览实测（表未建时）：GET 503、缺字段 400 INVALID_INPUT、别人的 / 不存在的图 400 INVALID_IMAGES。迁移后本地预览实测（测试账号，连生产库）：从拍过的一单一键存、手填 + 直传一张图新建、列表读回，均成功 |
 | PATCH | `/api/products/[id]` | Session + owner only | 2026-11-10 商品档案：改字段或归档（只写 archivedAt，不删除）；别人的 / 已归档的回 404。本地预览实测：表未建时回 503；迁移后改卖点 / 尺寸成功、归档后列表与接口都不再返回这一条 |
 | GET, PUT, POST | `/api/brand-packaging` | Session + workspace ownership | VERIFIED: tenant package listing/upsert plus owner-scoped optional post-production packaging |
-| POST | `/api/projects/[id]/logo/generate` | Operator | VERIFIED H1 light: success wiring + operator boundary |
-| POST | `/api/projects/[id]/logo/select` | Operator | VERIFIED H1 light: success wiring + operator boundary |
 
 ### QA, publishing, reports, and public intake
 

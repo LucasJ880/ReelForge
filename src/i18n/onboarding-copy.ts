@@ -1,10 +1,8 @@
 import type { Locale } from "./config";
-import type { BusinessIndustry } from "@/lib/onboarding/industries";
 
 /**
- * 自助注册（补充字段）与上手向导 /app/welcome 的文案（1025 整合轮 C1），三种语言一份。纯数据：客户端组件可直接引用。
+ * 自助注册（补充字段）的文案（1025 整合轮 C1），三种语言一份。纯数据：客户端组件可直接引用。
  * 不写价格、不写效果主张；试用额度的数字以服务端真实计量为准，这里只描述规则。
- * 品牌、询盘页两步眼下没有展示（lib/onboarding/steps.ts），组件还在，文案也就一起留着。
  */
 
 /// 注册时同意的条款版本，存进注册记录：日期就是 public-copy 里两份文本的生效日期，
@@ -25,17 +23,12 @@ interface OnboardingCopy {
     lead: string;
     businessName: string;
     businessNamePlaceholder: string;
-    industry: string;
-    industryPlaceholder: string;
-    city: string;
-    cityPlaceholder: string;
     /** 勾选框旁边的一整句；两个链接另起一行（termsLink、privacyLink） */
     accept: string;
     termsLink: string;
     privacyLink: string;
     errors: Record<RegisterErrorCode, string>;
   };
-  industries: Record<BusinessIndustry, string>;
 }
 
 const ZH: OnboardingCopy = {
@@ -43,10 +36,6 @@ const ZH: OnboardingCopy = {
     lead: "每月免费做 3 条，不用绑信用卡。",
     businessName: "店名 / 公司名",
     businessNamePlaceholder: "例如：暖窝家居",
-    industry: "做什么生意",
-    industryPlaceholder: "请选择",
-    city: "所在城市（选填）",
-    cityPlaceholder: "例如：温哥华",
     accept: "我已阅读并同意服务条款和隐私政策。",
     termsLink: "服务条款",
     privacyLink: "隐私政策",
@@ -60,22 +49,6 @@ const ZH: OnboardingCopy = {
       INVALID_INPUT: "有一项填得不太对，改好再提交。",
     },
   },
-  industries: {
-    home_textiles: "家纺 / 床品",
-    baby: "母婴用品",
-    beauty: "手工皂 / 美妆 / 个护",
-    food: "食品 / 饮料",
-    apparel: "服饰 / 鞋包",
-    home_goods: "家居 / 装饰 / 日用",
-    electronics: "数码 / 小家电",
-    window_coverings: "窗帘 / 窗饰",
-    renovation: "装修 / 翻新",
-    cleaning: "清洁",
-    landscaping: "园艺 / 景观",
-    handyman: "水电 / 维修",
-    moving: "搬家",
-    other: "其他",
-  },
 };
 
 const EN: OnboardingCopy = {
@@ -83,10 +56,6 @@ const EN: OnboardingCopy = {
     lead: "3 free videos a month, no credit card.",
     businessName: "Business name",
     businessNamePlaceholder: "e.g. Harbourside Candles",
-    industry: "What your business does",
-    industryPlaceholder: "Choose one",
-    city: "City (optional)",
-    cityPlaceholder: "e.g. Halifax",
     accept: "I have read and agree to the Terms of Service and the Privacy Policy.",
     termsLink: "Terms of Service",
     privacyLink: "Privacy Policy",
@@ -100,22 +69,6 @@ const EN: OnboardingCopy = {
       INVALID_INPUT: "Something doesn’t look right. Check the form, then try again.",
     },
   },
-  industries: {
-    home_textiles: "Home textiles and bedding",
-    baby: "Baby products",
-    beauty: "Soap, beauty and personal care",
-    food: "Food and drinks",
-    apparel: "Clothing, shoes and bags",
-    home_goods: "Home decor and housewares",
-    electronics: "Electronics and small appliances",
-    window_coverings: "Blinds and window coverings",
-    renovation: "Renovation",
-    cleaning: "Cleaning",
-    landscaping: "Landscaping",
-    handyman: "Handyman and repairs",
-    moving: "Moving",
-    other: "Something else",
-  },
 };
 
 const FR: OnboardingCopy = {
@@ -123,10 +76,6 @@ const FR: OnboardingCopy = {
     lead: "3\u00a0vidéos gratuites par mois, sans carte de crédit.",
     businessName: "Nom de l’entreprise",
     businessNamePlaceholder: "p. ex. Savonnerie Belle-Vague",
-    industry: "Ce que fait votre entreprise",
-    industryPlaceholder: "Choisir",
-    city: "Ville (facultatif)",
-    cityPlaceholder: "p. ex. Rimouski",
     accept: "J’ai lu et j’accepte les conditions d’utilisation et la politique de confidentialité.",
     termsLink: "Conditions d’utilisation",
     privacyLink: "Politique de confidentialité",
@@ -139,22 +88,6 @@ const FR: OnboardingCopy = {
       RATE_LIMITED: "Trop d’inscriptions en ce moment. Réessayez un peu plus tard.",
       INVALID_INPUT: "Un champ semble incorrect. Vérifiez le formulaire, puis réessayez.",
     },
-  },
-  industries: {
-    home_textiles: "Linge de maison et literie",
-    baby: "Produits pour bébés",
-    beauty: "Savons, beauté et soins personnels",
-    food: "Aliments et boissons",
-    apparel: "Vêtements, chaussures et sacs",
-    home_goods: "Décoration et articles pour la maison",
-    electronics: "Électronique et petits électroménagers",
-    window_coverings: "Stores et habillage de fenêtres",
-    renovation: "Rénovation",
-    cleaning: "Entretien ménager",
-    landscaping: "Aménagement paysager",
-    handyman: "Petits travaux et réparations",
-    moving: "Déménagement",
-    other: "Autre chose",
   },
 };
 

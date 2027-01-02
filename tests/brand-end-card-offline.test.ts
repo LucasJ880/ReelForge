@@ -19,9 +19,9 @@ const END_CARD_PROMISE =
 test("尾卡入口关着：创作页默认干净视频，那一步与摘要行都不渲染", async () => {
   assert.equal(BRAND_END_CARD_ENTRY_ENABLED, false);
   const studio = await readFile("src/components/video-generation/create-studio.tsx", "utf8");
-  /// 2027-01-02：重做的创作页没有把那一步接回来（brand-end-card-field.tsx 还留着，等单独的删除 PR）；提交时一律不带品牌包
+  /// 2027-01-02：重做的创作页没有把那一步接回来（那一格的组件也删了）；提交时一律不带品牌包
   assert.doesNotMatch(studio, /BrandEndCardField|endCardPackageId/);
-  assert.match(studio, /filmRequest\(content, \{ logoAssetId: logo\?\.assetId \?\? null, endCardPackage: null \}\)/);
+  assert.match(studio, /filmRequest\(content, \{ logoAssetId: logo\?\.assetId \?\? null \}\)/);
   for (const locale of LOCALES) {
     const html = renderCreatePage(locale);
     assert.ok(html.includes('data-testid="create-form"'), "表单渲染出来了");
@@ -31,7 +31,7 @@ test("尾卡入口关着：创作页默认干净视频，那一步与摘要行�
   /// 没选品牌包 = 干净视频
   const clean = filmRequest(
     { prompt: "婴儿纱布口水巾，三条一包。", photos: [PHOTO], options: DEFAULT_CREATE_OPTIONS, spokenLanguage: "zh-CN" },
-    { logoAssetId: "logo-1", endCardPackage: null },
+    { logoAssetId: "logo-1" },
   );
   assert.equal(clean.selectedBrandEndingMode, "none");
 });

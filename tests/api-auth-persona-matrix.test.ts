@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test, { type TestContext } from "node:test";
-import { GET as readVideoRoutes } from "../src/app/api/video-generation/routes/route";
 import { requireAuth, requireOperator, requireSuperAdmin, requireUserOfTypeForGeneration } from "../src/lib/api-auth";
 import { __test__ as authTest } from "../src/lib/auth";
 import { db } from "../src/lib/db";
@@ -103,20 +102,6 @@ test("角色以库里的为准：令牌里写着超管、库里是商家，内�
   const guard = await requireOperator();
   assert.ok(guard.ok);
   assert.equal(guard.session.user.role, "OPERATOR");
-});
-
-test("出片线路的套餐和单价（/api/video-generation/routes）：商家和审核员拿到 403，没登录 401，答复里没有供应商的任何东西", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => { throw new Error("被拒的请求不该去问供应商"); });
-  for (const [account, status] of [
-    [{ role: "CUSTOMER", userType: "PERSONAL", hasWorkspace: true }, 403],
-    [{ role: "REVIEWER", userType: "OPERATOR" }, 403],
-    [null, 401],
-  ] as const) {
-    signedInAs(t, account);
-    const answer = await readVideoRoutes();
-    assert.equal(answer.status, status);
-    assert.doesNotMatch(await answer.text(), /shuyu|plan|points|funded/iu);
-  }
 });
 
 test("停用的账号、库里已经没有的账号：令牌再新也是 401", async (t) => {

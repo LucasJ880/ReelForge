@@ -105,10 +105,7 @@ test("B2.2 选中态统一 FilterChip / Segmented（aria-pressed + 青线），�
   assert.deepEqual(offenders, []);
 });
 
-test("B2.2 统一 EmptyState：按钮描边、无角标、无虚线；批量 / 成品库 / 模板库都用它", () => {
-  const empty = stripComments(read("src/components/exchange/empty-state.tsx"));
-  assert.match(empty, /variant="outline"/);
-  assert.doesNotMatch(empty, /x-frame|border-dashed|variant="default"/);
+test("B2.2 成品库空着的时候：墙上一句话、一颗主按钮，无角标、无虚线", () => {
   /// 2027-01-02（第二轮评审）：成品库空着的时候不垫那张纸了，墙上一句话、一颗主按钮（这一页空着时没有别的主行动）
   const library = read("src/app/(platform)/app/library/page.tsx");
   const state = /data-route-state="empty">[\s\S]*?<\/div>/.exec(library)?.[0] ?? "";

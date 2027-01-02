@@ -11,7 +11,6 @@ import { getPasswordResetCopy } from "../src/i18n/password-reset-copy";
 import { getPlatformCopy } from "../src/i18n/platform-copy";
 import { getPublicPageCopy } from "../src/i18n/public-copy";
 import { CAPABILITY_COPY, FEATURES } from "../src/lib/capabilities/registry";
-import { READINGS } from "../src/lib/exchange/readings-registry";
 import { STATE_VOCAB } from "../src/lib/exchange/state-vocab";
 
 /**
@@ -53,7 +52,6 @@ function customerCopy(locale: Locale): Record<string, unknown> {
   return {
     platform: getPlatformCopy(locale),
     film: getFilmPageCopy(locale),
-    readings: Object.values(READINGS).map((reading) => [reading.name[locale], reading.formula[locale]]),
     states: Object.values(STATE_VOCAB).flatMap((states) => Object.values(states).map((state) => state[locale])),
     public: getPublicPageCopy(locale),
     growth: getGrowthCopy(locale),

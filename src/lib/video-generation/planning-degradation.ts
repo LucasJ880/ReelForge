@@ -5,8 +5,7 @@
  * 现在还会写的只有出帧阶段的两步：主播照片没取到（presenter_reference）、提示词被截短（frame_prompt）。
  * 其余几步 2026-11-17 起不再有兜底可退（镜头脚本写不成就明说，不换别的做法），留着名字是为了读旧故事板、旧方案。
  *
- * 看得到的出口：故事板面板一句人话（planning-degradation-notice）；
- * 运维按 PLANNING_DEGRADED_LOG_PREFIX 搜日志，一条降级一行 JSON，带原因原文。
+ * 看得到的出口：运维按 PLANNING_DEGRADED_LOG_PREFIX 搜日志，一条降级一行 JSON，带原因原文。
  */
 import { safeNote } from "@/lib/capabilities/classify";
 import type { PlanningDegradation, PlanningFallback, PlanningStage } from "@/types/video-generation";

@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { db } from "../src/lib/db";
-import { loadNeedsAttention } from "../src/lib/services/exchange-readings";
 import { getUnifiedLibraryItem } from "../src/lib/services/unified-library-service";
 import { filmInProgress, installFilmDb, type FilmStore, type Row } from "./helpers/film-db";
 
 /**
  * 没做成的片：额度退没退、能不能照原样再试、什么时候没成（2027-01-01 复核）。
  * 页面拿到这几个字段之后怎么说话早有测试，字段本身从库里读出来对不对以前没有：算反了也全绿。
- * 成片页和「需要处理」读的是同一条片，说的必须一样。库是内存的，零计费。
+ * 库是内存的，零计费。（另一份读法「需要处理」的列表 2027-01-02 删了：成品库的「没做成」直接用成品库那一行。）
  */
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
@@ -40,7 +39,7 @@ const FILMS: Array<{ name: string; job?: Row; brief?: Row; finalVideo?: Row; fac
   },
 ];
 
-test("没做成的片：成片页和「需要处理」说的一样，而且是真的", async (t) => {
+test("没做成的片：成片页说的是真的", async (t) => {
   const store: Partial<FilmStore> = {};
   FILMS.forEach((film, index) => {
     const rows = filmInProgress({
@@ -59,10 +58,7 @@ test("没做成的片：成片页和「需要处理」说的一样，而且是�
 
   for (const [index, film] of FILMS.entries()) {
     const owner = `owner-${index + 1}`;
-    const [listed, page] = [await loadNeedsAttention(owner), await getUnifiedLibraryItem(owner, `order-${index + 1}`)];
-    assert.equal(listed.items.length, 1, film.name);
-    const [{ cause, retryBlocked, creditReturned, at }] = listed.items;
-    assert.deepEqual({ cause, retryBlocked, creditReturned, at }, { ...film.facts, at: failedAt }, `「需要处理」：${film.name}`);
+    const page = await getUnifiedLibraryItem(owner, `order-${index + 1}`);
     assert.deepEqual(
       { cause: page?.failureCause, retryBlocked: page?.retryBlocked, creditReturned: page?.creditReturned, at: page?.endedAt },
       { ...film.facts, at: failedAt },

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { LOCALES } from "../src/i18n/config";
 import { getDictionary } from "../src/i18n/dictionaries";
-import { lookup, translate } from "../src/i18n/translate";
+import { interpolate, lookup } from "../src/i18n/translate";
 
 /**
  * 界面字典（壳层、对话框、AI 生成 Logo）。少一种语言、少一个键都编译不过；这里守编译器看不出来的几件事。
@@ -42,14 +42,14 @@ function sources(dir: string): string[] {
 
 test("字典里没有没人用的键：页面不再用的字当场删掉，不留着给人翻译", () => {
   const code = sources("src").join("\n");
-  /// 两种写法都算用到：整个键写出来，或按前缀拼（t(`logo.style.${key}`)）；页面标题直接读 shell.platformNav
+  /// 两种写法都算用到：整个键写出来，或按前缀拼（t(`some.prefix.${key}`)）；页面标题直接读 shell.platformNav
   const used = (key: string) =>
     code.includes(`"${key}"`) || code.includes(`\`${key.slice(0, key.lastIndexOf(".") + 1)}\${`);
   assert.deepEqual(KEYS.filter((key) => !key.startsWith("shell.platformNav.") && !used(key)), []);
 });
 
 test("占位符按名字换；没有的键原样显示，开发时一眼看得到", () => {
-  assert.equal(translate(getDictionary("zh-CN"), "logo.candidate", { n: 2 }), "候选 Logo 2");
+  assert.equal(interpolate("候选 Logo {n}", { n: 2 }), "候选 Logo 2");
   assert.equal(lookup(getDictionary("zh-CN"), "non.existent.key"), "non.existent.key");
 });
 

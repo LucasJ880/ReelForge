@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
 import { db } from "../src/lib/db";
-import { updateBusinessProfile } from "../src/lib/services/onboarding-service";
 import {
   listShopBrands,
   loadShopBrand,
@@ -92,12 +91,6 @@ test("没有 Logo 也能存：两行字记在生意档案里，行业、城市�
   assert.deepEqual({ ...saved, id: "" }, { id: "", name: "Maple & Clay", brandName: "Maple & Clay", closingLine: "Order at mapleandclay.ca", logo: null, isDefault: true });
   assert.match(saved.id, /^profile-/u);
   assert.deepEqual([workspace.businessProfile?.industry, workspace.businessProfile?.city], ["home", "Vancouver"]);
-  assert.deepEqual(await loadShopBrand("owner-1"), saved);
-
-  /// 保存生意档案的那条路不能把品牌冲掉
-  await updateBusinessProfile("owner-1", { businessName: "Maple & Clay Studio", industry: null, city: "Toronto", website: null, oneLiner: null });
-  assert.equal(workspace.businessProfile?.city, "Toronto");
-  assert.equal("industry" in workspace.businessProfile!, false, "清掉的那一项确实没了");
   assert.deepEqual(await loadShopBrand("owner-1"), saved);
 });
 

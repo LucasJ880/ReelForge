@@ -64,7 +64,7 @@ test("全局品牌包：无权限时范围只有本人工作区，有权限才�
   ]);
 });
 
-test("全局品牌包：列表、取包、取素材三处都走同一个可见范围（第四处「内容计划」2026-11-16 删除）", () => {
+test("全局品牌包：取包、取素材两处都走同一个可见范围（「内容计划」2026-11-16 删除，列表 2027-01-02 随上手向导删除）", () => {
   for (const file of [
     "src/lib/services/workspace-brand-package-service.ts",
     "src/lib/services/media-asset-service.ts",

@@ -1,7 +1,7 @@
 /**
  * OpenAI Provider 适配器。
  *
- * 这层是「现有 src/lib/providers/openai.ts + openai-image.ts 的 thin wrapper」，
+ * 这层是「现有 src/lib/providers/openai.ts 的 thin wrapper」，
  * 不复制业务逻辑。所有 model resolution / fallback chain / mock guard 仍在原文件，
  * 这样老代码继续工作，新代码统一走 AiProvider 接口。
  */
@@ -15,12 +15,9 @@ import {
   resolveFallbackChain,
   resolveVisionModelChain,
 } from "@/lib/providers/openai";
-import { generateImages as legacyGenerateImages } from "@/lib/providers/openai-image";
 import type {
   AiChatJsonByTierOptions,
   AiChatJsonResult,
-  AiImageGenerationOptions,
-  AiImageGenerationResult,
   AiProvider,
   AiVisionAnalyzeOptions,
 } from "../types";
@@ -83,17 +80,6 @@ export class OpenAiProvider implements AiProvider {
       tier: options.tier,
       model: options.model,
       signal: options.signal,
-    });
-  }
-
-  async generateImages(
-    options: AiImageGenerationOptions,
-  ): Promise<AiImageGenerationResult> {
-    return legacyGenerateImages({
-      prompt: options.prompt,
-      n: options.n,
-      blobPrefix: options.storagePrefix,
-      forceMock: options.forceMock,
     });
   }
 }

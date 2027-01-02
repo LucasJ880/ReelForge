@@ -2,8 +2,7 @@ import { z } from "zod";
 
 /**
  * Internal-only ops credits snapshot. Raw Shuyu balance is allowed here and
- * ONLY here — the customer-facing routes API deliberately never exposes it
- * (see src/app/api/video-generation/routes/route.ts).
+ * ONLY here — nothing a customer can call exposes it.
  */
 export const opsCreditsResponseSchema = z.object({
   ok: z.literal(true),

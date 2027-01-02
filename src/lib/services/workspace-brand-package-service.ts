@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type MediaAsset } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { visibleBrandPackageScope } from "@/lib/brand/global-brand-access";
@@ -17,74 +17,6 @@ const packageInclude = {
 export type WorkspaceBrandPackageRecord = Prisma.WorkspaceBrandPackageGetPayload<{
   include: typeof packageInclude;
 }>;
-
-export type WorkspaceBrandPackageView = {
-  id: string;
-  name: string;
-  brandName: string;
-  slogan: string | null;
-  cta: string | null;
-  contactLines: string[];
-  website: string | null;
-  clientProfileId: string | null;
-  scope: "global" | "workspace";
-  canEdit: boolean;
-  isDefault: boolean;
-  logoAsset: Pick<MediaAsset, "id" | "url" | "mimeType" | "width" | "height">;
-  endCardAsset: Pick<MediaAsset, "id" | "url" | "mimeType" | "width" | "height"> | null;
-};
-
-export function workspaceBrandPackageView(
-  value: WorkspaceBrandPackageRecord,
-): WorkspaceBrandPackageView {
-  return {
-    id: value.id,
-    name: value.name,
-    brandName: value.brandName,
-    slogan: value.slogan,
-    cta: value.cta,
-    contactLines: [...value.contactLines],
-    website: value.website,
-    clientProfileId: value.clientProfileId,
-    scope: value.isGlobal ? "global" : "workspace",
-    canEdit: !value.isGlobal,
-    isDefault: value.isDefault,
-    logoAsset: {
-      id: value.logoAsset.id,
-      url: value.logoAsset.url,
-      mimeType: value.logoAsset.mimeType,
-      width: value.logoAsset.width,
-      height: value.logoAsset.height,
-    },
-    endCardAsset: value.endCardAsset
-      ? {
-          id: value.endCardAsset.id,
-          url: value.endCardAsset.url,
-          mimeType: value.endCardAsset.mimeType,
-          width: value.endCardAsset.width,
-          height: value.endCardAsset.height,
-        }
-      : null,
-  };
-}
-
-export async function listWorkspaceBrandPackagesForUser(
-  userId: string,
-): Promise<WorkspaceBrandPackageView[]> {
-  const rows = await db.workspaceBrandPackage.findMany({
-    where: {
-      isActive: true,
-      OR: await visibleBrandPackageScope(userId),
-    },
-    include: packageInclude,
-    orderBy: [
-      { isGlobal: "desc" },
-      { isDefault: "desc" },
-      { createdAt: "desc" },
-    ],
-  });
-  return rows.map(workspaceBrandPackageView);
-}
 
 export async function findWorkspaceBrandPackageForUser(
   packageId: string,

@@ -316,7 +316,7 @@ export function CreateStudio({
         /// 确认之后先不换上新的样子：片子交出去之前，这一步就停在按下去那一刻（只有底下那一条在变）
         const shown = current;
         if (current.status !== "APPROVED") current = await approveRound<StoryboardRunView>(current.id, frameId, undefined, order.onConnection);
-        const payload = await order.submit(current.id, filmRequest(content, { logoAssetId: logo?.assetId ?? null, endCardPackage: null }));
+        const payload = await order.submit(current.id, filmRequest(content, { logoAssetId: logo?.assetId ?? null }));
         if (payload.ok) {
           closeRound(current.id);
           form.rememberChoices(content.spokenLanguage);

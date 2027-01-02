@@ -4,6 +4,8 @@ import type { CaptionPosition } from "@/types/video-generation";
 export interface FinishingCopy {
   title: string;
   captions: { name: string; hint: string; style: string; position: string; positions: Record<CaptionPosition, string> };
+  /** 存了不止一个品牌时，挑这条片用哪个 */
+  brand: string;
   cornerLogo: { name: string; hint: string };
   /** 没存过 Logo：{link} 换成去「品牌」页的链接 */
   noLogo: string;
@@ -11,7 +13,6 @@ export interface FinishingCopy {
   endCard: {
     name: string;
     hint: string;
-    brand: string;
     brandName: string;
     brandPlaceholder: string;
     brandMissing: string;
@@ -39,13 +40,13 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
       position: "Position",
       positions: { bottom: "Bottom", center: "Centre", top: "Top" },
     },
+    brand: "Brand",
     cornerLogo: { name: "Logo in the corner", hint: "Top right, for the whole video." },
     noLogo: "To add your logo, first save one on the {link} page.",
     brandPage: "Brand",
     endCard: {
       name: "End card",
       hint: "Your name and a closing line over the last two seconds. The video doesn't get longer.",
-      brand: "Brand",
       brandName: "Name on the card",
       brandPlaceholder: "e.g. Kiln & Clay",
       brandMissing: "The end card needs a name.",
@@ -88,13 +89,13 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
       position: "Position",
       positions: { bottom: "En bas", center: "Au centre", top: "En haut" },
     },
+    brand: "Marque",
     cornerLogo: { name: "Logo dans le coin", hint: "En haut à droite, pendant toute la vidéo." },
     noLogo: "Pour ajouter votre logo, enregistrez-le d'abord dans la page {link}.",
     brandPage: "Marque",
     endCard: {
       name: "Carte de fin",
       hint: "Votre nom et une phrase de fin sur les deux dernières secondes. La vidéo ne s'allonge pas.",
-      brand: "Marque",
       brandName: "Nom sur la carte",
       brandPlaceholder: "p. ex. Savonnerie des Forges",
       brandMissing: "La carte de fin a besoin d'un nom.",
@@ -137,13 +138,13 @@ export const FINISHING_COPY: Record<Locale, FinishingCopy> = {
       position: "字幕位置",
       positions: { bottom: "底部", center: "居中", top: "顶部" },
     },
+    brand: "品牌",
     cornerLogo: { name: "右上角 Logo", hint: "整条视频都挂着。" },
     noLogo: "想带上 Logo，先到「{link}」页存一张。",
     brandPage: "品牌",
     endCard: {
       name: "片尾落款",
       hint: "最后两秒，画面上出现你的名字和结尾那句话。视频不会变长。",
-      brand: "品牌",
       brandName: "落款的名字",
       brandPlaceholder: "例：窑与土",
       brandMissing: "片尾落款要有一个名字。",

@@ -9,6 +9,7 @@ import { readRound, redrawFrame, saveSpokenLine } from "@/lib/create/round-reque
 import { spokenLineProblem, typedSpokenLine } from "@/lib/create/spoken-line";
 
 const POLL_MS = 2_500;
+const SAVED_SHOWS_MS = 2_000;
 
 const LINE_NOT_SAVED: Record<Locale, string> = {
   "zh-CN": "这句没存上。再点一下这一句，然后点别处，就会再存一次。",
@@ -100,6 +101,8 @@ export function useStoryboardRound({
         take(await saveSpokenLine<StoryboardRunView>(runId, { ...at, text: text.trim() }));
         drop(key);
         note(key, "saved");
+        /// 「存好了」说过就走，不一直挂着
+        window.setTimeout(() => setNotes((current) => (current[key] === "saved" ? without(current, key) : current)), SAVED_SHOWS_MS);
         return true;
       } catch (error) {
         note(key, { error: noticeFromError(error, locale, LINE_NOT_SAVED[locale]).text });
@@ -168,6 +171,17 @@ export function useStoryboardRound({
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [pollId]);
+
+  /// 同一份脚本开在两个标签页：回到这一页时看一眼最新的，免得照着屏幕上的旧台词去开拍。还在画的那种上面已经在问了
+  const lookAgainId = run && !pollId && !paused && savingLines === 0 && busyFrameId === null ? run.id : null;
+  useEffect(() => {
+    if (!lookAgainId) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void readRound<StoryboardRunView>(lookAgainId).then(onPolled, () => undefined);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [lookAgainId]);
 
   const choosing = run !== null && choosingOpeningFrame(run);
   /// 还不能用的那一句（说不完、删空了）：先改好，不然拍出来的还是原来那句

@@ -7,7 +7,7 @@ import { ProductPhotoField } from "@/components/video-generation/product-photo-f
 import { ProductRow, type ProductShortcut } from "@/components/video-generation/product-row";
 import { StyleRow } from "@/components/video-generation/style-row";
 import type { useCreateForm } from "@/components/video-generation/use-create-form";
-import { WriteBar } from "@/components/video-generation/write-bar";
+import { WriteBar, WriteNote } from "@/components/video-generation/write-bar";
 import type { Locale } from "@/i18n/config";
 import type { MissingItem } from "@/lib/create/next-step";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ export function StepForm({
   drafting,
   missing,
   products,
+  dragOver,
   notes,
   aboveBar,
   bar,
@@ -40,6 +41,8 @@ export function StepForm({
   /** 按了按钮、还差的那一项 */
   missing: MissingItem | null;
   products: readonly ProductShortcut[];
+  /** 正拖着文件在页面上：放照片的地方亮起来 */
+  dragOver: boolean;
   /** 表单上面的几句话：带来了什么、有脚本在等、刚清空了 */
   notes: ReactNode;
   /** 按钮上面：刚才没成的那句话 */
@@ -54,7 +57,7 @@ export function StepForm({
       {form.empty && products.length > 0 ? <ProductRow products={products} locale={locale} /> : null}
       <div aria-busy={locked} className="grid gap-8 pair:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] pair:items-start pair:gap-14">
         <div className={stepBack}>
-          <ProductPhotoField photos={form.photos} locale={locale} disabled={locked} missing={missing === "photos"} lostPhotos={form.lostPhotos} />
+          <ProductPhotoField photos={form.photos} locale={locale} disabled={locked} missing={missing === "photos"} lostPhotos={form.lostPhotos} dragOver={dragOver} />
         </div>
         {/* 窄屏上这一栏自己不成盒子：贴底的那一条才能跟着整张表单走，不然一打开它就被压在底部导航下面 */}
         <div className="contents pair:block pair:space-y-6">
@@ -71,6 +74,7 @@ export function StepForm({
           onChange={form.write}
           onChoose={form.choose}
           onDraft={onDraft}
+          onSubmit={bar.onWrite}
           onPutBack={form.putOwnWordsBack}
         />
             <CreateChoices options={form.options} spokenLanguage={spokenLanguage} locale={locale} disabled={locked} onChange={form.choose} />
@@ -78,9 +82,16 @@ export function StepForm({
           </div>
           <div className="space-y-2 empty:hidden">{aboveBar}</div>
           {/* 手机上按钮在一屏以外时贴在底部导航上面，顶上一条细线；本来就看得见、或者窗口太矮时它就在原地 */}
-          <div className="sticky bottom-(--shell-tabs) z-10 -mx-4 border-t border-border bg-background px-4 py-3 md:mx-0 md:border-t-0 md:px-0 squat:static">
+          <div
+            className={cn(
+              "bottom-(--shell-tabs) z-10 -mx-(--space-4) border-t border-border bg-background px-(--space-4) py-3 sm:mx-0 sm:px-0 squat:static",
+              /// 手机上放了照片才贴底：空表单时它会盖住放照片的地方
+              form.photos.slots.length > 0 ? "sticky" : "desk:sticky",
+            )}
+          >
             <WriteBar {...bar} locale={locale} />
           </div>
+          {bar.state.kind === "writing" || bar.scripts?.none ? null : <WriteNote usedUp={bar.usedUp} locale={locale} className="desk:hidden" />}
         </div>
       </div>
     </div>

@@ -16,7 +16,47 @@ export interface FinishingBrand {
   cta: string;
   /** 没存 Logo = null */
   logoUrl: string | null;
+  /** Logo 的素材编号：下单时交给服务端的就是它 */
+  logoAssetId: string | null;
   isDefault: boolean;
+}
+
+type BrandChoice = Pick<FinishingValue, "brandId" | "logoAssetId" | "signoffBrand">;
+
+/**
+ * 这条片用的是哪个品牌：先认记下来的那个；没记、或者它已经不在了（换了设备、改成片、再做一条、品牌移走了），
+ * 认快照里那张 Logo 是谁的，再认落款上写的名字，都认不出就是默认的（排在最前的那个）。没存过品牌 = null。
+ */
+export function chosenBrand(brands: readonly FinishingBrand[], value: BrandChoice): FinishingBrand | null {
+  const name = value.signoffBrand.trim();
+  return (
+    brands.find((brand) => brand.id === value.brandId) ??
+    brands.find((brand) => brand.logoAssetId !== null && brand.logoAssetId === value.logoAssetId) ??
+    brands.find((brand) => name !== "" && brand.brandName === name) ??
+    brands[0] ??
+    null
+  );
+}
+
+/** 这条片角上和片尾用的那张 Logo：选定的那个品牌的。它没有 Logo 就是 null，不拿别的品牌的图顶上。 */
+export function chosenLogo(brands: readonly FinishingBrand[], value: BrandChoice): { assetId: string; url: string } | null {
+  const brand = chosenBrand(brands, value);
+  return brand?.logoAssetId && brand.logoUrl ? { assetId: brand.logoAssetId, url: brand.logoUrl } : null;
+}
+
+/**
+ * 换一个品牌要改哪几项：Logo 一定跟着换。落款的名字和那句话，开着落款、或者还是原来那个品牌的原话（没写过也算）才换；
+ * 落款关着、商家又自己改过字，就不动她写的。
+ */
+export function brandChange(brands: readonly FinishingBrand[], value: FinishingValue, next: FinishingBrand): Partial<FinishingValue> {
+  const previous = chosenBrand(brands, value);
+  const name = value.signoffBrand.trim();
+  const untouched = name === "" || (name === previous?.brandName && value.signoffCta.trim() === previous.cta);
+  return {
+    brandId: next.id,
+    logoAssetId: next.logoAssetId ?? undefined,
+    ...(value.signoffEnabled || untouched ? { signoffBrand: next.brandName, signoffCta: next.cta } : {}),
+  };
 }
 
 /**

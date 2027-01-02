@@ -24,8 +24,13 @@ import { getServerLocale } from "@/i18n/server";
 import { listShopBrands } from "@/lib/services/workspace-brand-package-service";
 import { directorStyle } from "@/lib/video-generation/director-line-policy";
 import { guessSpokenLanguage } from "@/lib/video-generation/spoken-language";
+import { isQuotaExemptSession } from "@/lib/services/quota-service";
+import { readStoryboardRoundsLeft } from "@/lib/video-generation/storyboard-limits";
 import { listPendingStoryboardsForUser } from "@/lib/video-generation/storyboard-service";
 import { workspaceNavTitle } from "@/components/exchange/page-header";
+
+/// 等着的脚本数到这么多为止（页面上只叫得出一份的名字，多了就给一条去成品库的链接）
+const WAITING_COUNTED = 50;
 
 /** 浏览器标签页的标题：跟导航名走（之前每一页都是同一句英文站名，开几个标签分不清） */
 export async function generateMetadata() {
@@ -43,8 +48,7 @@ export default async function PlatformCreatePage({
     hook?: string;
     /// 换一种语言再做一条（成片详情页「做一条法语版」）：台词语言 en-CA / fr-CA / zh-CN，只和 retry 一起生效
     lang?: string;
-    /// 和 retry 一起：到了就自己开始写脚本，只一次（开始时页面把它从地址里拿掉）
-    go?: string;
+    /// `go=1`（和 retry 一起：到了就自己开始写脚本，只一次）不在这里读：页面看的是打开那一刻地址里还有没有它（lib/create/arrival.ts）
     machineTask?: string;
     /// 拍这件存好的商品（商品页 / 创作页「从一件商品开始」带过来）：带入它的照片、名字、卖点和尺寸
     product?: string;
@@ -55,7 +59,7 @@ export default async function PlatformCreatePage({
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/login?from=/app/create");
   const userId = session.user.id;
-  const [{ styleTemplate, prompt, retry, hook, lang, go, machineTask, product, resume }, locale] = await Promise.all([
+  const [{ styleTemplate, prompt, retry, hook, lang, machineTask, product, resume }, locale] = await Promise.all([
     searchParams,
     getServerLocale(),
   ]);
@@ -67,7 +71,7 @@ export default async function PlatformCreatePage({
     getCapabilities(),
     countFinished(userId).catch(() => 0),
     /// 还没开拍的脚本：空白页上提一句
-    listPendingStoryboardsForUser(userId, 4),
+    listPendingStoryboardsForUser(userId, WAITING_COUNTED),
     db.workspace.findUnique({ where: { ownerId: userId }, select: { name: true, businessProfile: true } }),
   ]);
   if (resume === "1") redirect(waiting[0] ? `/app/create?resume=${encodeURIComponent(waiting[0].id)}` : "/app/create");
@@ -114,6 +118,7 @@ export default async function PlatformCreatePage({
     brandName: entry.brandName,
     cta: entry.closingLine ?? "",
     logoUrl: entry.logo?.url ?? null,
+    logoAssetId: entry.logo?.assetId ?? null,
     isDefault: entry.isDefault,
   }));
   const ownBrand = brands[0] ?? null;
@@ -147,11 +152,13 @@ export default async function PlatformCreatePage({
           : styleTemplate || prompt
             ? `start:${styleTemplate ?? ""}:${(prompt ?? "").slice(0, 80)}`
             : "blank";
-  const usedUpKind = quota.limit > 0 && quota.used >= quota.limit ? "videos" : quota.filmingUsedUp ? "filming" : null;
+  /// 内部账号不限量：什么都不说
+  const scripts = isQuotaExemptSession(session) ? null : await readStoryboardRoundsLeft(userId);
+  const usedUpKind = quota.limit > 0 && quota.used >= quota.limit ? "videos" : quota.filmingUsedUp ? "filming" : scripts?.left === 0 ? "scripts" : null;
   const today = new Date();
   const usedUp: UsedUp | null = usedUpKind && {
     kind: usedUpKind,
-    limit: quota.limit,
+    limit: usedUpKind === "scripts" ? scripts!.limit : quota.limit,
     newOn: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1)).toISOString(),
   };
   return (
@@ -170,9 +177,10 @@ export default async function PlatformCreatePage({
         /// 任务已经有一份脚本：直接接着做那一份，不另写
         machineTaskId={machinePrefill && !machinePrefill.storyboardRunId ? machineTask! : null}
         resumeRunId={machinePrefill?.storyboardRunId ?? resume ?? null}
-        autoStart={retryPrefill !== null && go === "1"}
         products={products}
-        waitingScripts={waiting.filter((entry) => entry.id !== resume).map((entry) => ({ id: entry.id, title: libraryHeadline(stripProductSize(stripHookAngle(entry.prompt))) }))}
+        waitingCount={waiting.filter((entry) => entry.id !== resume).length}
+        scripts={scripts}
+        waitingScripts={waiting.filter((entry) => entry.id !== resume).slice(0, 1).map((entry) => ({ id: entry.id, title: libraryHeadline(stripProductSize(stripHookAngle(entry.prompt))) }))}
         brands={brands}
         shopName={workspace?.name ?? ""}
         capabilities={capabilities}

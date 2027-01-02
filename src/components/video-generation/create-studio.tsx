@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FINISHING_BRAND_NAME_ID, FINISHING_CTA_ID } from "@/components/finishing/finishing";
-import { finishingProblem, finishingSummary, type FinishingBrand } from "@/components/finishing/finishing-value";
+import { chosenLogo, finishingProblem, finishingSummary, type FinishingBrand } from "@/components/finishing/finishing-value";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { reveal } from "@/components/ui/reveal";
-import { CREATE_COPY } from "@/components/video-generation/create-copy";
+import { CREATE_COPY, type CreateCopy } from "@/components/video-generation/create-copy";
 import { CreateNotices, UsedUpNotice, usedUpText, type UsedUp } from "@/components/video-generation/create-notices";
 import { DESCRIPTION_ID, OWN_LINES_ID } from "@/components/video-generation/description-field";
 import { MakeBar } from "@/components/video-generation/make-bar";
@@ -24,11 +24,12 @@ import { forgetFilmOrder, storedFilmOrder, useFilmOrder } from "@/components/vid
 import { useScriptWriting } from "@/components/video-generation/use-script-writing";
 import { useStoryboardRound } from "@/components/video-generation/use-storyboard-round";
 import { WRITE_BUTTON_ID, writingAnnouncement } from "@/components/video-generation/write-bar";
-import { plural, type PluralForms } from "@/i18n/format";
+import { plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/config";
 import { interpolate } from "@/i18n/translate";
 import { useTranslation } from "@/i18n/useTranslation";
 import { featureGate, type PublicCapabilities } from "@/lib/capabilities/registry";
+import { startsByItself, wantedRun } from "@/lib/create/arrival";
 import { finishingOf, loadScriptChoices, saveScriptChoices } from "@/lib/create/create-draft";
 import { noticeFromError, noticeFromPayload, type CreateNotice } from "@/lib/create/create-notice";
 import { filmRequest, storyboardRequestBody, type CreationContent } from "@/lib/create/creation-request";
@@ -38,6 +39,7 @@ import { nextCreateStep, type MissingItem } from "@/lib/create/next-step";
 import { productPhotoAsset, type StoredPhoto } from "@/lib/create/product-photo";
 import { approveRound, cancelRound, lookBack, RequestRefused, type LastTime, type RoundContext } from "@/lib/create/round-request";
 import { requestPulseRefresh } from "@/lib/exchange/pulse";
+import { cn } from "@/lib/utils";
 import type { SpokenLanguage } from "@/lib/video-generation/spoken-language";
 import type { AspectRatio } from "@/types/video-generation";
 
@@ -50,6 +52,9 @@ const MISSING_FIELD: Record<Exclude<MissingItem, "uploads" | "spoken_line">, str
   signoff_brand: FINISHING_BRAND_NAME_ID,
   signoff_cta: FINISHING_CTA_ID,
 };
+
+/// 这个月的脚本只剩这么几份时，在按钮下面说一声
+const FEW_SCRIPTS_LEFT = 2;
 
 /** 恢复接口带回来的一份脚本：现在做到哪了，当初提交的是什么。 */
 interface ResumableRound {
@@ -65,6 +70,22 @@ interface ResumableRound {
 export interface WaitingScript {
   id: string;
   title: string;
+}
+
+/** 焦点原来在的那颗按钮跟着进度一起没了：等页面换好，掉了的焦点接到这里，不滚动。人在别处就不动他。 */
+function keepFocus(id: string) {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.getElementById(id)?.focus({ preventScroll: true });
+    }),
+  );
+}
+
+/** 地址里拿掉一项，别的都留着（自己开始写时拿掉 go：刷新、后退都不会再来一次，照片和描述还是那条片的）。 */
+function dropFromAddress(name: string) {
+  const address = new URL(window.location.href);
+  address.searchParams.delete(name);
+  window.history.replaceState(null, "", address);
 }
 
 function showInAddress(runId: string | null) {
@@ -87,9 +108,10 @@ export function CreateStudio({
   loadedFrom,
   machineTaskId,
   resumeRunId,
-  autoStart,
   products,
   waitingScripts,
+  waitingCount,
+  scripts,
   brands,
   shopName,
   capabilities,
@@ -106,10 +128,12 @@ export function CreateStudio({
   machineTaskId: string | null;
   /** 地址里点名要接着做的那份脚本 */
   resumeRunId: string | null;
-  /** 从成片页「换一种语言 / 换个开头」过来：到了就自己开始写，只一次 */
-  autoStart: boolean;
   products: readonly ProductShortcut[];
   waitingScripts: readonly WaitingScript[];
+  /** 等着的脚本一共几份（页面只带来前几份的名字） */
+  waitingCount: number;
+  /** 这个月还能写几份脚本；不限量、读不到 = null（什么都不说） */
+  scripts: { left: number; limit: number } | null;
   /** 商家自己存的品牌，默认的在最前 */
   brands: readonly FinishingBrand[];
   shopName: string;
@@ -129,11 +153,18 @@ export function CreateStudio({
   /// 按了按钮却还差的那一项：补上了提示就自己消失
   const [askedFor, setAskedFor] = useState<MissingItem | null>(null);
   /// 照片还在传时按了「写脚本」：记着，传完自己开始。记下当时有几张没传上去的
-  const [startWhenIn, setStartWhenIn] = useState<{ failed: number } | null>(null);
-  const [opening, setOpening] = useState(resumeRunId !== null);
+  const [startWhenIn, setStartWhenIn] = useState<{ failed: number; since: number } | null>(null);
+  /// 打开页面那一刻地址里写的：点名要哪份脚本、要不要自己开始写。比服务端带来的属性新（见 lib/create/arrival.ts）
+  const address = useSearchParams();
+  const addressRunId = address.get("resume");
+  const [wanted] = useState(() => wantedRun(resumeRunId, addressRunId));
+  const addressSaysGo = address.get("go") === "1";
+  const [opening, setOpening] = useState(wanted !== null);
   const [aside, setAside] = useState<"filmed" | "closed" | { kept: string } | null>(null);
   const [discard, setDiscard] = useState<"closed" | "asking" | "working">("closed");
   const [dragOver, setDragOver] = useState(false);
+  /// 开始写脚本时焦点在不在那颗按钮或描述框上：在，就接到换上来的那一行进度上
+  const [writingFromForm, setWritingFromForm] = useState(false);
   const filmSubmitted = useRef(false);
   const autoStarted = useRef(false);
 
@@ -165,12 +196,19 @@ export function CreateStudio({
       window.scrollTo(0, 0);
       reveal("create-script-title", { focus: true, block: "nearest" });
     },
-    onNotFound: () => setNotice({ text: copy.scriptNotFound, help: null }),
-    onFailed: (error) => setNotice(noticeFromError(error, locale, copy.writeFailed)),
+    onNotFound: () => {
+      setNotice({ text: copy.scriptNotFound, help: null });
+      keepFocus(WRITE_BUTTON_ID);
+    },
+    onFailed: (error) => {
+      setNotice(noticeFromError(error, locale, copy.writeFailed));
+      keepFocus(WRITE_BUTTON_ID);
+    },
   });
   const writing = script.writing;
   const vertical = options.aspectRatio === "9:16";
-  const hasLogo = Boolean(brands[0]?.logoUrl);
+  const logo = chosenLogo(brands, options);
+  const hasLogo = logo !== null;
   const content: CreationContent = {
     prompt: form.prompt,
     photos: form.photos.assets,
@@ -209,7 +247,7 @@ export function CreateStudio({
       case "missing": {
         setAskedFor(step.item);
         if (step.item === "uploads") {
-          setStartWhenIn({ failed: failedPhotos });
+          setStartWhenIn({ failed: failedPhotos, since: Date.now() });
           return reveal(PHOTOS_ID, { block: "nearest" });
         }
         if (step.item === "spoken_line") {
@@ -235,6 +273,8 @@ export function CreateStudio({
 
   function writeScript(auto: boolean) {
     setAside(null);
+    /// 按钮按下去就没了，在描述框里按 Ctrl/⌘+回车时描述框跟着锁住：两种都会丢焦点
+    setWritingFromForm([WRITE_BUTTON_ID, DESCRIPTION_ID].includes(document.activeElement?.id ?? ""));
     return script.start(JSON.stringify(storyboardRequestBody(content, machineTaskId)), auto);
   }
 
@@ -267,11 +307,10 @@ export function CreateStudio({
     try {
       let current = await round.settleLines();
       if (current) {
-        if (current.status !== "APPROVED") {
-          current = await approveRound<StoryboardRunView>(current.id, frameId);
-          round.take(current);
-        }
-        const payload = await order.submit(current.id, filmRequest(content, { hasLogo, endCardPackage: null }));
+        /// 确认之后先不换上新的样子：片子交出去之前，这一步就停在按下去那一刻（只有底下那一条在变）
+        const shown = current;
+        if (current.status !== "APPROVED") current = await approveRound<StoryboardRunView>(current.id, frameId, undefined, order.onConnection);
+        const payload = await order.submit(current.id, filmRequest(content, { logoAssetId: logo?.assetId ?? null, endCardPackage: null }));
         if (payload.ok) {
           closeRound(current.id);
           form.rememberChoices(content.spokenLanguage);
@@ -281,6 +320,7 @@ export function CreateStudio({
           router.push(payload.nextUrl ?? "/app/library");
           return;
         }
+        if (current !== shown) round.take(current);
         /// 服务端说落款的哪一行不行：带她到那一格，那一格自己有话说
         if (payload.field === "signoff_brand" || payload.field === "signoff_cta") {
           setAskedFor(payload.field);
@@ -388,16 +428,16 @@ export function CreateStudio({
         return setAside("closed");
       case "round":
         /// 没点名就不接：「新建视频」打开的永远是空白页，等着的脚本在上面那一行里
-        if (!resumeRunId || run !== null) return;
-        if (last.round.run.director) return openRound(last.round);
-        showInAddress(null);
-        return setAside("closed");
-      case "nothing":
-        if (autoStart && !autoStarted.current && step.kind === "write") {
-          autoStarted.current = true;
+        if (wanted && run === null) {
+          if (last.round.run.director) return openRound(last.round);
           showInAddress(null);
-          void writeScript(true);
+          return setAside("closed");
         }
+    }
+    if (startsByItself({ addressSaysGo, started: autoStarted.current, last: last.kind, wanted, canWrite: step.kind === "write" })) {
+      autoStarted.current = true;
+      dropFromAddress("go");
+      void writeScript(true);
     }
   });
   const onFormOpened = useEffectEvent(() => ({
@@ -408,9 +448,9 @@ export function CreateStudio({
       sourceAssets: form.photos.assets.map((photo) => ({ id: photo.assetId ?? photo.id })),
     },
     roundId: null,
-    wantedRunId: resumeRunId,
-    script: resumeRunId ? null : script.stored(),
-    film: resumeRunId ? storedFilmOrder(userId, resumeRunId) : null,
+    wantedRunId: wanted,
+    script: wanted ? null : script.stored(),
+    film: wanted ? storedFilmOrder(userId, wanted) : null,
   }));
   useEffect(() => {
     if (!form.opened) return;
@@ -430,7 +470,6 @@ export function CreateStudio({
   }, [finishing, round.pickedOrdinal, run, userId]);
 
   /// 脚本开着时点了菜单上的「新建视频」：地址回到空白页，表单也跟着回到空白。那份脚本在上面那一行里等着
-  const addressRunId = useSearchParams().get("resume");
   const inAddress = useRef(false);
   const onAddress = useEffectEvent(() => {
     if (!run) inAddress.current = false;
@@ -438,6 +477,20 @@ export function CreateStudio({
     else if (inAddress.current && addressRunId === null) leaveRound(null);
   });
   useEffect(() => onAddress(), [addressRunId, run]);
+
+  /// 第一步里粘贴：剪贴板上是图、而且没有字，才当照片收下（从 Word、Excel 复制的带着字，照常当文字贴）
+  const canTakePhotos = run === null && !locked && !opening;
+  const onPaste = useEffectEvent((event: ClipboardEvent) => {
+    const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
+    if (!canTakePhotos || images.length === 0 || event.clipboardData?.getData("text/plain")) return;
+    event.preventDefault();
+    form.photos.add(images);
+  });
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => onPaste(event);
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  }, []);
 
   /// 片子交出去之后，看过的页面都旧了（本月用了几条、成品库里有哪些）：等成片页真打开了再作废。
   /// 紧跟着 push 就 refresh，Next 会把「打开新页」变成「换掉这一页」：在成片页按后退会跳过创作页，甚至离开网站
@@ -524,7 +577,8 @@ export function CreateStudio({
             shape={run.aspectRatio}
             carries={finishingSummary(options, { hasLogo, vertical }, locale)}
             usage={usage}
-            usedUp={usedUp ? usedUpText(usedUp, locale) : null}
+            /// 脚本写不了不碍着这一份开拍：只有条数用完了才站在按钮的位置上
+            usedUp={usedUp && usedUp.kind !== "scripts" ? usedUpText(usedUp, locale) : null}
             orderLost={order.lost}
             notice={notices}
             locale={locale}
@@ -554,18 +608,21 @@ export function CreateStudio({
           drafting={busy === "description"}
           missing={missing}
           products={products}
+          dragOver={dragOver}
           onDraft={() => void draftDescription()}
           bar={{
             state: writing
-              ? { kind: "writing", ...writing }
+              ? { kind: "writing", ...writing, takeFocus: writingFromForm }
               : waitingForPhotos
                 ? {
                     kind: "photos",
+                    since: startWhenIn.since,
                     done: form.photos.slots.filter((slot) => slot.asset).length,
                     total: form.photos.slots.filter((slot) => !slot.problem).length,
                   }
                 : { kind: "ready" },
-            usedUp: usedUp !== null,
+            usedUp: usedUp !== null && usedUp.kind !== "scripts",
+            scripts: usedUp?.kind === "scripts" ? { left: 0, limit: usedUp.limit, none: usedUpText(usedUp, locale) } : scripts && scripts.left <= FEW_SCRIPTS_LEFT ? scripts : null,
             onWrite: act,
             onCancel: cancelWriting,
           }}
@@ -582,7 +639,7 @@ export function CreateStudio({
                 </p>
               ) : null}
               {waiting.length > 0 && form.empty ? (
-                <WaitingScripts scripts={waiting} label={copy.waiting} openLabel={copy.waitingOpen} locale={locale} />
+                <WaitingScripts scripts={waiting} count={waitingCount - (waitingScripts.length - waiting.length)} copy={copy} locale={locale} />
               ) : null}
               {form.canUndoStartOver ? (
                 <p data-testid="create-cleared">
@@ -623,36 +680,30 @@ const NOTE_ACTION =
   "rounded-(--radius-sm) font-medium text-foreground underline underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function NoteLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className={NOTE_ACTION}>{children}</Link>;
+  /// 多半是同一页换个参数：不用在后台先取一遍
+  return <Link href={href} prefetch={false} className={NOTE_ACTION}>{children}</Link>;
 }
 
 function NoteButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return <button type="button" onClick={onClick} disabled={disabled} className={NOTE_ACTION}>{children}</button>;
 }
 
-/** 空白页上的一行：有几份脚本在等，各叫什么，点了接着做。 */
-function WaitingScripts({
-  scripts,
-  label,
-  openLabel,
-  locale,
-}: {
-  scripts: readonly WaitingScript[];
-  label: PluralForms;
-  openLabel: string;
-  locale: Locale;
-}) {
+/** 空白页上的一行：一份脚本在等就叫出它的名字，点了接着做；不止一份就是一条去成品库的链接，不摆一排小链接。 */
+function WaitingScripts({ scripts, count, copy, locale }: { scripts: readonly WaitingScript[]; count: number; copy: CreateCopy; locale: Locale }) {
+  const link = cn(NOTE_ACTION, "inline-flex min-h-11 items-center desk:min-h-0");
+  const [only] = scripts;
   return (
     <p data-testid="waiting-scripts">
-      {plural(locale, scripts.length, label)}{" "}
-      {scripts.map((waiting, index) => (
-        <span key={waiting.id}>
-          {index > 0 ? " · " : null}
-          <Link href={`/app/create?resume=${encodeURIComponent(waiting.id)}`} aria-label={interpolate(openLabel, { title: waiting.title })} className={NOTE_ACTION}>
-            {waiting.title}
+      {count === 1 && only ? (
+        <>
+          {copy.waitingOne}
+          <Link href={`/app/create?resume=${encodeURIComponent(only.id)}`} prefetch={false} aria-label={interpolate(copy.waitingOpen, { title: only.title })} className={link}>
+            {only.title}
           </Link>
-        </span>
-      ))}
+        </>
+      ) : (
+        <Link href="/app/library#library-scripts" className={link}>{plural(locale, count, copy.waitingMany)}</Link>
+      )}
     </p>
   );
 }

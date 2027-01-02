@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Finishing, FINISHING_BESIDE_PICTURE, PICTURE_BESIDE_FINISHING } from "@/components/finishing/finishing";
 import { FINISHING_COPY } from "@/components/finishing/finishing-copy";
-import type { FinishingBrand, FinishingValue } from "@/components/finishing/finishing-value";
+import { chosenLogo, type FinishingBrand, type FinishingValue } from "@/components/finishing/finishing-value";
 import { PicturePreview } from "@/components/finishing/picture-preview";
 import { OpeningFrames } from "@/components/video-generation/opening-frames";
 import { RoundSource } from "@/components/video-generation/round-source";
@@ -14,6 +14,14 @@ import type { Locale } from "@/i18n/config";
 import type { CreationContent } from "@/lib/create/creation-request";
 import type { DirectorScriptView } from "@/lib/video-generation/director-line-policy";
 import { cn } from "@/lib/utils";
+
+/// 开场画面是这一步要定的事：宽屏上它那一栏跟着窗口长，两张画面连同下面的按钮都留在最底下那一条上面。
+/// 竖的两张并排，窗口每高 8 份它宽 9 份；方的并排；横的一张在上一张在下
+const FRAMES_COLUMN: Record<string, string> = {
+  "9:16": "xl:grid-cols-[minmax(0,1fr)_minmax(24rem,min(34rem,calc((100svh-27rem)*9/8_+_0.75rem)))]",
+  "1:1": "xl:grid-cols-[minmax(0,1fr)_minmax(24rem,min(34rem,calc((100svh-27rem)*2_+_0.75rem)))]",
+  "16:9": "xl:grid-cols-[minmax(0,1fr)_minmax(16rem,min(24rem,calc((100svh-24rem)*8/9)))]",
+};
 
 /**
  * 第二、三步：脚本领头，开场画面在它旁边（手机上跟在后面，她读脚本的时候画面还在画）；
@@ -71,8 +79,8 @@ export function StepScript({
         onChange={onChangeDescription}
         onKeep={onKeepForLater}
       />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <ScriptSheet script={script} lines={round.lines} locale={locale} editable={run.canEditLines === true && !locked} />
+      <div className={cn("grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-10", FRAMES_COLUMN[content.options.aspectRatio])}>
+        <ScriptSheet script={script} lines={round.lines} locale={locale} editable={run.canEditLines === true} disabled={locked} />
         <div className="lg:sticky lg:top-20">
           <OpeningFrames
             run={run}
@@ -94,7 +102,7 @@ export function StepScript({
             line={script.shots.flatMap((shot) => shot.lines)[0]?.text ?? null}
             spokenLanguage={content.spokenLanguage}
             value={content.options}
-            logoUrl={brands[0]?.logoUrl || null}
+            logoUrl={chosenLogo(brands, content.options)?.url ?? null}
             locale={locale}
             className={PICTURE_BESIDE_FINISHING}
           />

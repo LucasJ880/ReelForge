@@ -10,8 +10,7 @@ import {
   cancelSubmission,
   RequestRefused,
   requestRound,
-  SCRIPT_MAY_APPEAR_MS,
-  waitForRound,
+  waitForSubmittedRound,
   type RoundContext,
   type RoundWatch,
 } from "@/lib/create/round-request";
@@ -50,7 +49,13 @@ export function useScriptWriting({
   const storageKey = `${SCRIPT_ATTEMPT}:${attemptKey}`;
   const keep = (attempt: StoredAttempt | null) => persistStoredAttempt(deviceStorage(), storageKey, attempt);
 
-  async function await_(progress: WritingProgress, since: number, auto: boolean, script: (watch: RoundWatch) => Promise<StoryboardRunView | null>) {
+  async function await_(
+    progress: WritingProgress,
+    since: number,
+    auto: boolean,
+    /** `cancel`：这一次已经在别处取消了，回到表单，不用说什么 */
+    script: (watch: RoundWatch & { cancel: () => void }) => Promise<StoryboardRunView | null>,
+  ) {
     const signal = leaving.current?.signal ?? new AbortController().signal;
     const mine = { cancelled: false };
     wait.current = mine;
@@ -60,6 +65,9 @@ export function useScriptWriting({
         signal,
         skip: loadDismissedStoryboardRunIds(deviceStorage()),
         cancelled: () => mine.cancelled,
+        cancel: () => {
+          mine.cancelled = true;
+        },
         onLost: () => {
           if (!mine.cancelled) setWriting((current) => current && { ...current, progress: "lost" });
         },
@@ -106,7 +114,14 @@ export function useScriptWriting({
     /** 上次离开时它可能还在写：接着等 */
     find<Round extends { run: StoryboardRunView; context: RoundContext }>(attempt: StoredAttempt) {
       return await_("finding", attempt.startedAt, false, async (watch) => {
-        const found = await waitForRound<Round>(attempt.fingerprint, attempt.startedAt + SCRIPT_MAY_APPEAR_MS, watch);
+        const found = await waitForSubmittedRound<Round>(attempt, watch);
+        /// 服务端说这一次没写成：不用等到点，照平常「没写成」那样说，这一次也不再留着
+        if (found === "not_written") throw new RequestRefused(0, null);
+        if (found === "cancelled") {
+          keep(null);
+          watch.cancel();
+          return null;
+        }
         return found?.run ?? null;
       });
     },

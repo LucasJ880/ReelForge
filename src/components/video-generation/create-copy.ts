@@ -18,7 +18,10 @@ export interface CreateCopy {
   startOver: string;
   startedOver: string;
   undo: string;
-  waiting: PluralForms;
+  /** 只有一份在等：后面跟着它的名字（中文冒号后面不空格，所以空格写在句子里） */
+  waitingOne: string;
+  /** 不止一份：一条去成品库的链接 */
+  waitingMany: PluralForms;
   waitingOpen: string;
   kept: string;
   keptBack: string;
@@ -58,7 +61,7 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
       "fr-CA": "The new video will be spoken in French.",
       "zh-CN": "The new video will be spoken in Mandarin.",
     },
-    scriptPaused: "AI writing is paused, so scripts can't be written right now. It will come back on its own.",
+    scriptPaused: "Script writing is paused right now. It will come back on its own.",
     draftNeedsInput: "Add a product photo or write a few words first, so the AI knows what to write about.",
     draftNeedsUpload: "Your photos are still uploading. Try again when the first one is in.",
     draftFailed: "We couldn't write it this time. Your own words are still here. Try again.",
@@ -66,7 +69,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
     startOver: "Start fresh",
     startedOver: "Cleared.",
     undo: "Undo",
-    waiting: { one: "{n} script is waiting:", other: "{n} scripts are waiting:" },
+    waitingOne: "A script is waiting: ",
+    waitingMany: { one: "{n} script is waiting", other: "{n} scripts are waiting" },
     waitingOpen: "Continue · {title}",
     kept: "That script is saved in your library for 14 days.",
     keptBack: "Go back to it",
@@ -104,7 +108,7 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
       "fr-CA": "La narration de la nouvelle vidéo sera en français.",
       "zh-CN": "La narration de la nouvelle vidéo sera en mandarin.",
     },
-    scriptPaused: "L'écriture par IA est en pause; impossible d'écrire un scénario pour l'instant. Elle reviendra d'elle-même.",
+    scriptPaused: "L'écriture des scénarios est en pause pour l'instant. Elle reviendra d'elle-même.",
     draftNeedsInput: "Ajoutez d'abord une photo du produit ou écrivez quelques mots, pour que l'IA sache de quoi parler.",
     draftNeedsUpload: "Vos photos sont encore en cours de téléversement. Réessayez dès que la première sera reçue.",
     draftFailed: "Impossible d'écrire le texte cette fois-ci. Vos mots sont toujours là. Réessayez.",
@@ -112,7 +116,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
     startOver: "Repartir de zéro",
     startedOver: "Tout est effacé.",
     undo: "Annuler",
-    waiting: { one: "{n}\u00a0scénario vous attend\u00a0:", other: "{n}\u00a0scénarios vous attendent\u00a0:" },
+    waitingOne: "Un scénario vous attend\u00a0: ",
+    waitingMany: { one: "{n}\u00a0scénario vous attend", other: "{n}\u00a0scénarios vous attendent" },
     waitingOpen: "Continuer · {title}",
     kept: "Ce scénario est gardé 14\u00a0jours dans votre bibliothèque.",
     keptBack: "Y retourner",
@@ -148,7 +153,8 @@ export const CREATE_COPY: Record<Locale, CreateCopy> = {
     startOver: "重新开始",
     startedOver: "已清空。",
     undo: "撤销",
-    waiting: { other: "有 {n} 份脚本在等你：" },
+    waitingOne: "有一份脚本在等你：",
+    waitingMany: { other: "有 {n} 份脚本在等你" },
     waitingOpen: "接着做 · {title}",
     kept: "刚才那份脚本存在成品库里，留 14 天。",
     keptBack: "回去接着做",

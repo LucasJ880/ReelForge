@@ -3,9 +3,9 @@ import type { Locale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 
 const COPY: Record<Locale, { label: string; done: string; steps: readonly [string, string, string] }> = {
-  "en-US": { label: "Steps", done: "done", steps: ["Photos and description", "Script and opening frame", "Make the video"] },
-  "fr-CA": { label: "Étapes", done: "terminé", steps: ["Photos et description", "Scénario et image d'ouverture", "Créer la vidéo"] },
-  "zh-CN": { label: "步骤", done: "已完成", steps: ["照片和描述", "脚本和开场画面", "生成视频"] },
+  "en-US": { label: "Steps", done: " (done)", steps: ["Photos and description", "Script and opening frame", "Make the video"] },
+  "fr-CA": { label: "Étapes", done: " (terminé)", steps: ["Photos et description", "Scénario et image d'ouverture", "Créer la vidéo"] },
+  "zh-CN": { label: "步骤", done: "（已完成）", steps: ["照片和描述", "脚本和开场画面", "生成视频"] },
 };
 
 /** 三步，从第一次打开就在标题下面：现在这一步写着名字，走完的打钩。窄的时候（手机、竖着的平板）只写当前这一步的名字。 */
@@ -34,7 +34,7 @@ export function StepsLine({ current, locale }: { current: 1 | 2 | 3; locale: Loc
             </span>
             <span className={cn(state !== "current" && "max-lg:sr-only")}>
               {name}
-              {state === "done" ? <span className="sr-only"> ({copy.done})</span> : null}
+              {state === "done" ? <span className="sr-only">{copy.done}</span> : null}
             </span>
           </li>
         );

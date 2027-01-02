@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { DESCRIPTION_ID } from "@/components/video-generation/description-field";
 import { photoCanRetry, useProductPhotos } from "@/components/video-generation/use-product-photos";
 import type { Locale } from "@/i18n/config";
+import { typedBeforeReady } from "@/lib/create/arrival";
 import {
   clearCreateDraft,
   finishingOf,
@@ -99,6 +101,13 @@ export function useCreateForm({
     const last = loadLastChoices(storage, userId);
     setLastLanguage(last?.spokenLanguage ?? null);
     const draft = loadCreateDraft(storage, userId, origin);
+    /// 要在这第一个 effect 里读描述框：下一次渲染 React 就把空的状态写回去了
+    const box = document.getElementById(DESCRIPTION_ID);
+    const typed = typedBeforeReady({
+      value: box instanceof HTMLTextAreaElement ? box.value : null,
+      initialPrompt: initial.prompt,
+      draftPrompt: draft?.prompt ?? null,
+    });
     if (draft) {
       replaceContent({
         prompt: draft.prompt,
@@ -118,6 +127,10 @@ export function useCreateForm({
         signoffBrand: current.signoffBrand || last.finishing.signoffBrand,
         signoffCta: current.signoffCta || last.finishing.signoffCta,
       }));
+    }
+    if (typed !== null) {
+      setPrompt(typed);
+      touch();
     }
     setOpened(true);
   });
@@ -168,7 +181,8 @@ export function useCreateForm({
     /** AI 写好的一段换进来；`before` 有字 = 是照着商家的话改写的，留着好放回去 */
     rewrite(next: string, before: string) {
       setPrompt(next);
-      setOwnWords(before.trim() ? before : null);
+      /// 连着润色两次，留着的还是商家自己最早写的那段，不是 AI 的第一稿
+      setOwnWords((kept) => kept ?? (before.trim() ? before : null));
       touch();
     },
     putOwnWordsBack() {

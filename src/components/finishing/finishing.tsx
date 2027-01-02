@@ -16,7 +16,10 @@ import type { CaptionPosition, CaptionStyle } from "@/types/video-generation";
 import { FINISHING_COPY } from "./finishing-copy";
 import {
   CAPTION_STYLE_OPTIONS,
+  brandChange,
   captionStyleSelectValue,
+  chosenBrand,
+  chosenLogo,
   postTarget,
   type FinishingBrand,
   type FinishingValue,
@@ -38,7 +41,8 @@ export const PICTURE_BESIDE_FINISHING = "lg:sticky lg:top-6 lg:order-last";
 const POSITIONS: readonly CaptionPosition[] = ["bottom", "center", "top"];
 
 /**
- * 画面上加什么：字幕、右上角 Logo、片尾落款、「AI 生成」小字；中文界面或普通话的片子另有「发到哪里」。
+ * 画面上加什么：字幕、右上角 Logo、片尾落款、「AI 生成」小字；中文界面或普通话的片子另有「发到哪里」，
+ * 存了不止一个品牌的店在 Logo 上面多一行「品牌」，它管着下面两样：角上和片尾的 Logo、落款的名字和那句话。
  * 受控：值和改动都在外面，这里不发请求、不存东西。每样一个开关，打开了才看得到细项。
  */
 export function Finishing({
@@ -60,7 +64,7 @@ export function Finishing({
   spokenLanguage: SpokenLanguage;
   /** 9:16：只有竖屏才分平台 */
   vertical: boolean;
-  /** 商家自己存的品牌，新视频用的那个在最前；成片上的 Logo 用的就是它的（它可以没有 Logo）。没存过 = 空 */
+  /** 商家自己存的品牌，新视频用的那个在最前；成片上的 Logo 是选定的那个的（没选过就是它的；可以没有 Logo）。没存过 = 空 */
   brands: readonly FinishingBrand[];
   /** 店名：没存过品牌时，落款的名字先填它 */
   shopName: string;
@@ -71,7 +75,8 @@ export function Finishing({
   disabled?: boolean;
 }) {
   const copy = FINISHING_COPY[locale];
-  const logoUrl = brands[0]?.logoUrl ?? null;
+  const brand = chosenBrand(brands, value);
+  const logoUrl = chosenLogo(brands, value)?.url ?? null;
   const target = postTarget(value, vertical);
   const asksTarget = vertical && (locale === "zh-CN" || spokenLanguage === "zh-CN");
   const [noLogoBefore, noLogoAfter] = copy.noLogo.split("{link}");
@@ -137,6 +142,28 @@ export function Finishing({
         ) : null}
       </Part>
 
+      {brands.length > 1 ? (
+        <Part>
+          <Field label={copy.brand}>
+            {(props) => (
+              <NativeSelect
+                {...props}
+                value={brand?.id}
+                disabled={disabled}
+                data-testid="finishing-brand"
+                className="max-w-xs"
+                onChange={(event) => {
+                  const next = brands.find((entry) => entry.id === event.target.value);
+                  if (next) onChange(brandChange(brands, value, next));
+                }}
+              >
+                {brands.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </NativeSelect>
+            )}
+          </Field>
+        </Part>
+      ) : null}
+
       <Part>
         {logoUrl ? (
           <SwitchRow
@@ -171,16 +198,16 @@ export function Finishing({
           onChange={(signoffEnabled) =>
             onChange({
               signoffEnabled,
-              /// 打开时名字还空着：先填存好的品牌，没有就填店名
+              /// 打开时名字还空着：先填选定的品牌，没存过品牌就填店名
               ...(signoffEnabled && !value.signoffBrand.trim()
-                ? { signoffBrand: brands[0]?.brandName ?? shopName, signoffCta: value.signoffCta || (brands[0]?.cta ?? "") }
+                ? { signoffBrand: brand?.brandName ?? shopName, signoffCta: value.signoffCta || (brand?.cta ?? "") }
                 : {}),
             })
           }
           data-testid="finishing-end-card"
         />
         {value.signoffEnabled ? (
-          <EndCard value={value} onChange={onChange} locale={locale} brands={brands} logoUrl={logoUrl} checked={checked} disabled={disabled} />
+          <EndCard value={value} onChange={onChange} locale={locale} logoUrl={logoUrl} checked={checked} disabled={disabled} />
         ) : null}
       </Part>
 
@@ -188,7 +215,8 @@ export function Finishing({
         {aiLabel === "choose" ? (
           <SwitchRow
             label={copy.aiLabel.name}
-            hint={target.platform === "douyin" ? copy.aiLabel.douyin : copy.aiLabel.hint}
+            /// 做好之后改不了：这一句用正文的字号，别的说明还是小字
+            hint={<span className="text-body">{target.platform === "douyin" ? copy.aiLabel.douyin : copy.aiLabel.hint}</span>}
             checked={target.aiLabel}
             disabled={disabled || target.platform === "douyin"}
             onChange={(checkedNow) => onChange({ aiLabel: checkedNow })}
@@ -245,12 +273,11 @@ function Field({
   );
 }
 
-/** 落款打开之后：哪个品牌（存了不止一个时）、名字、结尾那句话和它还剩几个字、带不带 Logo。 */
+/** 落款打开之后：名字、结尾那句话和它还剩几个字、带不带 Logo。 */
 function EndCard({
   value,
   onChange,
   locale,
-  brands,
   logoUrl,
   checked,
   disabled,
@@ -258,7 +285,6 @@ function EndCard({
   value: FinishingValue;
   onChange: (patch: Partial<FinishingValue>) => void;
   locale: Locale;
-  brands: readonly FinishingBrand[];
   logoUrl: string | null;
   checked: boolean;
   disabled: boolean;
@@ -271,28 +297,8 @@ function EndCard({
     problem === "brand_too_long" ? copy.brandTooLong : problem === "brand_missing" && (left || checked) ? copy.brandMissing : null;
   const ctaLength = value.signoffCta.trim().length;
   const ctaLimit = signoffTextLimit("cta", value.signoffCta);
-  const chosen = brands.find((brand) => brand.brandName === value.signoffBrand.trim());
   return (
     <div className="mt-3 space-y-3">
-        {brands.length > 1 ? (
-          <Field label={copy.brand}>
-            {(props) => (
-              <NativeSelect
-                {...props}
-                value={chosen?.id ?? ""}
-                disabled={disabled}
-                data-testid="finishing-brand"
-                onChange={(event) => {
-                  const brand = brands.find((entry) => entry.id === event.target.value);
-                  if (brand) onChange({ signoffBrand: brand.brandName, signoffCta: brand.cta });
-                }}
-              >
-                {chosen ? null : <option value="">{value.signoffBrand.trim() || "—"}</option>}
-                {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
-              </NativeSelect>
-            )}
-          </Field>
-        ) : null}
         <Field id={FINISHING_BRAND_NAME_ID} label={copy.brandName} error={brandError}>
           {(props) => (
             <Input

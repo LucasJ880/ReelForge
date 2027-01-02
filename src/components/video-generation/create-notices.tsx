@@ -12,6 +12,7 @@ import { sessionExpiredLoginUrl } from "@/lib/exchange/pulse";
 interface NoticeCopy {
   usedUp: string;
   filmingUsedUp: string;
+  scriptsUsedUp: string;
   prepare: string;
   signIn: string;
   library: string;
@@ -22,6 +23,7 @@ const COPY: Record<Locale, NoticeCopy> = {
   "zh-CN": {
     usedUp: "这个月的 {limit} 条用完了，{date} 会有新的 {limit} 条。做好的视频都在成品库里。",
     filmingUsedUp: "这个月能做的次数用完了（重拍也算），{date} 重新开始算。做好的视频都在成品库里。",
+    scriptsUsedUp: "这个月的 {limit} 份脚本用完了，{date} 会有新的 {limit} 份。做好的视频和写好的脚本都在成品库里。",
     prepare: "现在可以先把脚本备好，它会留 14 天。",
     signIn: "重新登录",
     library: "去成品库看",
@@ -30,6 +32,7 @@ const COPY: Record<Locale, NoticeCopy> = {
   "en-US": {
     usedUp: "You've used your {limit} videos for this month. On {date} you get {limit} more. Your finished videos stay in your library.",
     filmingUsedUp: "You've reached this month's limit for new videos and remakes together. It starts over on {date}. Your finished videos stay in your library.",
+    scriptsUsedUp: "You've used your {limit} scripts for this month. On {date} you get {limit} more. Your videos and the scripts you have are in your library.",
     prepare: "You can get a script ready now. It is kept for 14 days.",
     signIn: "Sign in again",
     library: "Open your library",
@@ -38,6 +41,7 @@ const COPY: Record<Locale, NoticeCopy> = {
   "fr-CA": {
     usedUp: "Vous avez utilisé vos {limit}\u00a0vidéos du mois. Le {date}, vous en aurez {limit} de plus. Vos vidéos terminées restent dans votre bibliothèque.",
     filmingUsedUp: "Vous avez atteint la limite du mois, vidéos refaites comprises. Le compte repart le {date}. Vos vidéos terminées restent dans votre bibliothèque.",
+    scriptsUsedUp: "Vous avez utilisé vos {limit}\u00a0scénarios du mois. Le {date}, vous en aurez {limit} de plus. Vos vidéos et vos scénarios sont dans votre bibliothèque.",
     prepare: "Vous pouvez préparer un scénario dès maintenant. Il est gardé 14\u00a0jours.",
     signIn: "Se reconnecter",
     library: "Ouvrir votre bibliothèque",
@@ -68,17 +72,19 @@ export function CreateNotices({ notice, locale, contactEmail }: { notice: Create
 
 /** 这个月一条也开不了拍了。先用完的是视频条数，还是能拍的总量（重拍也算）。 */
 export interface UsedUp {
-  kind: "videos" | "filming";
+  kind: "videos" | "filming" | "scripts";
   limit: number;
   /** 新的条数哪天来：下个月 1 日（和计数一样按 UTC 的月份算） */
   newOn: string;
 }
 
+const USED_UP_SENTENCE = { videos: "usedUp", filming: "filmingUsedUp", scripts: "scriptsUsedUp" } as const;
+
 /** 用完了的那句话：页面最上面说一次，最后那颗按钮的位置上再说一次。 */
 export function usedUpText(usedUp: UsedUp, locale: Locale): string {
   const copy = COPY[locale];
   const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(usedUp.newOn));
-  return interpolate(usedUp.kind === "videos" ? copy.usedUp : copy.filmingUsedUp, { limit: usedUp.limit, date });
+  return interpolate(copy[USED_UP_SENTENCE[usedUp.kind]], { limit: usedUp.limit, date });
 }
 
 /**
@@ -89,7 +95,8 @@ export function UsedUpNotice({ usedUp, locale, contactEmail }: { usedUp: UsedUp;
   return (
     <div className="space-y-2 border-l-2 border-gold pl-4" data-testid="used-up-notice">
       <p className="max-w-[64ch] text-pretty text-body text-foreground">
-        {usedUpText(usedUp, locale)} {COPY[locale].prepare}
+        {usedUpText(usedUp, locale)}
+        {usedUp.kind === "scripts" ? null : ` ${COPY[locale].prepare}`}
       </p>
       <QuotaNextSteps locale={locale} contactEmail={contactEmail} />
     </div>

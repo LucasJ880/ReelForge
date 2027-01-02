@@ -7,9 +7,15 @@ export interface SpokenLineEdit {
   text: string;
 }
 
-/** 边打边理：换行和直双引号会把脚本的格式撑坏，服务端不收，这里直接换成等价的写法。 */
+/**
+ * 边打边理：换行和直双引号会把脚本的格式撑坏，服务端不收，这里直接换成等价的写法。
+ * 表情符号也拿掉：它会夹在台词里交给出片模型去「念」，字幕的字体也画不出来。
+ */
 export function typedSpokenLine(text: string): string {
-  return text.replace(/\s*[\r\n\u2028\u2029]+\s*/gu, " ").replaceAll('"', "'");
+  return text
+    .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\u20e3]/gu, "")
+    .replace(/\s*[\r\n\u2028\u2029]+\s*/gu, " ")
+    .replaceAll('"', "'");
 }
 
 /** 这句能不能用：空着（只有标点也念不出来）、这一镜里说不完；null = 可以。和服务端保存时同一条规则。 */

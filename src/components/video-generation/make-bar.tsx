@@ -125,9 +125,10 @@ export function MakeBar({
       /// 壳层看到这个记号，手机底部那排导航就让位：全页只有这一条
       data-page-bar
       /// 窗口太矮（横着拿的手机、放大到 400%）不固定：固定的条会把正文挡掉一大半
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] desk:left-60 md:px-6 squat:static squat:bg-transparent squat:px-0"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] desk:left-60 squat:static squat:bg-transparent"
     >
-      <div className="mx-auto flex w-full max-w-(--content-max-width) flex-col gap-2">
+      {/* 和页面正文同一个盒子：最宽一样、两边的留白也一样，条里的东西和上面的内容左右对齐 */}
+      <div className="x-page flex flex-col gap-2 py-0! squat:px-0!">
         {notice}
         {step.kind === "look" && step.what === "drawing" ? (
           <p className="flex min-h-12 items-center gap-2 text-body text-foreground" data-testid="make-bar-missing">

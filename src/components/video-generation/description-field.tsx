@@ -73,7 +73,7 @@ const COPY: Record<Locale, DescriptionCopy> = {
     fits: {
       ok: "{length}. That fits in {sec} seconds.",
       tight: "{length}. A little long for {sec} seconds, so it will sound rushed.",
-      too_long: "{length}. Too long for {sec} seconds: {limit} at most.",
+      too_long: "{length}. Too long for {sec} seconds: the AI director will shorten it to about {limit}. You can change every line afterwards.",
     },
   },
   "fr-CA": {
@@ -99,7 +99,7 @@ const COPY: Record<Locale, DescriptionCopy> = {
     fits: {
       ok: "{length}. Bonne longueur pour {sec}\u00a0secondes.",
       tight: "{length}. Un peu long pour {sec}\u00a0secondes; la narration semblera précipitée.",
-      too_long: "{length}. Trop long pour {sec}\u00a0secondes\u00a0: {limit} au plus.",
+      too_long: "{length}. Trop long pour {sec}\u00a0secondes\u00a0: le réalisateur IA le ramènera à environ {limit}. Vous pourrez modifier chaque réplique ensuite.",
     },
   },
   "zh-CN": {
@@ -125,7 +125,7 @@ const COPY: Record<Locale, DescriptionCopy> = {
     fits: {
       ok: "{length}，{sec} 秒说得完。",
       tight: "{length}，{sec} 秒有点赶，语速会偏快。",
-      too_long: "{length}，{sec} 秒说不完：最多 {limit}。",
+      too_long: "{length}，{sec} 秒说不完：AI 导演会缩到大约 {limit}，写好之后每一句都能改。",
     },
   },
 };
@@ -149,6 +149,7 @@ export function DescriptionField({
   onChange,
   onChoose,
   onDraft,
+  onSubmit,
   onPutBack,
 }: {
   value: string;
@@ -165,6 +166,8 @@ export function DescriptionField({
   onChange: (value: string) => void;
   onChoose: (patch: Pick<CreateOptions, "voiceoverScript">) => void;
   onDraft: () => void;
+  /** 在描述框里按了 Ctrl / ⌘ + 回车：和按「写脚本」一样 */
+  onSubmit: () => void;
   onPutBack: () => void;
 }) {
   const copy = COPY[locale];
@@ -186,6 +189,13 @@ export function DescriptionField({
         id={DESCRIPTION_ID}
         value={value}
         rows={5}
+        onKeyDown={(event) => {
+          /// Ctrl / ⌘ + 回车 = 按「写脚本」；输入法正在选字时不算
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            onSubmit();
+          }
+        }}
         disabled={locked || drafting}
         aria-invalid={missing || over > 0}
         aria-describedby={missing || over > 0 ? noteId : undefined}
@@ -193,7 +203,7 @@ export function DescriptionField({
         onChange={(event) => onChange(event.target.value)}
         className="max-h-96 min-h-36 rounded-(--radius-lg) px-4 py-3 leading-relaxed"
       />
-      <div className="text-pretty text-meta empty:hidden">
+      <div className="min-h-[1lh] text-pretty text-meta">
           {over > 0 ? (
             <p id={noteId} role="alert" className="text-danger" data-testid="description-too-long">
               {interpolate(copy.tooLong, { over: characters(over), max: formatNumber(locale, DIRECTOR_DESCRIPTION_MAX) })}
@@ -303,7 +313,8 @@ function OwnLines({
         autoFocus={autoFocus}
         disabled={disabled}
         placeholder={copy.ownLinesPlaceholder}
-        aria-invalid={over > 0 || fit === "too_long"}
+        /// 太长只是提醒（AI 导演会缩短）；真不收的只有超过字符上限
+        aria-invalid={over > 0}
         aria-describedby={value.trim() ? hintId : undefined}
         className="min-h-20"
         onChange={(event) => onChange(event.target.value)}
@@ -320,7 +331,7 @@ function OwnLines({
           id={hintId}
           data-fit={fit}
           data-testid="own-lines-fit"
-          className={cn("text-pretty text-meta tabular-nums", fit === "ok" ? "text-muted-foreground" : fit === "tight" ? "text-gold" : "text-danger")}
+          className={cn("text-pretty text-meta tabular-nums", fit === "ok" ? "text-muted-foreground" : "text-gold")}
         >
           {interpolate(copy.fits[fit], {
             length: length(spokenLength(value, spokenLanguage).units),

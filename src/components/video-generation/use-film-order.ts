@@ -28,6 +28,8 @@ export function useFilmOrder(userId: string) {
   const [lost, setLost] = useState(false);
   return {
     lost,
+    /** 开拍的前一半（选定画面）断了网也用这一句：没等到答复报 true，等到了报 false */
+    onConnection: setLost,
     async submit(runId: string, request: OwnedUnifiedVideoGenerationRequest): Promise<CustomerVideoDispatchResponse> {
       const key = storageKey(userId, runId);
       const body = JSON.stringify({ request, storyboardRunId: runId });

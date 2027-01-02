@@ -79,6 +79,8 @@ const optionsSchema: z.ZodType<CreateOptions, z.ZodTypeDef, unknown> = z.object(
   signoffBrand: z.string().max(200).catch(DEFAULTS.signoffBrand),
   signoffCta: z.string().max(200).catch(DEFAULTS.signoffCta),
   signoffLogo: z.boolean().catch(DEFAULTS.signoffLogo),
+  brandId: z.string().max(64).optional().catch(undefined),
+  logoAssetId: z.string().max(64).optional().catch(undefined),
 });
 
 export interface CreateDraftContent {
@@ -171,7 +173,7 @@ export function clearCreateDraft(storage: DeviceStorage, userId: string, origin:
   writeBook(storage, DRAFTS_PREFIX + userId, book, KEEP_DRAFTS);
 }
 
-/** 画面上加什么：那十样。 */
+/** 画面上加什么：那十样，外加选了哪个品牌。 */
 const finishingSchema: z.ZodType<FinishingValue, z.ZodTypeDef, unknown> = z.object({
   captionsEnabled: z.boolean(),
   captionStyle: z.enum(["word_by_word", "karaoke", "plain"]),
@@ -181,6 +183,8 @@ const finishingSchema: z.ZodType<FinishingValue, z.ZodTypeDef, unknown> = z.obje
   signoffBrand: z.string().max(200),
   signoffCta: z.string().max(200),
   signoffLogo: z.boolean(),
+  brandId: z.string().max(64).optional(),
+  logoAssetId: z.string().max(64).optional(),
   aiLabel: z.boolean(),
   platform: z.literal("douyin").nullable(),
 });
@@ -195,6 +199,8 @@ export function finishingOf(options: FinishingValue): FinishingValue {
     signoffBrand: options.signoffBrand,
     signoffCta: options.signoffCta,
     signoffLogo: options.signoffLogo,
+    ...(options.brandId ? { brandId: options.brandId } : {}),
+    ...(options.logoAssetId ? { logoAssetId: options.logoAssetId } : {}),
     aiLabel: options.aiLabel,
     platform: options.platform,
   };

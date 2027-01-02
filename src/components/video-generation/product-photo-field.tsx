@@ -23,6 +23,8 @@ interface PhotoCopy {
   title: string;
   add: string;
   addHint: string;
+  /** 只在电脑上说 */
+  dropHint: string;
   addMore: string;
   count: string;
   onlyFirst: string;
@@ -51,6 +53,7 @@ const COPY: Record<Locale, PhotoCopy> = {
     title: "Product photos",
     add: "Add product photos",
     addHint: "Up to {max}. Front, side and a close-up work best. One product per video.",
+    dropHint: " Drop them anywhere on this page, or paste.",
     addMore: "Add more",
     count: "{count} of {max}",
     onlyFirst: "The first {max} photos are used.",
@@ -79,6 +82,7 @@ const COPY: Record<Locale, PhotoCopy> = {
     title: "Photos du produit",
     add: "Ajouter des photos du produit",
     addHint: "{max} au plus. De face, de côté et de près, c'est l'idéal. Un seul produit par vidéo.",
+    dropHint: " Déposez-les n'importe où sur cette page, ou collez-les.",
     addMore: "En ajouter",
     count: "{count} sur {max}",
     onlyFirst: "Les {max}\u00a0premières photos servent à la vidéo.",
@@ -113,6 +117,7 @@ const COPY: Record<Locale, PhotoCopy> = {
     title: "商品照片",
     add: "添加商品照片",
     addHint: "最多 {max} 张。正面、侧面、细节各来一张最好；一条视频只放一款商品。",
+    dropHint: "拖到这一页的任何地方，或者直接粘贴。",
     addMore: "再加几张",
     count: "{count} / {max} 张",
     onlyFirst: "只会用到前 {max} 张。",
@@ -176,6 +181,7 @@ export function ProductPhotoField({
   disabled,
   missing,
   lostPhotos = 0,
+  dragOver = false,
 }: {
   photos: ProductPhotos;
   locale: Locale;
@@ -184,6 +190,8 @@ export function ProductPhotoField({
   missing: boolean;
   /** 草稿接回来时没传完、得重新加的张数 */
   lostPhotos?: number;
+  /** 正拖着文件在页面上：亮起来，告诉她放这里 */
+  dragOver?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const isOnline = useSyncExternalStore(online.subscribe, online.now, online.onServer);
@@ -236,12 +244,15 @@ export function ProductPhotoField({
           onClick={pick}
           className={cn(
             "flex min-h-44 w-full flex-col pair:min-h-80 items-center justify-center gap-2 rounded-(--radius-card) border border-dashed bg-surface px-6 py-8 text-center transition-colors duration-fast ease-out hover:border-border-bright hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
-            missing ? "border-danger" : "border-border-strong",
+            dragOver ? "border-accent bg-accent-soft" : missing ? "border-danger" : "border-border-strong",
           )}
         >
           <ImagePlus className="size-6 text-muted-foreground" aria-hidden />
           <span className="text-subhead font-semibold text-foreground">{copy.add}</span>
-          <span className="max-w-[44ch] text-pretty text-meta text-muted-foreground">{interpolate(copy.addHint, { max: PRODUCT_IMAGES_USED })}</span>
+          <span className="max-w-[44ch] text-pretty text-meta text-muted-foreground">
+            {interpolate(copy.addHint, { max: PRODUCT_IMAGES_USED })}
+            <span className="hidden desk:inline">{copy.dropHint}</span>
+          </span>
         </button>
       ) : (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6 pair:grid-cols-3 pair:gap-3">
@@ -267,7 +278,7 @@ export function ProductPhotoField({
                 id={ADD_PHOTOS_ID}
                 disabled={disabled}
                 onClick={pick}
-                className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-(--radius-lg) border border-dashed border-border-strong bg-surface px-1 text-center text-meta font-medium text-muted-foreground transition-colors duration-fast ease-out hover:border-border-bright hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+                className={cn("flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-(--radius-lg) border border-dashed bg-surface px-1 text-center text-meta font-medium text-muted-foreground transition-colors duration-fast ease-out hover:border-border-bright hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none", dragOver ? "border-accent bg-accent-soft" : "border-border-strong")}
               >
                 <ImagePlus className="size-5" aria-hidden />
                 {copy.addMore}
@@ -277,7 +288,8 @@ export function ProductPhotoField({
         </ul>
       )}
 
-      <div className="space-y-1.5 text-pretty text-meta empty:hidden">
+      {/* 空着也占一行：进度来了又走，下面的东西不跟着跳 */}
+      <div className="min-h-[1lh] space-y-1.5 text-pretty text-meta">
         {missing ? <p id={noteId} role="alert" className="text-danger">{copy.missing}</p> : null}
         {photos.uploading ? (
           <p className="tabular-nums text-muted-foreground" data-testid="photos-sending">
@@ -351,7 +363,7 @@ export function ProductPhotoField({
 
       <p className="text-pretty text-meta text-muted-foreground">
         {copy.use}{" "}
-        <Link href="/privacy" className="rounded-(--radius-sm) underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <Link href="/privacy" className="whitespace-nowrap rounded-(--radius-sm) underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {copy.privacy}
         </Link>
       </p>

@@ -60,16 +60,18 @@ export function postTarget(options: Pick<CreateOptions, "aspectRatio" | "platfor
 
 /**
  * 提交出片。台词以服务端存下来的镜头脚本为准；字幕、角标、落款这些收尾设置按提交这一刻的选择来。
- * `hasLogo`：自己工作区的品牌包里有没有 Logo——没有就不带 Logo 开关；用哪张图由服务端按账号取。
+ * `logoAssetId`：选定的那个品牌的 Logo（chosenLogo）——没有就不带 Logo 开关；服务端核对这张图是不是自己的。
  */
 export function filmRequest(
   content: CreationContent,
-  brand: { hasLogo: boolean; endCardPackage: WorkspaceBrandPackageView | null },
+  brand: { logoAssetId: string | null; endCardPackage: WorkspaceBrandPackageView | null },
 ): OwnedUnifiedVideoGenerationRequest {
   const { options, spokenLanguage: language } = content;
   const script = options.voiceoverScript.trim();
   const signoff = activeSignoff(content);
   const { platform, aiLabel } = postTarget(options);
+  const cornerLogo = options.cornerLogo && brand.logoAssetId !== null;
+  const signoffLogo = signoff !== null && options.signoffLogo && brand.logoAssetId !== null;
   return toOwnedCreationRequest({
     userType: "platform",
     rawPrompt: content.prompt.trim(),
@@ -91,9 +93,10 @@ export function filmRequest(
     },
     ...brandEnding(content.photos, brand.endCardPackage),
     ...(signoff
-      ? { signoff: { enabled: true, ...signoff, ...(options.signoffLogo && brand.hasLogo ? { logo: true } : {}) } }
+      ? { signoff: { enabled: true, ...signoff, ...(signoffLogo ? { logo: true } : {}) } }
       : {}),
-    ...(options.cornerLogo && brand.hasLogo ? { cornerLogo: true } : {}),
+    ...(cornerLogo ? { cornerLogo: true } : {}),
+    ...((signoffLogo || cornerLogo) && brand.logoAssetId ? { logoAssetId: brand.logoAssetId } : {}),
     ...(aiLabel ? { aiLabel: true } : {}),
   });
 }

@@ -13,6 +13,10 @@ export interface StoryboardFrameView {
   errorMessage: string | null;
   /** 供应商那边的账还没对清时是 false */
   canRegenerate?: boolean;
+  /** 这一张还能重画几次（服务端算好的） */
+  redrawsLeft?: number;
+  /** 上一次重画没画成，现在摆着的是之前那一张 */
+  redrawFailed?: boolean;
   /** 这一张还没好的话已经等了多少秒（服务端按服务器时间算好的） */
   waitedSec?: number | null;
 }
@@ -66,7 +70,7 @@ export function slowestPendingFrameMinutes(frames: readonly StoryboardFrameView[
   return waits.length === 0 ? null : Math.floor(Math.max(...waits) / 60);
 }
 
-/** 这一张还能重画几次。 */
-export function redrawsLeft(frame: Pick<StoryboardFrameView, "attempt">): number {
-  return Math.max(0, STORYBOARD_FRAME_MAX_REGENERATIONS - (frame.attempt - 1));
+/** 这一张还能重画几次：服务端说了算；还没带这一项的答复，照重画过几次来算。 */
+export function redrawsLeft(frame: Pick<StoryboardFrameView, "attempt" | "redrawsLeft">): number {
+  return frame.redrawsLeft ?? Math.max(0, STORYBOARD_FRAME_MAX_REGENERATIONS - (frame.attempt - 1));
 }

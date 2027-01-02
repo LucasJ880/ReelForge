@@ -43,6 +43,7 @@ interface FramesCopy {
   stuck: string;
   slow: string;
   option: string;
+  optionOf: string;
   use: string;
   using: string;
   queued: string;
@@ -55,6 +56,7 @@ interface FramesCopy {
   redrawPlaceholder: string;
   redrawLeft: PluralForms;
   redrawNone: string;
+  redrawFailed: string;
   redrawGo: string;
   redrawCancel: string;
   prompt: string;
@@ -76,6 +78,7 @@ const COPY: Record<Locale, FramesCopy> = {
     stuck: "The frames didn't come out and can't be redrawn. Change the description to get a new script. That doesn't use up a video.",
     slow: "This is slower than usual: {n} minutes so far. You can leave; the script waits in your library.",
     option: "Opening frame {n}",
+    optionOf: "Opening frame {n} of {total}",
     use: "Use this one",
     using: "Using this one",
     queued: "In line, starting soon",
@@ -88,6 +91,7 @@ const COPY: Record<Locale, FramesCopy> = {
     redrawPlaceholder: "closer, so the handle shows",
     redrawLeft: { one: "Redrawing doesn't use up a video. {n} more redraw for this frame.", other: "Redrawing doesn't use up a video. {n} more redraws for this frame." },
     redrawNone: "This frame has been redrawn as often as it can be.",
+    redrawFailed: "The new picture didn't come out, so this is the earlier one. That redraw doesn't count.",
     redrawGo: "Redraw this frame",
     redrawCancel: "Keep it",
     prompt: "See the text sent to the AI",
@@ -107,6 +111,7 @@ const COPY: Record<Locale, FramesCopy> = {
     stuck: "Les images n'ont pas pu être créées et ne peuvent pas être refaites. Modifiez la description pour obtenir un nouveau scénario. Ça ne compte pas dans vos vidéos du mois.",
     slow: "C'est plus long que d'habitude\u00a0: déjà {n}\u00a0minutes. Vous pouvez quitter la page; le scénario vous attend dans votre bibliothèque.",
     option: "Image d'ouverture {n}",
+    optionOf: "Image d'ouverture {n} sur {total}",
     use: "Utiliser celle-ci",
     using: "Image choisie",
     queued: "En attente, ça commence bientôt",
@@ -122,6 +127,7 @@ const COPY: Record<Locale, FramesCopy> = {
       other: "Refaire une image ne compte pas dans vos vidéos du mois. Encore {n}\u00a0essais pour cette image.",
     },
     redrawNone: "Cette image a été refaite autant de fois que possible.",
+    redrawFailed: "La nouvelle image n'a pas pu être créée\u00a0: voici la précédente. Cet essai ne compte pas.",
     redrawGo: "Refaire cette image",
     redrawCancel: "La garder",
     prompt: "Voir le texte envoyé à l'IA",
@@ -141,6 +147,7 @@ const COPY: Record<Locale, FramesCopy> = {
     stuck: "开场画面没画成，也重画不了。改一下描述，重写一份脚本，不算条数。",
     slow: "这次比平时慢，已经等了 {n} 分钟。可以先离开，脚本在成品库里等你。",
     option: "第 {n} 张开场画面",
+    optionOf: "第 {n} 张，共 {total} 张",
     use: "用这一张",
     using: "已选这一张",
     queued: "排队中，马上开始",
@@ -153,6 +160,7 @@ const COPY: Record<Locale, FramesCopy> = {
     redrawPlaceholder: "镜头再近一点，露出把手",
     redrawLeft: { other: "重画不算条数。这一张还能重画 {n} 次。" },
     redrawNone: "这一张已经重画到上限了。",
+    redrawFailed: "新的一张没画成，这是之前那一张。这次重画不算次数。",
     redrawGo: "重画这一张",
     redrawCancel: "不重画了",
     prompt: "看看发给 AI 的原文",
@@ -211,7 +219,8 @@ export function OpeningFrames({
 }) {
   const copy = COPY[locale];
   const [redrawing, setRedrawing] = useState<number | null>(null);
-  const [comparing, setComparing] = useState(false);
+  /// 放大看的是第几张：打开时先给她看点的那一张
+  const [comparing, setComparing] = useState<number | null>(null);
   const approved = run.status === "APPROVED";
   const choosing = choosingOpeningFrame(run);
   const total = expectedFrames(run);
@@ -242,7 +251,7 @@ export function OpeningFrames({
         {slow ? <p role="status" className="max-w-[52ch] text-pretty text-meta text-gold" data-testid="frames-slow">{interpolate(copy.slow, { n: waited })}</p> : null}
       </div>
 
-      <div className={cn("grid gap-3", total > 1 ? cn("grid-cols-2", LOW[run.aspectRatio]) : "max-w-xs grid-cols-1")} data-testid="frame-grid">
+      <div className={cn("grid gap-3", total > 1 ? (run.aspectRatio === "16:9" ? "grid-cols-1" : cn("grid-cols-2", LOW[run.aspectRatio])) : "max-w-xs grid-cols-1")} data-testid="frame-grid">
         {frames.map(({ ordinal, frame }) => {
           const regenerating = frame !== undefined && frame.id === busyFrameId;
           const done = frameDone(frame) && !regenerating;
@@ -253,10 +262,12 @@ export function OpeningFrames({
               <div
                 data-beam={!done && !failed ? "row" : undefined}
                 className={cn(
-                  "relative overflow-hidden rounded-(--radius-lg) bg-active outline-offset-2",
+                  "relative overflow-hidden rounded-(--radius-lg) bg-active",
+                  /// 键盘走到「选它」时圈画在外框上（画在按钮上会被图盖住），离得比选中的那一圈远，两样分得清
+                  "has-[[data-pick]:focus-visible]:outline-2 has-[[data-pick]:focus-visible]:outline-offset-[6px] has-[[data-pick]:focus-visible]:outline-ring",
                   ASPECT[run.aspectRatio] ?? "aspect-square",
                   !done && !failed && "x-beam",
-                  pressed && "outline-3 outline-accent",
+                  pressed && "ring-3 ring-accent ring-offset-2 ring-offset-background",
                 )}
               >
                 {done && frame?.imageUrl ? (
@@ -266,18 +277,19 @@ export function OpeningFrames({
                       aria-pressed={choosing ? pressed : undefined}
                       aria-label={choosing ? `${copy.use} · ${label(ordinal)}` : `${copy.look} · ${label(ordinal)}`}
                       disabled={locked}
-                      onClick={() => (choosing ? onPick(ordinal) : setComparing(true))}
-                      className="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed"
+                      onClick={() => (choosing ? onPick(ordinal) : setComparing(ordinal))}
+                      data-pick
+                      className="absolute inset-0 focus-visible:outline-none disabled:cursor-not-allowed"
                       id={framePickId(ordinal)}
                       data-testid={choosing ? "opening-candidate-pick" : "opening-frame-look"}
                     >
-                      <StoredPicture src={frame.imageUrl} alt={label(ordinal)} fill sizes="(max-width: 768px) 50vw, 22rem" loading="eager" className="object-contain" />
+                      <FramePicture src={frame.imageUrl} alt={label(ordinal)} waiting={copy.drawingOne} />
                     </button>
                     {choosing ? (
                       <button
                         type="button"
                         aria-label={`${copy.look} · ${label(ordinal)}`}
-                        onClick={() => setComparing(true)}
+                        onClick={() => setComparing(ordinal)}
                         className="absolute right-0 top-0 flex size-11 items-start justify-end p-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         data-testid="opening-candidate-look"
                       >
@@ -297,21 +309,16 @@ export function OpeningFrames({
                   </p>
                 )}
               </div>
-              <div className="mt-1 flex flex-col items-start">
+              {done && frame?.redrawFailed ? (
+                <p role="status" className="mt-2 text-pretty text-meta text-gold" data-testid="redraw-failed">{copy.redrawFailed}</p>
+              ) : null}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 {choosing && done ? (
-                  <button
-                    type="button"
-                    aria-hidden
-                    tabIndex={-1}
-                    disabled={locked}
-                    onClick={() => onPick(ordinal)}
-                    className={cn("flex min-h-11 items-center gap-2 text-body font-medium", pressed ? "text-accent" : "text-foreground")}
-                  >
-                    <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-(--radius-pill) border", pressed ? "border-accent bg-accent text-primary-foreground" : "border-border-bright")}>
-                      {pressed ? <Check className="size-3.5" /> : null}
-                    </span>
+                  /// 看得见的这颗和图是同一件事：键盘和读屏走图上那一颗，这里不再停一次
+                  <Button type="button" variant="outline" size="sm" aria-hidden tabIndex={-1} aria-pressed={pressed} disabled={locked} onClick={() => onPick(ordinal)}>
+                    {pressed ? <Check aria-hidden /> : null}
                     {pressed ? copy.using : copy.use}
-                  </button>
+                  </Button>
                 ) : null}
                 {!approved && (done || (failed && frameCanRedraw(frame!))) ? (
                   <Button
@@ -323,7 +330,7 @@ export function OpeningFrames({
                     aria-expanded={redrawing === ordinal}
                     aria-label={`${copy.redraw} · ${label(ordinal)}`}
                     onClick={() => setRedrawing(redrawing === ordinal ? null : ordinal)}
-                    className="-ml-3 text-muted-foreground"
+                    className="text-muted-foreground"
                   >
                     {copy.redraw}
                   </Button>
@@ -368,15 +375,22 @@ export function OpeningFrames({
         </details>
       ) : null}
 
-      <Dialog open={comparing} onOpenChange={setComparing}>
+      <Dialog open={comparing !== null} onOpenChange={(open) => (open ? undefined : setComparing(null))}>
         <DialogContent className="flex h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-3 p-4 sm:max-w-5xl" data-testid="compare-frames">
-          <DialogTitle className="pr-10 text-subhead font-semibold">{total > 1 ? copy.compare : copy.titleOne}</DialogTitle>
-          {/* 手机上一张占一屏，左右划着比；电脑上两张并排 */}
+          <DialogTitle className="shrink-0 py-1 pr-10 text-subhead font-semibold">{total > 1 ? copy.compare : copy.titleOne}</DialogTitle>
+          {/* 手机上一张占大半屏、旁边那张露个边，左右划着比；电脑上两张并排 */}
           <ul className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto">
             {frames.filter(({ frame }) => frameDone(frame) && frame?.imageUrl).map(({ ordinal, frame }) => {
               const pressed = pickedOrdinal === ordinal;
               return (
-                <li key={frame!.id} className="flex min-w-0 shrink-0 basis-full snap-center flex-col gap-2 sm:shrink sm:basis-0 sm:grow">
+                <li
+                  key={frame!.id}
+                  ref={(node) => {
+                    if (ordinal === comparing) node?.scrollIntoView({ inline: "center", block: "nearest" });
+                  }}
+                  className={cn("flex min-w-0 shrink-0 snap-center flex-col gap-2 sm:shrink sm:basis-0 sm:grow", total > 1 ? "basis-[88%]" : "basis-full")}
+                >
+                  <p className="shrink-0 text-meta font-medium text-muted-foreground">{total > 1 ? interpolate(copy.optionOf, { n: ordinal + 1, total }) : copy.titleOne}</p>
                   <div className="relative min-h-0 flex-1 rounded-(--radius-lg) bg-stage">
                     <StoredPicture src={frame!.imageUrl!} alt={label(ordinal)} fill sizes="(min-width: 640px) 50vw, 100vw" className="object-contain" />
                   </div>
@@ -387,10 +401,9 @@ export function OpeningFrames({
                       aria-pressed={pressed}
                       aria-label={`${pressed ? copy.using : copy.use} · ${label(ordinal)}`}
                       disabled={locked}
-                      className={cn(pressed && "border-accent text-accent")}
                       onClick={() => {
                         onPick(ordinal);
-                        setComparing(false);
+                        setComparing(null);
                       }}
                     >
                       {pressed ? <Check aria-hidden /> : null}
@@ -404,6 +417,33 @@ export function OpeningFrames({
         </DialogContent>
       </Dialog>
     </section>
+  );
+}
+
+/**
+ * 一张画好的开场画面。图真的到了才换上来，淡进来；到之前还是那块「正在画」，不闪一下空白。
+ * 宽度：手机上半屏，电脑上右栏的一半（右栏最宽 34rem）。
+ */
+function FramePicture({ src, alt, waiting }: { src: string; alt: string; waiting: string }) {
+  const [arrived, setArrived] = useState(false);
+  return (
+    <>
+      {arrived ? null : (
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-meta text-secondary-foreground">
+          <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+          {waiting}
+        </span>
+      )}
+      <StoredPicture
+        src={src}
+        alt={alt}
+        fill
+        sizes="(min-width: 1280px) 17rem, (min-width: 1024px) 10rem, 50vw"
+        loading="eager"
+        onLoad={() => setArrived(true)}
+        className={cn("object-contain transition-opacity duration-base motion-reduce:transition-none", arrived ? "opacity-100" : "opacity-0")}
+      />
+    </>
   );
 }
 

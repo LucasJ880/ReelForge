@@ -16,27 +16,29 @@ export interface ProductShortcut {
   thumbnailUrl: string;
 }
 
-/** 回头客的第一行：只在表单还空着的时候摆。 */
+/** 回头客的第一行，一行高：名字在图旁边。只在表单还空着的时候摆。 */
 export function ProductRow({ products, locale }: { products: readonly ProductShortcut[]; locale: Locale }) {
   return (
-    <nav aria-labelledby="create-products-title" data-testid="create-product-row" className="space-y-2">
-      <h2 id="create-products-title" className="text-meta font-medium text-muted-foreground">{TITLE[locale]}</h2>
-      <ul className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+    <nav aria-labelledby="create-products-title" data-testid="create-product-row" className="flex min-h-14 items-center gap-3">
+      <h2 id="create-products-title" className="shrink-0 text-meta font-medium text-muted-foreground">{TITLE[locale]}</h2>
+      <ul className="flex min-w-0 flex-1 gap-2 overflow-x-auto py-1">
         {products.map((product) => (
-          <li key={product.id} className="w-24 shrink-0">
+          <li key={product.id} className="shrink-0">
             <Link
               href={product.href}
-              className="group block rounded-(--radius-lg) p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              /// 同一页换个参数：不用在后台先取一遍
+              prefetch={false}
+              className="flex items-center gap-2 rounded-(--radius-lg) pr-2 hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <StoredPicture
                 src={product.thumbnailUrl}
                 alt=""
-                width={96}
-                height={96}
+                width={44}
+                height={44}
                 loading="eager"
-                className="aspect-square w-full rounded-(--radius-md) border border-border bg-sunken object-cover transition-opacity duration-fast group-hover:opacity-90 motion-reduce:transition-none"
+                className="size-11 rounded-(--radius-md) border border-border bg-sunken object-cover"
               />
-              <span className="mt-1.5 line-clamp-2 text-pretty text-meta text-foreground">{product.title}</span>
+              <span className="max-w-36 truncate text-meta text-foreground">{product.title}</span>
             </Link>
           </li>
         ))}

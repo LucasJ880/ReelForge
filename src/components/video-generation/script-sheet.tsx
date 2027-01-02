@@ -109,12 +109,15 @@ export function ScriptSheet({
   lines,
   locale,
   editable,
+  disabled,
 }: {
   script: DirectorScriptView;
   lines: StoryboardRound["lines"];
   locale: Locale;
-  /** 选定开场画面之前、没在提交的时候 */
+  /** 选定开场画面之前 */
   editable: boolean;
+  /** 正在提交：格子还是格子、一个字都不挪，只是先不能改 */
+  disabled: boolean;
 }) {
   const copy = COPY[locale];
   const language = script.spokenLanguage;
@@ -141,6 +144,7 @@ export function ScriptSheet({
                     draft={lines.drafts[lineKey(at)]}
                     note={lines.notes[lineKey(at)]}
                     locale={locale}
+                    disabled={disabled}
                     onType={(text) => lines.type(at, text)}
                     onLeave={() => void lines.commit(at)}
                     onRevert={() => lines.revert(at)}
@@ -170,6 +174,7 @@ function LineField({
   draft,
   note,
   locale,
+  disabled,
   onType,
   onLeave,
   onRevert,
@@ -181,6 +186,7 @@ function LineField({
   draft: string | undefined;
   note: StoryboardRound["lines"]["notes"][string] | undefined;
   locale: Locale;
+  disabled: boolean;
   onType: (text: string) => void;
   onLeave: () => void;
   onRevert: () => void;
@@ -203,7 +209,7 @@ function LineField({
   const verdict = draft === undefined ? null : problem === "empty" ? "empty" : spokenLineFit(draft, language, seconds);
   const failed = typeof note === "object" ? note.error : null;
   return (
-    <div>
+    <div className="group">
       <label htmlFor={id} className="sr-only">{interpolate(copy.field, { shot: at.shot })}</label>
       <textarea
         ref={field}
@@ -211,6 +217,7 @@ function LineField({
         lang={language}
         rows={1}
         value={text}
+        readOnly={disabled}
         aria-invalid={problem !== null || failed !== null}
         aria-describedby={`${id}-room`}
         data-testid="script-line"
@@ -228,12 +235,15 @@ function LineField({
             onRevert();
           }
         }}
-        className="peer -mx-2 block w-[calc(100%+1rem)] resize-none overflow-hidden rounded-(--radius-md) border border-transparent bg-transparent px-2 py-1 text-subhead font-medium text-foreground transition-colors duration-fast ease-out hover:bg-sunken focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-invalid:border-danger motion-reduce:transition-none"
+        className="-mx-2 block w-[calc(100%+1rem)] resize-none overflow-hidden rounded-(--radius-md) border border-transparent bg-transparent px-2 py-1 text-subhead font-medium text-foreground transition-colors duration-fast ease-out hover:bg-sunken focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-invalid:border-danger motion-reduce:transition-none"
       />
-      <p id={`${id}-room`} className="flex flex-wrap items-center gap-x-2 text-meta tabular-nums text-muted-foreground">
+      {/* 放得下多少只在改这一句的时候写：读脚本时每行都挂着一句是噪音，也不给它留一行空位 */}
+      <p
+        id={`${id}-room`}
+        className={cn("flex-wrap items-center gap-x-2 text-meta tabular-nums text-muted-foreground", verdict === null && note === undefined ? "hidden group-focus-within:flex" : "flex")}
+      >
         {verdict === null ? (
-          /// 放得下多少只在改这一句的时候写：读脚本时每行都挂着一句是噪音
-          <span className="hidden peer-focus:inline">{interpolate(copy.room, { limit: length(limit) })}</span>
+          <span className="hidden group-focus-within:inline">{interpolate(copy.room, { limit: length(limit) })}</span>
         ) : (
           <>
             <span>{interpolate(copy.count, { count: spokenLength(draft ?? "", language).units, limit: length(limit) })}</span>
